@@ -56,6 +56,16 @@ export function ListSearch({ definition: def, options, suggestions, total, count
   const { params, loading } = useListParams();
   const navigate = useNavigate();
   const sheet = useRef<HTMLDialogElement>(null);
+  // Tapping outside closes the sheet too, besides Escape and its buttons: a click on the backdrop
+  // lands on the dialog itself.
+  useEffect(() => {
+    const dialog = sheet.current;
+    const outside = (event: MouseEvent) => {
+      if (event.target === dialog) dialog?.close();
+    };
+    dialog?.addEventListener('click', outside);
+    return () => dialog?.removeEventListener('click', outside);
+  }, []);
   const go = (next: URLSearchParams, replace = false) => navigate(hrefOf(next), { replace, preventScrollReset: true });
   const applied = appliedFilters(params, def, options);
   const labelOf = (key: string) => def.filters.find((f) => f.key === key)?.label ?? key;
@@ -156,8 +166,6 @@ export function ListSearch({ definition: def, options, suggestions, total, count
         ref={sheet}
         className="ws-search__sheet"
         aria-label="Filtros"
-        // A click on the backdrop lands on the dialog itself.
-        onClick={(event) => event.target === event.currentTarget && sheet.current?.close()}
       >
         <div className="ws-search__sheet-in">
           <header>
@@ -335,20 +343,20 @@ function SearchBox({
 /** A filter with its own button: a list under it, or a sheet from the bottom on a phone. */
 function FilterButton({ label, chosen, children }: Readonly<{ label: string; chosen: number; children: ReactNode }>) {
   const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!menu.current?.contains(target) && !button.current?.contains(target)) setOpen(false);
     };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
   }, [open]);
   return (
     <div
-      ref={root}
       className="ws-search__filter"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !open) return;
@@ -363,8 +371,8 @@ function FilterButton({ label, chosen, children }: Readonly<{ label: string; cho
       </button>
       {open && (
         <>
-          <div className="ws-search__scrim" aria-hidden="true" onClick={() => setOpen(false)} />
-          <div id={id} className="ws-search__menu" role="group" aria-label={label}>
+          <div className="ws-search__scrim" aria-hidden="true" />
+          <div ref={menu} id={id} className="ws-search__menu" role="group" aria-label={label}>
             <div className="ws-search__menu-head">
               <b>{label}</b>
               <button type="button" className="ws-link" onClick={() => setOpen(false)}>
