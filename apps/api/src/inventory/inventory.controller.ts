@@ -23,6 +23,7 @@ import { OpeningStockDto } from './dto/opening-stock.dto';
 import { StockCountDto } from './dto/stock-count.dto';
 import { UpdateInventorySettingsDto } from './dto/update-inventory-settings.dto';
 import { StockEntriesService } from './stock-entries.service';
+import { canSeeCost, hideCost } from '../catalog/cost-visibility';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 
 /**
@@ -94,16 +95,22 @@ export class InventoryController {
     @Param('id') productId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const db = this.prismaFactory.forCompany(await this.resolveCompanyIdFromContext(user));
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    const db = this.prismaFactory.forCompany(
+      await this.businessContext.resolveCompanyId(context.businessId),
+    );
     const product = await db.producto.findUnique({ where: { id: productId } });
     if (!product) {
       throw new NotFoundException('Producto no encontrado');
     }
-    return db.movimientoStock.findMany({
+    const movements = await db.movimientoStock.findMany({
       where: { productoId: productId },
       orderBy: { createdAt: 'desc' },
       take: 100, // evita traer un historial ilimitado en un solo request
     });
+    // SSD-SRC-001 D-SRC-05 A: the cost of each movement, only for who sees the purchases.
+    const costs = canSeeCost(context.role);
+    return movements.map((m) => hideCost(m, costs));
   }
 
   // INV-AJ-01/02/03/04: manual adjustment on a specific batch. Protected

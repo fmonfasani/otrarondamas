@@ -1,0 +1,367 @@
+{
+  "$comment": "Qué documento y qué carpetas de código corresponden a cada módulo del backlog (01-SSD-BACKLOG-ROADMAP.md). Los procesos de los módulos sin catálogo §13 se cargan a mano en 'manual', citando su fuente. build-matrix.mjs lee este archivo; no se edita la matriz generada a mano.",
+  "specDir": "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS",
+  "backlog": "docs/WAPSELL-DOCUMENTATION/00-GOVERNANCE/PROJECT-STATUS/01-SSD-BACKLOG-ROADMAP.md",
+  "apiSrc": "apps/api/src",
+  "modules": {
+    "M01": {
+      "specs": ["SPEC-ORD-001_Orders_v0.1.md"],
+      "api": ["orders", "pedidos-wapsell", "store"]
+    },
+    "M02": {
+      "specs": ["SPEC-IAM-001_Identity_Access_v0.1.md"],
+      "api": ["auth", "authorization", "authorizations", "membership", "invitations", "users"]
+    },
+    "M03": { "specs": ["SSD-RED-000_Arquitectura_Red_v0.1.md"], "api": ["network-profiles"] },
+    "M04": { "specs": ["SSD-IAM-002_Identidad_Unica_v0.1.md"], "api": ["auth"] },
+    "M05": {
+      "specs": ["SSD-PRF-001_Perfiles_Red_v0.1.md"],
+      "api": ["network-profiles", "profile-photo"]
+    },
+    "M06": { "specs": ["SSD-COL-001_Colaboraciones_v0.1.md"], "api": [] },
+    "M07": { "specs": ["SPEC-CASH-001_Cash_Management_v0.1.md"], "api": ["cash-register"] },
+    "M08": { "specs": ["SPEC-SAL-001_Sales_v0.1.md"], "api": ["sales", "devoluciones"] },
+    "M09": { "specs": ["SPEC-PAY-001_Payments_v0.1.md"], "api": ["payments"] },
+    "M10": {
+      "specs": [
+        "SPEC-INV-001_Inventory_v0.1.md",
+        "SSD-INV-QR-001_Identificacion_QR_Inventario_v0.1.md"
+      ],
+      "api": ["inventory"]
+    },
+    "M11": { "specs": ["SPEC-CAT-001_Catalog_v0.1.md"], "api": ["catalog"] },
+    "M12": { "specs": ["SSD-ATR-001_Atribucion_v0.1.md"], "api": [] },
+    "M13": { "specs": [], "api": [] },
+    "M14": { "specs": ["SSD-CRE-001_Creadores_v0.1.md"], "api": ["network-profiles"] },
+    "M15": { "specs": ["SSD-SCM-001_Comisiones_Vendedores_v0.1.md"], "api": [] },
+    "M16": { "specs": ["SSD-JOB-001_Trabajo_v0.1.md"], "api": [] },
+    "M17": { "specs": ["SPEC-PROC-001_Procurement_v0.1.md"], "api": ["purchases"] },
+    "M18": { "specs": ["SPEC-MSG-001_Messaging_v0.1.md"], "api": ["messaging"] },
+    "M19": { "specs": ["SPEC-CUS-001_Customers_v0.1.md"], "api": ["customers"] },
+    "M20": { "specs": ["SPEC-CHK-001_Cart_Checkout_v0.1.md"], "api": ["cart"] },
+    "M21": { "specs": ["SPEC-FUL-001_Fulfillment_v0.1.md"], "api": ["orders"] },
+    "M22": {
+      "specs": ["SPEC-PI-001_Process_Intelligence_v0.1.md"],
+      "api": ["process-intelligence"]
+    },
+    "M23": { "specs": ["SPEC-ORG-001_Organization_v0.1.md"], "api": ["dossier", "membership"] },
+    "M24": { "specs": ["SSD-STL-001_Liquidaciones_Red_v0.1.md"], "api": [] },
+    "M25": { "specs": ["SSD-SOC-001_Social_v0.1.md"], "api": [] },
+    "M26": { "specs": ["SSD-EXP-RED-001_Descubrimiento_Red_v0.1.md"], "api": ["explorer"] },
+    "M27": {
+      "specs": ["SPEC-RPT-001_Reporting_Analytics_v0.1.md"],
+      "api": ["reports", "analytics", "audit", "auditoria"]
+    },
+    "M28": { "specs": ["SPEC-BIL-001_Billing_Fiscal_Documents_v0.1.md"], "api": ["arca"] },
+    "M29": { "specs": ["SPEC-PLT-001_Platform_Administration_v0.1.md"], "api": ["platform-admin"] },
+    "M30": {
+      "specs": ["SPEC-TEN-001_Business_Tenancy_v0.1.md"],
+      "api": ["negocio", "business-context"]
+    },
+    "M31": { "specs": ["SPEC-INT-001_Integrations_v0.1.md"], "api": ["payments", "arca"] },
+    "M32": { "specs": ["SPEC-BPM-001_Workflow_BPM_v0.1.md"], "api": [] },
+    "M33": { "specs": ["SPEC-ACC-001_Accounting_v0.1.md"], "api": ["customers"] },
+    "M34": { "specs": ["SSD-REP-001_Reputacion_v0.1.md"], "api": ["orders"] },
+    "M35": { "specs": ["SSD-BST-001_Impulsa_v0.1.md"], "api": [] },
+    "M36": { "specs": [], "api": ["process-intelligence"] },
+    "M37": { "specs": ["SSD-OFF-LOY-RED-001_Cupones_y_Premios_v0.1.md"], "api": [] },
+    "M38": { "specs": [], "api": [] },
+    "M39": { "specs": ["SSD-CAT-ALTA-001_Alta_Rapida_Productos_v0.1.md"], "api": ["catalog"] },
+    "M40": { "specs": ["SSD-PROC-DOC-001_Carga_Desde_Documentos_v0.1.md"], "api": ["purchases"] },
+    "M41": { "specs": [], "api": ["explorer"] },
+    "M42": { "specs": [], "api": ["offers", "loyalty"] },
+    "M43": { "specs": [], "api": ["platform-mail", "mass-mail"] }
+  },
+  "manual": {
+    "M13": {
+      "source": "SSD-ORD-SAL-ADENDA-RED-001 §3 (BR-ADS-001..004) y §6",
+      "processes": [
+        {
+          "id": "P-ADS-01",
+          "name": "Capturar el código de atribución en la venta o el pedido",
+          "detail": "Validar el código · guardar la captura en la misma transacción",
+          "status": "PROPUESTO (NOT_STARTED)"
+        }
+      ],
+      "cases": [
+        {
+          "id": "UC-ADS-01",
+          "name": "Venta o pedido con código válido",
+          "process": "P-ADS-01",
+          "main": "La captura se guarda con la venta, en la misma transacción",
+          "alternatives": [
+            "Sin código → SIN_CODIGO, no escribe nada (BR-ADS-001)",
+            "Código inexistente, pausado, en baja, propuesto o de otro negocio → NO_VALIDA, la venta sigue sin error (BR-ADS-002)",
+            "Error inesperado del puerto (base) → la venta falla entera, sin venta a medias (BR-ADS-003)",
+            "Link visto hace más de 7 días → SIN_CODIGO (BR-ADS-004)"
+          ]
+        }
+      ]
+    },
+    "M36": {
+      "source": "SPEC-PI-001 (P-PI-05, D-PI-09 A) y la §28 de cada SSD de la Red",
+      "processes": [
+        {
+          "id": "P-PI-05",
+          "name": "Alta del event log de un proceso de la Red",
+          "detail": "Cada módulo agrega su event log y su bandera al comando de integridad (patrón RED-000 §14)",
+          "status": "NOT_STARTED (ningún módulo de la Red emite event log)"
+        }
+      ],
+      "cases": [
+        {
+          "id": "UC-PIR-01",
+          "name": "Un módulo de la Red suma su event log",
+          "process": "P-PI-05",
+          "main": "El comando de integridad incluye el log con su bandera encendida",
+          "alternatives": [
+            "Bandera apagada → el log no se arma ni se informa",
+            "Módulo sin datos en la ventana → log vacío, sin violaciones"
+          ]
+        }
+      ]
+    },
+    "M38": {
+      "source": "WAP-INV-CV-001 §8.1 y §8.2 (iniciativa v0.1, TO-BE, sin SSD aprobado)",
+      "processes": [
+        {
+          "id": "P-CV-01",
+          "name": "Conteo automatizado por cámara",
+          "detail": "Conectar cámara · capturar · detectar · contar · evento · registrar",
+          "status": "PROPUESTO (TO-BE)"
+        },
+        {
+          "id": "P-CV-02",
+          "name": "Conciliación con el stock teórico",
+          "detail": "Stock teórico · observado · diferencias · validación humana · movimientos por el mecanismo existente",
+          "status": "PROPUESTO (TO-BE)"
+        }
+      ],
+      "cases": [
+        {
+          "id": "UC-CV-01",
+          "name": "Conteo por cámara",
+          "process": "P-CV-01",
+          "main": "Conteo válido → evento y registro en inventario",
+          "alternatives": [
+            "Cámara sin conexión → se registra el error y se reintenta",
+            "Resultado no válido → pide revisión humana antes del evento"
+          ]
+        },
+        {
+          "id": "UC-CV-02",
+          "name": "Conciliar",
+          "process": "P-CV-02",
+          "main": "Diferencias aprobadas → movimientos de stock con auditoría",
+          "alternatives": [
+            "Diferencia rechazada → no mueve stock",
+            "SKU sin asociación válida → no se agrupa ni se concilia"
+          ]
+        }
+      ]
+    },
+    "M41": {
+      "source": "Código: apps/api/src/explorer (sin SPEC; D-EXP-06 A)",
+      "processes": [
+        {
+          "id": "P-EXP-01",
+          "name": "Buscar productos y tiendas",
+          "detail": "GET /explorar, /explorar/buscar, /explorar/sugerencias",
+          "status": "EXISTENTE (sin SPEC)"
+        },
+        {
+          "id": "P-EXP-02",
+          "name": "Guardar favoritos",
+          "detail": "GET/PUT/DELETE /auth/comprador/favoritos",
+          "status": "EXISTENTE (sin SPEC)"
+        },
+        {
+          "id": "P-EXP-03",
+          "name": "Carrito del comprador de todas las tiendas",
+          "detail": "POST /explorar/carrito · GET/PUT /auth/comprador/carrito",
+          "status": "EXISTENTE (sin SPEC)"
+        },
+        {
+          "id": "P-EXP-04",
+          "name": "Ver mis compras y mis chats",
+          "detail": "buyer-purchases, buyer-chats",
+          "status": "EXISTENTE (sin SPEC)"
+        }
+      ],
+      "cases": [
+        {
+          "id": "UC-EXP-01",
+          "name": "Buscar",
+          "process": "P-EXP-01",
+          "main": "Resultados de productos y tiendas publicados",
+          "alternatives": [
+            "Sin resultados → lista vacía",
+            "Tienda suspendida o pausada por pago → no aparece"
+          ]
+        },
+        {
+          "id": "UC-EXP-02",
+          "name": "Guardar un favorito",
+          "process": "P-EXP-02",
+          "main": "El producto queda en favoritos",
+          "alternatives": [
+            "Sin sesión → 401 «Ingresá con tu cuenta.»",
+            "Producto no publicado → 404 «Ese producto no está publicado.»",
+            "Ya tiene el máximo → 400 «Podés guardar hasta N favoritos.»"
+          ]
+        },
+        {
+          "id": "UC-EXP-03",
+          "name": "Usar el carrito de todas las tiendas",
+          "process": "P-EXP-03",
+          "main": "El carrito se guarda en la cuenta del comprador",
+          "alternatives": ["Sin sesión → 401 «Ingresá con tu cuenta.»"]
+        },
+        {
+          "id": "UC-EXP-04",
+          "name": "Ver compras y chats",
+          "process": "P-EXP-04",
+          "main": "Lista propia del comprador",
+          "alternatives": ["Sin sesión → 401 «Ingresá con tu cuenta.»"]
+        }
+      ]
+    },
+    "M42": {
+      "source": "Código: apps/api/src/offers y apps/api/src/loyalty (sin SPEC; D-OFL-07 A)",
+      "processes": [
+        {
+          "id": "P-OFF-01",
+          "name": "Crear una oferta",
+          "detail": "POST /ofertas (offers.controller.ts create)",
+          "status": "EXISTENTE (sin SPEC)"
+        },
+        {
+          "id": "P-OFF-02",
+          "name": "Terminar una oferta",
+          "detail": "POST /ofertas/:id/terminar",
+          "status": "EXISTENTE (sin SPEC)"
+        },
+        {
+          "id": "P-OFF-03",
+          "name": "Aplicar el mejor precio",
+          "detail": "best-price.ts, offer-price.ts (D5)",
+          "status": "EXISTENTE (sin SPEC)"
+        },
+        {
+          "id": "P-LOY-01",
+          "name": "Gestionar reglas de fidelización",
+          "detail": "GET/POST/PATCH /reglas-fidelizacion",
+          "status": "EXISTENTE (sin SPEC)"
+        }
+      ],
+      "cases": [
+        {
+          "id": "UC-OFF-01",
+          "name": "Crear una oferta",
+          "process": "P-OFF-01",
+          "main": "Oferta por productos con porcentaje o precio, o por categoría con porcentaje; queda auditada (OFERTA_CREADA)",
+          "alternatives": [
+            "Productos y categoría a la vez, o ninguno → 400 «Elegí los productos o una categoría.»",
+            "Porcentaje sin descuento → 400 «Indicá el porcentaje de descuento.»",
+            "Precio sin precio de oferta → 400 «Indicá el precio de oferta.»",
+            "Categoría con precio → 400 «Una oferta por categoría va con porcentaje, no con un precio.»",
+            "Termina antes de empezar → 400 «La oferta termina antes de empezar.»",
+            "Días que ya pasaron → 400 «Esa oferta ya habría terminado…»",
+            "Categoría de otro negocio o inexistente → 404 «Categoría no encontrada»",
+            "Producto inexistente, inactivo o de otro negocio → 404 «Algún producto no existe o está inactivo.»",
+            "Precio de oferta mayor o igual al de lista → 400 «El precio de oferta tiene que ser menor…»"
+          ]
+        },
+        {
+          "id": "UC-OFF-02",
+          "name": "Terminar una oferta",
+          "process": "P-OFF-02",
+          "main": "La oferta queda terminada ahora y auditada (OFERTA_TERMINADA)",
+          "alternatives": [
+            "Oferta de otro negocio o inexistente → 404 «Oferta no encontrada»",
+            "Ya terminada → 409 «Esa oferta ya terminó.»"
+          ]
+        },
+        {
+          "id": "UC-LOY-01",
+          "name": "Crear o editar una regla de fidelización",
+          "process": "P-LOY-01",
+          "main": "Regla guardada",
+          "alternatives": [
+            "Regla inexistente → 404",
+            "Familia, subfamilia, tipo o subtipo inexistente → 404"
+          ]
+        }
+      ]
+    },
+    "M43": {
+      "source": "SSD-MAIL-001 §5.1 y §11 (fases 1 a 7)",
+      "processes": [
+        {
+          "id": "P-MAIL-01",
+          "name": "Recibir correo",
+          "detail": "Webhook firmado (Svix) · guardar aviso idempotente · traer cuerpo y adjuntos",
+          "status": "EXISTENTE"
+        },
+        {
+          "id": "P-MAIL-02",
+          "name": "Redactar, responder y reenviar",
+          "detail": "Borradores · deshacer · programar · adjuntos",
+          "status": "EXISTENTE"
+        },
+        {
+          "id": "P-MAIL-03",
+          "name": "Plantillas",
+          "detail": "Crear y usar plantillas",
+          "status": "EXISTENTE"
+        },
+        {
+          "id": "P-MAIL-04",
+          "name": "Envíos masivos",
+          "detail": "Listas · campañas · baja de un clic · bienvenida y serie · aperturas y clics",
+          "status": "EXISTENTE (aperturas y clics esperan D-MAIL-19)"
+        },
+        {
+          "id": "P-MAIL-05",
+          "name": "Organizar la bandeja",
+          "detail": "Papelera · etiquetas · filtros",
+          "status": "EXISTENTE"
+        }
+      ],
+      "cases": [
+        {
+          "id": "UC-MAIL-01",
+          "name": "Llega un correo",
+          "process": "P-MAIL-01",
+          "main": "Aviso guardado RECIBIDO y luego LISTO con cuerpo e hilo",
+          "alternatives": [
+            "Firma inválida → se rechaza sin guardar",
+            "Mismo email_id otra vez → no se duplica",
+            "Falla al traer el cuerpo → reintento"
+          ]
+        },
+        {
+          "id": "UC-MAIL-02",
+          "name": "Responder",
+          "process": "P-MAIL-02",
+          "main": "Sale con In-Reply-To y References y queda en el mismo hilo",
+          "alternatives": [
+            "Sin plataforma o sin MFA → 403",
+            "Envío programado → sale a la hora elegida",
+            "Deshacer dentro del plazo → no sale"
+          ]
+        },
+        {
+          "id": "UC-MAIL-03",
+          "name": "Enviar una campaña",
+          "process": "P-MAIL-04",
+          "main": "Sale a la lista sin los que se dieron de baja",
+          "alternatives": [
+            "Baja de un clic → no recibe más de esa lista",
+            "Campaña que se repite → vuelve a salir en su fecha"
+          ]
+        }
+      ]
+    }
+  }
+}

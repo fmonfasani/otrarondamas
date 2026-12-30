@@ -1,0 +1,79 @@
+name: Matriz de procesos
+
+# Corre los tests etiquetados con su variante (*.procesos.spec.ts), junta el resultado con la
+# matriz de procesos y deja el informe en la corrida. Informativo: no es un check obligatorio,
+# no usa base de datos y no toca el deploy.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'apps/api/src/**'
+      - 'docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/**'
+      - 'docs/WAPSELL-DOCUMENTATION/10-TRACEABILITY/13-MATRIZ-PROCESOS*'
+      - 'scripts/process-matrix/**'
+      - '.github/workflows/process-matrix.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: process-matrix-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  procesos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --prefer-offline --no-audit
+
+      - name: ¿La matriz está al día?
+        # Si un PR cambia un SPEC o una etiqueta sin regenerarla, se avisa; no frena el PR.
+        continue-on-error: true
+        run: |
+          node scripts/process-matrix/build-matrix.mjs --check || {
+            echo "::warning::La matriz de procesos está desactualizada: corré npm run procesos:matriz"
+            exit 1
+          }
+
+      - name: Tests por proceso
+        working-directory: apps/api
+        env:
+          NODE_ENV: test
+        run: |
+          npx prisma generate
+          node --experimental-vm-modules ../../node_modules/jest/bin/jest.js \
+            --testPathPattern 'procesos\.spec\.ts$' \
+            --json --outputFile=../../test-results/procesos-jest.json
+
+      - name: Juntar resultados con la matriz
+        if: always()
+        run: |
+          if [ -f test-results/procesos-jest.json ]; then
+            node scripts/process-matrix/collect-results.mjs \
+              --jest test-results/procesos-jest.json \
+              --out test-results/procesos
+          else
+            echo "::warning::Jest no dejó resultados para juntar."
+          fi
+
+      - name: Subir el informe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: procesos-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            test-results/procesos/
+            test-results/procesos-jest.json
+          if-no-files-found: ignore
+          retention-days: 90

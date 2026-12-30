@@ -29,16 +29,16 @@ La «Red» **no es un sistema aparte**. Son módulos que amplían el mismo produ
 
 La columna **Se usa en** dice dónde lo ve la gente.
 
-## Resumen (2026-12-29)
+## Resumen (2026-12-30)
 
 | Nivel SSD | Módulos | Antes (2026-12-21) |
 |---|---|---|
 | 🟩 Completo | 36 | 35 |
 | ↪ Absorbido | 3 (M04 IAM-002 en M02, M13 adenda ORD/SAL en M01/M12, M36 adenda PI en M22) | 3 |
 | 🟨 SPEC base | 1 (M38) | 1 |
-| 🟧 Compacto | 1 (M43 Correo de Plataforma) | 0 |
+| 🟧 Compacto | 2 (M43 Correo de Plataforma, M44 Buscador único) | 0 |
 | ⬜ No escrito | 2 (M41 Explorar, M42 Ofertas y Fidelización: existen sin SPEC) | 0 |
-| **Total** | **43** | **39** |
+| **Total** | **44** | **39** |
 
 Decisiones: todas aprobadas salvo **Facturación** (M28, D-BIL-01..09, espera al contador) y **Workflow / BPM** (M32, D-BPM-01..08, en pausa desde el 2026-12-15).
 
@@ -111,6 +111,7 @@ Qué falta para cerrar el circuito de documentación:
 | M41 | Explorar (marketplace AS-IS) | Sin SPEC (abierta por D-EXP-06 A, 2026-12-28) | App Cliente | Base | ⬜ | — | IMPLEMENTED (AS-IS; productos y tiendas, sin SPEC) | P3 | Escribir SPEC-EXP-001 del Explorar que ya existe | — |
 | M42 | Ofertas y Fidelización | Sin SPEC (abierta por D-OFL-07 A, 2026-12-28) | Panel | Base | ⬜ | — | IMPLEMENTED (AS-IS; ofertas, reglas de fidelización y mejor precio D5, sin SPEC) | P3 | Escribir el SPEC de Ofertas y Fidelización | — |
 | M43 | Correo de Plataforma (buzones, envíos masivos y automatizaciones) | [SSD-MAIL-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-MAIL-001_Correo_de_Plataforma_v0.1.md) (SSD v0.11, sin esqueleto `ssd-modulo`) | Plataforma | Base | 🟧 | APROBADAS 2026-12-29 y 2026-12-30 (D-MAIL-01..19) | IMPLEMENTED (fases 1 a 7: bandeja, editor, borradores, adjuntos, plantillas, envíos masivos, bienvenida y serie, Papelera, etiquetas, filtros, aperturas y clics) | P2 | **Pendiente del Owner, sin código:** (1) activar en Resend el seguimiento de aperturas y clics del dominio de envíos masivos y sumar `email.opened` y `email.clicked` al webhook (D-MAIL-19, BR-MAIL-054); hasta entonces no se cuenta nada. (2) Sumar `novedades.wapsell.com` a `PLATFORM_MAIL_DOMAIN` y crear el buzón `hola@novedades.wapsell.com`. (3) Rotar `RESEND_INBOUND_WEBHOOK_SECRET` | #804, #806, #809, #812, #814, #817, #825, #829, #830 |
+| M44 | Buscador único (búsqueda, filtros y piezas iguales en todas las pantallas) | [SSD-SRC-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-SRC-001_Buscador_Unico_v0.1.md) (SSD v0.1, sin esqueleto `ssd-modulo`: transversal) | Ambos | Base | 🟧 | APROBADAS D-SRC-01..07 (2026-12-30) | IN_PROGRESS | P1 | Publicar la etapa 1 (base y Productos), escrita y probada en rama; después, etapa 2: resto de Gestión de Inventario | — |
 
 ## Postergados (fuera del backlog por ahora)
 

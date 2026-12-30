@@ -14,8 +14,8 @@ import {
   useRouteLoaderData,
   useSearchParams,
 } from 'react-router';
-import { Download, EyeOff, FileSpreadsheet, Package, Percent, Plus, Search, Star, Store, Tag, X, Library } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Download, EyeOff, FileSpreadsheet, ImageOff, Library, Package, Percent, Plus, Star, Store, Tag, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatMoney, parseArsNumber } from '~/utils/format';
@@ -23,6 +23,9 @@ import { ProductPhotos } from '~/components/panel/ProductPhotos';
 import { ProductPresentations } from '~/components/panel/ProductPresentations';
 import { PriceHistory } from '~/components/panel/PriceHistory';
 import { MissingPhotosNotice } from '~/components/panel/MissingPhotosNotice';
+import { ListSearch, useListParams } from '~/components/panel/ListSearch';
+import { cleared, hrefOf, isOn, isUseful, only, searchQuery, toggled } from '~/utils/list-search';
+import { PRODUCT_SEARCH, currentAddress, stockText, type FoundProduct, type ProductResults } from '~/utils/product-search';
 import type { PriceHistoryLine } from '~/utils/price-history';
 import type { Presentation } from '~/utils/catalog';
 import {
@@ -35,18 +38,15 @@ import {
   markupOf,
   reviewMessage,
   categoryOptions,
-  matchesFilters,
   productPayload,
   photosNotice,
   publishMessage,
-  storeFilterOf,
-  missingPhoto,
   type Hierarchy,
   type Product,
   type ProductPhoto,
 } from '~/utils/catalog';
 import type { loader as businessLoader } from './_business';
-import { KpiCards, PageHeader } from '~/components/panel/PageParts';
+import { KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 
 export const meta: MetaFunction = () => [{ title: 'Productos · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -54,22 +54,27 @@ export const handle = { pageHeader: true };
 /** Products a single «publish many» request may carry (the API takes up to 500). */
 const MAX_PICKED = 500;
 
-/** Rows rendered at once; search narrows a large catalog (the API caps a search at 50). */
-export const PAGE_SIZE = 200;
+const NOTHING: ProductResults = {
+  filas: [],
+  total: 0,
+  pagina: 1,
+  paginas: 1,
+  porPagina: 50,
+  tarjetas: { activos: 0, enTienda: 0, sinPublicar: 0, sinFoto: 0, faltaFoto: 0, precioARevisar: 0 },
+  opciones: {},
+  sugerencias: [],
+};
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const url = new URL(request.url);
-  const query = url.searchParams.get('q')?.trim() ?? '';
-  const category = url.searchParams.get('cat');
-  const status = url.searchParams.get('estado') ?? 'activos';
-  const store = storeFilterOf(url.searchParams.get('tienda'));
-  // D10 (stage C1): only the products whose cost changed and whose price nobody reviewed yet.
-  const review = url.searchParams.get('precio') === 'revisar';
+  const moved = currentAddress(url);
+  if (moved) throw redirect(moved);
   const selectedId = url.searchParams.get('p');
 
-  const [products, hierarchy, selected, photos, presentations, baseUpdates, priceHistory] = await Promise.all([
-    settle(apiRequest<Product[]>(token, `/catalogo/productos${query ? `?search=${encodeURIComponent(query)}` : ''}`)),
+  const [results, hierarchy, selected, photos, presentations, baseUpdates, priceHistory] = await Promise.all([
+    // SSD-SRC-001: filtered, counted and paged by the API, so the total and the list always agree.
+    settle(apiRequest<ProductResults>(token, `/catalogo/productos/buscar?${searchQuery(url.searchParams, PRODUCT_SEARCH)}`)),
     settle(apiRequest<Hierarchy>(token, '/catalogo/jerarquia')),
     selectedId ? settle(apiRequest<Product>(token, `/catalogo/productos/${encodeURIComponent(selectedId)}`)) : null,
     // OR-B4-046 rule 12: the photos of the product open in the editor.
@@ -82,23 +87,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
     selectedId ? settle(apiRequest<PriceHistoryLine[]>(token, `/catalogo/productos/${encodeURIComponent(selectedId)}/historial-precios`)) : null,
   ]);
 
-  const filtered = (products ?? []).filter((p) => matchesFilters(p, { category, status, store, review }));
-  const countByCategory: Record<string, number> = {};
-  for (const product of products ?? []) countByCategory[product.familiaId] = (countByCategory[product.familiaId] ?? 0) + 1;
-  // OR-B4-046: how much of the Mercadería the store shows.
-  const active = (products ?? []).filter((p) => p.activo);
-  const published = active.filter((p) => p.publicado).length;
-
   return data({
-    available: products !== null && hierarchy !== null,
+    available: results !== null && hierarchy !== null,
     hierarchy: hierarchy ?? { familias: [], subfamilias: [], tipos: [], subtipos: [] },
-    products: filtered.slice(0, PAGE_SIZE),
-    total: filtered.length,
-    activeCount: active.length,
-    published,
-    toReview: active.filter(hasPriceToReview).length,
-    missingPhotos: active.filter(missingPhoto).length,
-    countByCategory,
+    results: results ?? NOTHING,
     selected,
     selectedId,
     photos: photos ?? [],
@@ -178,16 +170,24 @@ export async function action({ request }: ActionFunctionArgs) {
       });
     }
 
-    // OR-B4-046: publish or unpublish the products picked in the list, or a whole category.
+    // OR-B4-046: publish or unpublish the products picked in the list. SSD-SRC-001 BR-SRC-010/011:
+    // «every result» is worked out again by the API with the same filters, never sent by the page.
     if (intent === 'publish') {
       const publicado = form.get('publicado') === 'true';
-      const ids = form.getAll('id').map(String).filter(Boolean);
-      const familiaId = String(form.get('familiaId') ?? '');
-      if (!ids.length && !familiaId) return fail('Marcá al menos un producto.');
+      let ids = form.getAll('id').map(String).filter(Boolean);
+      if (form.get('todos') === '1') {
+        const query = searchQuery(new URLSearchParams(String(form.get('filtros') ?? '')), PRODUCT_SEARCH);
+        const all = await apiRequest<{ ids: string[]; total: number }>(token, `/catalogo/productos/buscar/ids?${query}`);
+        if (all.total > MAX_PICKED) {
+          return fail(`Son ${all.total} productos y se cambian hasta ${MAX_PICKED} por vez. Achicá la búsqueda con un filtro.`);
+        }
+        ids = all.ids;
+      }
+      if (!ids.length) return fail('Marcá al menos un producto.');
       if (ids.length > MAX_PICKED) return fail(`Se publican hasta ${MAX_PICKED} productos por vez.`);
       const result = await apiRequest<{ actualizados: number; suspendidos?: number; sinFoto?: number }>(token, '/catalogo/productos/publicacion', {
         method: 'POST',
-        body: JSON.stringify(ids.length ? { ids, publicado } : { familiaId, publicado }),
+        body: JSON.stringify({ ids, publicado }),
       });
       return data<ActionData>({ ok: true, message: publishMessage(result.actualizados, publicado, result.suspendidos, result.sinFoto) });
     }
@@ -200,8 +200,8 @@ export async function action({ request }: ActionFunctionArgs) {
 
 /**
  * Mercadería (OR-B4-046): every product of the Business, with its categories (OR-B4-028),
- * search and filters, create/edit, and what the store shows (the Catálogo): published and
- * featured, one by one or many at once.
+ * the one search of Wapsell (SSD-SRC-001), create/edit, and what the store shows (the Catálogo):
+ * published and featured, one by one or many at once.
  */
 export default function MercaderiaPage() {
   const data = useLoaderData<typeof loader>();
@@ -213,9 +213,22 @@ export default function MercaderiaPage() {
   const busy = navigation.state !== 'idle';
   const [searchParams] = useSearchParams();
   const base = `/panel/mercaderia`;
+  const { params } = useListParams();
   const [picked, setPicked] = useState<string[]>([]);
-  // A new answer (or another list) starts a new selection.
-  useEffect(() => setPicked([]), [result, searchParams]);
+  // Every result of the search, not only the page in sight (BR-SRC-010).
+  const [everything, setEverything] = useState(false);
+  const listQuery = searchQuery(searchParams, PRODUCT_SEARCH);
+  // A new answer (or another list) starts a new selection; opening a product does not.
+  useEffect(() => {
+    setPicked([]);
+    setEverything(false);
+  }, [result, listQuery]);
+  // Where the editor is not beside the list, opening a product takes the person to it.
+  const editorRef = useRef<HTMLElement>(null);
+  const opened = searchParams.get('nuevo') === '1' ? 'nuevo' : data.selectedId;
+  useEffect(() => {
+    if (opened && window.matchMedia('(max-width: 1023px)').matches) editorRef.current?.scrollIntoView({ block: 'start' });
+  }, [opened]);
   const hrefWith = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams);
     next.delete('guardado');
@@ -236,20 +249,32 @@ export default function MercaderiaPage() {
     );
   }
 
-  const category = searchParams.get('cat');
-  const status = searchParams.get('estado') ?? 'activos';
-  const store = storeFilterOf(searchParams.get('tienda'));
+  const { results } = data;
+  const { tarjetas } = results;
   const creating = searchParams.get('nuevo') === '1';
   const editing = data.selected;
   const options = categoryOptions(data.hierarchy);
   const hasCategories = data.hierarchy.familias.length > 0;
   const saved = searchParams.get('guardado') === '1';
   const photosResult = photosNotice(searchParams.get('fotos'));
-  const categoryName = category ? data.hierarchy.familias.find((f) => f.id === category)?.nombre ?? 'la categoría' : null;
-  const statusLabel = status === 'activos' ? 'activos' : status === 'inactivos' ? 'inactivos' : '';
-  const pickable = can.editProducts ? data.products.filter((p) => p.activo || p.publicado).map((p) => p.id) : [];
+  // A new product starts in the category the list is showing.
+  const [onlyCategory, ...moreCategories] = searchParams.getAll('categoria');
+  const pickable = can.editProducts ? results.filas.filter((p) => p.activo || p.publicado).map((p) => p.id) : [];
   const allPicked = pickable.length > 0 && pickable.every((id) => picked.includes(id));
-  const toggle = (id: string) => setPicked((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
+  const pickedCount = everything ? results.total : picked.length;
+  const toggle = (id: string) => {
+    setEverything(false);
+    setPicked((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
+  };
+  // A card shows exactly what it counts, and a second tap goes back to everything.
+  const card = (key: string, value: string) => {
+    const active = searchQuery(params, PRODUCT_SEARCH) === searchQuery(only(params, PRODUCT_SEARCH, key, value), PRODUCT_SEARCH);
+    return { active, to: hrefOf(active ? cleared(params, PRODUCT_SEARCH) : only(params, PRODUCT_SEARCH, key, value)) };
+  };
+  // The API gives suppliers only to who may see purchases.
+  const seesSuppliers = isUseful('proveedor', results.opciones, params);
+  const reviewingPhotos = isOn(params, 'tienda', 'falta-foto');
+  const reviewingPrices = isOn(params, 'precio', 'revisar');
 
   return (
     <div className="ws-page ws-page--wide">
@@ -258,25 +283,22 @@ export default function MercaderiaPage() {
         title="Productos"
         lead={
           <>
-            {data.total} {data.total === 1 ? 'producto' : 'productos'}
-            {statusLabel ? ` ${statusLabel}` : ''}
-            {categoryName ? ` en ${categoryName}` : ''}. Tu tienda muestra {data.published} de {data.activeCount}{' '}
-            {data.activeCount === 1 ? 'producto activo' : 'productos activos'}.
+            Tu tienda muestra {tarjetas.enTienda} de {tarjetas.activos} {tarjetas.activos === 1 ? 'producto activo' : 'productos activos'}.
           </>
         }
         action={
           <>
-            {hasCategories && data.activeCount > 0 && (
+            {hasCategories && tarjetas.activos > 0 && (
               <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/ofertas">
                 <Tag size={16} aria-hidden="true" /> Ofertas
               </Link>
             )}
-            {can.changePrices && hasCategories && data.activeCount > 0 && (
+            {can.changePrices && hasCategories && tarjetas.activos > 0 && (
               <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/precios">
                 <Percent size={16} aria-hidden="true" /> Actualizar precios
               </Link>
             )}
-            {can.createProducts && data.activeCount > 0 && (
+            {can.createProducts && tarjetas.activos > 0 && (
               <a className="ws-button ws-button--outline ws-button--auto" href="/panel/mercaderia/exportar" download>
                 <Download size={16} aria-hidden="true" /> Exportar Excel
               </a>
@@ -323,12 +345,10 @@ export default function MercaderiaPage() {
         <KpiCards
           label="Tu mercadería"
           items={[
-            { icon: Package, tone: 'blue', value: data.activeCount, label: 'Productos activos' },
-            { icon: Store, tone: 'green', value: data.published, label: 'En la tienda', to: hrefWith({ tienda: 'publicados', p: null }) },
-            { icon: EyeOff, tone: 'neutral', value: Math.max(0, data.activeCount - data.published), label: 'Sin publicar', to: hrefWith({ tienda: 'sin-publicar', p: null }) },
-            ...(can.changePrices
-              ? [{ icon: Percent, tone: 'orange' as const, value: data.toReview, label: 'Precio a revisar', note: 'entraron con otro costo', to: hrefWith({ precio: 'revisar', p: null, nuevo: null }) }]
-              : []),
+            { icon: Package, tone: 'blue', value: tarjetas.activos, label: 'Productos activos', to: hrefOf(cleared(params, PRODUCT_SEARCH)) },
+            { icon: Store, tone: 'green', value: tarjetas.enTienda, label: 'En la tienda', ...card('tienda', 'publicados') },
+            { icon: EyeOff, tone: 'neutral', value: tarjetas.sinPublicar, label: 'Sin publicar', ...card('tienda', 'sin-publicar') },
+            { icon: ImageOff, tone: 'yellow', value: tarjetas.sinFoto, label: 'Sin foto', ...card('foto', 'sin') },
           ]}
         />
       ) : null}
@@ -341,33 +361,26 @@ export default function MercaderiaPage() {
         </p>
       )}
 
-      {hasCategories && data.activeCount > 0 && data.published === 0 && can.editProducts && (
-        <section className="ws-card" aria-labelledby="empty-store">
-          <h2 id="empty-store" className="ws-card__title">Tu tienda todavía no muestra productos</h2>
-          <p className="ws-page__lead">
-            Marcá en la lista los productos que querés vender online y tocá «Publicar en la tienda». El resto lo seguís vendiendo
-            en el mostrador y por el chat.
-          </p>
-        </section>
-      )}
-
-      {store !== 'falta-foto' && (
-        <MissingPhotosNotice count={data.missingPhotos} to={hrefWith({ tienda: 'falta-foto', p: null, nuevo: null })} action="Ver cuáles" />
-      )}
-
-      {can.changePrices && data.toReview > 0 && searchParams.get('precio') !== 'revisar' && (
-        <section className="ws-card ws-catalog__review" aria-labelledby="price-review">
-          <h2 id="price-review" className="ws-card__title">
-            {data.toReview === 1 ? '1 producto entró con otro costo' : `${data.toReview} productos entraron con otro costo`}
-          </h2>
-          <p className="ws-page__lead">
-            Wapsell calculó el precio que mantiene tu ganancia. Revisalo: el precio no cambia hasta que lo confirmes.
-          </p>
-          <Link className="ws-button ws-button--outline ws-button--auto" to={hrefWith({ precio: 'revisar', p: null, nuevo: null })}>
+      {/* One notice at a time, in one line (SSD-SRC-001 §5): first what the store is not showing. */}
+      {tarjetas.faltaFoto > 0 && !reviewingPhotos ? (
+        <MissingPhotosNotice count={tarjetas.faltaFoto} to={hrefOf(only(params, PRODUCT_SEARCH, 'tienda', 'falta-foto'))} action="Ver cuáles" />
+      ) : can.changePrices && tarjetas.precioARevisar > 0 && !reviewingPrices ? (
+        <p className="ws-catalog__notice">
+          <span>
+            <b>{tarjetas.precioARevisar === 1 ? '1 producto entró con otro costo.' : `${tarjetas.precioARevisar} productos entraron con otro costo.`}</b>{' '}
+            Wapsell calculó el precio que mantiene tu ganancia; no cambia hasta que lo confirmes.
+          </span>
+          <Link className="ws-button ws-button--outline ws-button--auto" to={hrefOf(only(params, PRODUCT_SEARCH, 'precio', 'revisar'))}>
             Revisar precios
           </Link>
-        </section>
-      )}
+        </p>
+      ) : hasCategories && tarjetas.activos > 0 && tarjetas.enTienda === 0 && can.editProducts ? (
+        <p className="ws-catalog__notice">
+          <span>
+            <b>Tu tienda todavía no muestra productos.</b> Marcá en la lista los que querés vender online y tocá «Publicar en la tienda».
+          </span>
+        </p>
+      ) : null}
 
       {!hasCategories ? (
         <section className="ws-card" aria-labelledby="first-category">
@@ -382,199 +395,120 @@ export default function MercaderiaPage() {
           )}
         </section>
       ) : (
-        <div className="ws-catalog">
-          <aside className="ws-card ws-catalog__categories" aria-labelledby="categories-title">
-            <h2 id="categories-title" className="ws-card__title">Categorías</h2>
-            <nav className="ws-catalog__cats">
-              <Link className={`ws-catalog__cat${!category ? ' is-active' : ''}`} to={hrefWith({ cat: null })}>
-                Todas
-              </Link>
-              {data.hierarchy.familias.map((familia) => (
-                <Link key={familia.id} className={`ws-catalog__cat${category === familia.id ? ' is-active' : ''}`} to={hrefWith({ cat: familia.id })}>
-                  <span>{familia.nombre}</span>
-                  <small>{data.countByCategory[familia.id] ?? 0}</small>
-                </Link>
-              ))}
-            </nav>
-            {category && (
-              <ul className="ws-catalog__subs">
-                {data.hierarchy.subfamilias
-                  .filter((s) => s.familiaId === category && s.prefijo !== 'GEN')
-                  .map((s) => (
-                    <li key={s.id}>{s.nombre}</li>
-                  ))}
+        <div className={`ws-catalog ws-catalog--two${creating || editing ? ' has-editor' : ''}`}>
+          <section className="ws-card ws-catalog__list" aria-label="Productos">
+            <ListSearch
+              definition={seesSuppliers ? PRODUCT_SEARCH : { ...PRODUCT_SEARCH, placeholder: 'Nombre, código, marca…' }}
+              options={results.opciones}
+              suggestions={results.sugerencias}
+              total={results.total}
+              counts={{ 'precio:revisar': can.changePrices ? tarjetas.precioARevisar : 0 }}
+              footers={
+                can.manageCategories
+                  ? {
+                      categoria: (
+                        <Link className="ws-link" to="/panel/mercaderia/categorias">
+                          Crear y ordenar categorías
+                        </Link>
+                      ),
+                    }
+                  : undefined
+              }
+              picker={
+                pickable.length > 0 ? (
+                  <label className="ws-search__pick">
+                    <input
+                      type="checkbox"
+                      aria-label="Marcar todos los productos de la página"
+                      checked={allPicked}
+                      onChange={() => {
+                        setEverything(false);
+                        setPicked(allPicked ? [] : pickable);
+                      }}
+                    />
+                  </label>
+                ) : null
+              }
+            />
+            {results.filas.length === 0 ? (
+              <NoProducts filtered={params.has('q') || cleared(params, PRODUCT_SEARCH).toString() !== params.toString()} canCreate={can.createProducts} clear={hrefOf(cleared(params, PRODUCT_SEARCH))} />
+            ) : (
+              <ul className="ws-found">
+                {results.filas.map((product) => (
+                  <ProductRow
+                    key={product.id}
+                    product={product}
+                    category={categoryLabel(data.hierarchy, product)}
+                    selected={product.id === data.selectedId}
+                    href={hrefWith({ p: product.id, nuevo: null })}
+                    tagHref={(value) => hrefOf(isOn(params, 'atributo', value) ? params : toggled(params, 'atributo', value))}
+                    pick={
+                      can.editProducts ? (
+                        <input
+                          type="checkbox"
+                          aria-label={`Marcar ${product.nombre}`}
+                          checked={everything || picked.includes(product.id)}
+                          disabled={!product.activo && !product.publicado}
+                          onChange={() => toggle(product.id)}
+                        />
+                      ) : null
+                    }
+                  />
+                ))}
               </ul>
             )}
-            {can.manageCategories && (
-              <details className="ws-catalog__add">
-                <summary>{category ? 'Agregar subcategoría' : 'Agregar categoría'}</summary>
-                {category ? (
-                  <CategoryForm intent="createSubcategory" familiaId={category} label="Nombre de la subcategoría" busy={busy} />
+            <Pagination
+              noun={results.total === 1 ? 'producto' : 'productos'}
+              page={{
+                rows: results.filas,
+                page: results.pagina,
+                pages: results.paginas,
+                total: results.total,
+                from: (results.pagina - 1) * results.porPagina + 1,
+                to: (results.pagina - 1) * results.porPagina + results.filas.length,
+              }}
+            />
+            {pickedCount > 0 && (
+              <Form method="post" className="ws-picked" aria-label="Productos elegidos">
+                <input type="hidden" name="intent" value="publish" />
+                {everything ? (
+                  <>
+                    <input type="hidden" name="todos" value="1" />
+                    <input type="hidden" name="filtros" value={listQuery} />
+                  </>
                 ) : (
-                  <CategoryForm intent="createCategory" label="Nombre de la categoría" busy={busy} />
+                  picked.map((id) => <input key={id} type="hidden" name="id" value={id} />)
                 )}
-              </details>
-            )}
-          </aside>
-
-          <section className="ws-card ws-catalog__list" aria-label="Productos">
-            <div className="ws-catalog__toolbar">
-              <Form method="get" className="ws-inbox__search" role="search">
-                {category && <input type="hidden" name="cat" value={category} />}
-                {status !== 'activos' && <input type="hidden" name="estado" value={status} />}
-                <Search size={16} aria-hidden="true" />
-                <input name="q" defaultValue={searchParams.get('q') ?? ''} placeholder="Buscar por nombre o código" aria-label="Buscar productos" />
+                <span className="ws-picked__count" aria-live="polite">
+                  <b>{pickedCount}</b> {pickedCount === 1 ? 'elegido' : 'elegidos'}
+                </span>
+                {allPicked && !everything && results.total > results.filas.length && (
+                  <button type="button" className="ws-picked__more" onClick={() => setEverything(true)}>
+                    Elegir los {results.total}
+                  </button>
+                )}
+                <button className="ws-button ws-button--primary ws-button--auto" name="publicado" value="true" disabled={busy}>
+                  Publicar en la tienda
+                </button>
+                <button className="ws-button ws-button--outline ws-button--auto" name="publicado" value="false" disabled={busy}>
+                  Sacar de la tienda
+                </button>
+                <button
+                  type="button"
+                  className="ws-picked__more"
+                  onClick={() => {
+                    setPicked([]);
+                    setEverything(false);
+                  }}
+                >
+                  Cancelar
+                </button>
               </Form>
-              <div className="ws-tabs">
-                {[
-                  ['activos', 'Activos'],
-                  ['inactivos', 'Inactivos'],
-                  ['todos', 'Todos'],
-                ].map(([value, label]) => (
-                  <Link key={value} className={`ws-chip ${status === value ? 'ws-chip--secondary' : ''}`} to={hrefWith({ estado: value === 'activos' ? null : value })}>
-                    {label}
-                  </Link>
-                ))}
-              </div>
-              <div className="ws-tabs" aria-label="En la tienda">
-                {(
-                  [
-                    [null, 'Con y sin tienda'],
-                    ['publicados', 'En la tienda'],
-                    ['sin-publicar', 'Sin publicar'],
-                    ...(data.missingPhotos > 0 || store === 'falta-foto'
-                      ? ([['falta-foto', `Falta foto (${data.missingPhotos})`]] as const)
-                      : []),
-                  ] as const
-                ).map(([value, label]) => (
-                  <Link key={label} className={`ws-chip ${store === value ? 'ws-chip--secondary' : ''}`} to={hrefWith({ tienda: value })}>
-                    {label}
-                  </Link>
-                ))}
-              </div>
-              {(data.toReview > 0 || searchParams.get('precio') === 'revisar') && (
-                <div className="ws-tabs" aria-label="Precios">
-                  <Link
-                    className={`ws-chip ${searchParams.get('precio') === 'revisar' ? 'ws-chip--secondary' : ''}`}
-                    to={hrefWith({ precio: searchParams.get('precio') === 'revisar' ? null : 'revisar' })}
-                  >
-                    Precio a revisar ({data.toReview})
-                  </Link>
-                </div>
-              )}
-            </div>
-            {can.editProducts && data.products.length > 0 && (
-              <div className="ws-bulkbar">
-                <Form method="post" id="bulk-publish" className="ws-bulkbar__group">
-                  <input type="hidden" name="intent" value="publish" />
-                  <span className="ws-bulkbar__count" aria-live="polite">
-                    {picked.length ? `${picked.length} ${picked.length === 1 ? 'marcado' : 'marcados'}` : 'Marcá productos para publicarlos'}
-                  </span>
-                  <button className="ws-button ws-button--primary ws-button--auto" name="publicado" value="true" disabled={busy || picked.length === 0}>
-                    Publicar en la tienda
-                  </button>
-                  <button className="ws-button ws-button--outline ws-button--auto" name="publicado" value="false" disabled={busy || picked.length === 0}>
-                    Sacar de la tienda
-                  </button>
-                </Form>
-                {category && (
-                  <Form method="post" className="ws-bulkbar__group">
-                    <input type="hidden" name="intent" value="publish" />
-                    <input type="hidden" name="familiaId" value={category} />
-                    <span className="ws-bulkbar__count">Toda la categoría {categoryName}:</span>
-                    <button className="ws-button ws-button--outline ws-button--auto" name="publicado" value="true" disabled={busy}>
-                      Publicar
-                    </button>
-                    <button className="ws-button ws-button--outline ws-button--auto" name="publicado" value="false" disabled={busy}>
-                      Sacar
-                    </button>
-                  </Form>
-                )}
-              </div>
-            )}
-            {data.products.length === 0 ? (
-              <div className="ws-empty">
-                <b>
-                  {searchParams.get('precio') === 'revisar'
-                    ? 'No hay precios para revisar.'
-                    : searchParams.get('q')
-                      ? 'Nada coincide con la búsqueda.'
-                      : 'Todavía no hay productos acá.'}
-                </b>
-                {can.createProducts && !searchParams.get('q') && 'Usa "Nuevo producto" para cargar el primero.'}
-              </div>
-            ) : (
-              <div className="ws-table-wrap">
-                <table className={`ws-table ws-table--catalog${can.editProducts ? ' has-pick' : ''}`}>
-                  <thead>
-                    <tr>
-                      {can.editProducts && (
-                        <th className="ws-table__pick">
-                          <input
-                            type="checkbox"
-                            aria-label="Marcar todos los productos de la lista"
-                            checked={allPicked}
-                            disabled={pickable.length === 0}
-                            onChange={() => setPicked(allPicked ? [] : pickable.slice(0, MAX_PICKED))}
-                          />
-                        </th>
-                      )}
-                      <th>Producto</th>
-                      <th>Código</th>
-                      <th>Categoría</th>
-                      <th className="is-num">Precio</th>
-                      <th>Tienda</th>
-                      <th>Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.products.map((product) => (
-                      <tr key={product.id} className={product.id === data.selectedId ? 'is-selected' : undefined}>
-                        {can.editProducts && (
-                          <td className="ws-table__pick">
-                            <input
-                              type="checkbox"
-                              name="id"
-                              value={product.id}
-                              form="bulk-publish"
-                              aria-label={`Marcar ${product.nombre}`}
-                              checked={picked.includes(product.id)}
-                              disabled={!product.activo && !product.publicado}
-                              onChange={() => toggle(product.id)}
-                            />
-                          </td>
-                        )}
-                        <td>
-                          <Link className="ws-catalog__name" to={hrefWith({ p: product.id, nuevo: null })}>
-                            {product.nombre}
-                          </Link>
-                          {product.marca && <small className="ws-catalog__brand">{product.marca}</small>}
-                        </td>
-                        <td className="ws-catalog__code">{product.codigoInterno}</td>
-                        <td>{categoryLabel(data.hierarchy, product)}</td>
-                        <td className="is-num">
-                          {formatMoney(product.precioMinorista)}
-                          {hasPriceToReview(product) && <small className="ws-catalog__review-mark">Revisar</small>}
-                        </td>
-                        <td>
-                          <StoreChip product={product} />
-                        </td>
-                        <td>
-                          <span className={`ws-chip ${product.activo ? 'ws-chip--success' : 'ws-chip--muted'}`}>{product.activo ? 'Activo' : 'Inactivo'}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {data.total > data.products.length && (
-                  <p className="ws-page__lead">Mostrando {data.products.length} de {data.total}. Usa la búsqueda para encontrar el resto.</p>
-                )}
-              </div>
             )}
           </section>
 
           {(creating || editing) && (
-            <aside className="ws-card ws-catalog__editor" aria-labelledby="editor-title">
+            <aside ref={editorRef} className="ws-card ws-catalog__editor" aria-labelledby="editor-title">
               <div className="ws-card__head">
                 <h2 id="editor-title" className="ws-card__title">{creating ? 'Nuevo producto' : 'Editar producto'}</h2>
                 <Link className="ws-icon-button" to={hrefWith({ nuevo: null, p: null })} aria-label="Cerrar">
@@ -599,7 +533,7 @@ export default function MercaderiaPage() {
                 canEdit={creating ? can.createProducts : can.editProducts}
                 canPrice={can.changePrices}
                 photoCount={creating ? 0 : data.photos.length}
-                defaultSubfamilia={category ? options.find((o) => o.familia.id === category)?.subcategories[0]?.id : undefined}
+                defaultSubfamilia={onlyCategory && moreCategories.length === 0 ? options.find((o) => o.familia.id === onlyCategory)?.subcategories[0]?.id : undefined}
               />
               {!creating && editing && (
                 <>
@@ -640,17 +574,67 @@ export default function MercaderiaPage() {
   );
 }
 
-/** Where the product stands in the store: published (and featured) or not. */
-function StoreChip({ product }: { product: Product }) {
-  if (product.suspendidoAt) return <span className="ws-chip ws-chip--danger">Suspendido por Wapsell</span>;
-  if (!product.activo) return <span className="ws-meta">—</span>;
-  if (!product.publicado) return <span className="ws-chip ws-chip--muted">Sin publicar</span>;
-  // Owner 2026-12-25: published without a photo, it is not seen in the store until it gets one.
-  if (product._count?.ProductoFoto === 0) return <span className="ws-chip ws-chip--warning">Falta foto</span>;
+function NoProducts({ filtered, canCreate, clear }: Readonly<{ filtered: boolean; canCreate: boolean; clear: string }>) {
   return (
-    <span className="ws-chip ws-chip--success">
+    <div className="ws-empty">
+      <b>{filtered ? 'Nada coincide con lo que buscás.' : 'Todavía no hay productos acá.'}</b>
+      {filtered ? (
+        <Link className="ws-button ws-button--outline ws-button--auto" to={clear} preventScrollReset>
+          Limpiar todo
+        </Link>
+      ) : (
+        canCreate && 'Usá «Nuevo producto» para cargar el primero.'
+      )}
+    </div>
+  );
+}
+
+/** A product of the list: what it is, how it stands, its features (each one filters), price and stock. */
+function ProductRow({
+  product,
+  category,
+  selected,
+  href,
+  tagHref,
+  pick,
+}: Readonly<{ product: FoundProduct; category: string; selected: boolean; href: string; tagHref: (value: string) => string; pick: React.ReactNode }>) {
+  return (
+    <li className={`ws-found__row${selected ? ' is-selected' : ''}${pick ? ' has-pick' : ''}`}>
+      {pick && <label className="ws-search__pick">{pick}</label>}
+      <div className="ws-found__what">
+        <Link className="ws-catalog__name" to={href} preventScrollReset aria-current={selected ? 'true' : undefined}>
+          {product.nombre}
+        </Link>
+        <p className="ws-found__meta">{[product.codigoInterno, product.marca, category].filter(Boolean).join(' · ')}</p>
+        <div className="ws-found__marks">
+          <StoreStatus product={product} />
+          {hasPriceToReview(product) && <StatusPill tone="warning">Precio a revisar</StatusPill>}
+          {product.atributos.map((attribute) => (
+            <Link key={attribute.filtro} className="ws-tag" to={tagHref(attribute.filtro)} preventScrollReset title={`Ver solo ${attribute.nombre}: ${attribute.valor}`}>
+              {attribute.valor}
+            </Link>
+          ))}
+        </div>
+      </div>
+      <div className="ws-found__figure">
+        <b>{formatMoney(product.precioMinorista)}</b>
+        <small className={product.disponible <= 0 ? 'is-out' : undefined}>{stockText(product.disponible, product.unidadBase)}</small>
+      </div>
+    </li>
+  );
+}
+
+/** Where the product stands: suspended, inactive, out of the store, waiting for a photo, or in it. */
+function StoreStatus({ product }: Readonly<{ product: Product }>) {
+  if (product.suspendidoAt) return <StatusPill tone="danger">Suspendido por Wapsell</StatusPill>;
+  if (!product.activo) return <StatusPill tone="muted">Inactivo</StatusPill>;
+  if (!product.publicado) return <StatusPill tone="muted">Sin publicar</StatusPill>;
+  // Owner 2026-12-25: published without a photo, it is not seen in the store until it gets one.
+  if (product._count?.ProductoFoto === 0) return <StatusPill tone="warning">Falta foto</StatusPill>;
+  return (
+    <StatusPill tone="success">
       {product.destacado && <Star size={12} aria-hidden="true" />} {product.destacado ? 'Destacado' : 'En la tienda'}
-    </span>
+    </StatusPill>
   );
 }
 

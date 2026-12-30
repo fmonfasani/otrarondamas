@@ -16,6 +16,9 @@ export const ORDER_NOTICES: Record<string, string> = {
   ENTREGA_FALLIDA: 'No pudimos entregar tu pedido. Te escribimos para coordinar.',
 };
 
+/** « Motivo: …», or nothing when the store gave none. */
+const reasonText = (reason?: string) => (reason ? ` Motivo: ${reason}` : '');
+
 type Order = { id: string; clienteId: string; total: unknown; numero?: number | null };
 
 /** «tu pedido N° 12», or «tu pedido» for an order read without its number. */
@@ -121,7 +124,7 @@ export class OrderNoticeService {
       companyId,
       order.clienteId,
       `pedido-${order.id}-CANCELADO`,
-      `Cancelamos ${orderName(order)}.${reason ? ` Motivo: ${reason}` : ''}${back}`,
+      `Cancelamos ${orderName(order)}.${reasonText(reason)}${back}`,
     );
   }
 
@@ -177,10 +180,11 @@ export class OrderNoticeService {
     refund: { monto: number | string; medio: string; referencia?: string },
   ) {
     const of = order.numero ? ` del pedido N° ${order.numero}` : '';
+    const operation = refund.referencia ? ` (N.º de operación ${refund.referencia})` : '';
     const text =
       refund.medio === 'MERCADOPAGO'
         ? `Te devolvimos ${money(refund.monto)} por Mercado Pago${of}. Puede tardar unos días en verse en tu cuenta.`
-        : `Te devolvimos ${money(refund.monto)}${of} por transferencia${refund.referencia ? ` (N.º de operación ${refund.referencia})` : ''}.`;
+        : `Te devolvimos ${money(refund.monto)}${of} por transferencia${operation}.`;
     return this.notices.notify(
       companyId,
       order.clienteId,

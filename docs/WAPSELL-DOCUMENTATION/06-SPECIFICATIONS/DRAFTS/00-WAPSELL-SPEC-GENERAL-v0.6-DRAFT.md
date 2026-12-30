@@ -81,7 +81,7 @@ Estado de cada ítem. `Fuente` indica la autoridad; ningún ítem `OPEN` describ
 |---|---|---|
 | Asistentes de IA operando | **Inactivos durante el MVP inicial**; forman parte de la dirección de producto | `OR-B2-020`, `DEC-001` |
 | Dependencia de WhatsApp | **No requerida en MVP** | `OR-B2-020`, `D-003` |
-| `Repartidor` como Membership Role | **FUTURE / OPEN; fuera del MVP de Membership Roles** | `OR-B2-008` + Owner clarification |
+| `Repartidor` como Membership Role | **En alcance**: lleva solo sus entregas | `OR-B4-054` decisión 1 (modifica `OR-B2-008`) |
 | Stock global compartido entre Business | **Excluido** | `D-014` |
 | Transferencia de stock entre Business | **No disponible en el modelo actual; solo mediante futura especificación explícita** | `D-014` |
 | SaaS Admin / rol de plataforma | Primera etapa **en uso interno del Owner** (§7.1): lectura agregada, salud, actividad, uso, auditoría y alta de negocios (**en pausa hasta MFA**). Suspender negocios, acceso de soporte, planes y cobro a los negocios siguen fuera del MVP | `OR-B3-003`, `OR-B4-020`, `OR-B4-038`…`042` |
@@ -272,6 +272,7 @@ Catálogo de Membership Roles del MVP `[OR-B2-008]`:
 | **Admin** | Administración delegada. `[OR-B2-009]` |
 | **Vendedor** | Membership Role del MVP. |
 | **Gestor de Stock** | Membership Role del MVP. Es el **único** nombre normativo. |
+| **Repartidor** | Lleva solo sus entregas (`DELIVERIES_OWN`). `[OR-B4-054 decisión 1]` |
 
 Reglas:
 
@@ -281,13 +282,13 @@ Reglas:
 
 - **`Supplier` no es un Membership Role.** `[OR-B2-008]`
 
-- **`Repartidor` queda fuera del MVP como Membership Role: `FUTURE / OPEN`.** No se elimina del producto futuro. `[OR-B2-008]`
+- **`Repartidor` es Membership Role** por decisión del Owner del 2026-11-27, que modifica `OR-B2-008` y `OR-B4-006`. Cualquier rol puede llevar sus propias entregas; pagar a los repartidores (`COURIER_PAYOUTS`) es de Owner y Admin. `[OR-B4-054 decisión 1, registrada desde el código]`
 
 - **Gestor de Stock** es el nombre normativo. Las denominaciones anteriores no son normativas.
 
 - Permisos concretos de Owner, de Admin y de cada rol: Authorization SPEC especializada (`OR-B4-007`).
 
-- Transición con fecha límite: `ASISTENTE_LOCAL → VENDEDOR`; `PROVEEDOR` y `REPARTIDOR` dejan de ser Membership Roles. `[AUTH-01, OR-B4-006]` Implementada: las invitaciones nuevas crean `VENDEDOR` y `ASISTENTE_LOCAL` es alias de `VENDEDOR` hasta **2026-12-31**; quitarlo del modelo requiere otra decisión. `[OR-B4-027]`
+- Transición con fecha límite: `ASISTENTE_LOCAL → VENDEDOR`; `PROVEEDOR` deja de ser Membership Role. `[AUTH-01, OR-B4-006]` (`REPARTIDOR` volvió a serlo por `OR-B4-054` decisión 1.) Implementada: las invitaciones nuevas crean `VENDEDOR` y `ASISTENTE_LOCAL` es alias de `VENDEDOR` hasta **2026-12-31**; quitarlo del modelo requiere otra decisión. `[OR-B4-027]`
 
 - **SaaS Admin / rol de plataforma:** la formulación histórica `OPEN OWNER DECISION` (C-11) queda superada en su alcance conceptual por `OR-B3-003`: existe conceptualmente a nivel plataforma y está fuera del MVP operativo. Su implementación y modelo de permisos no están aprobados. No figura entre los Membership Roles del MVP. El `PlatformAdminModule` existente se conserva **solo para uso interno del Owner**, no expuesto como producto; sus permisos se definen en la Authorization SPEC. `[OR-B4-020]`
 
@@ -681,7 +682,7 @@ Las decisiones OR-B3-001…OR-B3-014 quedan incorporadas como rulings posteriore
 - Messaging: Customer puede participar sin User.
 - Inventory: la reserva ocurre al confirmar Order; el decremento físico ocurre mediante movimiento de salida que representa la salida real.
 - Cash: operaciones sensibles se gobiernan mediante Permissions específicas.
-- Fulfillment: incluido en MVP bajo Orders; Repartidor sigue fuera de Membership Roles MVP.
+- Fulfillment: incluido en MVP bajo Orders; Repartidor es Membership Role desde `OR-B4-054` decisión 1 (2026-11-27).
 - G001–G105: fuente funcional secundaria.
 - MFA/2FA: obligatorio para Owner/Admin; mecanismo técnico pendiente.
 - Kubernetes/GraphQL: permanecen OPEN como decisiones técnicas; no están prohibidos ni aprobados.

@@ -10,12 +10,10 @@ import {
   hasPriceToReview,
   markupLabel,
   markupOf,
-  matchesFilters,
   missingPhoto,
   parseAmount,
   productPayload,
   publishMessage,
-  storeFilterOf,
   type Hierarchy,
   type Product,
 } from '../app/utils/catalog';
@@ -170,15 +168,6 @@ describe('catalog helpers', () => {
     expect(edit('true')).toMatchObject({ ok: true, body: { controlaVencimiento: true } });
   });
 
-  it('filters the list by its place in the store', () => {
-    const hidden = { ...product, publicado: false };
-    expect(storeFilterOf('publicados')).toBe('publicados');
-    expect(storeFilterOf('otra-cosa')).toBeNull();
-    expect(matchesFilters(product, { category: null, status: 'activos', store: 'publicados' })).toBe(true);
-    expect(matchesFilters(hidden, { category: null, status: 'activos', store: 'publicados' })).toBe(false);
-    expect(matchesFilters(hidden, { category: null, status: 'activos', store: 'sin-publicar' })).toBe(true);
-  });
-
   it('finds the published products the store hides for lack of a photo (Owner 2026-12-28)', () => {
     const noPhoto = { ...product, _count: { ProductoFoto: 0 } };
     const withPhoto = { ...product, _count: { ProductoFoto: 2 } };
@@ -190,9 +179,6 @@ describe('catalog helpers', () => {
     expect(missingPhoto({ ...noPhoto, suspendidoAt: '2026-12-01T00:00:00Z' })).toBe(false);
     // Without the count the list cannot tell: no warning.
     expect(missingPhoto(product)).toBe(false);
-    expect(storeFilterOf('falta-foto')).toBe('falta-foto');
-    expect(matchesFilters(noPhoto, { category: null, status: 'activos', store: 'falta-foto' })).toBe(true);
-    expect(matchesFilters(withPhoto, { category: null, status: 'activos', store: 'falta-foto' })).toBe(false);
   });
 
   it('says how many products moved in or out of the store', () => {
@@ -292,10 +278,19 @@ describe('catalog route', () => {
     ]);
   });
 
-  it('takes a whole category out of the store', async () => {
-    api.mockResolvedValueOnce(ok({ actualizados: 5 }));
-    await post({ intent: 'publish', familiaId: 'f-beb', publicado: 'false' });
-    expect(api.mock.calls[0][1]?.body).toBe(JSON.stringify({ familiaId: 'f-beb', publicado: false }));
+  it('works out every result again with the filters of the list (SSD-SRC-001 BR-SRC-011)', async () => {
+    api.mockResolvedValueOnce(ok({ ids: ['p-1', 'p-2'], total: 2 })).mockResolvedValueOnce(ok({ actualizados: 2 }));
+    await post({ intent: 'publish', todos: '1', filtros: 'marca=quilmes&stock=con&p=p-1&intruso=1', publicado: 'false' });
+    expect(api.mock.calls[0][0]).toBe('http://api.test/catalogo/productos/buscar/ids?stock=con&marca=quilmes');
+    expect(api.mock.calls[1][1]?.body).toBe(JSON.stringify({ ids: ['p-1', 'p-2'], publicado: false }));
+  });
+
+  it('asks to narrow the search when the results do not fit in one change', async () => {
+    api.mockResolvedValueOnce(ok({ ids: ['p-1'], total: 620 }));
+    const response = await post({ intent: 'publish', todos: '1', filtros: '', publicado: 'true' });
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ message: expect.stringContaining('Son 620 productos') });
+    expect(api).toHaveBeenCalledTimes(1);
   });
 
   it('asks to pick something before publishing', async () => {
@@ -337,14 +332,11 @@ describe('cost and price (stage C1)', () => {
     expect(markupLabel(null)).toBe('Cargá el costo para ver la ganancia.');
   });
 
-  it('lists only the active products with a price to review', () => {
+  it('marks only the active products with a price to review', () => {
     const pending = { ...product, precioSugerido: '1100' };
     expect(hasPriceToReview(pending)).toBe(true);
     expect(hasPriceToReview({ ...pending, activo: false })).toBe(false);
     expect(hasPriceToReview(product)).toBe(false);
-    const filters = { category: null, status: 'todos', review: true };
-    expect(matchesFilters(pending, filters)).toBe(true);
-    expect(matchesFilters(product, filters)).toBe(false);
   });
 });
 

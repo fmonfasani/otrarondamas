@@ -121,7 +121,7 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
       id: p.id,
       nombre: p.nombre,
       codigoInterno: p.codigoInterno,
-      costo: p.costo,
+      costo: p.costo ?? '',
       controlaVencimiento: p.controlaVencimiento,
     })),
   });
