@@ -11,9 +11,14 @@
  * persona los reconozca. No alcanzan solos: un negocio real puede llamarse «Test». Lo que vale para
  * filtrar es la marca en `configuracion`.
  *
- * Nada del código de producción filtra todavía con esto: excluir los datos de prueba de métricas o
- * reportes es una decisión aparte (ver apps/api/test/procesos/README.md).
+ * Un Negocio es de prueba si su `configuracion` tiene la clave `datosDePrueba`, con cualquier valor.
+ * Las métricas de Plataforma, el uso por función, el directorio de tiendas y el control de
+ * integridad de Process Intelligence lo dejan afuera con `NEGOCIO_REAL` (Prisma) o
+ * `SIN_DATOS_DE_PRUEBA_SQL` (SQL crudo). Las dos formas dan lo mismo: la clave ausente.
+ * El panel de cada negocio, su tienda por link y la lista de negocios de Plataforma lo siguen
+ * mostrando (Owner 2026-12-30: «Filtrarlos ahora», en métricas, reportes, directorio y PI).
  */
+import { Prisma } from '@prisma/client';
 
 export const DATOS_DE_PRUEBA = {
   /** Clave dentro de `Empresa.configuracion`. */
@@ -91,25 +96,44 @@ export function esEmailDePrueba(email: string | null | undefined): boolean {
   return email?.toLowerCase().endsWith(`@${DATOS_DE_PRUEBA.dominioEmail}`) ?? false;
 }
 
-/** Lee la marca de un Negocio, o null si no es de prueba. Solo cuenta la marca, no el nombre. */
-export function marcaDeEmpresa(empresa: { configuracion?: unknown }): MarcaDePrueba | null {
+function configuracionDe(empresa: { configuracion?: unknown }): Record<string, unknown> | null {
   const config = empresa.configuracion;
-  if (!config || typeof config !== 'object' || Array.isArray(config)) return null;
-  const marca = (config as Record<string, unknown>)[DATOS_DE_PRUEBA.clave];
+  return config && typeof config === 'object' && !Array.isArray(config)
+    ? (config as Record<string, unknown>)
+    : null;
+}
+
+/** Lee la marca de un Negocio, o null si no la tiene completa. Solo cuenta la marca, no el nombre. */
+export function marcaDeEmpresa(empresa: { configuracion?: unknown }): MarcaDePrueba | null {
+  const marca = configuracionDe(empresa)?.[DATOS_DE_PRUEBA.clave];
   if (!marca || typeof marca !== 'object' || Array.isArray(marca)) return null;
   const corrida = (marca as Record<string, unknown>).corrida;
   return typeof corrida === 'string' && corrida.length > 0 ? (marca as MarcaDePrueba) : null;
 }
 
+/** Igual que los filtros de la base: es de prueba si tiene la clave, con cualquier valor. */
 export function esEmpresaDePrueba(empresa: { configuracion?: unknown }): boolean {
-  return marcaDeEmpresa(empresa) !== null;
+  const config = configuracionDe(empresa);
+  return config !== null && Object.prototype.hasOwnProperty.call(config, DATOS_DE_PRUEBA.clave);
 }
+
+/**
+ * Filtro Prisma de un Negocio real: `configuracion` sin la clave. Prisma lo traduce a
+ * `configuracion #> '{datosDePrueba}' IS NULL` (probado contra PostgreSQL en
+ * test/integration/negocios-de-prueba.integration-spec.ts). Se suma a otros filtros con `...`.
+ */
+export const NEGOCIO_REAL = {
+  configuracion: { path: [DATOS_DE_PRUEBA.clave], equals: Prisma.DbNull },
+} satisfies Prisma.EmpresaWhereInput;
 
 /**
  * Condición SQL para dejar afuera los Negocios de prueba (`configuracion` es jsonb y obligatoria).
  * `?` da false cuando falta la clave, así que un negocio real nunca queda afuera por un NULL.
  */
 export const SQL_SIN_DATOS_DE_PRUEBA = `NOT ("configuracion" ? '${DATOS_DE_PRUEBA.clave}')`;
+
+/** La misma condición para meter en un `$queryRaw` (una consulta sobre "Empresa"). */
+export const SIN_DATOS_DE_PRUEBA_SQL = Prisma.raw(SQL_SIN_DATOS_DE_PRUEBA);
 
 /**
  * Corta un test de integración que apunta a una base que no es de prueba. Un test nunca corre

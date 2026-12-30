@@ -20,6 +20,7 @@ import { SalesProcessService } from './sales-process.service';
 import { PaymentsProcessService } from './payments-process.service';
 import { PurchasesProcessService } from './purchases-process.service';
 import {
+  businessesToCheck,
   businessReport,
   cashEventLogCsv,
   cashReport,
@@ -52,10 +53,7 @@ async function main() {
     const salesProcess = new SalesProcessService(scoped);
     const paymentsProcess = new PaymentsProcessService(scoped);
     const purchasesProcess = new PurchasesProcessService(scoped);
-    const businesses = await prisma.empresa.findMany({
-      select: { id: true },
-      orderBy: { id: 'asc' },
-    });
+    const businesses = await businessesToCheck(prisma);
     const logs = [];
     const cashLogs = [];
     const salesLogs = [];

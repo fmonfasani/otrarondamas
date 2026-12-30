@@ -1,5 +1,8 @@
+import { Prisma } from '@prisma/client';
 import {
   DATOS_DE_PRUEBA,
+  NEGOCIO_REAL,
+  SIN_DATOS_DE_PRUEBA_SQL,
   SQL_SIN_DATOS_DE_PRUEBA,
   corridaActual,
   emailDePrueba,
@@ -34,12 +37,25 @@ describe('Convención de datos de prueba (matriz de procesos)', () => {
     expect(marcaDeEmpresa(data)?.corrida).toBe('c');
   });
 
-  it('un negocio real llamado «Test» no cuenta como prueba: solo vale la marca', () => {
+  it('un negocio real llamado «Test» no cuenta como prueba: solo vale la clave', () => {
     expect(esEmpresaDePrueba({ configuracion: {} })).toBe(false);
     expect(esEmpresaDePrueba({ configuracion: null })).toBe(false);
     expect(esEmpresaDePrueba({ configuracion: [] })).toBe(false);
-    expect(esEmpresaDePrueba({ configuracion: { datosDePrueba: true } })).toBe(false);
-    expect(esEmpresaDePrueba({ configuracion: { datosDePrueba: { corrida: '' } } })).toBe(false);
+    expect(esEmpresaDePrueba({ configuracion: { moneda: 'ARS' } })).toBe(false);
+  });
+
+  it('con la clave es de prueba aunque la marca esté incompleta, igual que los filtros de la base', () => {
+    expect(esEmpresaDePrueba({ configuracion: { datosDePrueba: true } })).toBe(true);
+    expect(esEmpresaDePrueba({ configuracion: { datosDePrueba: null } })).toBe(true);
+    expect(marcaDeEmpresa({ configuracion: { datosDePrueba: true } })).toBeNull();
+    expect(marcaDeEmpresa({ configuracion: { datosDePrueba: { corrida: '' } } })).toBeNull();
+  });
+
+  it('NEGOCIO_REAL pide la clave ausente (Prisma: path IS NULL)', () => {
+    expect(NEGOCIO_REAL).toEqual({
+      configuracion: { path: ['datosDePrueba'], equals: Prisma.DbNull },
+    });
+    expect(SIN_DATOS_DE_PRUEBA_SQL.sql).toBe(SQL_SIN_DATOS_DE_PRUEBA);
   });
 
   it('nombres y correos de prueba se reconocen a simple vista y no llegan a nadie', () => {
