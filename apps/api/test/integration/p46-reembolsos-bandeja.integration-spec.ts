@@ -3,7 +3,7 @@ import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
 import { signStaffToken } from './helpers/staff-token.fixture';
-import { deleteStoreCompanies, waitPort } from './helpers/store-catalog.fixture';
+import { deleteMessagingOf, deleteStoreCompanies, waitPort } from './helpers/store-catalog.fixture';
 
 /**
  * D-PAY-05 A + D-PAY-13 A (Owner, 2026-12-17) — the refunds tray: refunds of returns left to give
@@ -163,6 +163,8 @@ describe('P46 — Bandeja de reembolsos (D-PAY-05, D-PAY-13)', () => {
     await prisma.reembolso.deleteMany(scope);
     await prisma.devolucionCliente.deleteMany(scope);
     await prisma.venta.deleteMany(scope);
+    // BR-PAY-040: confirming an order refund tells the customer in their chat.
+    await deleteMessagingOf(prisma, businesses);
     await prisma.membership.deleteMany(scope);
     await prisma.user.deleteMany({ where: { id: { in: users } } });
     await prisma.usuario.deleteMany({ where: { id: { in: usuarios } } });
