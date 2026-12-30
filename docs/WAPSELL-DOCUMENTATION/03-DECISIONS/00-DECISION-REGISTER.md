@@ -1850,3 +1850,26 @@ saldo in the business's favour is an engineering choice within that ruling, pend
 Limits: each stage (E0–E3 of the SSD §37.3) is implemented and verified in its own change; schema changes go through new
 migrations. D-DOC-05 does not choose an AI provider (that stays with D-ALTA-03 of SSD-CAT-ALTA-001). A decision does not prove
 implementation.
+
+### OR-B4-078 — «Consumidor Final» is a sale without a customer, and the visitor's cart stays in the browser — 2026-12-30
+
+**Status:** APPROVED — OWNER RULING (closes #167). The questions are summarized; the answers are verbatim:
+
+| Asked | Answer |
+|---|---|
+| A counter sale without a customer is already «Consumidor final». Keep that, or create a real «Consumidor Final» customer in each business? | «Dejarlo como está (Recommended)» |
+| A visitor without an account keeps the cart in the browser and it moves to the account on sign-in (OR-B4-029). Keep that, or also save it on the server before there is an account? | «Dejarlo en el navegador (Recommended)» |
+
+What was approved:
+
+- The generic Customer «Consumidor Final» of OR-B4-022 is a sale with no customer (`Venta.clienteId` null). There is no
+  «Consumidor Final» row in `Cliente`. The rules that already exist stay:
+  - such a sale cannot leave a balance (`VENTA_CON_SALDO_REQUIERE_CLIENTE`);
+  - its return asks which customer it belongs to (OR-B4-034).
+- An online-store order always has the signed-in customer (OR-B4-029, OR-B4-055), so it never needs «Consumidor Final».
+- The anonymous Cart of OR-B4-014 / R8-COM-004 is the browser cart: a visitor chooses products without an account, and on
+  sign-in or registration they move to the account's server cart (OR-B4-029). No anonymous cart is saved on the server, so
+  the business does not see the carts of visitors without an account.
+- No schema change and no code change: this records what the code already does (verified on `9809fe0`).
+
+Limits: a server-side anonymous cart, or a real «Consumidor Final» customer, needs a new ruling.
