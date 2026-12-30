@@ -6,6 +6,7 @@ import {
   BILL_DENOMINATIONS,
   canReverse,
   MOVEMENT_TYPES,
+  movementTypeLabel,
   originChannel,
   originDocument,
   OUTFLOWS,
@@ -204,7 +205,7 @@ export function MovementsTable({
               <tr key={movement.id}>
                 <td>{formatDateTime(movement.createdAt)}</td>
                 <td>
-                  <StatusPill tone={out ? 'danger' : 'success'}>{movement.tipo}</StatusPill>
+                  <StatusPill tone={out ? 'danger' : 'success'}>{movementTypeLabel(movement.tipo)}</StatusPill>
                 </td>
                 <td>{movement.descripcion ?? '—'}</td>
                 {showUser ? <td>{originChannel(movement.origen)}</td> : null}

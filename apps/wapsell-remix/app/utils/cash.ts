@@ -178,6 +178,14 @@ export function billsFromForm(form: { get(name: string): FormDataEntryValue | nu
  * (PagoProveedor, D-CASH-23) or a courier (PagoRepartidor, D-FUL-04) are also outflows, as the API counts them.
  */
 export const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro', 'Devolucion', 'PagoProveedor', 'PagoRepartidor']);
+const TYPE_LABELS: Record<string, string> = {
+  Devolucion: 'Devolución',
+  DeudaCobro: 'Cobro de deuda',
+  PagoProveedor: 'Pago a proveedor',
+  PagoRepartidor: 'Pago a repartidor',
+};
+/** The type of a movement in words; the manual ones already are. */
+export const movementTypeLabel = (tipo: string) => TYPE_LABELS[tipo] ?? tipo;
 export const REASON_REQUIRED = new Set(['Egreso', 'Gasto', 'Retiro']);
 
 /** The shift's numbers for the cards: what came in, what went out, and the cash the drawer should hold. */
@@ -255,7 +263,7 @@ export function movementFilterOptions(movements: ReadonlyArray<Movement>): {
     }
   }
   return {
-    types: [{ value: '', label: 'Todos los tipos' }, ...types.map((tipo) => ({ value: tipo, label: tipo }))],
+    types: [{ value: '', label: 'Todos los tipos' }, ...types.map((tipo) => ({ value: tipo, label: movementTypeLabel(tipo) }))],
     people: [
       { value: '', label: 'Todas las personas' },
       ...[...people].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'es')),

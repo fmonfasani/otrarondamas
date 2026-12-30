@@ -6,7 +6,7 @@ import { formatDateTime, formatMoney } from '~/utils/format';
 import { PageHeader, StatusPill } from '~/components/panel/PageParts';
 import { NonCashSummary, type NonCashSummaryData } from '~/components/panel/NonCashSummary';
 import { MovementDocument } from '~/components/panel/CashParts';
-import { originChannel, OUTFLOWS, type MovementOrigin } from '~/utils/cash';
+import { movementTypeLabel, originChannel, OUTFLOWS, type MovementOrigin } from '~/utils/cash';
 
 export const handle = { pageHeader: true };
 export const meta: MetaFunction = () => [{ title: 'Turno · Caja · Wapsell' }];
@@ -120,7 +120,7 @@ export default function CashShift() {
                   return (
                     <tr key={movement.id}>
                       <td>{formatDateTime(movement.createdAt)}</td>
-                      <td><StatusPill tone={out ? 'danger' : 'success'}>{movement.tipo}</StatusPill></td>
+                      <td><StatusPill tone={out ? 'danger' : 'success'}>{movementTypeLabel(movement.tipo)}</StatusPill></td>
                       <td>{movement.descripcion ?? '—'}</td>
                       <td>{originChannel(movement.origen)}</td>
                       <td><MovementDocument origen={movement.origen} /></td>
