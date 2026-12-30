@@ -173,8 +173,15 @@ describe('creating a Business from the platform (OR-B4-039)', () => {
         slug: 'otra-ronda-mas',
         ownerNombre: 'Fede',
         ownerEmail: 'fede@ejemplo.com',
+        cobro: 'GRATIS',
       },
     });
+    // OR-B4-075: a plan it pays, and nothing else.
+    expect(newBusinessFrom(form([...ok, ['cobro', 'CADENA']]))).toMatchObject({
+      ok: true,
+      data: { cobro: 'CADENA' },
+    });
+    expect(newBusinessFrom(form([...ok, ['cobro', 'HOLDING']]))).toMatchObject({ ok: false });
     expect(
       newBusinessFrom(form([...ok.slice(0, 1), ['slug', 'Con Espacio'], ...ok.slice(2)])),
     ).toMatchObject({ ok: false });
@@ -216,6 +223,7 @@ describe('creating a Business from the platform (OR-B4-039)', () => {
       slug: 'x-y',
       ownerNombre: 'A A',
       ownerEmail: 'a@b.co',
+      cobro: 'GRATIS',
     });
     await expect(response.json()).resolves.toMatchObject({ ok: true, created: { id: 'e-1' } });
     vi.unstubAllGlobals();

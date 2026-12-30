@@ -94,6 +94,28 @@ describe('OR-B4-075 who pays, the card first and an ended debit', () => {
     expect(pausesNow(notice, now)).toBe(false);
   });
 
+  it('any subscription not paid pauses the store, also of a Business that does not have to pay', () => {
+    const free = { ...base, cobroPlanDesde: null };
+    const inArrears = {
+      estado: 'EN_MORA' as const,
+      enMoraDesde: at('2027-02-01T00:00:00Z'),
+      pagadoHasta: at('2027-02-01T00:00:00Z'),
+    };
+    const notice = planNotice({ ...free, paying: inArrears, ended: null }, now);
+    expect(notice).toEqual({ motivo: 'MORA', pausada: false, pausaEl: at('2027-02-08T00:00:00Z') });
+    expect(pausesNow(notice, now)).toBe(true);
+    // Mercado Pago ended it unpaid: still due.
+    const endedUnpaid = { ...inArrears, estado: 'CANCELADA' as const };
+    expect(planNotice({ ...free, paying: null, ended: endedUnpaid }, now)?.motivo).toBe('MORA');
+    // Ended after paying: it goes back to not paying, nothing is due.
+    const endedPaid = {
+      estado: 'CANCELADA' as const,
+      enMoraDesde: null,
+      pagadoHasta: at('2027-02-05T00:00:00Z'),
+    };
+    expect(planNotice({ ...free, paying: null, ended: endedPaid }, now)).toBeNull();
+  });
+
   it('a new Business with no card pauses as soon as it can', () => {
     const notice = planNotice({ ...base, paying: null, ended: null }, now);
     expect(notice).toEqual({ motivo: 'SIN_TARJETA', pausada: false, pausaEl: null });

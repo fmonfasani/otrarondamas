@@ -16,8 +16,10 @@ import { BusinessRolesDesignService } from './business-roles-design.service';
 import { CreateBusinessRoleDto, UpdateBusinessRoleDto } from './dto/business-role.dto';
 import { AnswerPedidoWapsellDto } from '../pedidos-wapsell/dto/pedido-wapsell.dto';
 import { ChangeBusinessPlanDto } from './dto/business-plan.dto';
+import { PLANES } from '../negocio/planes';
 import {
   IsEmail,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -39,6 +41,10 @@ import { PerformanceReportService } from '../performance/performance-report.serv
 import { rangeOf } from '../performance/performance-math';
 
 /* eslint-disable indent */
+/** OR-B4-075: free, or one of the plans with a price (Holding is «a consultar»). */
+const COBROS = ['GRATIS', ...PLANES.filter((p) => p.precioMensual !== null).map((p) => p.id)];
+
+/* eslint-disable indent -- known false positive of the base `indent` rule with decorators */
 export class CreatePlatformBusinessDto {
   @IsString()
   @MinLength(2)
@@ -58,7 +64,16 @@ export class CreatePlatformBusinessDto {
   @IsEmail()
   @MaxLength(200)
   ownerEmail: string;
+
+  /**
+   * OR-B4-075 (Owner 2026-12-30): Wapsell leaves the Business free (default) or gives it a plan it
+   * pays, card first, like a Business that registers itself.
+   */
+  @IsOptional()
+  @IsIn(COBROS)
+  cobro?: (typeof COBROS)[number];
 }
+/* eslint-enable indent */
 /** DSM Stage 3 — values are checked one by one against the registry by the service. */
 export class DesignDraftDto {
   @IsObject()

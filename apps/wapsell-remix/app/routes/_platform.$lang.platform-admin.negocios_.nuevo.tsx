@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
-import { newBusinessFrom, slugFrom } from '~/utils/platform';
+import { COBROS, newBusinessFrom, slugFrom } from '~/utils/platform';
+import { planName } from '~/utils/planes';
 
 export const meta: MetaFunction = () => [{ title: 'Nuevo negocio · Plataforma · Wapsell' }];
 
@@ -14,6 +15,8 @@ type Created = {
   nombre: string;
   slug: string;
   owner: { nombre: string; email: string };
+  /** OR-B4-075: GRATIS, or the plan it pays. */
+  cobro?: string;
   enlace: string;
   mailEnviado: boolean;
   venceEl: string;
@@ -76,6 +79,11 @@ export default function NewBusiness() {
           <p className="text-sm">
             Creamos <b>{c.nombre}</b> (tienda <code>/tienda/{c.slug}</code>) con{' '}
             <b>{c.owner.nombre}</b> como Owner.
+          </p>
+          <p className="text-sm">
+            {c.cobro && c.cobro !== 'GRATIS'
+              ? `Paga el plan ${planName(c.cobro)}: al entrar, el Owner carga una tarjeta de crédito o débito; los primeros 14 días son gratis.`
+              : 'Queda gratis: no paga plan.'}
           </p>
           <p className="text-sm">
             {c.mailEnviado
@@ -217,6 +225,18 @@ export default function NewBusiness() {
               Le llega un mail para crear su contraseña (vence en 7 días).
             </small>
           </label>
+        </fieldset>
+        <fieldset className="space-y-2">
+          <legend className="font-semibold">El plan</legend>
+          {COBROS.map((cobro) => (
+            <label key={cobro} className="flex items-center gap-2 text-sm">
+              <input type="radio" name="cobro" value={cobro} defaultChecked={cobro === 'GRATIS'} />
+              {cobro === 'GRATIS' ? 'Gratis: no paga plan' : `Paga el plan ${planName(cobro)}`}
+            </label>
+          ))}
+          <small className="block text-xs text-[color:var(--text-secondary)]">
+            Con un plan, el Owner carga una tarjeta de crédito o débito antes de usar el panel; los primeros 14 días son gratis.
+          </small>
         </fieldset>
         {result && !result.ok ? (
           <p role="alert" className="rounded-xl bg-[color:var(--status-danger-bg)] px-4 py-3 text-sm text-[color:var(--status-danger-strong)]">

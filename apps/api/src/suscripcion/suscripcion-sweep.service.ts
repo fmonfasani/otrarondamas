@@ -35,19 +35,23 @@ export class SuscripcionSweepService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * The Businesses that pay their plan (OR-B4-075) and may have to pause, in a store not paused
-   * yet: a debit in mora or a month with no charge, or no card that pays and nothing paid ahead.
+   * The Businesses that may have to pause, in a store not paused yet: any with a debit in mora or
+   * a month with no charge, and the ones that have to pay (OR-B4-075) with no card that pays and
+   * nothing paid ahead.
    * pauseIfDue decides each one inside its own Business.
    */
   async sweep(now = new Date()) {
     const candidates = await this.prisma.empresa.findMany({
       where: {
-        cobroPlanDesde: { not: null },
         pausadaPorPagoAt: null,
         OR: [
+          // Any Business with a subscription not paid (Owner 2026-12-30).
           { SuscripcionWapsell: { some: { estado: 'EN_MORA' } } },
           { SuscripcionWapsell: { some: { estado: 'ACTIVA', pagadoHasta: { lt: now } } } },
+          { SuscripcionWapsell: { some: { estado: 'CANCELADA', enMoraDesde: { not: null } } } },
+          // A Business that has to pay, with no card that pays and nothing paid ahead.
           {
+            cobroPlanDesde: { not: null },
             SuscripcionWapsell: {
               none: {
                 OR: [
