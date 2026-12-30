@@ -14,6 +14,9 @@ IMAGE=ghcr.io/project-osrm/osrm-backend:v26.10.0-debian@sha256:55dbfd47d984c2cac
 SOURCE=https://download.geofabrik.de/south-america/argentina/argentina-latest.osm.pbf
 API_CONTAINER="${API_CONTAINER:-wapsell-api}"
 NAME=wapsell-rutas
+# A fixed address away from the ones docker-compose gives by hand (172.25.0.10...): with any free
+# one, after a reboot the engine could take the API's and keep it from starting.
+ROUTES_IP="${ROUTES_IP:-172.25.0.200}"
 HOME_DIR=/opt/wapsell-routes
 # Preparing is capped so it can never take the memory of the database or the API: if this is not
 # enough it fails and nothing changes. NOT MEASURED YET with the whole country.
@@ -58,7 +61,7 @@ done
 docker rm -f "$CHECK" >/dev/null
 
 docker rm -f "$NAME" >/dev/null 2>&1 || true
-serve "$NAME" --restart unless-stopped
+serve "$NAME" --restart unless-stopped --ip "$ROUTES_IP"
 docker stats --no-stream "$NAME"
 # Keep these streets and the ones before them; older ones go.
 ls -1dt "$HOME_DIR"/*/ | tail -n +3 | xargs -r rm -rf --
