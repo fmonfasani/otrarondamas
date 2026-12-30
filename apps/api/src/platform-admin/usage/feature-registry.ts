@@ -463,7 +463,12 @@ export const MODULES: readonly Modulo[] = [
           {
             clave: 'productos.ia',
             nombre: 'Alta con IA',
-            senales: [table('LecturaIA', { persona: 'usuarioId', filtro: '"uso" <> \'LOGO\'' })],
+            senales: [
+              table('LecturaIA', {
+                persona: 'usuarioId',
+                filtro: "\"uso\" NOT IN ('LOGO', 'PORTADA')",
+              }),
+            ],
           },
           {
             clave: 'productos.ia-activada',
@@ -1005,8 +1010,13 @@ export const MODULES: readonly Modulo[] = [
           },
           {
             clave: 'marca.logo-ia',
-            nombre: 'Logo con IA',
-            senales: [table('LecturaIA', { persona: 'usuarioId', filtro: '"uso" = \'LOGO\'' })],
+            nombre: 'Logo o portada con IA',
+            senales: [
+              table('LecturaIA', {
+                persona: 'usuarioId',
+                filtro: "\"uso\" IN ('LOGO', 'PORTADA')",
+              }),
+            ],
           },
         ],
       },

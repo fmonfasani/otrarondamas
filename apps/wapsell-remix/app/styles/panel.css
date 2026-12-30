@@ -1178,7 +1178,10 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-logo-ai h3 { display: flex; align-items: center; gap: var(--space-8); margin: 0; }
 .ws-logo-ai__options { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: var(--space-12); }
 .ws-logo-ai__options label { justify-content: center; }
-.ws-logo-ai__options canvas { width: 100%; max-width: 132px; height: auto; }
+.ws-logo-ai__options canvas { width: 100%; height: auto; }
+.ws-logo-ai--logo canvas { max-width: 132px; }
+.ws-logo-ai--cover .ws-logo-ai__options { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+.ws-logo-ai--cover canvas { border-radius: var(--radius-card); }
 .ws-brand__or { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--text-secondary); font-size: 13px; }
 .ws-brand__or::before, .ws-brand__or::after { content: ''; flex: 1; height: 1px; background: var(--border-subtle); }
 .ws-brand__preview { display: grid; gap: 10px; position: sticky; top: 16px; }

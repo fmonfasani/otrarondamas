@@ -89,7 +89,7 @@ export class AiReadingsService {
   private async used(companyId: string): Promise<number> {
     return this.prismaFactory.forCompany(companyId).lecturaIA.count({
       where: {
-        uso: { not: 'LOGO' },
+        uso: { notIn: ['LOGO', 'PORTADA'] },
         consumeCupo: true,
         createdAt: { gte: monthStart(new Date()) },
       },

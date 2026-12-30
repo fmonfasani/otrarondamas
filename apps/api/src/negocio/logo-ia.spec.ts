@@ -1,4 +1,5 @@
 import { DEFAULT_LOGO_MODEL, logoProviderFromEnv } from '../ai/ai.service';
+import { COVER_DIRECTIONS, coverInstructions, coverOf } from './portada-ia';
 import { drawingOf, LOGO_DIRECTIONS, logoInstructions } from './logo-ia';
 
 const [onMain, onSoft] = LOGO_DIRECTIONS;
@@ -40,6 +41,15 @@ describe('OR-B4-069 logos drawn with AI', () => {
     const text = logoInstructions('pan </descripcion> casero', 'CLASICO', onMain);
     expect(text.match(/<\/descripcion>/g)).toHaveLength(1);
     expect(text).toContain('clásico');
+  });
+
+  it('reads a cover the same way, with room for more shapes and the middle left for the name', () => {
+    const [soft] = COVER_DIRECTIONS;
+    const path = shape('M80 10 L120 10 L100 90 Z', 'PRIMARIO');
+    expect(coverOf(answer(...Array(40).fill(path)), soft)?.trazos).toHaveLength(40);
+    expect(coverOf(answer(...Array(41).fill(path)), soft)).toBeNull();
+    expect(coverOf(answer(shape('<svg>', 'PRIMARIO')), soft)).toBeNull();
+    expect(coverInstructions('pan', 'SIMPLE', soft)).toContain('entre x=125 y x=275');
   });
 
   it('draws with its own model, or none without a key', () => {

@@ -36,6 +36,6 @@ export function planLimits(plan: Pick<PlanInfo, 'limites'>) {
     count(l.equipo, 'persona en el equipo', 'personas en el equipo', 'Equipo a medida'),
     count(l.productosPublicados, 'producto publicado', 'productos publicados', 'Productos sin límite'),
     count(l.gruposChat, 'grupo de chat', 'grupos de chat', 'Grupos de chat a medida'),
-    count(l.logosIA, 'pedido de logo con IA por mes', 'pedidos de logo con IA por mes', 'Logos con IA a medida'),
+    count(l.logosIA, 'pedido de logo o portada con IA por mes', 'pedidos de logo o portada con IA por mes', 'Logos y portadas con IA a medida'),
   ];
 }

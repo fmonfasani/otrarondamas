@@ -13,7 +13,7 @@ export interface PlanLimits {
   equipo: number | null;
   productosPublicados: number | null;
   gruposChat: number | null;
-  /** OR-B4-069: requests of a logo drawn with AI, each calendar month. */
+  /** OR-B4-069: requests of a logo or a cover (OR-B4-070) drawn with AI, each calendar month. */
   logosIA: number | null;
 }
 

@@ -59,9 +59,9 @@ describe('Logo con IA', () => {
 
   const status = (who: string) =>
     request(BASE).get('/negocio/marca/logo-ia').set('Authorization', auth[who]);
-  const create = (who: string, body: object = {}) =>
+  const create = (who: string, body: object = {}, what = 'logo-ia') =>
     request(BASE)
-      .post('/negocio/marca/logo-ia')
+      .post(`/negocio/marca/${what}`)
       .set('Authorization', auth[who])
       .send({ descripcion: 'Pan casero y facturas', estilo: 'CLASICO', ...body });
 
@@ -160,8 +160,14 @@ describe('Logo con IA', () => {
     expect(sent.join()).not.toContain('Secreta');
 
     await create('owner-a').expect(201);
-    await create('owner-a').expect(201);
+    // OR-B4-070: the cover shares the same requests.
+    await create('seller', {}, 'portada-ia').expect(403);
+    const cover = await create('owner-a', {}, 'portada-ia').expect(201);
+    expect(cover.body).toMatchObject({ cupo: 3, usados: 3 });
+    expect(cover.body.opciones[0]).toEqual({ fondo: 'SUAVE', ...GOOD });
+    expect(sent.join()).not.toContain('Secreta');
     sent = [];
+    await create('owner-a', {}, 'portada-ia').expect(429);
     const over = await create('owner-a').expect(429);
     expect(over.body.code).toBe('CUPO_LOGO_AGOTADO');
     expect(sent).toHaveLength(0);

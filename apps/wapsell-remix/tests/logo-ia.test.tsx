@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ok, runRoute, sessionCookie, stubApi, toResponse } from './helpers/route';
-import { logosLeft, nameLines, paintLogo, type LogoDrawing } from '../app/utils/logo-ia';
+import { logosLeft, nameLines, paintCover, paintLogo, type LogoDrawing } from '../app/utils/logo-ia';
 import BrandPage, { action, loader } from '../app/routes/_business.panel.marca';
 
 const palette = { id: 'azul', nombre: 'Azul', primario: '#1d4ed8', sobrePrimario: '#ffffff', suave: '#dbeafe' };
@@ -39,6 +39,7 @@ describe('logos with AI', () => {
   it('offers them to the Owner with what is left of the plan', async () => {
     const page = await load(() => ok(status));
     expect(page).toContain('Crear logos');
+    expect(page).toContain('Crear portadas');
     expect(page).toContain('Te quedan 2 de 3 pedidos este mes en tu plan Negocio.');
   });
 
@@ -49,13 +50,15 @@ describe('logos with AI', () => {
   });
 
   it('asks the API and brings back the drawings, or its own words when it cannot', async () => {
-    const ask = async () => {
-      const form = new URLSearchParams({ intent: 'logo-ia', descripcion: 'Pan casero', estilo: 'CLASICO' });
+    const ask = async (intent = 'logo-ia') => {
+      const form = new URLSearchParams({ intent, descripcion: 'Pan casero', estilo: 'CLASICO' });
       const request = new Request('http://app.test/panel/marca', { method: 'POST', body: form, headers: { Cookie: await sessionCookie() } });
       return toResponse(await runRoute(action as Parameters<typeof runRoute>[0], { request, params: {}, context: {} })).json();
     };
     api.mockImplementation(async () => ok({ opciones: [drawing], cupo: 3, usados: 2 }));
-    expect(await ask()).toMatchObject({ ok: true, logos: { opciones: [drawing], usados: 2 } });
+    expect(await ask()).toMatchObject({ ok: true, dibujos: { opciones: [drawing], usados: 2 } });
+    await ask('portada-ia');
+    expect(String(api.mock.lastCall?.[0])).toMatch(/\/negocio\/marca\/portada-ia$/);
     api.mockImplementation(async () => new Response(JSON.stringify({ message: 'Ya usaste los 3', code: 'CUPO_LOGO_AGOTADO' }), { status: 429 }));
     expect(await ask()).toMatchObject({ ok: false, message: 'Ya usaste los 3' });
   });
@@ -87,6 +90,12 @@ describe('logos with AI', () => {
     expect(fills).toEqual(['#1d4ed8', '#ffffff']);
     expect(texts).toEqual([]);
     paintLogo(ctx, 200, drawing, palette, 'Kiosco Sol');
+    expect(texts).toEqual(['Kiosco Sol']);
+
+    // OR-B4-070: the cover covers what is behind the name with its own background.
+    fills.length = texts.length = 0;
+    paintCover(ctx, 1600, { fondo: 'SUAVE', idea: 'Panes', trazos: [{ d: 'M0 0 L9 9 Z', color: 'PRIMARIO' }] }, palette, 'Kiosco Sol');
+    expect(fills).toEqual(['#1d4ed8', '#dbeafe']);
     expect(texts).toEqual(['Kiosco Sol']);
   });
 });

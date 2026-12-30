@@ -13,14 +13,14 @@ describe('D-PLT-03 Wapsell plans in the panel', () => {
       '2 personas en el equipo',
       '300 productos publicados',
       '3 grupos de chat',
-      '3 pedidos de logo con IA por mes',
+      '3 pedidos de logo o portada con IA por mes',
     ]);
     expect(planLimits({ limites: { locales: null, equipo: null, productosPublicados: null, gruposChat: null, logosIA: null } })).toEqual([
       'Locales sin límite',
       'Equipo a medida',
       'Productos sin límite',
       'Grupos de chat a medida',
-      'Logos con IA a medida',
+      'Logos y portadas con IA a medida',
     ]);
   });
 

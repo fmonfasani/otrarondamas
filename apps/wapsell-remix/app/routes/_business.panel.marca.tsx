@@ -5,9 +5,9 @@ import { useState, type FormEvent } from 'react';
 import { BrandMark } from '~/components/brand/BrandMark';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload, settle } from '~/services/api.server';
-import { LogoAi } from '~/components/panel/LogoAi';
+import { BrandAi } from '~/components/panel/BrandAi';
 import { shrink } from '~/components/panel/ProductPhotos';
-import type { LogoAiAnswer, LogoAiStatus } from '~/utils/logo-ia';
+import type { BrandAiAnswer, LogoAiStatus } from '~/utils/logo-ia';
 import {
   COVER_UPLOAD_MAX_BYTES,
   FOOTER_MAX,
@@ -33,7 +33,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return data({ ...brand, logoIa });
 }
 
-type ActionResult = { ok: boolean; message: string; intent: string; logos?: LogoAiAnswer };
+type ActionResult = { ok: boolean; message: string; intent: string; dibujos?: BrandAiAnswer };
 
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
@@ -74,12 +74,12 @@ export async function action({ request }: ActionFunctionArgs) {
       await apiRequest(token, '/negocio/marca/logo', { method: 'DELETE' });
       return answer(true, 'Sacamos el logo. La tienda muestra tus iniciales.');
     }
-    if (intent === 'logo-ia') {
-      const logos = await apiRequest<LogoAiAnswer>(token, '/negocio/marca/logo-ia', {
+    if (intent === 'logo-ia' || intent === 'portada-ia') {
+      const dibujos = await apiRequest<BrandAiAnswer>(token, `/negocio/marca/${intent}`, {
         method: 'POST',
         body: JSON.stringify({ descripcion: String(form.get('descripcion') ?? ''), estilo: String(form.get('estilo') ?? '') }),
       });
-      return data<ActionResult>({ ok: true, message: '', intent, logos });
+      return data<ActionResult>({ ok: true, message: '', intent, dibujos });
     }
     if (intent === 'generate') {
       await apiRequest(token, '/negocio/marca', {
@@ -206,7 +206,7 @@ export default function BrandPage() {
             {data.logoIa?.disponible && (
               <>
                 <p className="ws-brand__or"><span>o</span></p>
-                <LogoAi status={data.logoIa} paleta={palette} nombre={nombre} />
+                <BrandAi kind="logo" status={data.logoIa} paleta={palette} nombre={nombre} />
               </>
             )}
 
@@ -255,7 +255,7 @@ export default function BrandPage() {
 
           <section className="ws-card" aria-labelledby="brand-cover">
             <h2 id="brand-cover" className="ws-card__title">Portada</h2>
-            <p className="ws-meta">Una foto ancha de tu local o de tus productos. La ve tu equipo arriba de todo, en Inicio.</p>
+            <p className="ws-meta">Subí una foto ancha de tu local o de tus productos{data.logoIa?.disponible ? ', o creá una con IA' : ''}. La ve tu equipo arriba de todo, en Inicio.</p>
             {data.portada && <img className="ws-cover" src={panelCoverUrl(data.portada.version)} alt={`Portada de ${nombre}`} />}
             <Form method="post" encType="multipart/form-data" className="ws-brand__row" onSubmit={sendCover}>
               <input type="hidden" name="intent" value="cover" />
@@ -270,6 +270,12 @@ export default function BrandPage() {
               )}
             </Form>
             {notice('cover', 'remove-cover')}
+            {data.logoIa?.disponible && (
+              <>
+                <p className="ws-brand__or"><span>o</span></p>
+                <BrandAi kind="cover" status={data.logoIa} paleta={palette} nombre={nombre} />
+              </>
+            )}
             {data.portada && data.puedeEditar && (
               <Form method="post">
                 <input type="hidden" name="intent" value="remove-cover" />
