@@ -65,7 +65,7 @@ const glZoom = (zoom: number) => Math.max(0, zoom - 1);
 
 const ZONES = 'wapsell-zonas';
 const ROUTE = 'wapsell-recorrido';
-const ORANGE = '#d97757';
+const CORAL = '#f68677';
 /** The teardrop pin's tip sits 7 px below its 32 px box: lift it so the tip marks the place. */
 const PIN_OFFSET: [number, number] = [0, -7];
 /** Its round head then spans 39 px to 7 px above the place: bubbles open clear of it. */
@@ -120,7 +120,7 @@ function addRouteLayer(m: MLMap) {
     type: 'line',
     source: ROUTE,
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ORANGE, 'line-width': 5 },
+    paint: { 'line-color': CORAL, 'line-width': 5 },
   });
 }
 
@@ -131,8 +131,8 @@ function zoneFeature(center: LatLng, opacity: number, id: string | null): GeoJSO
 /** The zones' layer: soft orange circles; tapping one tells whose it is. */
 function addZoneLayer(m: MLMap, ml: Maplibre, pinById: (id: unknown) => MapPin | undefined) {
   m.addSource(ZONES, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  m.addLayer({ id: `${ZONES}-fill`, type: 'fill', source: ZONES, paint: { 'fill-color': ORANGE, 'fill-opacity': ['get', 'opacidad'] } });
-  m.addLayer({ id: `${ZONES}-line`, type: 'line', source: ZONES, paint: { 'line-color': ORANGE, 'line-width': 1 } });
+  m.addLayer({ id: `${ZONES}-fill`, type: 'fill', source: ZONES, paint: { 'fill-color': CORAL, 'fill-opacity': ['get', 'opacidad'] } });
+  m.addLayer({ id: `${ZONES}-line`, type: 'line', source: ZONES, paint: { 'line-color': CORAL, 'line-width': 1 } });
   m.on('click', `${ZONES}-fill`, (e) => {
     const pin = pinById(e.features?.[0]?.properties?.id);
     if (pin) new ml.Popup({ offset: 6 }).setLngLat(e.lngLat).setDOMContent(popupNode(pin)).addTo(m);

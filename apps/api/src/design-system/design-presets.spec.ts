@@ -4,8 +4,8 @@ import { DESIGN_PRESETS } from './design-presets';
 describe('DSM presets', () => {
   const baseline = effectiveValues(null);
 
-  it('offers three presets with distinct ids', () => {
-    expect(DESIGN_PRESETS.map((p) => p.id)).toEqual(['clasico', 'salmon', 'alto-contraste']);
+  it('offers its presets with distinct ids', () => {
+    expect(DESIGN_PRESETS.map((p) => p.id)).toEqual(['pastel', 'alto-contraste']);
   });
 
   it.each(DESIGN_PRESETS.map((p) => [p.id, p] as const))(
@@ -17,7 +17,7 @@ describe('DSM presets', () => {
     },
   );
 
-  it('the classic preset is the baseline itself', () => {
+  it('the pastel preset is the baseline itself', () => {
     expect(applyChanges(baseline, DESIGN_PRESETS[0].changes)).toEqual(baseline);
   });
 });

@@ -11,12 +11,12 @@
   --chat-meta: var(--text-secondary);
   --chat-meta-mine: #4f5b66;
   --chat-read: #0a6fd6;
-  --chat-author: #a5512b;
+  --chat-author: var(--action-primary-strong);
   --chat-line: var(--border-default);
   --chat-panel: var(--background-default);
   /* States said in text inside the chat: registry tones, dark enough for AA. */
-  --chat-danger: color-mix(in oklch, var(--tone-red-fg) 62%, var(--text-primary));
-  --chat-warning: color-mix(in oklch, var(--tone-yellow-fg) 62%, var(--text-primary));
+  --chat-danger: var(--badge-danger-fg);
+  --chat-warning: var(--badge-warning-fg);
   --chat-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
 }
 

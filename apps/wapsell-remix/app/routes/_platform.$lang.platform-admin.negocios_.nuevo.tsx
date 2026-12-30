@@ -219,7 +219,7 @@ export default function NewBusiness() {
           </label>
         </fieldset>
         {result && !result.ok ? (
-          <p role="alert" className="rounded-xl bg-[color:var(--status-danger-bg)] px-4 py-3 text-sm text-[color:var(--action-primary-strong)]">
+          <p role="alert" className="rounded-xl bg-[color:var(--status-danger-bg)] px-4 py-3 text-sm text-[color:var(--status-danger-strong)]">
             {result.message}
           </p>
         ) : null}

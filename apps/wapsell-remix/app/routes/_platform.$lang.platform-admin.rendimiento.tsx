@@ -36,7 +36,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 const TONES: Record<Light, string> = {
   bien: 'bg-[color:var(--status-success-bg)] text-[color:var(--status-success-strong)]',
   ojo: 'bg-[color:var(--status-warning-bg)] text-[color:var(--text-primary)]',
-  problema: 'bg-[color:var(--status-danger-bg)] text-[color:var(--action-primary-strong)]',
+  problema: 'bg-[color:var(--status-danger-bg)] text-[color:var(--status-danger-strong)]',
 };
 
 function Gauge({ label, value, detail, light }: Readonly<{ label: string; value: string; detail?: string; light?: Light }>) {
@@ -78,7 +78,7 @@ export default function PlatformPerformance() {
             key={key}
             to={key === '1h' ? base : `${base}?rango=${key}`}
             aria-current={key === range ? 'true' : undefined}
-            className={`rounded-full border px-4 py-2 text-sm ${key === range ? 'border-[color:var(--action-primary)] bg-[color:var(--status-danger-bg)] font-semibold text-[color:var(--action-primary-strong)]' : 'border-[color:var(--border-default)] bg-[color:var(--surface-card)] text-[color:var(--text-secondary)]'}`}
+            className={`rounded-full border px-4 py-2 text-sm ${key === range ? 'border-[color:var(--action-primary)] bg-[color:var(--status-danger-bg)] font-semibold text-[color:var(--status-danger-strong)]' : 'border-[color:var(--border-default)] bg-[color:var(--surface-card)] text-[color:var(--text-secondary)]'}`}
           >
             {RANGE_NAMES[key]}
           </Link>

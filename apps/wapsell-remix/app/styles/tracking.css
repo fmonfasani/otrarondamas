@@ -10,7 +10,7 @@
   --wt-line: #3a3e48;
   --wt-text: #f5f3ee;
   --wt-muted: #a7a39b;
-  --wt-accent: #d97757;
+  --wt-accent: #f68677;
 }
 
 body:has(.wt-track) { background: var(--wt-bg); }

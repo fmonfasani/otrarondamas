@@ -13,7 +13,7 @@ import { FinalCtaSection } from '~/components/landing/FinalCtaSection';
 export const links: LinksFunction = () => [{ rel: 'stylesheet', href: landingStyles }];
 
 export const meta: MetaFunction = () => [
-  { title: 'Wapsell · Atendé, vendé, gestioná pedidos y hacé crecer tu negocio' },
+  { title: 'Wapsell · Nunca fue tan fácil vender y comprar' },
   {
     name: 'description',
     content:
@@ -21,7 +21,7 @@ export const meta: MetaFunction = () => [
   },
   { name: 'theme-color', content: '#faf9f5' },
   { property: 'og:type', content: 'website' },
-  { property: 'og:title', content: 'Wapsell · Atendé, vendé, gestioná pedidos y hacé crecer tu negocio' },
+  { property: 'og:title', content: 'Wapsell · Nunca fue tan fácil vender y comprar' },
   {
     property: 'og:description',
     content: 'Centralizá tus canales, convertí conversaciones en ventas y seguí cada entrega en tiempo real.',

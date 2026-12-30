@@ -7,7 +7,7 @@ const TONES: Record<string, string> = {
   info: 'bg-[color:var(--status-info-bg)] text-[color:var(--status-info-fg)]',
   warning: 'bg-[color:var(--status-warning-bg)] text-[color:var(--text-primary)]',
   success: 'bg-[color:var(--status-success-bg)] text-[color:var(--text-primary)]',
-  danger: 'bg-[color:var(--status-danger-bg)] text-[color:var(--action-primary-strong)]',
+  danger: 'bg-[color:var(--status-danger-bg)] text-[color:var(--status-danger-strong)]',
 };
 
 /** A state as a pill (Design System 2.0 status tokens); tickets by default. */

@@ -48,10 +48,10 @@ const NAV: NavItem[] = [
 ];
 
 const BENEFITS = [
-  { icon: ShoppingCart, title: 'Más ventas', body: 'Convertí conversaciones en pedidos.' },
-  { icon: Truck, title: 'Pedidos sin complicaciones', body: 'Prepará, despachá y seguí entregas.' },
-  { icon: Users, title: 'Tu equipo, coordinado', body: 'Asigná y hacé seguimiento.' },
-  { icon: BarChart3, title: 'Todo en un solo lugar', body: 'Conversaciones, ventas y reportes.' },
+  { icon: ShoppingCart, tone: 'azul', title: 'Más ventas', body: 'Convertí conversaciones en pedidos.' },
+  { icon: Truck, tone: 'durazno', title: 'Pedidos sin complicaciones', body: 'Prepará, despachá y seguí entregas.' },
+  { icon: Users, tone: 'verde', title: 'Tu equipo, coordinado', body: 'Asigná y hacé seguimiento.' },
+  { icon: BarChart3, tone: 'coral', title: 'Todo en un solo lugar', body: 'Conversaciones, ventas y reportes.' },
 ];
 
 /** Closes an open menu on an outside click or on Escape (the menus are <details>, so they work without JS). */
@@ -122,7 +122,7 @@ export function HeroSection() {
               <Zap size={18} aria-hidden="true" /> Conversaciones, ventas y pedidos en un solo lugar
             </span>
             <h1 className="lp-hero__title">
-              Atendé, vendé, gestioná pedidos y hacé crecer <span className="lp-hero__accent">tu negocio.</span>
+              Nunca fue tan <span className="lp-hero__accent">fácil</span> vender y comprar
             </h1>
             <p className="lp-hero__lead">
               Centralizá tus canales, convertí conversaciones en ventas, despachá pedidos y seguí cada entrega en
@@ -145,9 +145,9 @@ export function HeroSection() {
       </div>
 
       <ul className="lp-inner lp-benefits">
-        {BENEFITS.map(({ icon: Icon, title, body }) => (
+        {BENEFITS.map(({ icon: Icon, tone, title, body }) => (
           <li key={title}>
-            <span className="lp-benefits__icon"><Icon size={26} aria-hidden="true" /></span>
+            <span className={`lp-tile lp-tile--${tone}`}><Icon size={26} aria-hidden="true" /></span>
             <span>
               <b>{title}</b>
               <small>{body}</small>
