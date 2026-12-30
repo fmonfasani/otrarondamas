@@ -5,9 +5,9 @@
 |---|---|
 | Identificador | `SPEC-PAY-001` (evolución SSD: `SSD-PAY-001`; el renombre del archivo es la decisión pendiente D-PAY-01) |
 | Dominio | Payments (Pagos / Cobros) |
-| Versión | 0.4 — decisiones de tarjeta D-PAY-15 a D-PAY-20 (sobre 0.2 SSD integral) |
+| Versión | 0.5 — pago por transferencia en la tienda online D-PAY-21 a D-PAY-27 (sobre 0.4) |
 | Estado | **DRAFT** — 14 decisiones `D-PAY-NN` aprobadas por el Owner el 2026-12-17 con la opción sugerida (§37.3), más 6 decisiones de cobro con tarjeta `D-PAY-15..20` aprobadas el mismo día (§37.4); el documento sigue en DRAFT hasta su aprobación (D-PAY-01 B) |
-| Fecha | 2026-12-17 |
+| Fecha | 2026-12-30 |
 | Fuente normativa | Plan Maestro Wapsell v1.0 + Decision Register TO-BE v0.1 + Owner Rulings R8-PAY-002, R8-PAY-003, OR-B4-016, OR-B4-025, OR-B4-032, OR-B4-033, OR-B4-034, OR-B4-055 + ADR-007, ADR-010, ADR-013 |
 | AS-IS | Verificado en código el 2026-12-17 sobre `origin/main` `d5b905f9` (rutas y líneas citadas en §11) |
 | Documentos hermanos | `SPEC-SAL-001` (ventas, SSD), `SPEC-CASH-001` (caja, SSD), `SPEC-ORD-001` (pedidos), `SPEC-CHK-001` (carrito y checkout), `SPEC-CUS-001` (clientes y cuenta corriente), `SPEC-INT-001` (integraciones), `SPEC-ACC-001` (contabilidad), `SPEC-PI-001` (Process Intelligence), `08-TOBE/07-SALES-PAYMENTS-AR.md`, `08-TOBE/09-RETURNS-REFUNDS.md` |
@@ -23,6 +23,7 @@
 | 0.1 | 2026-12-14 | SPEC de dominio inicial (17 secciones conceptuales). Su contenido válido se conserva: propósito (§2), invariantes (§16), vocabulario de estados (§21), permisos (§6), UAT-PAY-001..010 (§35), modelo lógico TO-BE (§19-§20, reubicado y reclasificado). |
 | 0.3 | 2026-12-17 | El Owner aprueba las 14 decisiones `D-PAY-01..14` con la opción recomendada (§37.3). |
 | 0.4 | 2026-12-17 | El Owner aprueba las 6 decisiones de cobro con tarjeta en mostrador `D-PAY-15..20` (§37.4). Solo especificación: nada implementado. |
+| 0.5 | 2026-12-30 | El Owner aprueba el pago por transferencia en la tienda online `D-PAY-21..27` (§37.5). Solo especificación: nada implementado. |
 | 0.2 | 2026-12-17 | Evolución a SSD integral: AS-IS verificado en código y schema, procesos AS-IS/TO-BE, frontend vista por vista, Process Intelligence, diagramas Mermaid y BPMN (`SSD-PAY-001-bpmn/`), 14 decisiones `D-PAY-NN`. |
 
 Estado de aprobación: DRAFT. Ninguna decisión `D-PAY-NN` está tomada. Las reglas que citan un Owner Ruling o ADR valen por ese ruling.
@@ -342,6 +343,13 @@ Invariantes de v0.1 conservados como BR-PAY-001..007; reglas verificadas y propu
 | BR-PAY-031 | `Pago.comision` queda en 0 para tarjeta hasta que exista la conciliación (D-PAY-06). | D-PAY-18 | PROPUESTO | `PaymentRecorder` |
 | BR-PAY-032 | Un cobro con tarjeta no exige caja abierta ni genera `MovimientoCaja`; Caja lo muestra en «Cobros no efectivo». | D-PAY-19, D-CASH-28 | PROPUESTO | `sales.service.ts`, `non-cash-summary.ts` |
 | BR-PAY-033 | Al anular o devolver, un cobro con tarjeta se reintegra a mano en el posnet, nunca en efectivo. Al devolver queda como reembolso manual pendiente en la bandeja de reembolsos; al anular, la respuesta de la anulación lo lista como reintegro manual (`reintegrosManuales`) y no pasa por la bandeja, igual que transferencia y QR. | D-PAY-20, OR-B4-034 | PROPUESTO | anulación, devoluciones, PAY-V06 |
+| BR-PAY-034 | El negocio puede aceptar transferencias en su tienda online cargando alias y/o CBU o CVU y el titular de la cuenta. El CBU/CVU tiene 22 dígitos con sus dos dígitos verificadores válidos; el formato del alias se fija en el PR 1 contra las reglas vigentes del alias bancario. Solo quien tiene `PAYMENTS_CONFIGURE` lo cambia. | D-PAY-21 | PROPUESTO | `Empresa.configuracion.transferencia` |
+| BR-PAY-035 | Una tienda que acepta transferencias recibe pedidos aunque no tenga Mercado Pago conectado. El cliente elige el medio al pagar entre los que el negocio ofrece. | D-PAY-22 | PROPUESTO | `pagosOnline` de la tienda, `noCobra` del carrito |
+| BR-PAY-036 | Al elegir transferencia, el cliente ve el total exacto, alias, CBU/CVU y titular con botón Copiar, y un QR que contiene solo el alias. Ese QR no es un QR de pago interoperable (Transferencias 3.0): sirve para copiar el alias desde otro dispositivo. | D-PAY-23, D-PAY-26 | PROPUESTO | vista de pago de la tienda |
+| BR-PAY-037 | El cliente avisa «Ya transferí» con el n.º de operación y la foto del comprobante, los dos opcionales. Desde ese aviso, el negocio tiene 30 minutos para confirmar; el checkout queda esperando la confirmación y no vence a los 30 minutos de creado mientras espera. | D-PAY-23, D-PAY-24, D-PAY-25 | PROPUESTO | `CheckoutPedido` |
+| BR-PAY-038 | Mientras el checkout espera la confirmación de la transferencia, sus unidades quedan reservadas como las de un pedido confirmado: nadie más las vende en el mostrador, el chat o la tienda. Al confirmarse, rechazarse o vencer, la reserva del checkout se libera. | D-PAY-25 | PROPUESTO | `reservedByProduct` |
+| BR-PAY-039 | El negocio confirma «Me llegó» o «No me llegó». «Me llegó» convierte el checkout en pedido una sola vez (`closeCheckout`), ya aceptado (CONFIRMADO, sin los 3 minutos de OR-B4-055), y registra un `Pago` `transferencia` APROBADO por el total más el envío, con la referencia que informó el cliente. «No me llegó» o el vencimiento cierran el checkout sin pedido y le avisan al cliente por el chat. | D-PAY-24, D-PAY-27 | PROPUESTO | `closeCheckout`, `Pago` |
+| BR-PAY-040 | Wapsell no devuelve una transferencia: si el negocio cancela un pedido pagado por transferencia, el reintegro es manual y queda como reembolso manual pendiente, como la transferencia del mostrador (BR-PAY-020). No pasa por `ReembolsoPedido` ni por Mercado Pago. | D-PAY-27 | PROPUESTO | `OrderRefundsService`, `Reembolso` |
 
 ## 17. Validaciones y excepciones
 
@@ -1165,6 +1173,43 @@ Migraciones: ninguna. `Pago.medio` es texto y `comision` ya existe.
 
 Orden de implementación sugerido: D-PAY-15 + D-PAY-16 + D-PAY-19 en un PR (API, panel y Caja) → D-PAY-20 (anulación y devoluciones) → reportes por medio.
 
+
+### 37.5 Pago por transferencia en la tienda online (Owner, 2026-12-30)
+
+El Owner pidió una forma de cobrar en la tienda online sin comisión de pasarela. Eligió el pago por transferencia a la cuenta del negocio, confirmado a mano por el negocio. Ninguna decisión está implementada.
+
+**AS-IS verificado en código** (`origin/main` `9809fe0`): el cliente cierra el carrito y se crea un `CheckoutPedido` con precios congelados que vence a los 30 minutos (`CHECKOUT_MINUTES`, `store.service.ts`). Solo un pago aprobado de Mercado Pago lo convierte en pedido (`closeCheckout`, llamado desde `mercadopago-checkout.service.ts`), en RECIBIDO con 3 minutos para aceptarlo (`ACCEPT_MINUTES`); si no se acepta, se cancela y se reembolsa por Mercado Pago (`OrderDeadlineService`, `ReembolsoPedido`). Una tienda sin Mercado Pago conectado no recibe pedidos: el botón de pagar queda desactivado (`_customer.tienda_.$slug.tsx`) y el carrito informa `noCobra` (`buyer-cart.service.ts`). La reserva de stock se calcula desde los pedidos en `RESERVING_STATES` (`inventory/reservations.ts`), no desde los checkouts. `Pago.medio` ya admite `transferencia` (`Pago_medio_catalogo`). No hay datos bancarios del negocio en el modelo.
+
+**Sobre el QR.** Un QR de pago interoperable (Transferencias 3.0 del BCRA) lo emiten participantes del sistema: entidades financieras o proveedores de servicios de pago inscriptos. Wapsell no lo es, así que el QR de esta sección contiene solo el alias, para copiarlo. Quién puede emitir un QR de comercio se confirma con el reglamento vigente del BCRA antes de prometer otra cosa.
+
+| ID | Decisión aprobada | Consecuencia |
+|---|---|---|
+| D-PAY-21 | Los datos de la cuenta van en la configuración del negocio | `Empresa.configuracion.transferencia` = `{ activo, alias, cbu, titular }`; se cargan en el panel con `PAYMENTS_CONFIGURE` (BR-PAY-034). Sin migración |
+| D-PAY-22 | Transferencia es un medio de la tienda online junto a Mercado Pago | La tienda cobra online si tiene Mercado Pago listo o transferencia activa (BR-PAY-035) |
+| D-PAY-23 | Comprobante opcional | El cliente puede subir la foto, poner el n.º de operación, o solo avisar (BR-PAY-037) |
+| D-PAY-24 | 30 minutos para confirmar | Cuentan desde el aviso «Ya transferí»; vencidos, el checkout se cierra sin pedido y se avisa al cliente (BR-PAY-037, BR-PAY-039) |
+| D-PAY-25 | El stock se reserva mientras espera | Los checkouts que esperan confirmación suman a la reserva (BR-PAY-038) |
+| D-PAY-26 | QR con el alias | Además de Copiar; no es un QR de pago (BR-PAY-036) |
+| D-PAY-27 | Confirmado, el pedido entra aceptado; la devolución es manual | Sin los 3 minutos de OR-B4-055, porque el negocio ya lo revisó; un pedido por transferencia cancelado se reintegra a mano (BR-PAY-039, BR-PAY-040) |
+
+D-PAY-21, D-PAY-22 y D-PAY-27 son parte del diseño que el Owner aceptó al pedir esta especificación. D-PAY-23 a D-PAY-26 son sus respuestas a las preguntas del mismo día.
+
+**Modelo propuesto.**
+- `EstadoCheckout` suma `ESPERA_TRANSFERENCIA`. El checkout guarda `medioPago` (`MERCADOPAGO` o `transferencia`), `referenciaTransferencia`, el comprobante opcional y `confirmarAntes`.
+- La reserva de stock lee además las líneas de los checkouts en `ESPERA_TRANSFERENCIA` con `confirmarAntes` futuro.
+- El barrido que hoy vence los checkouts sin pagar cierra también los que pasaron `confirmarAntes`.
+- El nombre exacto de los campos y dónde se guarda el comprobante se fijan en el PR 2, sobre el código de ese momento.
+
+**Riesgos.**
+- Un cliente puede avisar «Ya transferí» sin haber transferido: la confirmación del negocio es la que vale, y el aviso solo reserva el stock 30 minutos.
+- Un negocio que no mira su cuenta deja vencer pedidos pagados. Wapsell avisa al negocio cuando llega un aviso de transferencia, y al cliente cuando vence, para que reclame por el chat.
+- La plata la recibe el negocio directamente; Wapsell no la ve ni la concilia.
+
+**Orden de implementación.**
+1. Datos de la cuenta en el panel (D-PAY-21).
+2. La tienda: elegir el medio, la pantalla de transferencia con QR, «Ya transferí», el comprobante y la reserva (D-PAY-22, 23, 25, 26).
+3. El panel: avisos, «Me llegó» y «No me llegó», el vencimiento y el pago registrado (D-PAY-24, 27).
+
 ## 38. Matriz de trazabilidad
 
 | Regla | Proceso | Entidad | Endpoint | Vista | Prueba / UAT |
@@ -1184,6 +1229,9 @@ Orden de implementación sugerido: D-PAY-15 + D-PAY-16 + D-PAY-19 en un PR (API,
 | BR-PAY-028/029 | PR-PAY-01 | `Pago` | `POST /ventas`, `POST /ventas/:id/pagos` | PAY-V03 | PENDIENTE (PR de tarjeta) |
 | BR-PAY-032 | PR-PAY-01 | `Pago` | idem, `GET /caja/turnos/:id` | PAY-V03, Caja | PENDIENTE (PR de tarjeta) |
 | BR-PAY-033 | PR-SAL anulación, PR-PAY-05 | `Pago`, `Reembolso` | `POST /ventas/:id/anular`, devoluciones | PAY-V06 | PENDIENTE (PR de tarjeta) |
+| BR-PAY-034 | PR transferencia 1 | `Empresa.configuracion` | configuración de cobros | panel de cobros | PENDIENTE |
+| BR-PAY-035..038 | PR transferencia 2 | `CheckoutPedido` | tienda pagar | vista de pago de la tienda | PENDIENTE |
+| BR-PAY-039/040 | PR transferencia 3 | `CheckoutPedido`, `Pedido`, `Pago`, `Reembolso` | confirmar transferencia | pedidos del panel | PENDIENTE |
 
 ## 39. Diagramas de secuencia
 
