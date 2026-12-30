@@ -79,6 +79,8 @@ describe('STORE-V1-03 — customer account in a Business store', () => {
       pausada: false,
       // OR-B4-055: store A takes online payments (fake Mercado Pago connected).
       pagosOnline: true,
+      // D-PAY-22: it does not take transfers (no account set).
+      transferencia: false,
       // Ajustes del negocio: empty until the Owner fills them in.
       contacto: { telefono: '', direccion: '', horario: '', descripcion: '' },
       // OR-B4-054: a store set up before offers pickup only, and has no pin yet.
