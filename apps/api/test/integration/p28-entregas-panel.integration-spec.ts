@@ -109,6 +109,7 @@ describe('P28 — entregas del negocio', () => {
     await prisma.usuarioPermiso.deleteMany({
       where: { usuarioId: { in: people.map((p) => p.usuarioId) } },
     });
+    await prisma.posicionRepartidor.deleteMany({ where: { businessId: { in: companies } } });
     // Orders point at their courier: they go before the team.
     await prisma.pedido.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.usuario.deleteMany({ where: { id: { in: people.map((p) => p.usuarioId) } } });
