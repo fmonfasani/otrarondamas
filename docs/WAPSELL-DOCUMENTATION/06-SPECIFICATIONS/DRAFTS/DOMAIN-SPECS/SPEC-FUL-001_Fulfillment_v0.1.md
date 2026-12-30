@@ -611,7 +611,7 @@ stateDiagram-v2
 | Objetivo | Llevar los pedidos asignados |
 | Actor | `DELIVERIES_OWN` |
 | Entrada | Menú «Mis entregas» → `/panel/entregas` |
-| Contenido | Mapa con el destino, dirección e indicaciones, cliente con teléfono, ítems, acciones según el paso, intentos de código restantes |
+| Contenido | Mapa que encuadra al repartidor y el destino juntos, y se acerca a medida que llega; dirección e indicaciones, cliente con teléfono, ítems, acciones según el paso, intentos de código restantes |
 | Acciones | `depart`, `deliver` (con código), `failed` (con motivo) |
 | Pantalla | Queda encendida mientras lleva un pedido, si el teléfono lo permite (Wake Lock): con la pantalla apagada el navegador deja de mandar la ubicación. EXISTENTE (0.4) |
 | GPS | `navigator.geolocation.watchPosition` mientras está en camino; manda a `/panel/entregas/posicion` sin recargar |

@@ -64,6 +64,9 @@ export function distanceLabel(km: number): string {
   return `a ${Math.round(km)} km`;
 }
 
+/** Changes each time the distance roughly halves: the map is framed again then, not at every position. */
+export const frameStep = (km: number): number => Math.ceil(Math.log2(km + 0.1));
+
 /** The stores with a place, nearest first when the customer shared where they are. */
 export function byDistance<T extends { ubicacion?: LatLng | null }>(items: T[], from: LatLng | null): Array<T & { km: number | null }> {
   const placed = items.filter((i) => i.ubicacion);

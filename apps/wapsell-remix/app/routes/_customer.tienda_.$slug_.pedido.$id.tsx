@@ -18,7 +18,7 @@ import { useClock } from '~/hooks/useClock';
 import { WapsellMap, type MapPin } from '~/components/map/WapsellMap';
 import { arrivalOf, arrivalText, isActive, isDelivery, trackingHeadline, trackingSteps, trackingStepTimes, type TrackedOrder } from '~/utils/tracking';
 import { formatMoney } from '~/utils/format';
-import { distanceLabel, type LatLng } from '~/utils/map';
+import { distanceLabel, frameStep, type LatLng } from '~/utils/map';
 import { trackP02 } from '~/utils/tiendas';
 import maplibreStyles from '../styles/maplibre-gl.css?url';
 import mapStyles from '../styles/map.css?url';
@@ -132,7 +132,7 @@ export default function TrackOrder() {
   const headline = trackingHeadline(tracked, now, arrival);
   const places = [courierAt, ...pins].filter((p): p is LatLng => p !== null);
   // Framed again at each step and when the courier is near, not at every position.
-  const fitKey = `${tracked.estado}:${courierAt ? 'con' : 'sin'}:${arrival ? Math.ceil(Math.log2(arrival.km + 0.1)) : ''}`;
+  const fitKey = `${tracked.estado}:${courierAt ? 'con' : 'sin'}:${arrival ? frameStep(arrival.km) : ''}`;
 
   return (
     <main className="wt-track">

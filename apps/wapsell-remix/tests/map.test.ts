@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byDistance, distanceKm, distanceLabel, parsePoint } from '~/utils/map';
+import { byDistance, distanceKm, distanceLabel, frameStep, parsePoint } from '~/utils/map';
 
 // Marketplace, step 4 — the map's pure rules.
 const rosario = { lat: -32.9468, lng: -60.6393 };
@@ -24,6 +24,13 @@ describe('Mapa', () => {
       ['lejos', null],
       ['cerca', null],
     ]);
+  });
+
+  it('frames the map again as the courier gets closer, not at every position', () => {
+    expect(frameStep(1.8)).toBe(frameStep(1.7));
+    expect(frameStep(1.7)).toBeGreaterThan(frameStep(0.8));
+    expect(frameStep(0.8)).toBeGreaterThan(frameStep(0.2));
+    expect(Number.isFinite(frameStep(0))).toBe(true);
   });
 
   it('only sends points in Argentina', () => {
