@@ -44,7 +44,7 @@ export type ChatCopy = {
   }>;
 };
 
-/** OR-B4-076: a customer's comment, as it was in «Opiniones». */
+/** OR-B4-077: a customer's comment, as it was in «Opiniones». */
 export type OpinionCopy = { estrellas: number; comentario: string };
 
 /** What is left of what a person wrote, or of their profile, once they deleted their account. */

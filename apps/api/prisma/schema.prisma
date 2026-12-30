@@ -3679,7 +3679,7 @@ model ValoracionPedido {
   clienteId  String
   estrellas  Int
   comentario String?
-  /// OR-B4-076: Wapsell hid the comment after a report, and why. The stars keep counting.
+  /// OR-B4-077: Wapsell hid the comment after a report, and why. The stars keep counting.
   suspendidoAt     DateTime?
   suspensionMotivo String?
   createdAt  DateTime @default(now())
@@ -4265,7 +4265,7 @@ model Reporte {
   creadorId      String?
   /// The customer a team reported (PERSONA).
   reportadoId    String?
-  /// The customer's comment that was reported (OPINION, OR-B4-076).
+  /// The customer's comment that was reported (OPINION, OR-B4-077).
   opinionId      String?
   /// One of the reasons in moderation/report-rules.ts.
   motivo         String
