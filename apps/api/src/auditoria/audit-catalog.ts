@@ -41,6 +41,12 @@ export type AuditAction =
   // D-INT-09 A: the Owner connects or disconnects the store's Mercado Pago account.
   | 'MERCADOPAGO_CONECTADO'
   | 'MERCADOPAGO_DESCONECTADO'
+  // OR-B4-071: the Wapsell plan's subscription.
+  | 'SUSCRIPCION_INICIADA'
+  | 'SUSCRIPCION_ACTIVA'
+  | 'SUSCRIPCION_EN_MORA'
+  | 'SUSCRIPCION_CANCELADA'
+  | 'SUSCRIPCION_PAUSO_TIENDA'
   | 'CLIENTE_MAYORISTA'
   | 'CLIENTE_BAJA'
   | 'CLIENTE_REACTIVADO'
@@ -138,6 +144,14 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   NEGOCIO_IA: { tema: 'negocio', nombre: 'Activó o desactivó las Sugerencias con IA' },
   MERCADOPAGO_CONECTADO: { tema: 'negocio', nombre: 'Conectó Mercado Pago' },
   MERCADOPAGO_DESCONECTADO: { tema: 'negocio', nombre: 'Desconectó Mercado Pago' },
+  SUSCRIPCION_INICIADA: { tema: 'negocio', nombre: 'Empezó a pagar un plan de Wapsell' },
+  SUSCRIPCION_ACTIVA: { tema: 'negocio', nombre: 'Se pagó el plan de Wapsell' },
+  SUSCRIPCION_EN_MORA: { tema: 'negocio', nombre: 'No se pudo cobrar el plan de Wapsell' },
+  SUSCRIPCION_CANCELADA: { tema: 'negocio', nombre: 'Se dio de baja el plan de Wapsell' },
+  SUSCRIPCION_PAUSO_TIENDA: {
+    tema: 'negocio',
+    nombre: 'La tienda se pausó por 7 días sin pagar el plan',
+  },
   CUIT_VERIFICADO: { tema: 'negocio', nombre: 'ARCA verificó el CUIT del negocio' },
   PRODUCTO_CREADO: { tema: 'precios', nombre: 'Creó un producto' },
   PRODUCTO_PRECIO_CAMBIADO: { tema: 'precios', nombre: 'Cambió un precio' },

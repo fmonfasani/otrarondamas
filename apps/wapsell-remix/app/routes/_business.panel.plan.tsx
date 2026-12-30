@@ -1,0 +1,194 @@
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
+import { requireAuth } from '~/services/auth.server';
+import { ApiError, apiRequest } from '~/services/api.server';
+import { formatDateTime, formatMoney } from '~/utils/format';
+import { PageHeader } from '~/components/panel/PageParts';
+
+export const meta: MetaFunction = () => [{ title: 'Tu plan · Wapsell' }];
+export const handle = { pageHeader: true };
+
+type PlanId = 'NEGOCIO' | 'CADENA' | 'FRANQUICIA' | 'HOLDING';
+
+/** GET /suscripcion (OR-B4-071). */
+export interface PlanStatus {
+  disponible: boolean;
+  plan: PlanId;
+  planDesde: string | null;
+  pausada: boolean;
+  diasDeGracia: number;
+  planes: Array<{ id: PlanId; nombre: string; precioMensual: number | null }>;
+  suscripcion: null | {
+    id: string;
+    plan: PlanId;
+    estado: 'PENDIENTE' | 'ACTIVA' | 'EN_MORA' | 'CANCELADA';
+    montoMensual: string;
+    emailPagador: string;
+    pagadoHasta: string | null;
+    sinPagarDesde: string | null;
+    pausaEl: string | null;
+  };
+}
+
+export const STATES: Record<NonNullable<PlanStatus['suscripcion']>['estado'], { chip: string; text: string }> = {
+  PENDIENTE: { chip: 'ws-chip--warning', text: 'Falta cargar la tarjeta' },
+  ACTIVA: { chip: 'ws-chip--success', text: 'Débito automático activo' },
+  EN_MORA: { chip: 'ws-chip--warning', text: 'No se pudo cobrar' },
+  CANCELADA: { chip: 'ws-chip--muted', text: 'Dado de baja' },
+};
+
+/** The plan's name, from the list the API returns. */
+export function planName(status: PlanStatus, id: PlanId): string {
+  return status.planes.find((p) => p.id === id)?.nombre ?? id;
+}
+
+/**
+ * Tu plan — OR-B4-071 (Owner 2026-12-30): the Owner pays the Wapsell plan with a monthly debit on
+ * a card, through Mercado Pago. Wapsell never sees the card: the Owner enters it in Mercado Pago.
+ */
+export async function loader({ request }: LoaderFunctionArgs) {
+  const token = await requireAuth(request);
+  try {
+    const status = await apiRequest<PlanStatus>(token, '/suscripcion');
+    return data({ status, denied: false, error: null as string | null });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return data({ status: null, denied: true, error: null });
+    if (error instanceof ApiError) return data({ status: null, denied: false, error: error.message });
+    throw error;
+  }
+}
+
+export async function action({ request }: ActionFunctionArgs) {
+  const token = await requireAuth(request);
+  const form = await request.formData();
+  const intent = form.get('intent');
+  try {
+    if (intent === 'subscribe') {
+      const { url } = await apiRequest<{ url: string }>(token, '/suscripcion', {
+        method: 'POST',
+        body: JSON.stringify({ plan: String(form.get('plan') ?? ''), email: String(form.get('email') ?? '') }),
+      });
+      return redirect(url);
+    }
+    if (intent === 'cancel') {
+      await apiRequest(token, '/suscripcion', { method: 'DELETE' });
+      return data({ ok: true, message: 'Diste de baja el débito automático. No se te va a cobrar más.' });
+    }
+    return data({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+  } catch (error) {
+    if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
+    throw error;
+  }
+}
+
+export default function TuPlan() {
+  const { status, denied, error } = useLoaderData<typeof loader>();
+  const result = useActionData<typeof action>();
+  const navigation = useNavigation();
+  const busy = navigation.state !== 'idle';
+  const sub = status?.suscripcion ?? null;
+  const paying = sub !== null && sub.estado !== 'PENDIENTE';
+
+  return (
+    <div className="ws-page">
+      <PageHeader
+        eyebrow="Wapsell"
+        title="Tu plan"
+        lead="Pagá tu plan de Wapsell con débito automático en tu tarjeta, a través de Mercado Pago."
+      />
+
+      {result?.message ? <output className={result.ok ? 'ws-notice' : 'ws-alert'}>{result.message}</output> : null}
+      {denied ? <p className="ws-alert">Solo el Owner del negocio puede ver y pagar el plan.</p> : null}
+      {error ? <p className="ws-alert">{error}</p> : null}
+
+      {status?.pausada ? (
+        <p className="ws-alert">
+          Tu tienda está en pausa porque el plan lleva {status.diasDeGracia} días sin pagarse: no muestra sus productos ni toma pedidos nuevos.
+          El panel y tus datos siguen acá. Apenas se pague, vuelve a abrir.
+        </p>
+      ) : null}
+
+      {status ? (
+        <section className="ws-card" aria-labelledby="plan-actual">
+          <h2 id="plan-actual" className="ws-card__title">Plan {planName(status, status.plan)}</h2>
+          {status.planDesde ? <p>Desde el {formatDateTime(status.planDesde)}.</p> : null}
+          {sub ? (
+            <>
+              <p>
+                <span className={`ws-chip ${STATES[sub.estado].chip}`}>{STATES[sub.estado].text}</span>{' '}
+                Plan {planName(status, sub.plan)} · {formatMoney(sub.montoMensual)} por mes · cuenta {sub.emailPagador}
+              </p>
+              {sub.pagadoHasta ? <p>Pagado hasta el {formatDateTime(sub.pagadoHasta)}.</p> : null}
+              {sub.estado === 'EN_MORA' && sub.pausaEl && !status.pausada ? (
+                <p className="ws-alert">
+                  Mercado Pago no pudo cobrar el plan y lo va a volver a intentar. Revisá la tarjeta en Mercado Pago: si sigue sin pagarse, la tienda se pausa el {formatDateTime(sub.pausaEl)}.
+                </p>
+              ) : null}
+              {sub.estado === 'PENDIENTE' ? (
+                <p className="ws-notice">Todavía no cargaste la tarjeta en Mercado Pago. Podés volver a elegir el plan abajo.</p>
+              ) : null}
+              {paying ? (
+                <Form method="post" onSubmit={(event) => {
+                  if (!window.confirm('¿Dar de baja el débito automático del plan? No se te va a cobrar más.')) event.preventDefault();
+                }}>
+                  <input type="hidden" name="intent" value="cancel" />
+                  <button className="ws-button ws-button--outline ws-button--auto" type="submit" disabled={busy}>Dar de baja el débito</button>
+                </Form>
+              ) : null}
+            </>
+          ) : (
+            <p>Todavía no pagás el plan con débito automático.</p>
+          )}
+        </section>
+      ) : null}
+
+      {status && !paying ? (
+        status.disponible ? (
+          <section className="ws-card" aria-labelledby="elegir-plan">
+            <h2 id="elegir-plan" className="ws-card__title">Elegí tu plan</h2>
+            <p>
+              Te llevamos a Mercado Pago para cargar la tarjeta (Visa, Mastercard, Cordobesa y otras que acepte Mercado Pago). Wapsell no ve los datos de tu tarjeta.
+              Se cobra el mismo día cada mes.
+            </p>
+            <Form method="post" className="ws-form">
+              <input type="hidden" name="intent" value="subscribe" />
+              <fieldset className="ws-field">
+                <legend className="ws-field__label">Plan</legend>
+                {status.planes.map((p) => (
+                  <label key={p.id} className="ws-check">
+                    <input
+                      type="radio"
+                      name="plan"
+                      value={p.id}
+                      defaultChecked={p.id === (sub?.plan ?? status.plan)}
+                      disabled={p.precioMensual === null}
+                      required
+                    />{' '}
+                    {p.nombre} · {p.precioMensual === null ? 'a consultar con Wapsell' : `${formatMoney(p.precioMensual)} por mes`}
+                  </label>
+                ))}
+              </fieldset>
+              <label className="ws-field">
+                <span className="ws-field__label">Email de tu cuenta de Mercado Pago</span>
+                <span className="ws-field__control">
+                  <input name="email" type="email" required maxLength={254} defaultValue={sub?.emailPagador ?? ''} autoComplete="email" />
+                </span>
+              </label>
+              <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>
+                {busy ? 'Abriendo Mercado Pago…' : 'Pagar con Mercado Pago'}
+              </button>
+            </Form>
+          </section>
+        ) : (
+          <p className="ws-notice">El pago del plan con débito automático todavía no está habilitado. Te avisamos cuando esté.</p>
+        )
+      ) : null}
+    </div>
+  );
+}

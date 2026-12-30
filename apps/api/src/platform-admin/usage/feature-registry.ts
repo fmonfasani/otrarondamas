@@ -1021,6 +1021,19 @@ export const MODULES: readonly Modulo[] = [
         ],
       },
       {
+        // OR-B4-071: the Owner pays the Wapsell plan with a monthly Mercado Pago debit.
+        clave: 'plan',
+        nombre: 'Tu plan',
+        ruta: '/plan',
+        subfunciones: [
+          {
+            clave: 'plan.pagar',
+            nombre: 'Pagar el plan con débito automático',
+            senales: [audit('SUSCRIPCION_INICIADA', 'SUSCRIPCION_CANCELADA')],
+          },
+        ],
+      },
+      {
         clave: 'pedidos-wapsell',
         nombre: 'Pedidos a Wapsell',
         ruta: '/pedidos-wapsell',
@@ -1102,6 +1115,10 @@ export const NOT_USAGE_ACTIONS: readonly string[] = [
   'PLATFORM_PEDIDO_ATENDIDO',
   'PLATFORM_GUIA_PREPARADA',
   'PLATFORM_PLAN_CAMBIADO',
+  // OR-B4-071: Mercado Pago's notices and the hourly sweep write these, not a person.
+  'SUSCRIPCION_ACTIVA',
+  'SUSCRIPCION_EN_MORA',
+  'SUSCRIPCION_PAUSO_TIENDA',
   'PLATFORM_SUSPENDIO_TIENDA',
   'PLATFORM_SUSPENDIO_PRODUCTO',
   'PLATFORM_LEVANTO_SUSPENSION_TIENDA',

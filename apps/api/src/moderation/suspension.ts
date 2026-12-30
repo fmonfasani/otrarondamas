@@ -9,7 +9,11 @@ import type { Prisma, PrismaClient } from '@prisma/client';
  * on, so nobody who paid is left without an answer. A suspended product is never published (CHECK
  * `Producto_suspendido`). A suspended creator is `NetworkProfile.estado = 'SUSPENDIDO'`.
  */
-export const STORE_ON = { suspendidaAt: null } satisfies Prisma.EmpresaWhereInput;
+export const STORE_ON = {
+  suspendidaAt: null,
+  // OR-B4-071: 7 days without paying the plan pause the store the same way.
+  pausadaPorPagoAt: null,
+} satisfies Prisma.EmpresaWhereInput;
 
 /** What anyone may see of a store's products: active, published, and the store not suspended. */
 export const PUBLIC_PRODUCT = {
@@ -25,6 +29,13 @@ export const PUBLIC_PRODUCT = {
 export const STORE_SUSPENDED = 'Esta tienda está suspendida y no toma pedidos nuevos.';
 export const STORE_SUSPENDED_SIGN_UP =
   'Esta tienda está suspendida: por ahora no suma clientes nuevos.';
+
+/**
+ * OR-B4-071: the store's plan went 7 days unpaid. The customer never learns why: the words say only
+ * that it is not available for now.
+ */
+export const STORE_PAUSED = 'Esta tienda no está tomando pedidos por ahora.';
+export const STORE_PAUSED_SIGN_UP = 'Esta tienda no está sumando clientes nuevos por ahora.';
 
 /** To the store's team, when it writes to someone it has nothing in progress with. */
 export const STORE_CANNOT_WRITE =
@@ -50,4 +61,9 @@ export async function assertTakesCustomers(
     where: { id: businessId, suspendidaAt: { not: null } },
   });
   if (suspended) throw new ConflictException(STORE_SUSPENDED_SIGN_UP);
+  // OR-B4-071: paused for its unpaid plan, with words that never say why.
+  const paused = await db.empresa.count({
+    where: { id: businessId, pausadaPorPagoAt: { not: null } },
+  });
+  if (paused) throw new ConflictException(STORE_PAUSED_SIGN_UP);
 }

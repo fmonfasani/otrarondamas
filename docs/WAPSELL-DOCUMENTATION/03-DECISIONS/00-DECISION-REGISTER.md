@@ -1592,6 +1592,39 @@ What it means (engineering choices within that ruling):
 - A cover uses one of the plan's monthly requests, shared with the logos, so the cost per plan does not change.
 - This entry does not prove implementation.
 
+### OR-B4-071 — The Wapsell plans are charged every month with Mercado Pago — 2026-12-30
+
+**Status:** APPROVED — OWNER RULING. Request (verbatim): "quiero que configures las suscripciones con mercado pago o pasarela de
+pagos para visa, mastercard, naranja x, go coutas y banco cordoba". Answers to the four questions asked the same day:
+
+| Asked | Answer |
+|---|---|
+| ¿Quién paga la suscripción? | "Negocios a Wapsell (Recomendado)" |
+| GoCuotas no hace cobro mensual automático. ¿Cómo lo usamos? | "Pagar varios meses (Recomendado)" |
+| Si el débito mensual falla y no se paga, ¿qué le pasa al negocio? | "7 días, después pausa (Recomendado)" |
+| ¿Tenés una cuenta de Mercado Pago de Wapsell para recibir los cobros? | "Sí, la tengo" |
+
+What was approved, as it was put to the Owner:
+
+- Each business pays its plan (D-PLT-03 prices) to Wapsell every month, debited from its card by Mercado Pago.
+- GoCuotas is for paying 3 or 12 months at once, in 4 debit installments (it has no monthly charge of its own).
+- When a debit fails, Mercado Pago retries and the business is warned. After 7 days without paying, the online store and new
+  orders pause; the panel and its data stay.
+
+How it is built (engineering choices within that ruling):
+
+- Stage 1 is Mercado Pago: a «preapproval» in Wapsell's own account (not the business's of OR-B4-033). The Owner enters the
+  card in Mercado Pago; Wapsell never sees it. The plan applies when the card is authorized.
+- Only the Owner sees and pays the plan (`PAYMENTS_CONFIGURE`, where the business's money goes, OR-B4-033). Holding stays «a
+  consultar» and is not offered.
+- Cards: Visa, Mastercard and Cordobesa (Banco de Córdoba) are on Mercado Pago's list for subscriptions; Naranja X is to be
+  confirmed with Mercado Pago. Stage 2 is GoCuotas, which needs Wapsell's GoCuotas merchant account.
+- A paused store closes like a suspended one (OR-B4-065), but its customers never learn why: they read that it is not available
+  for now. It opens again as soon as a payment is approved.
+- Businesses without a subscription are not affected: nothing here makes paying mandatory for the businesses already in
+  Wapsell. When to start charging them, and what a cancelled subscription leaves (the plan stays as it is), are not decided.
+- This entry does not prove implementation.
+
 ### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28
 
 **Status:** RECORDED FROM THE CODE — PENDING OWNER CONFIRMATION. The code cites both rulings, but no document in

@@ -186,7 +186,7 @@ function SignIn({
   store,
   google,
   buyerName,
-}: Readonly<{ store: { nombre: string; slug: string; suspendida?: boolean }; google: boolean; buyerName: string | null }>) {
+}: Readonly<{ store: { nombre: string; slug: string; suspendida?: boolean; pausada?: boolean }; google: boolean; buyerName: string | null }>) {
   const result = useActionData<typeof action>();
   // OR-B4-065: a suspended store takes no new customers; the ones it has still come in.
   const closed = store.suspendida === true;
@@ -201,7 +201,7 @@ function SignIn({
     <>
       <div className="account-intro">
         <span className="eyebrow">TIENDA {store.nombre.toUpperCase()}</span>
-        <h1>{closed ? 'Esta tienda está suspendida.' : 'Ingresá para comprar.'}</h1>
+        <h1>{closed ? (store.pausada ? 'Esta tienda no está disponible por ahora.' : 'Esta tienda está suspendida.') : 'Ingresá para comprar.'}</h1>
         <p>
           {closed
             ? 'Por ahora no suma clientes nuevos. Si ya tenés una cuenta acá, ingresá para ver tus pedidos.'

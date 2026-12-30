@@ -1,5 +1,5 @@
 import { isCuitLimited, type CuitFields } from '../arca/cuit-deadline';
-import { STORE_SUSPENDED } from '../moderation/suspension';
+import { STORE_PAUSED, STORE_SUSPENDED } from '../moderation/suspension';
 
 /** The store has no way to be paid online: its customers arrange the order in the chat. */
 export const NO_ONLINE_PAYMENTS =
@@ -12,6 +12,7 @@ export const ORDERS_OPEN_SELECT = {
   cuitEstado: true,
   cuitExento: true,
   suspendidaAt: true,
+  pausadaPorPagoAt: true,
 } as const;
 
 /**
@@ -19,11 +20,17 @@ export const ORDERS_OPEN_SELECT = {
  * cart says it before paying and the checkout refuses with the same words.
  */
 export function ordersClosedReason(
-  business: CuitFields & { pedidosPausadosHasta: Date | null; suspendidaAt: Date | null },
+  business: CuitFields & {
+    pedidosPausadosHasta: Date | null;
+    suspendidaAt: Date | null;
+    pausadaPorPagoAt?: Date | null;
+  },
   now = new Date(),
 ): string | null {
   // OR-B4-065: Wapsell suspended the store.
   if (business.suspendidaAt) return STORE_SUSPENDED;
+  // OR-B4-071: the plan went 7 days unpaid.
+  if (business.pausadaPorPagoAt) return STORE_PAUSED;
   // OR-B4-058 rule 1: 90 days without a validated CUIT, no online orders (the panel works).
   if (isCuitLimited(business, now)) {
     return 'Este negocio no está tomando pedidos online por ahora. Podés escribirle por el chat.';
