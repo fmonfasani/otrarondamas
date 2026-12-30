@@ -343,7 +343,7 @@ Flujo conceptual: `Customer → Cart → Order → confirmación comercial → S
 - Un Business puede desactivar su `BusinessProduct` sin eliminar el `Product` global.
 - `BusinessProduct` puede definir un nombre/display comercial propio sin alterar la identidad canónica global.
 - Modelo físico: `OPEN IMPLEMENTATION DETAIL`. Dirección física aprobada: `Product (identidad global) → BusinessProduct (configuración comercial)` sin migración destructiva inmediata. `[R8-COM-003]`
-- **Por etapas:** el `Producto` actual opera como `BusinessProduct`; el `Product` global se introduce cuando un segundo Business o un catálogo compartido lo requiera. `[OR-B4-011]`
+- **Por etapas:** el `Producto` actual opera como `BusinessProduct`. El `Product` global es el ítem del **catálogo base** de Wapsell (sin precio ni costo). El negocio adopta una copia vinculada a él; los cambios de Wapsell le llegan como «hay una actualización» y el negocio decide si aplicarlos. `[OR-B4-011, OR-B4-079]`
 - El catálogo de cada Business se organiza en **categoría y subcategoría**. El código interno se genera solo si no se escribe (p. ej. `BEB-0001`), es editable y no puede repetirse dentro del Business. `[OR-B4-028]`
 
 ### 10.2 Cart

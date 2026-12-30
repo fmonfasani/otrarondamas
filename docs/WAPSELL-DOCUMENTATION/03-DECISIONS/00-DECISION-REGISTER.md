@@ -1873,3 +1873,26 @@ What was approved:
 - No schema change and no code change: this records what the code already does (verified on `9809fe0`).
 
 Limits: a server-side anonymous cart, or a real «Consumidor Final» customer, needs a new ruling.
+
+### OR-B4-079 — The global Product is the base catalog, and each business keeps a linked copy — 2026-12-30
+
+**Status:** APPROVED — OWNER RULING (closes #169). The question is summarized; the answer is verbatim:
+
+| Asked | Answer |
+|---|---|
+| Each business has a copy of the base product, linked to it; what Wapsell changes reaches it as «hay una actualización» and the business decides. Is that the global Product, or should every business point to one shared product? | «Sí, copia vinculada (Recommended)» |
+
+What was approved:
+
+- The global `Product` of R8-COM-003 / OR-B4-011 is the base catalog item (`CatalogoBaseItem`, F1e E1–E5): Wapsell's
+  data, with barcode, brand, maker and Wapsell's category, and no price or cost.
+- The `BusinessProduct` is the business's `Producto`. When it comes from the base catalog, it is a copy linked by
+  `catalogoBaseItemId` and `catalogoBaseVersion`. Its price, cost, stock, name and visibility belong to the business.
+- A change Wapsell makes to a base product reaches the business as «hay una actualización», and the business applies it
+  or keeps its own (F1e E4). Nothing changes on its own.
+- A product that does not come from the base catalog has no global Product. The business can propose it for the base
+  catalog, and Wapsell reviews the proposal (F1e E5).
+- No schema change and no code change: this records what the code already does (verified on `dc61ca9`).
+
+Limits: every business pointing to one shared product, with Wapsell's changes applied to all at once, needs a new ruling
+and a migration.
