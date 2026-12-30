@@ -1866,3 +1866,28 @@ What was approved:
 
 Limits: every business pointing to one shared product, with Wapsell's changes applied to all at once, needs a new ruling
 and a migration.
+
+### OR-B4-054 decision 1 — Repartidor is a Membership Role again, recorded from the code — 2026-11-27
+
+**Status:** RECORDED FROM THE CODE — PENDING OWNER CONFIRMATION. The code and PR #300 (`05d91eb`, 2026-11-30) cite an
+Owner decision of 2026-11-27, OR-B4-054 decision 1, amending OR-B2-008 and OR-B4-006, but no document in `docs/` held
+its text. Following D-PROC-18 (the precedent of OR-B4-046 and OR-B4-052 above), this records what the code implements,
+for the Owner to confirm. The original wording is not reconstructed, and the rest of OR-B4-054 (delivery and pickup,
+live orders, tracking, the delivery code) is not recorded here.
+
+As implemented at `origin/main` `dc61ca9`:
+
+- `REPARTIDOR` is a canonical Membership Role (`apps/api/src/authorization/canonical-permissions.ts`, `ROLES`): a team
+  member who only carries their own deliveries. The Owner or an Admin invites one from «Equipo»; their panel is
+  «Mis entregas».
+- Its permissions are `DELIVERIES_OWN` and `AUDIT_VIEW_OWN` only: no catalog, sales, cash, customer list or other
+  orders.
+- `DELIVERIES_OWN` (carry the orders assigned to oneself: the address, the customer's phone during the delivery, the
+  code check and sharing one's location) is also held by Owner, Admin, Vendedor and Gestor de Stock: any team member
+  may carry a delivery.
+- `COURIER_PAYOUTS` (pay each courier the fees of their deliveries, OR-B4-054 #10) is Owner and Admin only, and
+  high-sensitivity.
+
+Effects on the documents: the Authorization SPEC v0.8 adds both permissions and the `REPARTIDOR` column; the General
+SPEC v0.6 draft §7 lists the role. OR-B2-008 and OR-B4-006 stay as history; where they say Repartidor is not a
+Membership Role, this decision prevails.
