@@ -2,7 +2,7 @@ import { formatDateTime } from './format';
 
 /** OR-B4-065 — the reports as Wapsell's console reads them (GET /platform-admin/reportes). */
 
-export type Subject = 'TIENDA' | 'PRODUCTO' | 'CREADOR' | 'CLIENTE';
+export type Subject = 'TIENDA' | 'PRODUCTO' | 'CREADOR' | 'CLIENTE' | 'OPINION';
 
 export const REPORT_TABS = [
   ['abiertos', 'Para revisar'],
@@ -33,14 +33,15 @@ export type ChatCopy = {
     archivos: Array<{ id: string; nombre: string; mimeType: string }>;
   }>;
 };
+export type OpinionCopy = { estrellas: number; comentario: string };
 /** What the person was looking at when they reported it. */
-export type ReportCopy = StoreCopy | ProductCopy | CreatorCopy | ChatCopy | { borrado: true };
+export type ReportCopy = StoreCopy | ProductCopy | CreatorCopy | ChatCopy | OpinionCopy | { borrado: true };
 
 export type Reporter = { como: 'COMPRADOR' | 'CLIENTE' | 'EQUIPO'; nombre: string; email: string; negocio?: string };
 
 export type Report = {
   id: string;
-  tipo: 'TIENDA' | 'PRODUCTO' | 'CREADOR' | 'CHAT' | 'PERSONA';
+  tipo: 'TIENDA' | 'PRODUCTO' | 'CREADOR' | 'CHAT' | 'PERSONA' | 'OPINION';
   motivo: string;
   detalle: string;
   fecha: string;
@@ -52,7 +53,7 @@ export type Report = {
   resueltoPor: string | null;
 };
 
-/** Every report about the same store, product, creator or customer. */
+/** Every report about the same store, product, creator, customer or comment. */
 export type ReportedCase = {
   clave: string;
   sobre: Subject;
@@ -74,6 +75,7 @@ export const SUBJECTS: Readonly<Record<Subject, { chip: string; name: string; ef
   PRODUCTO: { chip: 'Producto', name: 'el producto', effect: 'Sale de la tienda y no se puede volver a publicar.' },
   CREADOR: { chip: 'Creador', name: 'el perfil', effect: 'Su perfil deja de verse y no puede escribirles a los negocios.' },
   CLIENTE: { chip: 'Cliente', name: 'a esta persona', effect: 'No puede escribirle a ninguna tienda. Sus compras y sus pedidos siguen igual.' },
+  OPINION: { chip: 'Opinión', name: 'la opinión', effect: 'El comentario deja de verse en la tienda. Las estrellas siguen contando.' },
 };
 
 /** Shortest reason the API takes: the suspended one reads it. */

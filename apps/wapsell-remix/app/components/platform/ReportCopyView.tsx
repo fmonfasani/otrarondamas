@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { formatDateTime, formatMoney } from '~/utils/format';
-import { authorText, type ChatCopy, type CreatorCopy, type ProductCopy, type Report, type ReportCopy, type StoreCopy } from '~/utils/moderation';
+import { starsText } from '~/utils/ratings';
+import { authorText, type ChatCopy, type CreatorCopy, type OpinionCopy, type ProductCopy, type Report, type ReportCopy, type StoreCopy } from '~/utils/moderation';
 
 const photo = 'max-h-48 rounded-xl border border-[color:var(--border-default)] object-contain';
 const soft = 'text-sm text-[color:var(--text-secondary)]';
@@ -19,7 +20,17 @@ function shown(copy: ReportCopy, files: string, tipo: Report['tipo']): ReactNode
   if ('mensajes' in copy) return <Chat copy={copy} files={files} tipo={tipo} />;
   if ('fotos' in copy) return <Product copy={copy} files={files} />;
   if ('alias' in copy) return <Creator copy={copy} />;
+  if ('estrellas' in copy) return <Opinion copy={copy} />;
   return <Store copy={copy} files={files} />;
+}
+
+function Opinion({ copy }: Readonly<{ copy: OpinionCopy }>) {
+  return (
+    <>
+      <p aria-label={`${copy.estrellas} de 5 estrellas`}>{starsText(copy.estrellas)}</p>
+      <p className="whitespace-pre-line break-words">{copy.comentario}</p>
+    </>
+  );
 }
 
 function Store({ copy, files }: Readonly<{ copy: StoreCopy; files: string }>) {

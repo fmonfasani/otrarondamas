@@ -15,6 +15,7 @@ const target = (tipo: string, extra: object = {}) => ({
   productoId: null,
   creadorId: null,
   reportadoId: null,
+  opinionId: null,
   Reportado: null,
   ...extra,
 });
@@ -79,6 +80,12 @@ describe('«Reportar»: the rules (OR-B4-065)', () => {
       tipo: 'PERSONA',
       Reportado: { OR: [{ id: 'b1' }, { compradorId: 'b1' }] },
     });
+  });
+
+  it('keeps a comment apart from its store (OR-B4-076)', () => {
+    const opinion = subjectOf(target('OPINION', { comercioId: 'e1', opinionId: 'v1' }));
+    expect(opinion).toEqual({ sobre: 'OPINION', id: 'v1' });
+    expect(reportsAbout(opinion)).toEqual({ tipo: 'OPINION', opinionId: 'v1' });
   });
 
   it('asks Wapsell for a reason that explains the suspension', () => {

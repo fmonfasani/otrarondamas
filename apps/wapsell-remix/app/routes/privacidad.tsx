@@ -65,8 +65,8 @@ export default function Privacidad() {
           auditoría de quién hizo cada cambio.
         </li>
         <li>
-          <b>Reportes:</b> si reportás una tienda, un producto, un perfil, un chat o a la persona
-          con la que hablás, guardamos el motivo, lo que nos cuentes y una copia de lo que
+          <b>Reportes:</b> si reportás una tienda, un producto, una opinión, un perfil, un chat o a
+          la persona con la que hablás, guardamos el motivo, lo que nos cuentes y una copia de lo que
           reportaste (de un chat, los últimos mensajes). Lo ve el equipo de Wapsell para revisarlo;
           a quien reportaste no le decimos quién fue.
         </li>

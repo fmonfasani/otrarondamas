@@ -4,9 +4,16 @@ import type { Prisma } from '@prisma/client';
 /**
  * OR-B4-065 «Reportar» — the rules that need no database: what can be reported, the reasons to
  * pick from in each case and what a report leads to suspend. PERSONA (OR-B4-067) is whom a team
- * reports from a chat: a customer or a creator.
+ * reports from a chat: a customer or a creator. OPINION (OR-B4-076) is a customer's comment.
  */
-export const REPORT_KINDS = ['TIENDA', 'PRODUCTO', 'CHAT', 'CREADOR', 'PERSONA'] as const;
+export const REPORT_KINDS = [
+  'TIENDA',
+  'PRODUCTO',
+  'CHAT',
+  'CREADOR',
+  'PERSONA',
+  'OPINION',
+] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 /** The reasons, in the words of whoever reports (the web shows the same ones, utils/reportes.ts). */
@@ -27,6 +34,7 @@ export const REASONS_OF: Readonly<Record<ReportKind, readonly Reason[]>> = {
   CHAT: ['ACOSO', 'OFENSIVO', 'ESTAFA', 'SPAM', 'OTRO'],
   CREADOR: ['OFENSIVO', 'SUPLANTACION', 'ACOSO', 'ESTAFA', 'OTRO'],
   PERSONA: ['ACOSO', 'OFENSIVO', 'ESTAFA', 'SPAM', 'SUPLANTACION', 'OTRO'],
+  OPINION: ['OFENSIVO', 'ACOSO', 'ESTAFA', 'SUPLANTACION', 'OTRO'],
 };
 
 export const DETAIL_MAX = 1000;
@@ -59,20 +67,23 @@ export type ReportTarget = {
   creadorId: string | null;
   /** The customer a team reported, and the buyer they are when they have a Wapsell account. */
   reportadoId: string | null;
+  /** The customer's comment that was reported. */
+  opinionId: string | null;
   Reportado: { compradorId: string | null } | null;
 };
 
 /**
- * What Wapsell would suspend: a store (also for its chats), a product, a creator's profile or a
- * customer, who can no longer write in any chat.
+ * What Wapsell would suspend: a store (also for its chats), a product, a creator's profile, a
+ * customer, who can no longer write in any chat, or a customer's comment.
  */
-export type Subject = 'TIENDA' | 'PRODUCTO' | 'CREADOR' | 'CLIENTE';
+export type Subject = 'TIENDA' | 'PRODUCTO' | 'CREADOR' | 'CLIENTE' | 'OPINION';
 
 /** The same buyer in several stores is one person; without an account, that store's customer. */
 export function subjectOf(report: ReportTarget): { sobre: Subject; id: string } {
   if (report.creadorId) return { sobre: 'CREADOR', id: report.creadorId };
   if (report.reportadoId)
     return { sobre: 'CLIENTE', id: report.Reportado?.compradorId ?? report.reportadoId };
+  if (report.opinionId) return { sobre: 'OPINION', id: report.opinionId };
   if (report.productoId) return { sobre: 'PRODUCTO', id: report.productoId };
   return { sobre: 'TIENDA', id: report.comercioId as string };
 }
@@ -86,6 +97,7 @@ export function reportsAbout({
   id: string;
 }): Prisma.ReporteWhereInput {
   if (sobre === 'PRODUCTO') return { tipo: 'PRODUCTO', productoId: id };
+  if (sobre === 'OPINION') return { tipo: 'OPINION', opinionId: id };
   if (sobre === 'CREADOR') return { creadorId: id };
   if (sobre === 'CLIENTE')
     return { tipo: 'PERSONA', Reportado: { OR: [{ id }, { compradorId: id }] } };

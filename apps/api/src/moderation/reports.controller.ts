@@ -28,8 +28,8 @@ import { ReportsService, type Reported } from './reports.service';
 /**
  * OR-B4-065 «Reportar» — the doors, by kind of session. The answer is always the same
  * («received»), and the reported one never hears of it.
- *   POST /auth/comprador/reportes         a buyer: a store, a product, a creator or a creator's chat
- *   POST /:slug/tienda/reportes           a store's customer: that store, its products, their chat
+ *   POST /auth/comprador/reportes         a buyer: a store, a product, a comment, a creator or a creator's chat
+ *   POST /:slug/tienda/reportes           a store's customer: that store, its products and comments, their chat
  *   POST /red/creadores/:alias/reportes   a team: a creator
  *   POST /messaging/conversations/:id/personas/:participantId/reportes
  *                                         a team: a customer or a creator, from their chat (OR-B4-067)
@@ -62,6 +62,8 @@ export class ReportsController {
       };
     }
     const { businessId } = await this.businessContext.resolveForAnonymous(dto.tienda ?? '');
+    if (dto.tipo === 'OPINION')
+      return { tipo: 'OPINION', businessId, opinionId: dto.opinionId ?? '' };
     return dto.tipo === 'TIENDA'
       ? { tipo: 'TIENDA', businessId }
       : { tipo: 'PRODUCTO', businessId, productoId: dto.productoId ?? '' };
@@ -85,6 +87,7 @@ export class ReportsController {
       TIENDA: { tipo: 'TIENDA', businessId },
       PRODUCTO: { tipo: 'PRODUCTO', businessId, productoId: dto.productoId ?? '' },
       CHAT: { tipo: 'CHAT', persona: { customerId, businessId } },
+      OPINION: { tipo: 'OPINION', businessId, opinionId: dto.opinionId ?? '' },
     };
     return this.reports.report({ clienteId: customerId }, reported[dto.tipo], dto);
   }

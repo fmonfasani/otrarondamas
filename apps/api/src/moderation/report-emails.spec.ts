@@ -47,6 +47,17 @@ describe('the emails of a report (OR-B4-065)', () => {
     expect(html).toContain('podés seguir comprando');
   });
 
+  it('tells who wrote a comment that the stars stay (OR-B4-076)', () => {
+    const { subject, html } = suspendedEmail(
+      'OPINION',
+      'Ana G.',
+      'Kiosco Sol',
+      'Insulta a alguien',
+    );
+    expect(subject).toBe('Wapsell suspendió la opinión de Ana G. en Kiosco Sol');
+    expect(html).toContain('Las estrellas que pusiste siguen contando');
+  });
+
   it('says what comes back when the suspension is lifted', () => {
     expect(liftedEmail('PRODUCTO', 'Yerba', 'Kiosco Sol').html).toContain('volver a publicarlo');
     expect(liftedEmail('CREADOR', '@lucia', null).html).toContain('Tu perfil quedó privado');

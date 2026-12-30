@@ -24,6 +24,7 @@ export function subjectName(sobre: Subject, nombre: string, tienda: string | nul
   if (sobre === 'TIENDA') return `la tienda ${nombre}`;
   if (sobre === 'CREADOR') return `el perfil de ${nombre}`;
   if (sobre === 'CLIENTE') return `la cuenta de ${nombre}`;
+  if (sobre === 'OPINION') return `la opinión de ${nombre}${tienda ? ` en ${tienda}` : ''}`;
   return `el producto ${nombre}${tienda ? ` (${tienda})` : ''}`;
 }
 
@@ -65,6 +66,10 @@ const WHAT_CHANGES: Readonly<Record<Subject, readonly string[]>> = {
     'Por ahora no podés escribirles a las tiendas de Wapsell. Tus chats se pueden leer.',
     'Tus pedidos siguen su curso y podés seguir comprando.',
   ],
+  OPINION: [
+    'Tu comentario dejó de verse en la tienda. Las estrellas que pusiste siguen contando.',
+    'Podés seguir comprando y opinando de tus otras compras.',
+  ],
 };
 
 /** To the reported one: what happened, why, and what goes on. Never who reported. */
@@ -87,6 +92,7 @@ const WHAT_RETURNS: Readonly<Record<Subject, string>> = {
   CREADOR:
     'Ya podés escribirles a los negocios. Tu perfil quedó privado: publicalo cuando quieras.',
   CLIENTE: 'Ya podés volver a escribirles a las tiendas.',
+  OPINION: 'Tu comentario vuelve a verse en la tienda.',
 };
 
 export function liftedEmail(sobre: Subject, nombre: string, tienda: string | null) {
