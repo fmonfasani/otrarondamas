@@ -693,36 +693,6 @@ The 2026-10-24 T-01…T-10 closure remains binding; this decision refines author
 
 ---
 
-## 11. AUTH-ARCH-OWNER-APPROVAL — 2026-11-04
-
-**Status:** APPROVED — ARCHITECTURAL DIRECTION FOR MVP  
-**Authority:** Explicit Owner approval of AUTH-01 through AUTH-12 on 2026-11-04.  
-**Canonical closure:** `53-AUTH-ARCHITECTURE-OWNER-APPROVAL-2026-11-04.md`
-
-| ID | Approved direction | Remaining technical detail |
-|---|---|---|
-| AUTH-01 | Canonical MVP roles: `OWNER`, `ADMIN`, `VENDEDOR`, `GESTOR_DE_STOCK`. | Physical representation and legacy-role mapping. |
-| AUTH-02 | `Membership` is the sole effective-role authority. | Persistence contract and disposition of parallel RoleGrant structures. |
-| AUTH-03 | One canonical `Permission` catalogue. | Atomic IDs, names, domains and persistence. |
-| AUTH-04 | Fixed `Role → Permission` matrix for MVP. | Exact matrix rows and complete catalogue. |
-| AUTH-05 | Multi-business Membership; explicit server-side Business Switch. | Protocol, context binding and session contract. |
-| AUTH-06 | JWT carries identity and signed context; authorization is always server-side. | Claims, signature/key lifecycle, refresh, revocation and transport. |
-| AUTH-07 | Explicit `Usuario.id → User.id` mapping. | Integrity and reconciliation behavior. |
-| AUTH-08 | One authorization engine; `@Authorize` and `@RequirePermission` are transitional adapters. | Engine and adapter contract. |
-| AUTH-09 | Progressive Guard integration; no immediate global activation. | Route-level rollout and ordering. |
-| AUTH-10 | Explicit endpoint policy classification; unknown policies fail closed. | Complete route inventory and mapping. |
-| AUTH-11 | Reviewed mapping and gradual transition from `UsuarioPermiso`. | Mapping, parity, cutover and rollback. |
-| AUTH-12 | Incremental, reversible, tested migration. | Stages, evidence and rollback gates. |
-
-This closure supersedes incompatible P1-2 authorization design choices for the MVP target state. Historical P1-2 artifacts remain evidence but are not current normative designs.
-
-**Implementation boundary:** architectural direction and documentary propagation are approved. Code, schema, migrations, seeds, data changes, destructive legacy retirement, deployment and production cutover remain **NOT AUTHORIZED**.
-
-The 2026-10-24 T-01…T-10 closure remains binding; this decision refines authorization architecture without weakening server-side validation, tenant isolation, explicit route classification or auditability.
-
-
----
-
 ## 12. OR-B4 — General SPEC approval — 2026-11-10
 
 **Status:** APPROVED — OWNER RULING
@@ -1763,6 +1733,24 @@ How it is built (engineering choices within that ruling):
 - Only a business that never had a card nor a gratificación is limited to «Tu plan» until it enters one (OR-B4-075).
 - This entry does not prove implementation.
 
+### OR-B4-077 — A customer's comment can be reported — 2026-12-30
+
+**Status:** APPROVED — the Owner approved it by merging its pull request (#840) on 2026-12-30. It was OR-B4-076 there; the
+number was also taken by the gratificaciones (#841), and this entry was lost when both were joined. The migration
+`20270109010000_reportar_opiniones` keeps the old number, because an applied migration is not edited.
+
+It extends OR-B4-065 to the one content written by
+people that had no «Reportar»; Google Play asks for it in apps with content written by their users.
+
+- Each comment in a store's «Opiniones» has «Reportar», for a buyer or a customer of that store. A rating without words has
+  nothing to report.
+- Wapsell suspends it or dismisses the report, as with the rest. Suspending hides only the words: the stars keep counting, so
+  a report never improves a store's average.
+- Whoever wrote it gets an email with the reason and never learns who reported it. The store's audit trail shows that Wapsell
+  did it.
+- `ValoracionPedido.suspendidoAt` and `suspensionMotivo`; `Reporte.tipo = 'OPINION'` with `opinionId`.
+- This entry does not prove implementation.
+
 ### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28
 
 **Status:** RECORDED FROM THE CODE — PENDING OWNER CONFIRMATION. The code cites both rulings, but no document in
@@ -1832,3 +1820,49 @@ saldo in the business's favour is an engineering choice within that ruling, pend
 Limits: each stage (E0–E3 of the SSD §37.3) is implemented and verified in its own change; schema changes go through new
 migrations. D-DOC-05 does not choose an AI provider (that stays with D-ALTA-03 of SSD-CAT-ALTA-001). A decision does not prove
 implementation.
+
+### OR-B4-078 — «Consumidor Final» is a sale without a customer, and the visitor's cart stays in the browser — 2026-12-30
+
+**Status:** APPROVED — OWNER RULING (closes #167). The questions are summarized; the answers are verbatim:
+
+| Asked | Answer |
+|---|---|
+| A counter sale without a customer is already «Consumidor final». Keep that, or create a real «Consumidor Final» customer in each business? | «Dejarlo como está (Recommended)» |
+| A visitor without an account keeps the cart in the browser and it moves to the account on sign-in (OR-B4-029). Keep that, or also save it on the server before there is an account? | «Dejarlo en el navegador (Recommended)» |
+
+What was approved:
+
+- The generic Customer «Consumidor Final» of OR-B4-022 is a sale with no customer (`Venta.clienteId` null). There is no
+  «Consumidor Final» row in `Cliente`. The rules that already exist stay:
+  - such a sale cannot leave a balance (`VENTA_CON_SALDO_REQUIERE_CLIENTE`);
+  - its return asks which customer it belongs to (OR-B4-034).
+- An online-store order always has the signed-in customer (OR-B4-029, OR-B4-055), so it never needs «Consumidor Final».
+- The anonymous Cart of OR-B4-014 / R8-COM-004 is the browser cart: a visitor chooses products without an account, and on
+  sign-in or registration they move to the account's server cart (OR-B4-029). No anonymous cart is saved on the server, so
+  the business does not see the carts of visitors without an account.
+- No schema change and no code change: this records what the code already does (verified on `9809fe0`).
+
+Limits: a server-side anonymous cart, or a real «Consumidor Final» customer, needs a new ruling.
+
+### OR-B4-079 — The global Product is the base catalog, and each business keeps a linked copy — 2026-12-30
+
+**Status:** APPROVED — OWNER RULING (closes #169). The question is summarized; the answer is verbatim:
+
+| Asked | Answer |
+|---|---|
+| Each business has a copy of the base product, linked to it; what Wapsell changes reaches it as «hay una actualización» and the business decides. Is that the global Product, or should every business point to one shared product? | «Sí, copia vinculada (Recommended)» |
+
+What was approved:
+
+- The global `Product` of R8-COM-003 / OR-B4-011 is the base catalog item (`CatalogoBaseItem`, F1e E1–E5): Wapsell's
+  data, with barcode, brand, maker and Wapsell's category, and no price or cost.
+- The `BusinessProduct` is the business's `Producto`. When it comes from the base catalog, it is a copy linked by
+  `catalogoBaseItemId` and `catalogoBaseVersion`. Its price, cost, stock, name and visibility belong to the business.
+- A change Wapsell makes to a base product reaches the business as «hay una actualización», and the business applies it
+  or keeps its own (F1e E4). Nothing changes on its own.
+- A product that does not come from the base catalog has no global Product. The business can propose it for the base
+  catalog, and Wapsell reviews the proposal (F1e E5).
+- No schema change and no code change: this records what the code already does (verified on `dc61ca9`).
+
+Limits: every business pointing to one shared product, with Wapsell's changes applied to all at once, needs a new ruling
+and a migration.

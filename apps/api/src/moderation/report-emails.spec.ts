@@ -47,7 +47,7 @@ describe('the emails of a report (OR-B4-065)', () => {
     expect(html).toContain('podés seguir comprando');
   });
 
-  it('tells who wrote a comment that the stars stay (OR-B4-076)', () => {
+  it('tells who wrote a comment that the stars stay (OR-B4-077)', () => {
     const { subject, html } = suspendedEmail(
       'OPINION',
       'Ana G.',

@@ -32,7 +32,7 @@ export type Reported =
   | { tipo: 'TIENDA'; businessId: string }
   | { tipo: 'PRODUCTO'; businessId: string; productoId: string }
   | { tipo: 'CREADOR'; alias: string }
-  /** OR-B4-076: a customer's comment in «Opiniones». */
+  /** OR-B4-077: a customer's comment in «Opiniones». */
   | { tipo: 'OPINION'; businessId: string; opinionId: string }
   /** A chat of whoever reports it: a customer's with that store, or a creator's. */
   | {

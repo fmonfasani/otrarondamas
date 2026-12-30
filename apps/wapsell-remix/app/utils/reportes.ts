@@ -38,7 +38,7 @@ export const DETAIL_MAX = 1000;
 export type Reported =
   | { tipo: 'TIENDA'; tienda: string }
   | { tipo: 'PRODUCTO'; tienda: string; productoId: string }
-  /** A customer's comment in the store's «Opiniones» (OR-B4-076). */
+  /** A customer's comment in the store's «Opiniones» (OR-B4-077). */
   | { tipo: 'OPINION'; tienda: string; opinionId: string }
   /** The customer's chat with that store. */
   | { tipo: 'CHAT'; tienda: string }
