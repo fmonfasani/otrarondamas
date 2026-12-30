@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 
 /** The clips in public/landing/demo: the real panel, recorded with an example business (invented data). */
-export type DemoClip = 'venta' | 'pedidos' | 'sugerencia' | 'factura' | 'marca' | 'publicar';
+export type DemoClip = 'venta' | 'pedidos' | 'seguimiento' | 'sugerencia' | 'factura' | 'marca' | 'publicar';
 
 /**
  * A silent clip of the panel that plays while it is on screen. It loads nothing until then, stays on

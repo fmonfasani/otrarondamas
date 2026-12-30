@@ -25,7 +25,7 @@ export function DemoDialog() {
   return (
     <>
       <button type="button" className="lp-btn lp-btn--ghost lp-btn--lg" onClick={open}>
-        <span className="lp-play" aria-hidden="true"><Play size={12} /></span> Ver demo (1 min)
+        <span className="lp-play" aria-hidden="true"><Play size={12} /></span> Ver demo (1 min y medio)
       </button>
       <dialog
         ref={dialog}
