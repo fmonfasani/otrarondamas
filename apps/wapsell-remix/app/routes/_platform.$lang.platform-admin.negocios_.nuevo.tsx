@@ -83,7 +83,7 @@ export default function NewBusiness() {
           <p className="text-sm">
             {c.cobro && c.cobro !== 'GRATIS'
               ? `Paga el plan ${planName(c.cobro)}: al entrar, el Owner carga una tarjeta de crédito o débito; los primeros 14 días son gratis.`
-              : 'Queda gratis: no paga plan.'}
+              : 'Queda gratis: Wapsell le da una gratificación del 100 % por 6 meses, renovable.'}
           </p>
           <p className="text-sm">
             {c.mailEnviado
@@ -231,7 +231,7 @@ export default function NewBusiness() {
           {COBROS.map((cobro) => (
             <label key={cobro} className="flex items-center gap-2 text-sm">
               <input type="radio" name="cobro" value={cobro} defaultChecked={cobro === 'GRATIS'} />
-              {cobro === 'GRATIS' ? 'Gratis: no paga plan' : `Paga el plan ${planName(cobro)}`}
+              {cobro === 'GRATIS' ? 'Gratis: gratificación del 100 % por 6 meses, renovable' : `Paga el plan ${planName(cobro)}`}
             </label>
           ))}
           <small className="block text-xs text-[color:var(--text-secondary)]">

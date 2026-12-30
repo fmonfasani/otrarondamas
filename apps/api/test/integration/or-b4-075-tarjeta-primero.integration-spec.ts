@@ -140,6 +140,7 @@ describe('OR-B4-075 — a new Business enters its card first, with 14 free days'
       motivo: 'SIN_TARJETA',
       pausada: true,
       pausaEl: null,
+      bloquea: true,
     });
     expect(await store()).toMatchObject({ pausada: true, suspendida: true });
     const status = await request(BASE)
@@ -186,6 +187,7 @@ describe('OR-B4-075 — a new Business enters its card first, with 14 free days'
       motivo: 'BAJA',
       pausada: false,
       pausaEl: sub.pagadoHasta?.toISOString(),
+      bloquea: false,
     });
     expect(await store()).toMatchObject({ pausada: false });
     const status = await request(BASE)

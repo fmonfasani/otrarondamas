@@ -16,8 +16,14 @@ describe('PlatformAdminService.changePlan', () => {
       empresa: { findUnique: jest.fn(async () => row) },
       $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
     };
-    const platform = new PlatformAdminService(prisma as never, {} as never, {} as never);
-    return { platform, prisma, tx };
+    const subscriptions = { platformPlanChanged: jest.fn(async () => undefined) };
+    const platform = new PlatformAdminService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      subscriptions as never,
+    );
+    return { platform, prisma, tx, subscriptions };
   }
 
   it('refuses the internal Wapsell Business and an unknown one', async () => {

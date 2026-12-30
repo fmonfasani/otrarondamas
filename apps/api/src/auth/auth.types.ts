@@ -94,6 +94,8 @@ export interface UserProfile extends AuthenticatedUser {
     motivo: 'SIN_TARJETA' | 'MORA' | 'BAJA';
     pausada: boolean;
     pausaEl: string | null;
+    /** Nothing but «Tu plan» until the card (a new Business, OR-B4-075). */
+    bloquea: boolean;
   } | null;
   metodoLogin: 'google' | 'password';
   createdAt: string;

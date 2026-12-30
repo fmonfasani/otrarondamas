@@ -16,7 +16,7 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { BusinessContextService } from '../business-context/business-context.service';
-import { SubscribeDto } from './suscripcion.dto';
+import { ChangePlanDto, SubscribeDto } from './suscripcion.dto';
 import { SuscripcionService } from './suscripcion.service';
 
 /**
@@ -24,6 +24,7 @@ import { SuscripcionService } from './suscripcion.service';
  * Business's money goes, OR-B4-033).
  *   GET    /suscripcion           plans, the current one and how its payment goes
  *   POST   /suscripcion           subscribe to a plan: the URL to enter the card in Mercado Pago
+ *   POST   /suscripcion/plan      another plan, from the next debit (OR-B4-076)
  *   DELETE /suscripcion           end the monthly debit
  *   POST   /suscripcion/webhook   Mercado Pago's notices (no session: its signature)
  */
@@ -62,6 +63,15 @@ export class SuscripcionController {
       body.plan,
       body.email,
     );
+  }
+
+  /** OR-B4-076: another plan, up or down, from the day of the next debit. */
+  @CanonicalPermission('PAYMENTS_CONFIGURE')
+  @Post('plan')
+  @HttpCode(200)
+  async changePlan(@CurrentUser() user: AuthenticatedUser, @Body() body: ChangePlanDto) {
+    const context = await this.ownerBusiness(user);
+    return this.subscriptions.changePlan(context.businessId, context.userId ?? null, body.plan);
   }
 
   @CanonicalPermission('PAYMENTS_CONFIGURE')

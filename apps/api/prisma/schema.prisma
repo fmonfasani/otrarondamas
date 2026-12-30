@@ -686,6 +686,10 @@ model Empresa {
   /// OR-B4-075 (Owner 2026-12-30): since when this Business pays its Wapsell plan. Set when it
   /// registers itself; null for the Businesses that already existed (they do not pay).
   cobroPlanDesde          DateTime?
+  /// OR-B4-076 (Owner 2026-12-30): the plan the Owner chose, from the day of its next debit (or the
+  /// 1st of next month when it pays nothing). Null when no change is pending.
+  planSiguiente           PlanWapsell?
+  planSiguienteDesde      DateTime?
   /// D-PLT-03 (Owner 2026-12-26): the Wapsell plan (src/negocio/planes.ts has prices and limits).
   /// The platform changes it (PLATFORM_PLAN_CAMBIADO), and so does a paid subscription (OR-B4-074).
   plan                    PlanWapsell               @default(NEGOCIO)
@@ -784,6 +788,7 @@ model Empresa {
   UsoPantallaDiario       UsoPantallaDiario[]
   /// OR-B4-074: what the Business pays Wapsell for its plan.
   SuscripcionWapsell      SuscripcionWapsell[]
+  GratificacionPlan       GratificacionPlan[]
   PagoSuscripcion         PagoSuscripcion[]
 }
 
@@ -815,6 +820,30 @@ model SuscripcionWapsell {
   @@unique([id, businessId])
   @@index([businessId])
   @@index([estado])
+}
+
+/// OR-B4-076 (Owner 2026-12-30): a share of the plan Wapsell gives a Business (100: it pays nothing),
+/// over whatever plan it has each month. `hasta` only reminds Wapsell to renew it: when it passes
+/// unrenewed nothing changes for the Business, Wapsell is told. One current (not ended) per Business.
+model GratificacionPlan {
+  id                String    @id @default(uuid())
+  businessId        String
+  /// 1 to 100: the percentage of the plan's price Wapsell gives.
+  porcentaje        Int
+  desde             DateTime  @default(now())
+  hasta             DateTime
+  motivo            String?
+  /// When Wapsell was told it is about to end, and that it ended unrenewed.
+  avisoPorVencerAt  DateTime?
+  avisoVencidaAt    DateTime?
+  /// Replaced by another, or removed by Wapsell.
+  finalizadaAt      DateTime?
+  createdAt         DateTime  @default(now())
+  Empresa           Empresa   @relation(fields: [businessId], references: [id])
+
+  @@unique([id, businessId])
+  @@index([businessId])
+  @@index([hasta])
 }
 
 /// OR-B4-074: one charge of a subscription, as the provider reported it. Idempotent per provider

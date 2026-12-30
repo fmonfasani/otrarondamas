@@ -92,6 +92,40 @@ export function subscriptionsOn(): boolean {
   return (process.env.MERCADOPAGO_WAPSELL_ACCESS_TOKEN ?? '') !== '';
 }
 
+/** OR-B4-076: how long a gratificación lasts unless Wapsell says otherwise; then it is renewed. */
+export const GRATIFICATION_MONTHS = 6;
+/** OR-B4-076: Wapsell is told this many days before a gratificación ends. */
+export const GRATIFICATION_WARNING_DAYS = 14;
+/** OR-B4-076: a Business whose gratificación drops has these days to enter its card. */
+export const CARD_DAYS_AFTER_GRATIFICATION = 7;
+
+/**
+ * OR-B4-076 — what the Business pays a month: the plan's price less Wapsell's share. Null for a
+ * plan «a consultar» (Holding), which is never debited here.
+ */
+export function monthlyAmount(plan: PlanWapsell | string, porcentaje: number): number | null {
+  const price = monthlyPrice(plan);
+  if (price === null) return null;
+  const share = Math.min(Math.max(porcentaje, 0), 100);
+  return Math.round((price * (100 - share)) / 100);
+}
+
+/** Whether a Business with this plan and share has anything to pay. */
+export function owesPlan(plan: PlanWapsell | string, porcentaje: number): boolean {
+  const amount = monthlyAmount(plan, porcentaje);
+  return amount !== null && amount > 0;
+}
+
+/**
+ * OR-B4-076 — when a plan the Owner chooses applies: the day of its next debit, or the 1st of next
+ * month (00:00 in Argentina) when it pays nothing.
+ */
+export function planChangeAt(nextDebit: Date | null, now: Date): Date {
+  if (nextDebit && nextDebit.getTime() > now.getTime()) return nextDebit;
+  const ar = new Date(now.getTime() - 3 * 60 * 60 * 1000);
+  return new Date(Date.UTC(ar.getUTCFullYear(), ar.getUTCMonth() + 1, 1, 3));
+}
+
 /** OR-B4-075: the free days a new Business has once its card is in; the first debit comes after. */
 export const TRIAL_DAYS = 14;
 
@@ -122,6 +156,8 @@ export function planNotice(
   input: {
     cobroPlanDesde: Date | null;
     pausadaPorPagoAt: Date | null;
+    /** OR-B4-076: the plan's price less Wapsell's share is more than 0 (owesPlan). */
+    owes: boolean;
     paying: SubDates | null;
     ended: SubDates | null;
   },
@@ -136,8 +172,9 @@ export function planNotice(
     return pausada ? { motivo: 'MORA', pausada, pausaEl: null } : null;
   }
   const ended = input.ended;
-  if (input.cobroPlanDesde === null) {
-    // A Business that does not have to pay: only a subscription it left unpaid stops it.
+  if (!input.owes || input.cobroPlanDesde === null) {
+    // Nothing to pay (Wapsell gives 100%, OR-B4-076) or never asked for a card: only a
+    // subscription left unpaid stops it.
     if (ended?.enMoraDesde) {
       return { motivo: 'MORA', pausada, pausaEl: pausada ? null : pauseAt(ended.enMoraDesde) };
     }
@@ -145,11 +182,18 @@ export function planNotice(
   }
   // Without plan payments on the server, a missing card stops nothing (see subscriptionsOn).
   if (!ended && !subscriptionsOn()) return null;
+  // The card is due from cobroPlanDesde: at once for a new Business, 7 days after its gratificación
+  // dropped (OR-B4-076).
+  const cardDue = input.cobroPlanDesde.getTime() > now.getTime() ? input.cobroPlanDesde : null;
   if (!ended || (!ended.pagadoHasta && !ended.enMoraDesde)) {
-    return { motivo: 'SIN_TARJETA', pausada, pausaEl: null };
+    return { motivo: 'SIN_TARJETA', pausada, pausaEl: pausada ? null : cardDue };
   }
   // Ended: the plan lasts to the last paid day (or the grace of a debit it never paid).
-  const ends = [ended.pagadoHasta, ended.enMoraDesde ? pauseAt(ended.enMoraDesde) : null]
+  const ends = [
+    ended.pagadoHasta,
+    ended.enMoraDesde ? pauseAt(ended.enMoraDesde) : null,
+    input.cobroPlanDesde,
+  ]
     .filter((d): d is Date => d !== null)
     .map((d) => d.getTime());
   return { motivo: 'BAJA', pausada, pausaEl: pausada ? null : new Date(Math.max(...ends)) };

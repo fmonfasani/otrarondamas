@@ -29,7 +29,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (user.empresaInterna) throw redirect('/es/platform-admin');
   // OR-B4-075: a new Business enters its card first; until then the panel only opens «Tu plan».
   // The API keeps the store closed meanwhile; this only spares the team screens it cannot use yet.
-  if (user.planImpago?.motivo === 'SIN_TARJETA' && !new URL(request.url).pathname.endsWith('/panel/plan')) {
+  // OR-B4-076: only a Business that never had a card nor a gratificación (`bloquea`).
+  if (user.planImpago?.bloquea && !new URL(request.url).pathname.endsWith('/panel/plan')) {
     throw redirect('/panel/plan');
   }
   const shellUser: ShellUser = {

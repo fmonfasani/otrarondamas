@@ -1029,7 +1029,9 @@ export const MODULES: readonly Modulo[] = [
           {
             clave: 'plan.pagar',
             nombre: 'Pagar el plan con débito automático',
-            senales: [audit('SUSCRIPCION_INICIADA', 'SUSCRIPCION_CANCELADA')],
+            senales: [
+              audit('SUSCRIPCION_INICIADA', 'SUSCRIPCION_CANCELADA', 'SUSCRIPCION_CAMBIO_PLAN'),
+            ],
           },
         ],
       },
@@ -1119,6 +1121,9 @@ export const NOT_USAGE_ACTIONS: readonly string[] = [
   'SUSCRIPCION_ACTIVA',
   'SUSCRIPCION_EN_MORA',
   'SUSCRIPCION_PAUSO_TIENDA',
+  // OR-B4-076: the sweep applies the chosen plan; Wapsell sets its share of the plan.
+  'SUSCRIPCION_PLAN_APLICADO',
+  'PLATFORM_GRATIFICACION',
   'PLATFORM_SUSPENDIO_TIENDA',
   'PLATFORM_SUSPENDIO_PRODUCTO',
   'PLATFORM_LEVANTO_SUSPENSION_TIENDA',

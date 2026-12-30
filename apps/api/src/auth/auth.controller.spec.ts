@@ -134,7 +134,7 @@ describe('AuthController GET /auth/me', () => {
       email: 'owner@example.com',
       nombre: 'Owner',
       businessId: 'empresa-1',
-      Empresa: { nombre: 'Negocio Uno', pausadaPorPagoAt, cobroPlanDesde },
+      Empresa: { nombre: 'Negocio Uno', pausadaPorPagoAt, cobroPlanDesde, plan: 'NEGOCIO' },
       UsuarioPermiso: [],
       fotoUrl: null,
       googleId: null,
@@ -143,6 +143,9 @@ describe('AuthController GET /auth/me', () => {
       estadoLegajo: 'APROBADO',
     });
     const findUnique = jest.fn();
+    // OR-B4-076: no gratificación unless the test gives one.
+    const grantFind = jest.fn().mockResolvedValue(null);
+    const grantCount = jest.fn().mockResolvedValue(0);
     let paying: unknown = {
       estado: 'EN_MORA',
       enMoraDesde: new Date('2027-02-01T10:00:00.000Z'),
@@ -156,7 +159,11 @@ describe('AuthController GET /auth/me', () => {
       {} as AuthService,
       {} as AuthGoogleService,
       {} as MembershipService,
-      { usuario: { findUnique }, suscripcionWapsell: { findFirst } } as unknown as PrismaService,
+      {
+        usuario: { findUnique },
+        suscripcionWapsell: { findFirst },
+        gratificacionPlan: { findFirst: grantFind, count: grantCount },
+      } as unknown as PrismaService,
       {} as PasswordResetService,
       { photoVersionOf: jest.fn().mockResolvedValue(null) } as unknown as AccountService,
     );
@@ -176,12 +183,14 @@ describe('AuthController GET /auth/me', () => {
       motivo: 'MORA',
       pausada: false,
       pausaEl: '2027-02-08T10:00:00.000Z',
+      bloquea: false,
     });
     findUnique.mockResolvedValueOnce(record(new Date('2027-02-08T10:00:00.000Z')));
     expect((await controller.me(auth)).planImpago).toEqual({
       motivo: 'MORA',
       pausada: true,
       pausaEl: null,
+      bloquea: false,
     });
     // OR-B4-075: a new Business with no card yet; a Business from before pays nothing.
     paying = null;
@@ -192,7 +201,21 @@ describe('AuthController GET /auth/me', () => {
       motivo: 'SIN_TARJETA',
       pausada: true,
       pausaEl: null,
+      bloquea: true,
     });
+    // OR-B4-076: after a gratificación ended, it is asked for the card but keeps its panel.
+    grantFind.mockResolvedValueOnce({ porcentaje: 50 });
+    grantCount.mockResolvedValueOnce(1);
+    findUnique.mockResolvedValueOnce(record(new Date('2026-12-31T00:00:00.000Z')));
+    expect((await controller.me(auth)).planImpago).toMatchObject({
+      motivo: 'SIN_TARJETA',
+      bloquea: false,
+    });
+    // Wapsell pays the whole plan: nothing is due.
+    grantFind.mockResolvedValueOnce({ porcentaje: 100 });
+    grantCount.mockResolvedValueOnce(1);
+    findUnique.mockResolvedValueOnce(record(null));
+    expect((await controller.me(auth)).planImpago).toBeNull();
     findUnique.mockResolvedValueOnce(record(null, null));
     expect((await controller.me(auth)).planImpago).toBeNull();
     if (token === undefined) delete process.env.MERCADOPAGO_WAPSELL_ACCESS_TOKEN;
@@ -219,6 +242,10 @@ describe('AuthController GET /auth/me', () => {
     const prisma = {
       usuario: { findUnique },
       suscripcionWapsell: { findFirst: jest.fn().mockResolvedValue(null) },
+      gratificacionPlan: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        count: jest.fn().mockResolvedValue(0),
+      },
     } as unknown as PrismaService;
     const controller = new AuthController(
       {} as AuthService,
@@ -281,6 +308,10 @@ describe('AuthController GET /auth/me', () => {
       {
         usuario: { findUnique },
         suscripcionWapsell: { findFirst: jest.fn().mockResolvedValue(null) },
+        gratificacionPlan: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          count: jest.fn().mockResolvedValue(0),
+        },
       } as unknown as PrismaService,
       {} as PasswordResetService,
       { photoVersionOf: jest.fn().mockResolvedValue(null) } as unknown as AccountService,

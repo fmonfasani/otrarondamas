@@ -11,6 +11,7 @@ function fakeDb(businessId: string) {
   const subs: Row[] = [];
   const pagos: Row[] = [];
   const audit: Row[] = [];
+  const grants: Row[] = [];
   const empresa: Record<string, unknown> = {
     id: businessId,
     plan: 'NEGOCIO',
@@ -58,6 +59,19 @@ function fakeDb(businessId: string) {
           return row;
         },
       ),
+      updateMany: jest.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: Record<string, unknown>;
+          data: Record<string, unknown>;
+        }) => {
+          const found = subs.filter((r) => matches(r, where));
+          for (const r of found) Object.assign(r, data);
+          return { count: found.length };
+        },
+      ),
     },
     pagoSuscripcion: {
       count: jest.fn(
@@ -94,6 +108,29 @@ function fakeDb(businessId: string) {
         Object.assign(empresa, data),
       ),
     },
+    // OR-B4-076: Wapsell's gratificaciones.
+    gratificacionPlan: {
+      findFirst: jest.fn(
+        async ({ where }: { where: Record<string, unknown> }) =>
+          grants.filter((g) => matches(g, where)).at(-1) ?? null,
+      ),
+      count: jest.fn(
+        async ({ where }: { where: Record<string, unknown> }) =>
+          grants.filter((g) => matches(g, where)).length,
+      ),
+      create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        const row: Row = { id: `grant-${++seq}`, finalizadaAt: null, motivo: null, ...data };
+        grants.push(row);
+        return row;
+      }),
+      update: jest.fn(
+        async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) =>
+          Object.assign(
+            grants.find((g) => g.id === where.id)!,
+            data,
+          ),
+      ),
+    },
     // The audit cites the person's Usuario, linked from the session's User.
     user: {
       findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({
@@ -109,7 +146,7 @@ function fakeDb(businessId: string) {
     },
     $transaction: jest.fn(async (run: (tx: unknown) => unknown) => run(db)),
   };
-  return { db, subs, pagos, audit, empresa };
+  return { db, subs, pagos, audit, empresa, grants };
 }
 
 const BUSINESS = 'biz-1';
@@ -446,5 +483,110 @@ describe('OR-B4-074 SuscripcionService', () => {
       true,
     );
     expect(empresa.pausadaPorPagoAt).toEqual(new Date('2027-03-01T00:00:00Z'));
+  });
+
+  describe('OR-B4-076 gratificaciones and plan changes', () => {
+    const now = new Date('2027-02-10T15:00:00Z');
+    const paid = new Date('2027-02-20T12:00:00Z');
+    const payingSub = () => ({
+      id: 'sub-x',
+      businessId: BUSINESS,
+      plan: 'NEGOCIO',
+      estado: 'ACTIVA',
+      mpPreapprovalId: 'pre-x',
+      montoMensual: new Prisma.Decimal(39_000),
+      pagadoHasta: paid,
+      enMoraDesde: null,
+      canceladaAt: null,
+    });
+
+    it('the card is debited the plan less Wapsell’s share; with all of it there is no card', async () => {
+      const { service, grants } = setup();
+      grants.push({
+        id: 'g1',
+        businessId: BUSINESS,
+        porcentaje: 50,
+        hasta: paid,
+        finalizadaAt: null,
+      });
+      const calls = mockMercadoPago({
+        'POST /preapproval': { id: 'pre-1', status: 'pending', init_point: 'https://mp.test/c' },
+      });
+      await service.subscribe(BUSINESS, 'u1', 'CADENA', 'a@b.test');
+      expect(calls[0].body).toMatchObject({ auto_recurring: { transaction_amount: 44_500 } });
+      grants[0].porcentaje = 100;
+      await expect(service.subscribe(BUSINESS, 'u1', 'CADENA', 'a@b.test')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+
+    it('a plan chosen by the Owner applies on the next debit, with its new price', async () => {
+      const { service, subs, empresa, audit } = setup();
+      subs.push(payingSub());
+      const calls = mockMercadoPago({ 'PUT /preapproval/pre-x': { id: 'pre-x' } });
+      await expect(service.changePlan(BUSINESS, 'u1', 'CADENA', now)).resolves.toEqual({
+        planSiguiente: 'CADENA',
+        desde: paid,
+      });
+      expect(empresa).toMatchObject({
+        plan: 'NEGOCIO',
+        planSiguiente: 'CADENA',
+        planSiguienteDesde: paid,
+      });
+      expect(calls[0]).toMatchObject({
+        method: 'PUT',
+        body: { auto_recurring: { transaction_amount: 89_000, currency_id: 'ARS' } },
+      });
+      expect(subs[0].montoMensual).toBe(89_000);
+      expect(audit.map((a) => a.accion)).toContain('SUSCRIPCION_CAMBIO_PLAN');
+      // Not before its day; then the plan changes.
+      expect(await service.applyPlanChange(BUSINESS, now)).toBe(false);
+      expect(await service.applyPlanChange(BUSINESS, paid)).toBe(true);
+      expect(empresa).toMatchObject({ plan: 'CADENA', planSiguiente: null });
+      expect(audit.map((a) => a.accion)).toContain('SUSCRIPCION_PLAN_APLICADO');
+    });
+
+    it('Holding is arranged with Wapsell, not chosen here', async () => {
+      const { service } = setup();
+      await expect(service.changePlan(BUSINESS, 'u1', 'HOLDING', now)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
+    it('a 100 % gratificación ends the debit; renewing the same share adds months after it', async () => {
+      const { service, subs, grants, audit } = setup();
+      subs.push(payingSub());
+      const calls = mockMercadoPago({
+        'PUT /preapproval/pre-x': { id: 'pre-x', status: 'cancelled' },
+      });
+      const first = await service.setGratification(BUSINESS, 'admin', { porcentaje: 100 }, now);
+      expect(first?.hasta).toEqual(new Date('2027-08-10T15:00:00Z'));
+      expect(calls[0]).toMatchObject({ method: 'PUT', body: { status: 'cancelled' } });
+      expect(subs[0].estado).toBe('CANCELADA');
+      const renewed = await service.setGratification(BUSINESS, 'admin', { porcentaje: 100 }, now);
+      expect(renewed?.hasta).toEqual(new Date('2028-02-10T15:00:00Z'));
+      expect(grants.filter((g) => g.finalizadaAt === null)).toHaveLength(1);
+      expect(audit.filter((a) => a.accion === 'PLATFORM_GRATIFICACION')).toHaveLength(2);
+    });
+
+    it('removing it from a Business with no card gives 7 days for the card', async () => {
+      const { service, grants, empresa } = setup();
+      empresa.cobroPlanDesde = null;
+      grants.push({
+        id: 'g1',
+        businessId: BUSINESS,
+        porcentaje: 100,
+        hasta: paid,
+        finalizadaAt: null,
+      });
+      await expect(
+        service.setGratification(BUSINESS, 'admin', { porcentaje: 0 }, now),
+      ).resolves.toBeNull();
+      expect(empresa.cobroPlanDesde).toEqual(new Date('2027-02-17T15:00:00Z'));
+      expect(grants[0].finalizadaAt).toEqual(now);
+      await expect(
+        service.setGratification(BUSINESS, 'admin', { porcentaje: 101 }, now),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
   });
 });

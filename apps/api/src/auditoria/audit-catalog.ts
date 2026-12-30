@@ -47,6 +47,9 @@ export type AuditAction =
   | 'SUSCRIPCION_EN_MORA'
   | 'SUSCRIPCION_CANCELADA'
   | 'SUSCRIPCION_PAUSO_TIENDA'
+  | 'SUSCRIPCION_CAMBIO_PLAN'
+  | 'SUSCRIPCION_PLAN_APLICADO'
+  | 'PLATFORM_GRATIFICACION'
   | 'CLIENTE_MAYORISTA'
   | 'CLIENTE_BAJA'
   | 'CLIENTE_REACTIVADO'
@@ -151,6 +154,13 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   SUSCRIPCION_PAUSO_TIENDA: {
     tema: 'negocio',
     nombre: 'La tienda se pausó por 7 días sin pagar el plan',
+  },
+  // OR-B4-076: the Owner changes the plan (from its next debit), and Wapsell's share of it.
+  SUSCRIPCION_CAMBIO_PLAN: { tema: 'negocio', nombre: 'Eligió otro plan de Wapsell' },
+  SUSCRIPCION_PLAN_APLICADO: { tema: 'negocio', nombre: 'Empezó el plan de Wapsell que eligió' },
+  PLATFORM_GRATIFICACION: {
+    tema: 'plataforma',
+    nombre: 'Wapsell cambió la gratificación del plan',
   },
   CUIT_VERIFICADO: { tema: 'negocio', nombre: 'ARCA verificó el CUIT del negocio' },
   PRODUCTO_CREADO: { tema: 'precios', nombre: 'Creó un producto' },

@@ -5,7 +5,7 @@ import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { planLimits, planName, planPrice } from '~/utils/planes';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
-import { ROLE_NAMES, activityLabel, numberText, type BusinessDetail } from '~/utils/platform';
+import { GRATIFICACION_ESTADOS, ROLE_NAMES, activityLabel, numberText, type BusinessDetail } from '~/utils/platform';
 import { formatMoney } from '~/utils/format';
 
 export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [{ title: `${loaderData?.business.nombre ?? 'Negocio'} · Plataforma · Wapsell` }];
@@ -20,7 +20,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return data({ business, origin: new URL(request.url).origin });
 }
 
-type ActionData = { ok: boolean; message: string; intent?: 'guia' };
+type ActionData = { ok: boolean; message: string; intent?: 'guia' | 'gratificacion' };
 
 /** D-PLT-03 — Wapsell gives the Business a plan (audited in the Business's log by the API). */
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -30,6 +30,28 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const answer = (ok: boolean, message: string, status = ok ? 200 : 400) => data<ActionData>({ ok, message }, { status });
   // PLAN-PLT-USO-002 fase 5: the fixed guide of a función it did not use, as a draft for its Owner.
   // Nothing is sent: the draft opens in Correo, where the administrator reads it and sends it.
+  // OR-B4-076: give, renew, change or remove (0 %) the gratificación of the plan.
+  if (form.get('intent') === 'gratificacion') {
+    const porcentaje = Number(form.get('porcentaje'));
+    try {
+      await apiRequest(token, `/platform-admin/businesses/${encodeURIComponent(params.id ?? '')}/gratificacion`, {
+        method: 'POST',
+        body: JSON.stringify({
+          porcentaje,
+          meses: Number(form.get('meses')) || undefined,
+          motivo: String(form.get('motivo') ?? '').trim() || undefined,
+        }),
+      });
+      return data<ActionData>({
+        ok: true,
+        message: porcentaje > 0 ? `Listo: gratificación del ${porcentaje} %.` : 'Listo: le sacaste la gratificación. Tiene 7 días para cargar la tarjeta.',
+        intent: 'gratificacion',
+      });
+    } catch (error) {
+      if (error instanceof ApiError) return data<ActionData>({ ok: false, message: error.message, intent: 'gratificacion' }, { status: error.status });
+      throw error;
+    }
+  }
   if (form.get('intent') === 'guia') {
     try {
       const draft = await apiRequest<{ mensajeId: string }>(
@@ -124,7 +146,7 @@ export default function PlatformBusiness() {
         <p className="mt-1 text-sm text-[color:var(--text-secondary)]">
           {planPrice(b.plan)} · desde el {new Date(b.plan.desde).toLocaleDateString('es-AR')} · {planLimits(b.plan).join(' · ')}
         </p>
-        {result && result.intent !== 'guia' && (
+        {result && !result.intent && (
           <p role={result.ok ? 'status' : 'alert'} className={result.ok ? 'mt-3 text-sm text-[color:var(--status-success-strong)]' : 'mt-3 text-sm text-[color:var(--status-danger-strong)]'}>
             {result.message}
           </p>
@@ -144,7 +166,44 @@ export default function PlatformBusiness() {
             Guardar plan
           </button>
         </Form>
-        <p className="mt-2 text-xs text-[color:var(--text-secondary)]">El cambio queda en la auditoría del negocio. Todavía no se cobra desde Wapsell.</p>
+        <p className="mt-2 text-xs text-[color:var(--text-secondary)]">
+          El cambio rige ya y queda en la auditoría del negocio. Si tiene débito automático, el próximo débito cobra el plan nuevo.
+        </p>
+      </section>
+      <section className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-6 shadow-sm" aria-labelledby="grat-title">
+        <h2 id="grat-title" className="font-semibold">Gratificación del plan</h2>
+        <p className="mt-1 text-sm text-[color:var(--text-secondary)]">
+          {b.gratificacion
+            ? `${b.gratificacion.porcentaje} % hasta el ${new Date(b.gratificacion.hasta).toLocaleDateString('es-AR')} · ${GRATIFICACION_ESTADOS[b.gratificacion.estado]}`
+            : 'Sin gratificación: paga el plan completo.'}
+          {b.montoAPagar != null ? ` · paga ${formatMoney(b.montoAPagar)} por mes` : ''}
+        </p>
+        {result?.intent === 'gratificacion' && (
+          <p role={result.ok ? 'status' : 'alert'} className={result.ok ? 'mt-3 text-sm text-[color:var(--status-success-strong)]' : 'mt-3 text-sm text-[color:var(--status-danger-strong)]'}>
+            {result.message}
+          </p>
+        )}
+        <Form method="post" className="mt-4 flex flex-wrap items-end gap-3">
+          <input type="hidden" name="intent" value="gratificacion" />
+          <label className="grid gap-1 text-sm">
+            <span className="text-[color:var(--text-secondary)]">Porcentaje (0 la saca)</span>
+            <input name="porcentaje" type="number" min={0} max={100} step={1} required defaultValue={b.gratificacion?.porcentaje ?? 100} className="w-28 rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-3 py-2 text-sm" />
+          </label>
+          <label className="grid gap-1 text-sm">
+            <span className="text-[color:var(--text-secondary)]">Meses</span>
+            <input name="meses" type="number" min={1} max={24} step={1} defaultValue={6} className="w-24 rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-3 py-2 text-sm" />
+          </label>
+          <label className="grid flex-1 gap-1 text-sm">
+            <span className="text-[color:var(--text-secondary)]">Motivo (opcional)</span>
+            <input name="motivo" maxLength={200} className="min-w-0 rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-3 py-2 text-sm" />
+          </label>
+          <button type="submit" disabled={busy} className="rounded-xl border border-[color:var(--border-default)] px-4 py-2 text-sm font-semibold">
+            {b.gratificacion ? 'Renovar o cambiar' : 'Dar gratificación'}
+          </button>
+        </Form>
+        <p className="mt-2 text-xs text-[color:var(--text-secondary)]">
+          Con el mismo porcentaje, los meses se suman al final de la actual. Si baja o se saca y el negocio no tiene tarjeta, tiene 7 días para cargarla.
+        </p>
       </section>
       {b.uso ? (
         <section className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm sm:p-6">
