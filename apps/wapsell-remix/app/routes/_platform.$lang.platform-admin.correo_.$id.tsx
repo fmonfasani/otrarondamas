@@ -54,7 +54,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       throw error;
     }
   }
-  return organizeThread(token, id, String(intent ?? ''), form, `/${params.lang ?? 'es'}/platform-admin/correo`);
+  return organizeThread(token, id, typeof intent === 'string' ? intent : '', form, `/${params.lang ?? 'es'}/platform-admin/correo`);
 }
 
 /** What each button over a thread asks the API for, and where it lands afterwards. */
@@ -135,9 +135,7 @@ export default function PlatformMailThread() {
       {trashed ? <p className={soft}>Está en la Papelera: se borra solo para siempre a los 30 días.</p> : null}
       <ThreadLabels thread={thread} etiquetas={etiquetas} busy={busy} />
       {failed?.ok ? (
-        <p role="status" className="text-[color:var(--status-success-strong)]">
-          {failed.message}
-        </p>
+        <output className="block text-[color:var(--status-success-strong)]">{failed.message}</output>
       ) : null}
       {params.get('reenvio') === 'fallo' ? (
         <p role="alert" className="text-[color:var(--status-danger-strong)]">
