@@ -93,6 +93,19 @@ describe('STORE-V1-03 — customer account in a Business store', () => {
         },
         logo: null,
         documentos: { logoEnComprobantes: true, contactoEnComprobantes: true, pie: '' },
+        // OR-B4-072: a store that chose no style looks as before.
+        publicacion: {
+          foto: 'LLENA',
+          fondo: 'LISO',
+          color: null,
+          colores: null,
+          intensidad: 45,
+          luz: 'NINGUNA',
+          sombra: 'NINGUNA',
+          efecto3d: 'NINGUNO',
+          atributos: 'NO',
+          descripcion: 'SIMPLE',
+        },
       },
     });
     await request(BASE).get('/no-such-store/tienda').expect(404);

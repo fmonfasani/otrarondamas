@@ -6,6 +6,7 @@ import {
   BILL_DENOMINATIONS,
   canReverse,
   MOVEMENT_TYPES,
+  movementTypeLabel,
   originChannel,
   originDocument,
   OUTFLOWS,
@@ -73,7 +74,7 @@ export function ShiftKpis({
         { icon: Wallet, tone: 'blue', value: formatMoney(opening.montoInicial), label: 'Monto inicial' },
         ...sales,
         { icon: ArrowDownCircle, tone: 'green', value: formatMoney(totals.inflow), label: 'Ingresos', note: 'ventas en efectivo e ingresos' },
-        { icon: ArrowUpCircle, tone: 'red', value: formatMoney(totals.outflow), label: 'Egresos', note: 'gastos, retiros, egresos y devoluciones' },
+        { icon: ArrowUpCircle, tone: 'red', value: formatMoney(totals.outflow), label: 'Egresos', note: 'gastos, retiros, devoluciones y pagos en efectivo' },
         { icon: Banknote, tone: 'yellow', value: '—', label: 'Efectivo esperado', note: 'se ve después de contar' },
         { icon: ListChecks, tone: 'neutral', value: movements, label: 'Movimientos' },
       ]}
@@ -204,7 +205,7 @@ export function MovementsTable({
               <tr key={movement.id}>
                 <td>{formatDateTime(movement.createdAt)}</td>
                 <td>
-                  <StatusPill tone={out ? 'danger' : 'success'}>{movement.tipo}</StatusPill>
+                  <StatusPill tone={out ? 'danger' : 'success'}>{movementTypeLabel(movement.tipo)}</StatusPill>
                 </td>
                 <td>{movement.descripcion ?? '—'}</td>
                 {showUser ? <td>{originChannel(movement.origen)}</td> : null}

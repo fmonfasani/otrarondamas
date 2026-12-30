@@ -33,6 +33,14 @@ describe('Caja cards', () => {
     ]);
     expect(totals).toEqual({ inflow: 5000, outflow: 3000, expected: 12000 });
   });
+
+  it('counts a courier paid in cash as money that left the drawer (D-FUL-04)', () => {
+    const totals = shiftTotals(10000, [
+      { tipo: 'Venta', monto: '5000' },
+      { tipo: 'PagoRepartidor', monto: '3500' },
+    ]);
+    expect(totals).toEqual({ inflow: 5000, outflow: 3500, expected: 11500 });
+  });
 });
 
 describe('Caja authorization', () => {

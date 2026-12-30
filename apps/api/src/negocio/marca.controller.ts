@@ -17,9 +17,12 @@ import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -46,6 +49,16 @@ import {
   type LogoLetters,
   type LogoShape,
 } from './marca';
+import {
+  ATTRIBUTE_LAYOUTS,
+  BACKDROPS,
+  DEPTHS,
+  DESCRIPTION_LAYOUTS,
+  LIGHTS,
+  PHOTO_FITS,
+  SHADOWS,
+  type ProductStyle,
+} from './publicacion';
 
 /* eslint-disable indent */
 export class GeneratedLogoDto {
@@ -72,6 +85,48 @@ export class GeneratedLogoDto {
   color?: string | null;
 }
 
+export class ProductStyleDto {
+  @IsOptional()
+  @IsIn(PHOTO_FITS as unknown as string[])
+  foto?: ProductStyle['foto'];
+
+  @IsOptional()
+  @IsIn(BACKDROPS as unknown as string[])
+  fondo?: ProductStyle['fondo'];
+
+  @IsOptional()
+  @IsIn(LIGHTS as unknown as string[])
+  luz?: ProductStyle['luz'];
+
+  @IsOptional()
+  @IsIn(SHADOWS as unknown as string[])
+  sombra?: ProductStyle['sombra'];
+
+  @IsOptional()
+  @IsIn(DEPTHS as unknown as string[])
+  efecto3d?: ProductStyle['efecto3d'];
+
+  @IsOptional()
+  @IsIn(ATTRIBUTE_LAYOUTS as unknown as string[])
+  atributos?: ProductStyle['atributos'];
+
+  @IsOptional()
+  @IsIn(DESCRIPTION_LAYOUTS as unknown as string[])
+  descripcion?: ProductStyle['descripcion'];
+
+  /** A palette id or #RRGGBB; null follows the store. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  color?: string | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  intensidad?: number;
+}
+
 export class UpdateBrandDto {
   @IsOptional()
   @IsString()
@@ -96,6 +151,12 @@ export class UpdateBrandDto {
   @IsString()
   @MaxLength(FOOTER_MAX)
   pie?: string;
+
+  /** OR-B4-072: how the store shows its products. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ProductStyleDto)
+  publicacion?: ProductStyleDto;
 }
 
 export class LogoAiDto {
@@ -163,7 +224,9 @@ export class MarcaController {
 
   @CanonicalPermission('BRAND_MANAGE')
   @Patch()
-  @ApiOperation({ summary: 'Change the palette, the generated logo or the documents (Owner)' })
+  @ApiOperation({
+    summary: 'Change the palette, the generated logo, the documents or the publications (Owner)',
+  })
   async update(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateBrandDto) {
     const companyId = await this.owner(user);
     return { ...(await this.negocio.updateBrand(companyId, user.id, dto)), puedeEditar: true };

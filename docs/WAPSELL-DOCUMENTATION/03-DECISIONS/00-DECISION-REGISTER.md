@@ -1610,6 +1610,26 @@ What it means (engineering choices within that ruling):
 - The second part of the request, styles for the product publications, is a separate delivery.
 - This entry does not prove implementation.
 
+### OR-B4-072 — The style of the product publications — 2026-12-29
+
+**Status:** APPROVED — OWNER RULING. Request (verbatim, second part of OR-B4-071): "quiero que se genera estilos para las publicaciones de
+los productos, en cuando al fondo, atributos, descripciones, y demas, esto tiene que ser coherente con la tienda, es decir que pueda
+tener un margen de customizacion, pero que siempre cumpla con la estructura base de la tienda, ejemplo, color de fondo (tiene que haber
+recomendaciones y soplo dejar que retoque y que quede bien la publicacion, ejemplo opacidad, colores (tener cuidado aca de no ser oscuro
+o que quede feo) , iluminaccion, efecto sobras, efecto 3d, si en los cambios de atributos tiene que cumplir ciertas reglas de estetica)".
+
+What it means (engineering choices within that ruling):
+
+- One style for the whole store, chosen by the Owner (`BRAND_MANAGE`), so every product looks part of it. A style per product is not
+  included.
+- Seven recommended styles, painted with the store's colors. Touch-ups: photo, background, its color and intensity, light, shadow and 3D.
+- Rules nobody can break: the background is always light, whatever the color and the intensity; shadows are a soft gray; a 3D effect
+  always has a shadow; the card, the price and the buttons do not change.
+- The attributes of a product become public only when the Owner chooses to show them. Until then the API does not send them.
+- A store that chooses nothing looks as before. The explorer, with products of many stores, keeps its own look.
+- Stored in `Empresa.configuracion.marca.publicacion`; no migration.
+- This entry does not prove implementation.
+
 ### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28
 
 **Status:** RECORDED FROM THE CODE — PENDING OWNER CONFIRMATION. The code cites both rulings, but no document in

@@ -5,9 +5,9 @@ const CHANNELS = ['Rojo', 'Verde', 'Azul'] as const;
 
 /**
  * OR-B4-071 — a color of one's own: with the color box, as #RRVVAA, or moving its red, green and
- * blue. It says when Wapsell darkened it so it can be read.
+ * blue. It says when Wapsell darkened it so it can be read; `plain` when nothing is written on it.
  */
-export function ColorMixer({ value, onChange }: Readonly<{ value: string; onChange: (hex: string) => void }>) {
+export function ColorMixer({ value, onChange, plain }: Readonly<{ value: string; onChange: (hex: string) => void; plain?: boolean }>) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   const rgb = rgbOf(value);
@@ -47,10 +47,10 @@ export function ColorMixer({ value, onChange }: Readonly<{ value: string; onChan
           <output>{rgb[i]}</output>
         </label>
       ))}
-      <p className="ws-meta" role="status">
+      {!plain && <p className="ws-meta" role="status">
         <span className="ws-mixer__chip" style={{ background: used }} aria-hidden="true" />{' '}
         {used === value ? 'Se lee bien.' : `Lo oscurecimos a ${used.toUpperCase()} para que los textos se lean.`}
-      </p>
+      </p>}
     </div>
   );
 }
