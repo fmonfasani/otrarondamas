@@ -1171,6 +1171,14 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-cover { display: block; width: 100%; aspect-ratio: 4 / 1; border-radius: var(--radius-card); background: var(--background-subtle); object-fit: cover; }
 @media (max-width: 640px) { .ws-cover { aspect-ratio: 5 / 2; } }
 .ws-cover--empty { display: flex; align-items: center; justify-content: center; gap: var(--space-8); aspect-ratio: auto; min-height: 64px; padding: var(--space-12); border: 1px dashed var(--border-default); color: var(--text-secondary); font-size: 14px; text-decoration: none; }
+/* OR-B4-069: logos drawn with AI, in Tu marca. */
+.ws-logo-ai { display: grid; gap: var(--space-12); }
+.ws-logo-ai form { display: grid; gap: var(--space-12); }
+.ws-logo-ai .ws-button { justify-self: start; }
+.ws-logo-ai h3 { display: flex; align-items: center; gap: var(--space-8); margin: 0; }
+.ws-logo-ai__options { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: var(--space-12); }
+.ws-logo-ai__options label { justify-content: center; }
+.ws-logo-ai__options canvas { width: 100%; max-width: 132px; height: auto; }
 .ws-brand__or { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--text-secondary); font-size: 13px; }
 .ws-brand__or::before, .ws-brand__or::after { content: ''; flex: 1; height: 1px; background: var(--border-subtle); }
 .ws-brand__preview { display: grid; gap: 10px; position: sticky; top: 16px; }

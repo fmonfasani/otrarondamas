@@ -7,13 +7,15 @@ import { NegocioService } from './negocio.service';
 import { UbicacionController } from './ubicacion.controller';
 import { EnviosController } from './envios.controller';
 import { MarcaController } from './marca.controller';
+import { AiModule } from '../ai/ai.module';
+import { LogoAiService } from './logo-ia.service';
 import { GeorefService } from './georef.service';
 
 /* eslint-disable indent */
 
 @Module({
-  imports: [PrismaModule, AuthModule, BusinessContextModule],
+  imports: [PrismaModule, AuthModule, BusinessContextModule, AiModule],
   controllers: [NegocioController, UbicacionController, EnviosController, MarcaController],
-  providers: [NegocioService, GeorefService],
+  providers: [NegocioService, GeorefService, LogoAiService],
 })
 export class NegocioModule {}

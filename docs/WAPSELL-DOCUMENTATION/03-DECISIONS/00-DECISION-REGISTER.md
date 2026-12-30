@@ -1561,6 +1561,25 @@ What it means (engineering choices within that ruling):
 - Not part of it: the Business role rows of OR-B4-060 (`RolNegocio`), which keep their shadow comparison.
 - This entry does not prove implementation.
 
+### OR-B4-069 — Logos drawn with AI, by plan — 2026-12-29
+
+**Status:** APPROVED — OWNER RULING. Request (verbatim): "ahi podemos agregar (segun la suscripcion) creacion de logo con IA".
+Asked whether to build it with the AI Wapsell already has, with 3 requests a month in Negocio, 10 in Cadena, 30 in Franquicia and
+"a convenir" in Holding. Answer (verbatim): "listo, ya mergee el 800, hacé el logo con IA".
+
+What it means (engineering choices within that ruling):
+
+- In «Tu marca» the Owner says what the business sells and picks a style; the AI draws up to four simple logos; one is chosen.
+- The AI answers shapes only. Wapsell puts the background, the store's colors and the name. The name is never sent to the AI.
+- The chosen logo is saved as any uploaded logo. Nothing else is kept.
+- A request counts when it brings at least one logo, by calendar month in Argentina, apart from the photo readings (D-ALTA-07).
+  «A convenir» is a plan without a fixed number, as the other limits of Holding.
+- It does not need «Sugerencias con IA» (D-ALTA-08) turned on: that switch covers photos of the business. Here only the text the
+  Owner types is sent, when they press the button, and the screen says so.
+- It uses its own model (`AI_LOGO_MODEL`, by default `claude-opus-5-6`): a logo is asked for a few times a month and drawing needs
+  more than reading a photo.
+- This entry does not prove implementation.
+
 ### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28
 
 **Status:** RECORDED FROM THE CODE — PENDING OWNER CONFIRMATION. The code cites both rulings, but no document in

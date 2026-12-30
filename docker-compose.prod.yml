@@ -58,6 +58,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AI_PROVIDER: ${AI_PROVIDER:-anthropic}
       AI_MODEL: ${AI_MODEL:-claude-haiku-5-5}
+      # OR-B4-069: the model that draws logos.
+      AI_LOGO_MODEL: ${AI_LOGO_MODEL:-claude-opus-5-6}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
       # SSD-MAIL-001: correo propio de la plataforma. Sin el secreto, el webhook responde 503 y no
