@@ -14,7 +14,8 @@ export interface TransferAccount {
 
 export interface CheckoutStatus {
   id: string;
-  estado: 'PENDIENTE' | 'ESPERA_TRANSFERENCIA' | 'PAGADO' | 'VENCIDO' | 'TRANSFERENCIA_RECHAZADA' | string;
+  /** PENDIENTE, ESPERA_TRANSFERENCIA, PAGADO, VENCIDO or TRANSFERENCIA_RECHAZADA (see transferStep). */
+  estado: string;
   medioPago: PaymentMethod;
   total: string;
   costoEnvio: string;

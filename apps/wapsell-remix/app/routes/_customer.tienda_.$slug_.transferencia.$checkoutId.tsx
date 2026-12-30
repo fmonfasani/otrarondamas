@@ -15,6 +15,9 @@ import {
   RECEIPT_MAX_BYTES,
   receiptProblem,
   transferStep,
+  type CheckoutStatus,
+  type TransferAccount,
+  type TransferStep,
 } from '~/utils/transferencia';
 import checkoutStyles from '../styles/checkout.css?url';
 
@@ -74,8 +77,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 export default function TransferPage() {
   const { store, customerName, checkout, qr, now } = useLoaderData<typeof loader>();
-  const result = useActionData<typeof action>();
-  const navigation = useNavigation();
   const step = transferStep(checkout, now);
   const amount = amountToTransfer(checkout);
   useRefreshWhile(step.kind === 'esperando');
@@ -89,90 +90,112 @@ export default function TransferPage() {
           <strong>{formatMoney(amount)}</strong>
           {Number(checkout.costoEnvio) > 0 ? <small>Incluye {formatMoney(Number(checkout.costoEnvio))} de envío.</small> : null}
         </div>
-
         {step.kind === 'pagar' ? (
-          <>
-            <p className="transfer-note">
-              Transferí exactamente este monto desde tu banco o billetera. Tenés {step.minutos === 1 ? '1 minuto' : `${step.minutos} minutos`} para avisarnos.
-            </p>
-            <div className="transfer-card">
-              {step.cuenta.alias ? <CopyRow label="Alias" value={step.cuenta.alias} /> : null}
-              {step.cuenta.cbu ? <CopyRow label="CBU / CVU" value={step.cuenta.cbu} shown={cbuText(step.cuenta.cbu)} /> : null}
-              <div className="transfer-row">
-                <span><small>Titular</small><b>{step.cuenta.titular}</b></span>
-              </div>
-              <CopyRow label="Monto" value={amount.toFixed(2).replace(/\.00$/, '')} shown={formatMoney(amount)} />
-              {qr ? (
-                <figure className="transfer-qr">
-                  <img src={qr} alt={`Código QR con el alias ${step.cuenta.alias}`} />
-                  <figcaption className="transfer-note">Escanealo desde la app de tu banco: trae el alias. El monto lo ponés vos.</figcaption>
-                </figure>
-              ) : null}
-            </div>
-            <Form method="post" encType="multipart/form-data" className="transfer-form">
-              <label>
-                <span>Número de operación (opcional)</span>
-                <input name="referencia" maxLength={60} autoComplete="off" placeholder="Ej.: 123456789" />
-              </label>
-              <label>
-                <span>Foto del comprobante (opcional)</span>
-                <input name="comprobante" type="file" accept="image/jpeg,image/png,image/webp" />
-              </label>
-              {result && !result.ok ? <output className="form-error">{result.message}</output> : null}
-              <button className="submit-order" type="submit" disabled={navigation.state !== 'idle'}>
-                {navigation.state === 'idle' ? 'Ya transferí' : 'Avisando…'}
-              </button>
-              <small className="transfer-note">Avisá solo cuando hayas transferido. El negocio revisa su cuenta y confirma tu pedido.</small>
-            </Form>
-          </>
-        ) : null}
-
-        {step.kind === 'esperando' ? (
-          <output className="transfer-status">
-            <strong>Esperando que {store.nombre} confirme tu transferencia</strong>
-            <span>Tiene {step.minutos === 1 ? '1 minuto' : `${step.minutos} minutos`} para confirmarla. Te guardamos los productos mientras tanto.</span>
-            <small className="transfer-note">Esta página se actualiza sola.</small>
-          </output>
-        ) : null}
-
-        {step.kind === 'pagado' ? (
-          <output className="transfer-status">
-            <strong>¡Listo! {store.nombre} confirmó tu transferencia</strong>
-            <span>Tu pedido ya está en preparación.</span>
-            <Link to={step.pedidoId ? `/tienda/${store.slug}/pedido/${step.pedidoId}` : `/tienda/${store.slug}/cuenta`}>Seguir mi pedido</Link>
-          </output>
-        ) : null}
-
-        {step.kind === 'rechazada' ? (
-          <output className="transfer-status">
-            <strong>{store.nombre} no encontró tu transferencia</strong>
-            <span>Si ya transferiste, escribile por el chat con el comprobante para resolverlo.</span>
-            <Link to={`/tienda/${store.slug}/chat`}>Escribirle a {store.nombre}</Link>
-          </output>
-        ) : null}
-
-        {step.kind === 'vencido' ? (
-          <output className="transfer-status">
-            <strong>Este pedido venció</strong>
-            <span>
-              {checkout.avisadaAt
-                ? 'El negocio no llegó a confirmar tu transferencia a tiempo. Si ya transferiste, escribile por el chat con el comprobante.'
-                : 'Pasaron 30 minutos sin pagar. Si todavía no transferiste, armá el pedido de nuevo.'}
-            </span>
-            <Link to={checkout.avisadaAt ? `/tienda/${store.slug}/chat` : `/tienda/${store.slug}?carrito=1`}>
-              {checkout.avisadaAt ? `Escribirle a ${store.nombre}` : 'Volver a la tienda'}
-            </Link>
-          </output>
-        ) : null}
-
-        {step.kind === 'mercadopago' ? (
-          <output className="transfer-status">
-            <strong>Este pedido se paga con Mercado Pago</strong>
-            <Link to={`/tienda/${store.slug}/pagar/${checkout.id}`}>Ir a pagar</Link>
-          </output>
-        ) : null}
+          <PayStep cuenta={step.cuenta} minutos={step.minutos} amount={amount} qr={qr} />
+        ) : (
+          <TransferStatus step={step} store={store} checkout={checkout} />
+        )}
       </section>
     </main>
+  );
+}
+
+const minutesText = (minutos: number) => (minutos === 1 ? '1 minuto' : `${minutos} minutos`);
+
+/** Where to transfer, and «Ya transferí». */
+function PayStep({ cuenta, minutos, amount, qr }: Readonly<{ cuenta: TransferAccount; minutos: number; amount: number; qr: string | null }>) {
+  const result = useActionData<typeof action>();
+  const navigation = useNavigation();
+  return (
+    <>
+      <p className="transfer-note">Transferí exactamente este monto desde tu banco o billetera. Tenés {minutesText(minutos)} para avisarnos.</p>
+      <div className="transfer-card">
+        {cuenta.alias ? <CopyRow label="Alias" value={cuenta.alias} /> : null}
+        {cuenta.cbu ? <CopyRow label="CBU / CVU" value={cuenta.cbu} shown={cbuText(cuenta.cbu)} /> : null}
+        <div className="transfer-row">
+          <span><small>Titular</small><b>{cuenta.titular}</b></span>
+        </div>
+        <CopyRow label="Monto" value={amount.toFixed(2).replace(/\.00$/, '')} shown={formatMoney(amount)} />
+        {qr ? (
+          <figure className="transfer-qr">
+            <img src={qr} alt={`Código QR con el alias ${cuenta.alias}`} />
+            <figcaption className="transfer-note">Escanealo desde la app de tu banco: trae el alias. El monto lo ponés vos.</figcaption>
+          </figure>
+        ) : null}
+      </div>
+      <Form method="post" encType="multipart/form-data" className="transfer-form">
+        <label>
+          <span>Número de operación (opcional)</span>
+          <input name="referencia" maxLength={60} autoComplete="off" placeholder="Ej.: 123456789" />
+        </label>
+        <label>
+          <span>Foto del comprobante (opcional)</span>
+          <input name="comprobante" type="file" accept="image/jpeg,image/png,image/webp" />
+        </label>
+        {result && !result.ok ? <output className="form-error">{result.message}</output> : null}
+        <button className="submit-order" type="submit" disabled={navigation.state !== 'idle'}>
+          {navigation.state === 'idle' ? 'Ya transferí' : 'Avisando…'}
+        </button>
+        <small className="transfer-note">Avisá solo cuando hayas transferido. El negocio revisa su cuenta y confirma tu pedido.</small>
+      </Form>
+    </>
+  );
+}
+
+/** After «Ya transferí»: waiting for the store, confirmed, not found or lapsed. */
+function TransferStatus({
+  step,
+  store,
+  checkout,
+}: Readonly<{ step: Exclude<TransferStep, { kind: 'pagar' }>; store: { nombre: string; slug: string }; checkout: CheckoutStatus }>) {
+  const base = `/tienda/${store.slug}`;
+  const chat = <Link to={`${base}/chat`}>Escribirle a {store.nombre}</Link>;
+  if (step.kind === 'esperando') {
+    return (
+      <output className="transfer-status">
+        <strong>Esperando que {store.nombre} confirme tu transferencia</strong>
+        <span>Tiene {minutesText(step.minutos)} para confirmarla. Te guardamos los productos mientras tanto.</span>
+        <small className="transfer-note">Esta página se actualiza sola.</small>
+      </output>
+    );
+  }
+  if (step.kind === 'pagado') {
+    return (
+      <output className="transfer-status">
+        <strong>¡Listo! {store.nombre} confirmó tu transferencia</strong>
+        <span>Tu pedido ya está en preparación.</span>
+        <Link to={step.pedidoId ? `${base}/pedido/${step.pedidoId}` : `${base}/cuenta`}>Seguir mi pedido</Link>
+      </output>
+    );
+  }
+  if (step.kind === 'rechazada') {
+    return (
+      <output className="transfer-status">
+        <strong>{store.nombre} no encontró tu transferencia</strong>
+        <span>Si ya transferiste, escribile por el chat con el comprobante para resolverlo.</span>
+        {chat}
+      </output>
+    );
+  }
+  if (step.kind === 'mercadopago') {
+    return (
+      <output className="transfer-status">
+        <strong>Este pedido se paga con Mercado Pago</strong>
+        <Link to={`${base}/pagar/${checkout.id}`}>Ir a pagar</Link>
+      </output>
+    );
+  }
+  const said = Boolean(checkout.avisadaAt);
+  return (
+    <output className="transfer-status">
+      <strong>Este pedido venció</strong>
+      <span>
+        {said
+          ? 'El negocio no llegó a confirmar tu transferencia a tiempo. Si ya transferiste, escribile por el chat con el comprobante.'
+          : 'Pasaron 30 minutos sin pagar. Si todavía no transferiste, armá el pedido de nuevo.'}
+      </span>
+      {said ? chat : <Link to={`${base}?carrito=1`}>Volver a la tienda</Link>}
+    </output>
   );
 }
 
