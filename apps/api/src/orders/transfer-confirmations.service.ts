@@ -125,7 +125,7 @@ export class TransferConfirmationsService {
   }
 
   /** «No me llegó» (BR-PAY-039): the checkout closes without an order and frees its units. */
-  async reject(companyId: string, checkoutId: string, userId: string) {
+  reject(companyId: string, checkoutId: string, userId: string) {
     const db = this.prismaFactory.forCompany(companyId);
     return db.$transaction(async (tx) => {
       const closed = await tx.checkoutPedido.updateMany({

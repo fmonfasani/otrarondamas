@@ -216,7 +216,7 @@ export class StoreTransferService {
     for (const lot of lots) {
       stock.set(lot.productoId, (stock.get(lot.productoId) ?? 0) + Number(lot.cantidad));
     }
-    const names = new Map(products.map((p) => [p.id, p.nombre]));
+    const names = new Map<string, string>(products.map((p) => [p.id, p.nombre]));
     for (const [productId, cantidad] of wanted) {
       const available = round4((stock.get(productId) ?? 0) - (reserved.get(productId) ?? 0));
       if (available < cantidad) {
