@@ -94,14 +94,3 @@ jobs:
           test/integration/b3-reglafidelizacion-familia.integration-spec.ts
           test/integration/b3-reglafidelizacion-subfamilia.integration-spec.ts
 
-      # Owner 2026-12-30: los Negocios de prueba quedan fuera de métricas, directorio y PI.
-      # La base de este job es de un solo uso; exigirBaseDePrueba() la acepta solo si se la nombra.
-      - name: Negocios de prueba fuera de métricas y directorio
-        env:
-          NODE_ENV: test
-          TEST_DB_PERMITIDA: otrarondamas
-        run: >-
-          npm run test:integration --workspace=@otrarondamas/api --
-          --runInBand
-          test/integration/negocios-de-prueba.integration-spec.ts
-

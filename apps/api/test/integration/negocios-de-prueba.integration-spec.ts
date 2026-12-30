@@ -49,6 +49,7 @@ describe('Negocios de prueba fuera de métricas, directorio y Process Intelligen
   });
 
   afterAll(async () => {
+    if (!prisma) return; // exigirBaseDePrueba() cortó antes de conectar: no hay nada que borrar.
     await prisma.empresa.deleteMany({
       where: { id: { in: [real, prueba, pruebaIncompleta].filter(Boolean).map((e) => e.id) } },
     });
