@@ -8,7 +8,7 @@ import { ApiError, apiRequest } from '~/services/api.server';
 import { requireAuth } from '~/services/auth.server';
 import { platformRequest } from '~/services/platform.server';
 import { formatDateTime } from '~/utils/format';
-import { MAIL_TABS, inboxQuery, labelsOf, mailTabOf, opensInEditor, threadNote, type MailLabel, type MailTab, type Mailbox, type ThreadSummary } from '~/utils/platform-mail';
+import { MAIL_TABS, formText, inboxQuery, labelsOf, mailTabOf, opensInEditor, threadNote, type MailLabel, type MailTab, type Mailbox, type ThreadSummary } from '~/utils/platform-mail';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 export const meta: MetaFunction = () => [{ title: 'Correo · Plataforma · Wapsell' }];
@@ -35,7 +35,7 @@ const answer = (ok: boolean, message: string, status = ok ? 200 : 400) => data<A
 
 /** The inbox's forms: the signature, emptying the Papelera and a new mailbox. */
 async function runInboxAction(token: string, form: FormData) {
-  const field = (name: string) => String(form.get(name) ?? '');
+  const field = (name: string) => formText(form, name);
   switch (field('intent')) {
     case 'firma':
       await apiRequest(token, `/platform-admin/correo/buzones/${encodeURIComponent(field('buzon'))}`, { method: 'PATCH', body: JSON.stringify({ firma: field('firma') }) });
