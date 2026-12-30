@@ -4,7 +4,7 @@ import type { Prisma } from '@prisma/client';
 /**
  * OR-B4-065 «Reportar» — the rules that need no database: what can be reported, the reasons to
  * pick from in each case and what a report leads to suspend. PERSONA (OR-B4-067) is whom a team
- * reports from a chat: a customer or a creator. OPINION (OR-B4-076) is a customer's comment.
+ * reports from a chat: a customer or a creator. OPINION (OR-B4-077) is a customer's comment.
  */
 export const REPORT_KINDS = [
   'TIENDA',

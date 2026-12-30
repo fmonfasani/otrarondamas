@@ -114,7 +114,7 @@ a separate scope that no Business Membership can hold:
 | `PLATFORM_BUSINESSES_VIEW` | See all Businesses (platform overview) |
 | `PLATFORM_BUSINESSES_MANAGE` | Create, suspend or configure a Business |
 | `PLATFORM_SUPPORT_ACCESS` | Time-boxed, audited support access to a Business |
-| `PLATFORM_MODERATE` | Read what people reported, suspend a store, a product, a creator, a customer or a customer's comment, and lift it — OR-B4-065, OR-B4-067, OR-B4-076 |
+| `PLATFORM_MODERATE` | Read what people reported, suspend a store, a product, a creator, a customer or a customer's comment, and lift it — OR-B4-065, OR-B4-067, OR-B4-077 |
 
 Who holds them and how they are granted: `OPEN` (Security spec); until then only the platform Owner.
 
@@ -302,7 +302,7 @@ provider's signature) and `PLATFORM_*` (§3, enforced by the platform guard).
 | `GET /platform-admin/businesses`, `GET /platform-admin/businesses/:id` (aggregates only; detail audited, `OR-B4-038`) | `PLATFORM_BUSINESSES_VIEW` | not a Membership permission; only `PLATFORM_ADMIN_EMAILS` |
 | `POST /platform-admin/businesses` (create a Business with its Owner; audited, `OR-B4-039`) | `PLATFORM_BUSINESSES_MANAGE` | not a Membership permission; only `PLATFORM_ADMIN_EMAILS` |
 | `GET /platform-admin/health`, `GET /platform-admin/activity`, `GET /platform-admin/adoption`, `GET /platform-admin/audit` (aggregates only, `OR-B4-040`) | `PLATFORM_BUSINESSES_VIEW` | not a Membership permission; only `PLATFORM_ADMIN_EMAILS` |
-| `GET /platform-admin/reportes`, `GET …/reportes/:id/archivos/:archivoId`, `POST …/reportes/:id/suspender`, `POST …/reportes/descartar`, `POST …/reportes/:id/restituir` (`OR-B4-065`) | `PLATFORM_MODERATE` | not a Membership permission; only `PLATFORM_ADMIN_EMAILS`; suspending and lifting a store, a product or a comment (`OR-B4-076`) is written in that Business's audit trail |
+| `GET /platform-admin/reportes`, `GET …/reportes/:id/archivos/:archivoId`, `POST …/reportes/:id/suspender`, `POST …/reportes/descartar`, `POST …/reportes/:id/restituir` (`OR-B4-065`) | `PLATFORM_MODERATE` | not a Membership permission; only `PLATFORM_ADMIN_EMAILS`; suspending and lifting a store, a product or a comment (`OR-B4-077`) is written in that Business's audit trail |
 | `POST /red/creadores/:alias/reportes` (`OR-B4-065`) | `CREATORS_VIEW` | — |
 | `POST /:businessSlug/tienda/reportes` (`OR-B4-065`) | `CUSTOMER_POLICY` | — |
 | `POST /messaging/conversations/:id/personas/:participantId/reportes` (`OR-B4-067`) | `MESSAGING_USE` | only who can read that chat; never someone of the team |

@@ -704,7 +704,7 @@ describe('Reportes', () => {
     });
   });
 
-  describe('una opinión (OR-B4-076)', () => {
+  describe('una opinión (OR-B4-077)', () => {
     let insult: string;
     let foreign: string;
     const opinions = async () =>

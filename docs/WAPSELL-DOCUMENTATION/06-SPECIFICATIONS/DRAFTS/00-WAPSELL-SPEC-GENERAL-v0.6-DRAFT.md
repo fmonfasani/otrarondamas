@@ -343,16 +343,16 @@ Flujo conceptual: `Customer → Cart → Order → confirmación comercial → S
 - Un Business puede desactivar su `BusinessProduct` sin eliminar el `Product` global.
 - `BusinessProduct` puede definir un nombre/display comercial propio sin alterar la identidad canónica global.
 - Modelo físico: `OPEN IMPLEMENTATION DETAIL`. Dirección física aprobada: `Product (identidad global) → BusinessProduct (configuración comercial)` sin migración destructiva inmediata. `[R8-COM-003]`
-- **Por etapas:** el `Producto` actual opera como `BusinessProduct`; el `Product` global se introduce cuando un segundo Business o un catálogo compartido lo requiera. `[OR-B4-011]`
+- **Por etapas:** el `Producto` actual opera como `BusinessProduct`. El `Product` global es el ítem del **catálogo base** de Wapsell (sin precio ni costo). El negocio adopta una copia vinculada a él; los cambios de Wapsell le llegan como «hay una actualización» y el negocio decide si aplicarlos. `[OR-B4-011, OR-B4-079]`
 - El catálogo de cada Business se organiza en **categoría y subcategoría**. El código interno se genera solo si no se escribe (p. ej. `BEB-0001`), es editable y no puede repetirse dentro del Business. `[OR-B4-028]`
 
 ### 10.2 Cart
 - El `Cart` pertenece al `Customer` cuando éste existe, con vínculo opcional al `User`. `[OR-B2-011]`
 - Un `Cart` **puede existir sin Customer**; el mecanismo técnico de titularidad/contexto queda para Architecture.
 - Un `Customer` puede existir sin `User`.
-- Para una operación comercial confirmada debe existir una identidad comercial; el MVP soportará el Customer genérico **Consumidor Final** para ventas sin identificación nominal. `[OR-B4-022]`
+- Para una operación comercial confirmada debe existir una identidad comercial; el Customer genérico **Consumidor Final** es la venta sin cliente (no hay un Customer «Consumidor Final» en la base): no puede dejar saldo y su devolución pide a qué cliente corresponde. `[OR-B4-022, OR-B4-034, OR-B4-078]`
 - El Cart anónimo es un estado de interacción previo al Order; se requiere Customer antes de crear el Order. `[R8-COM-004]`
-- Orden de implementación en el MVP: primero **Consumidor Final**, después el **Cart anónimo**. `[OR-B4-014]`
+- El **Cart anónimo** es el carrito del navegador: quien no tiene cuenta elige productos y, al entrar o registrarse, pasan al Cart de su cuenta. No se guarda un Cart anónimo en el servidor. `[OR-B4-014, OR-B4-029, OR-B4-078]`
 - El Cart de la tienda se guarda **en el servidor** y pertenece al Customer autenticado de esa tienda; quien navega sin cuenta puede elegir productos y se le pide ingresar al confirmar, sin perder lo elegido. `[OR-B4-029]`
 
 ### 10.3 Order
@@ -621,10 +621,10 @@ Los conflictos resueltos por la Owner Review posterior a v0.3 se conservan como 
 | 2 | `REQ-CART-001` vs `OR-B2-011` sobre titularidad del Cart | **Resuelto.** Cart puede existir sin Customer; el mecanismo técnico queda para Architecture. |
 | 3 | `REQ-MSG-003` vs `OR-B2-021` sobre pertenencia de Conversation | **Resuelto.** Cada Conversation pertenece exactamente a un Business. |
 | 4 | `G67` vs `OR-B2-009` sobre Owner/Admin | **Resuelto.** Owner y Admin son roles distintos. |
-| 5 | Specialized Identity spec conserva roles históricos de ejemplo | **No normativo.** Rigen los roles de §7; el documento especializado requiere reconciliación posterior. |
-| 6 | Specialized Identity spec contiene codificación dañada | **Defecto documental pendiente.** No altera la autoridad de esta SPEC. |
+| 5 | Specialized Identity spec conserva roles históricos de ejemplo | **Resuelto (#170).** La Identity SPEC v0.4 usa los roles vigentes y corrige los ejemplos de su línea base histórica. |
+| 6 | Specialized Identity spec contiene codificación dañada | **Resuelto (#170).** Codificación corregida en las Identity y Commerce SPEC v0.4. |
 | 7 | `R1/R2/R3` mantiene doble significado | **OPEN — C-20.** |
-| 8 | Specialized specs conservan texto previo a OR-B2 | **Pendiente de propagación especializada.** Esta SPEC general prevalece donde existe Owner Ruling aplicable. |
+| 8 | Specialized specs conservan texto previo a OR-B2 | **Resuelto para Identity y Commerce (#170)**: v0.4 propaga R8 y OR-B4. Esta SPEC general sigue prevaleciendo donde exista Owner Ruling aplicable. |
 | 9 | `OR-B4-031` (el chat del cliente abre con el Owner) vs regla I-2 de Messaging (no se suman personas a una conversación directa) | **OPEN — Owner Decision.** Hoy rige I-2; el chat queda con el Owner. |
 | 10 | `OR-B4-009` (MFA antes del segundo Business) vs `OR-B4-039` (alta de negocios ya habilitada) | **Resuelto por `OR-B4-042`:** el alta queda en pausa hasta el MFA. |
 
@@ -705,7 +705,6 @@ pendiente rastreado. Evidencia: código de `main` al 2026-11-16 (`VERIFICADO POR
 | P1 | Fulfillment / estados de Order | 10 estados reconciliados (§10.3) | Solo `CONFIRMADO` y `CANCELADO`; un pedido no llega a `ENTREGADO` | R8-ORD-002, OR-B4-013, D-016 | #168 |
 | P1 | Reserva de stock | Reserva al confirmar, decremento en la salida | Descuenta al confirmar | R8-INV-002, OR-B4-012 | #165 |
 | P1 | Cuenta corriente (AR) | MVP (§10.7) | Modelos `CuentaCorriente`/`Deuda` sin cobranza; la caja cuenta `DeudaCobro` en 0 | OR-B4-021 | nuevo |
-| P2 | Consumidor Final / Cart anónimo | §10.2 | Consumidor Final solo en devoluciones; sin Cart anónimo | R8-COM-004, OR-B4-014 | #167 |
 | P2 | Membership INACTIVE | 3 estados | `ACTIVE` / `SUSPENDED` | R8-ID-002, OR-B4-008 | #162 |
 | P2 | Location MAIN | MAIN por Business con lotes | No existe `Location` (sí `Lote`) | R8-INV-003, OR-B4-015 | #166 |
 | P2 | Business Audit: cobertura | §14.3 | Faltan ajustes de stock, descuentos, conexión de Mercado Pago e ingresos fallidos | OR-B4-041 | nuevo |
