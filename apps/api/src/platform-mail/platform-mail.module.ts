@@ -32,6 +32,6 @@ import { ResendProvider } from '../email/providers/resend.provider';
     PlatformMailSender,
     ResendProvider,
   ],
-  exports: [PlatformMailFetcher],
+  exports: [PlatformMailFetcher, PlatformMailService],
 })
 export class PlatformMailModule {}

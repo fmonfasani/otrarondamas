@@ -109,7 +109,7 @@ Nada más antes del 1/1. Un merge a `main` despliega a producción; con dos día
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-PLT-USO-01 | ¿La plataforma puede escribirle al Owner desde una función baja? | No, como hoy: solo leer | Sí, solo plantillas fijas (guías), con confirmación y auditoría | Sí, texto libre | **B** |
+| D-PLT-USO-01 | ¿La plataforma puede escribirle al Owner desde una función baja? | No, como hoy: solo leer | Sí, solo plantillas fijas (guías), con confirmación y auditoría | Sí, texto libre | **B**. Decidida por el Owner el 2026-12-30 («Guías fijas») |
 | D-PLT-USO-02 | ¿Cómo guardar la historia de adopción? | Tabla nueva `AdopcionDiaria` | Reutilizar `AnalyticsAggregation` | No guardar historia | **A** (semántica clara, `AnalyticsAggregation` está pensada para eventos de un negocio) |
 | D-PLT-USO-03 | ¿Se instrumenta el uso de pantallas? | No | Sí, solo módulo y fecha por negocio, sin persona | Sí, con persona y sesión | **B** (respeta BR-PLT-003) |
 | D-PLT-USO-04 | ¿Qué cuenta como «usa Mensajes»? | Cualquier mensaje | Mensaje escrito por el equipo, no automático | Conversaciones respondidas | **B** |
