@@ -35,6 +35,8 @@ type ProfileStore = {
   /** OR-B4-074: paused for its plan; the customer never learns why. */
   pausada?: boolean;
   pagosOnline?: boolean;
+  /** D-PAY-22: the store takes transfers to its account. */
+  transferencia?: boolean;
   contacto?: { telefono: string; direccion: string; horario: string; descripcion: string };
   entrega?: { envio: boolean; retiro: boolean };
 };
@@ -173,7 +175,7 @@ export function StoreInfo({ store }: Readonly<{ store: ProfileStore }>) {
         <li>
           <CreditCard size={18} aria-hidden="true" />
           <span>
-            <b>Pago</b> {store.pagosOnline ? 'Online con Mercado Pago' : 'Se coordina con la tienda'}
+            <b>Pago</b> {paymentText(store)}
           </span>
         </li>
       </ul>
@@ -213,4 +215,12 @@ export function StoreReviews({ store, ratings }: Readonly<{ store: ProfileStore;
       ) : null}
     </section>
   );
+}
+
+/** How the store charges, as its info tab says it. */
+export function paymentText(store: Readonly<{ pagosOnline?: boolean; transferencia?: boolean }>) {
+  if (store.pagosOnline && store.transferencia) return 'Online con Mercado Pago o por transferencia';
+  if (store.pagosOnline) return 'Online con Mercado Pago';
+  if (store.transferencia) return 'Por transferencia bancaria';
+  return 'Se coordina con la tienda';
 }

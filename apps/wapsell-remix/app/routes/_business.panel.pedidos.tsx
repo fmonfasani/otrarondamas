@@ -3,7 +3,7 @@ import { Link, useLoaderData } from 'react-router';
 import { CalendarDays, CircleDollarSign, Clock, Eye, PackageOpen, Radio, ShoppingBag, Store, Tag, Truck } from 'lucide-react';
 import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
-import { ApiError, apiRequest } from '~/services/api.server';
+import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
 import {
   PERIODS,
@@ -61,12 +61,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   let all: OrderRow[] = [];
   let error: string | null = null;
+  const ordersRead = apiRequest<OrderRow[]>(token, '/pedidos');
+  // D-PAY-24: transfers customers said they made, waiting for the team (none when it cannot read them).
+  const waitingTransfers = settle(apiRequest<unknown[]>(token, '/cobros/transferencias'));
   try {
-    all = await apiRequest<OrderRow[]>(token, '/pedidos');
+    all = await ordersRead;
   } catch (error_) {
     if (!(error_ instanceof ApiError)) throw error_;
     error = error_.message;
   }
+  const transfers = (await waitingTransfers)?.length ?? 0;
 
   const now = new Date();
   const today = dayKey(now);
@@ -97,13 +101,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
     kpis,
     channels,
     filters: { estado, periodo, canal, q },
+    transfers,
     error,
   });
 }
 
 /** Orders list (GET /pedidos): today's numbers, filters and a table with pages. */
 export default function OrdersPage() {
-  const { page, kpis, channels, filters, error } = useLoaderData<typeof loader>();
+  const { page, kpis, channels, filters, transfers, error } = useLoaderData<typeof loader>();
 
   return (
     <div className="ws-page ws-page--wide">
@@ -117,6 +122,13 @@ export default function OrdersPage() {
           </Link>
         }
       />
+
+      {transfers > 0 ? (
+        <p className="ws-notice">
+          {transfers === 1 ? 'Un cliente avisó que te transfirió.' : `${transfers} clientes avisaron que te transfirieron.`}{' '}
+          <Link to="/panel/pedidos/transferencias">Confirmalas en Transferencias</Link>
+        </p>
+      ) : null}
 
       <KpiCards
         label="Pedidos de hoy"
