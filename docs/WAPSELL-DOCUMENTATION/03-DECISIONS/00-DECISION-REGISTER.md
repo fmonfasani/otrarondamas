@@ -1720,6 +1720,20 @@ How it is built (engineering choices within that ruling):
   grace days. Ending one it paid leaves it free again; its plan stays as it is (not decided otherwise).
 - This entry does not prove implementation.
 
+### OR-B4-076 — A customer's comment can be reported — 2026-12-30
+
+**Status:** PROPOSED — the Owner approves it by merging its pull request. It extends OR-B4-065 to the one content written by
+people that had no «Reportar»; Google Play asks for it in apps with content written by their users.
+
+- Each comment in a store's «Opiniones» has «Reportar», for a buyer or a customer of that store. A rating without words has
+  nothing to report.
+- Wapsell suspends it or dismisses the report, as with the rest. Suspending hides only the words: the stars keep counting, so
+  a report never improves a store's average.
+- Whoever wrote it gets an email with the reason and never learns who reported it. The store's audit trail shows that Wapsell
+  did it.
+- `ValoracionPedido.suspendidoAt` and `suspensionMotivo`; `Reporte.tipo = 'OPINION'` with `opinionId`.
+- This entry does not prove implementation.
+
 ### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28
 
 **Status:** RECORDED FROM THE CODE — PENDING OWNER CONFIRMATION. The code cites both rulings, but no document in

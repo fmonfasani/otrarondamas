@@ -44,10 +44,13 @@ export type ChatCopy = {
   }>;
 };
 
+/** OR-B4-076: a customer's comment, as it was in «Opiniones». */
+export type OpinionCopy = { estrellas: number; comentario: string };
+
 /** What is left of what a person wrote, or of their profile, once they deleted their account. */
 export type GoneCopy = { borrado: true };
 
-export type ReportCopy = StoreCopy | ProductCopy | CreatorCopy | ChatCopy | GoneCopy;
+export type ReportCopy = StoreCopy | ProductCopy | CreatorCopy | ChatCopy | OpinionCopy | GoneCopy;
 
 const isChat = (copy: object): copy is ChatCopy => 'mensajes' in copy;
 const isProduct = (copy: object): copy is ProductCopy => 'fotos' in copy;

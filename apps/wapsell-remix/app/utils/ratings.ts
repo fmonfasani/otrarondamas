@@ -4,7 +4,7 @@ export type OrderRating = { estrellas: number; comentario: string | null; create
 export type StoreRatings = {
   promedio: number | null;
   cantidad: number;
-  recientes: Array<{ estrellas: number; comentario: string | null; createdAt: string; nombre: string }>;
+  recientes: Array<{ id: string; estrellas: number; comentario: string | null; createdAt: string; nombre: string }>;
 };
 
 export const STAR_LABELS = ['Muy mal', 'Mal', 'Regular', 'Bien', 'Excelente'] as const;

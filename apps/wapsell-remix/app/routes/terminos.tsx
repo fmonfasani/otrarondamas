@@ -49,8 +49,8 @@ export default function Terminos() {
         </li>
       </ul>
       <p>
-        Si ves algo así, tocá «Reportar» en la tienda, el producto, el chat o el perfil. Lo
-        revisamos, y a quien reportaste no le decimos quién fue. Y si no querés que una tienda te
+        Si ves algo así, tocá «Reportar» en la tienda, el producto, la opinión, el chat o el
+        perfil. Lo revisamos, y a quien reportaste no le decimos quién fue. Y si no querés que una tienda te
         escriba, tocá «Bloquear». Los comercios pueden hacer lo mismo con quien les escribe, y si
         alguien no cumple estas reglas podemos impedirle escribir en los chats.
       </p>
