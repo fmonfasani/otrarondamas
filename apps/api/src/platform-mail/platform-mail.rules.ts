@@ -184,3 +184,61 @@ export function textToHtml(text: string): string {
     .replace(/'/g, '&#39;');
   return `<div style="white-space:pre-wrap">${escaped.replace(/\r?\n/g, '<br>')}</div>`;
 }
+
+/** SSD-MAIL-001 v0.10 (D-MAIL-16 A) — how long a thread stays in Papelera before it is deleted. */
+export const TRASH_DAYS = 30;
+/** D-MAIL-17 A — the colors a label can have; the web paints each one. */
+export const LABEL_COLORS = [
+  'gris',
+  'rojo',
+  'naranja',
+  'amarillo',
+  'verde',
+  'azul',
+  'violeta',
+] as const;
+export type LabelColor = (typeof LABEL_COLORS)[number];
+export const LABELS_MAX = 30;
+export const FILTERS_MAX = 50;
+
+export type FilterField = 'DE' | 'PARA' | 'ASUNTO';
+export type MailFilter = {
+  campo: FilterField;
+  contiene: string;
+  etiquetaId: string | null;
+  archivar: boolean;
+  marcarLeido: boolean;
+  papelera: boolean;
+};
+
+/**
+ * D-MAIL-18 — whether a filter takes an arriving mail: the field contains the text, without
+ * caring about upper case. PARA looks at To and Cc.
+ */
+export function filterMatches(
+  filter: Pick<MailFilter, 'campo' | 'contiene'>,
+  mail: { de: string; para: string[]; cc: string[]; asunto: string },
+): boolean {
+  const needle = filter.contiene.trim().toLowerCase();
+  if (!needle) return false;
+  return filterField(filter.campo, mail).some((text) => text.toLowerCase().includes(needle));
+}
+
+function filterField(
+  campo: FilterField,
+  mail: { de: string; para: string[]; cc: string[]; asunto: string },
+): string[] {
+  if (campo === 'DE') return [mail.de];
+  if (campo === 'PARA') return [...mail.para, ...mail.cc];
+  return [mail.asunto];
+}
+
+/** What all the filters that take a mail do together. */
+export function filterActions(filters: MailFilter[]) {
+  return {
+    etiquetas: [...new Set(filters.flatMap((f) => (f.etiquetaId ? [f.etiquetaId] : [])))],
+    archivar: filters.some((f) => f.archivar),
+    marcarLeido: filters.some((f) => f.marcarLeido),
+    papelera: filters.some((f) => f.papelera),
+  };
+}

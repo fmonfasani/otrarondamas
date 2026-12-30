@@ -2028,6 +2028,8 @@ model Usuario {
   /// SSD-MAIL-001 (D-MAIL-07 A): the platform mailboxes this Wapsell administrator owns.
   CorreoPlataformaBuzon                            CorreoPlataformaBuzon[]  @relation("CorreoPlataformaBuzon_usuario")
   CorreoPlataformaPlantilla                        CorreoPlataformaPlantilla[] @relation("CorreoPlataformaPlantilla_usuario")
+  CorreoPlataformaEtiqueta                         CorreoPlataformaEtiqueta[] @relation("CorreoPlataformaEtiqueta_usuario")
+  CorreoPlataformaFiltro                           CorreoPlataformaFiltro[]   @relation("CorreoPlataformaFiltro_usuario")
   CorreoMasivoLista                                CorreoMasivoLista[]      @relation("CorreoMasivoLista_usuario")
   CorreoMasivoCampana                              CorreoMasivoCampana[]    @relation("CorreoMasivoCampana_usuario")
 
@@ -4507,6 +4509,7 @@ model CorreoPlataformaBuzon {
 
   Usuario  Usuario                   @relation("CorreoPlataformaBuzon_usuario", fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   Mensajes CorreoPlataformaMensaje[]
+  Filtros  CorreoPlataformaFiltro[]
 
   @@index([usuarioId])
 }
@@ -4712,17 +4715,79 @@ model CorreoPlataformaMensaje {
   recibidoEn       DateTime                @default(now())
   leidoEn          DateTime?
   archivadoEn      DateTime?
+  /// SSD-MAIL-001 v0.10 (D-MAIL-16 A): in Papelera since then; 30 days later it is deleted.
+  eliminadoEn      DateTime?
   createdAt        DateTime                @default(now())
   updatedAt        DateTime                @updatedAt
 
-  Buzon    CorreoPlataformaBuzon     @relation(fields: [buzonId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  Adjuntos CorreoPlataformaAdjunto[]
+  Buzon     CorreoPlataformaBuzon            @relation(fields: [buzonId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  Adjuntos  CorreoPlataformaAdjunto[]
+  Etiquetas CorreoPlataformaMensajeEtiqueta[]
 
   @@unique([buzonId, proveedorEmailId])
   @@index([buzonId, archivadoEn, recibidoEn])
   @@index([hiloId])
   @@index([estado, proximoIntento])
   @@index([estado, programadoPara])
+  @@index([eliminadoEn])
+}
+
+/// SSD-MAIL-001 v0.10 (D-MAIL-17 A) — a label of one administrator, used in all their mailboxes.
+model CorreoPlataformaEtiqueta {
+  id        String   @id @default(uuid())
+  usuarioId String
+  nombre    String
+  /// One of a few names (gris, rojo, naranja, amarillo, verde, azul, violeta); the web paints it.
+  color     String   @default("gris")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  Usuario  Usuario                           @relation("CorreoPlataformaEtiqueta_usuario", fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  Mensajes CorreoPlataformaMensajeEtiqueta[]
+  Filtros  CorreoPlataformaFiltro[]
+
+  @@unique([usuarioId, nombre])
+}
+
+/// A label on a mail. A thread is labelled by labelling all its mails.
+model CorreoPlataformaMensajeEtiqueta {
+  mensajeId  String
+  etiquetaId String
+  createdAt  DateTime @default(now())
+
+  Mensaje  CorreoPlataformaMensaje  @relation(fields: [mensajeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  Etiqueta CorreoPlataformaEtiqueta @relation(fields: [etiquetaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([mensajeId, etiquetaId])
+  @@index([etiquetaId])
+}
+
+enum CorreoPlataformaFiltroCampo {
+  DE
+  PARA
+  ASUNTO
+}
+
+/// SSD-MAIL-001 v0.10 (D-MAIL-18) — when a mail arrives whose field contains the text, what to do
+/// with it. Of one administrator; for one of their mailboxes, or all of them when buzonId is null.
+model CorreoPlataformaFiltro {
+  id          String                      @id @default(uuid())
+  usuarioId   String
+  buzonId     String?
+  campo       CorreoPlataformaFiltroCampo
+  contiene    String
+  etiquetaId  String?
+  archivar    Boolean                     @default(false)
+  marcarLeido Boolean                     @default(false)
+  papelera    Boolean                     @default(false)
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
+
+  Usuario  Usuario                   @relation("CorreoPlataformaFiltro_usuario", fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  Buzon    CorreoPlataformaBuzon?    @relation(fields: [buzonId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  Etiqueta CorreoPlataformaEtiqueta? @relation(fields: [etiquetaId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([usuarioId])
 }
 
 /// SSD-MAIL-001 §5.2 — a file of a platform mail. `ruta` is null when it could not be stored.

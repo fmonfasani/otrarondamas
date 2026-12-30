@@ -1,6 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { bareAddress, bareAddresses } from './platform-mail.rules';
+import {
+  bareAddress,
+  bareAddresses,
+  filterActions,
+  filterMatches,
+  type MailFilter,
+} from './platform-mail.rules';
 
 /** What we read from an `email.received` notice. Resend sends only metadata here. */
 export interface ReceivedNotice {
@@ -47,6 +53,8 @@ export function readNotice(payload: unknown): ReceivedNotice | 'NOT_EMAIL_RECEIV
  * - A copy per active mailbox among the recipients (To and Cc); a repeated notice changes nothing
  *   (BR-MAIL-003, unique mailbox + email id).
  * - No active mailbox among them: only who sent it, to whom and when (D-MAIL-03 A, BR-MAIL-004).
+ * - v0.10 (D-MAIL-18): each new copy goes through its owner's filters (label, archive, read,
+ *   Papelera). A repeated notice does not apply them again.
  */
 @Injectable()
 export class PlatformMailIngestService {
@@ -64,7 +72,7 @@ export class PlatformMailIngestService {
     const mailboxes = recipients.length
       ? await this.prisma.correoPlataformaBuzon.findMany({
           where: { direccion: { in: recipients }, activo: true },
-          select: { id: true },
+          select: { id: true, usuarioId: true },
         })
       : [];
 
@@ -83,6 +91,7 @@ export class PlatformMailIngestService {
       return { kind: 'DISCARDED' };
     }
 
+    const startedAt = new Date();
     const created = await this.prisma.correoPlataformaMensaje.createMany({
       data: mailboxes.map((mailbox) => ({
         buzonId: mailbox.id,
@@ -99,13 +108,84 @@ export class PlatformMailIngestService {
       })),
       skipDuplicates: true,
     });
+    const filtered = created.count ? await this.applyFilters(mailboxes, notice, startedAt) : 0;
     this.logger.log(
       JSON.stringify({
         event: 'platform_mail.received',
         mailboxes: mailboxes.length,
         new: created.count,
+        filtered,
       }),
     );
     return { kind: 'STORED', mailboxes: mailboxes.length };
+  }
+
+  /** Runs the owners' filters on the copies just made; how many copies a filter took. */
+  private async applyFilters(
+    mailboxes: { id: string; usuarioId: string }[],
+    notice: ReceivedNotice,
+    since: Date,
+  ): Promise<number> {
+    const filters = await this.prisma.correoPlataformaFiltro.findMany({
+      where: {
+        usuarioId: { in: [...new Set(mailboxes.map((m) => m.usuarioId))] },
+        OR: [{ buzonId: null }, { buzonId: { in: mailboxes.map((m) => m.id) } }],
+      },
+      select: {
+        usuarioId: true,
+        buzonId: true,
+        campo: true,
+        contiene: true,
+        etiquetaId: true,
+        archivar: true,
+        marcarLeido: true,
+        papelera: true,
+      },
+    });
+    if (filters.length === 0) return 0;
+    const mail = { de: notice.from, para: notice.to, cc: notice.cc, asunto: notice.subject };
+    let taken = 0;
+    for (const mailbox of mailboxes) {
+      const matching: MailFilter[] = filters.filter(
+        (f) =>
+          f.usuarioId === mailbox.usuarioId &&
+          (f.buzonId === null || f.buzonId === mailbox.id) &&
+          filterMatches(f, mail),
+      );
+      if (matching.length === 0) continue;
+      // NOSONAR: one mailbox after another; usually one
+      if (await this.applyTo(mailbox.id, notice.emailId, since, filterActions(matching)))
+        taken += 1;
+    }
+    return taken;
+  }
+
+  private async applyTo(
+    buzonId: string,
+    emailId: string,
+    since: Date,
+    actions: ReturnType<typeof filterActions>,
+  ): Promise<boolean> {
+    const copy = await this.prisma.correoPlataformaMensaje.findFirst({
+      where: { buzonId, proveedorEmailId: emailId, createdAt: { gte: since } },
+      select: { id: true },
+    });
+    if (!copy) return false;
+    const now = new Date();
+    const data = {
+      ...(actions.archivar ? { archivadoEn: now } : {}),
+      ...(actions.marcarLeido ? { leidoEn: now } : {}),
+      ...(actions.papelera ? { eliminadoEn: now } : {}),
+    };
+    if (Object.keys(data).length) {
+      await this.prisma.correoPlataformaMensaje.update({ where: { id: copy.id }, data });
+    }
+    if (actions.etiquetas.length) {
+      await this.prisma.correoPlataformaMensajeEtiqueta.createMany({
+        data: actions.etiquetas.map((etiquetaId) => ({ mensajeId: copy.id, etiquetaId })),
+        skipDuplicates: true,
+      });
+    }
+    return true;
   }
 }

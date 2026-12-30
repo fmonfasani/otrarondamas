@@ -14,11 +14,17 @@ const notice = {
   },
 };
 
-function fakePrisma(mailboxes: Array<{ id: string }>) {
+function fakePrisma(mailboxes: Array<{ id: string; usuarioId?: string }>, filtros: unknown[] = []) {
   return {
     correoPlataformaBuzon: { findMany: jest.fn().mockResolvedValue(mailboxes) },
     correoPlataformaDescarte: { upsert: jest.fn().mockResolvedValue({}) },
-    correoPlataformaMensaje: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    correoPlataformaMensaje: {
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }),
+      update: jest.fn().mockResolvedValue({}),
+    },
+    correoPlataformaFiltro: { findMany: jest.fn().mockResolvedValue(filtros) },
+    correoPlataformaMensajeEtiqueta: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
 }
 
@@ -53,7 +59,7 @@ describe('SSD-MAIL-001 — keeping a notice', () => {
         direccion: { in: ['fede@equipo.wapsell.com', 'otra@cliente.com'] },
         activo: true,
       },
-      select: { id: true },
+      select: { id: true, usuarioId: true },
     });
     const { data, skipDuplicates } = prisma.correoPlataformaMensaje.createMany.mock.calls[0][0];
     expect(skipDuplicates).toBe(true);
@@ -92,5 +98,49 @@ describe('SSD-MAIL-001 — keeping a notice', () => {
       reason: 'NOT_EMAIL_RECEIVED',
     });
     expect(prisma.correoPlataformaBuzon.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('SSD-MAIL-001 v0.10 — los filtros al llegar (D-MAIL-18)', () => {
+  const filtro = {
+    usuarioId: 'u-1',
+    buzonId: null,
+    campo: 'DE',
+    contiene: 'cliente.com',
+    etiquetaId: 'e-1',
+    archivar: true,
+    marcarLeido: false,
+    papelera: false,
+  };
+
+  it('etiqueta y archiva la copia nueva del dueño del buzón', async () => {
+    const prisma = fakePrisma([{ id: 'b-1', usuarioId: 'u-1' }], [filtro]);
+    await new PlatformMailIngestService(prisma as unknown as PrismaService).ingest(notice);
+    const update = prisma.correoPlataformaMensaje.update.mock.calls[0][0];
+    expect(update.where).toEqual({ id: 'm-1' });
+    expect(Object.keys(update.data)).toEqual(['archivadoEn']);
+    expect(prisma.correoPlataformaMensajeEtiqueta.createMany.mock.calls[0][0].data).toEqual([
+      { mensajeId: 'm-1', etiquetaId: 'e-1' },
+    ]);
+  });
+
+  it('no aplica el filtro de otro administrador ni de otro buzón', async () => {
+    const prisma = fakePrisma(
+      [{ id: 'b-1', usuarioId: 'u-1' }],
+      [
+        { ...filtro, usuarioId: 'u-2' },
+        { ...filtro, buzonId: 'b-9' },
+      ],
+    );
+    await new PlatformMailIngestService(prisma as unknown as PrismaService).ingest(notice);
+    expect(prisma.correoPlataformaMensaje.update).not.toHaveBeenCalled();
+    expect(prisma.correoPlataformaMensajeEtiqueta.createMany).not.toHaveBeenCalled();
+  });
+
+  it('un aviso repetido no vuelve a aplicar los filtros', async () => {
+    const prisma = fakePrisma([{ id: 'b-1', usuarioId: 'u-1' }], [filtro]);
+    prisma.correoPlataformaMensaje.createMany.mockResolvedValue({ count: 0 });
+    await new PlatformMailIngestService(prisma as unknown as PrismaService).ingest(notice);
+    expect(prisma.correoPlataformaFiltro.findMany).not.toHaveBeenCalled();
   });
 });

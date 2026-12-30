@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-MAIL-001 |
-| Versión | 0.9 (automatizaciones, parte 5b) — sucede a 0.8 |
+| Versión | 0.10 (gestión de la bandeja, fase 6) — sucede a 0.9 |
 | Estado | **DRAFT — no mergear**. Decisiones D-MAIL-01..08 **APROBADAS** con la opción sugerida (§9): Owner 2026-12-29 06:00 UTC, «si apruebo». Nada implementado todavía |
 | Fecha | 2026-12-29 |
 | Tipo | Adenda de SPEC-PLT-001 (Plataforma) y SPEC-INT-001 (Integraciones: correo) |
@@ -27,6 +27,7 @@
 | 0.7 | 2026-12-29 | El Owner pide seguir con la fase 4 («Seguir con fase 4»): plantillas (§11.6) |
 | 0.8 | 2026-12-29 | El Owner decide D-MAIL-09..12 (§11.3) y pide la parte 5a («Empezar parte 5a»): listas, campañas y baja de un clic (§11.7). Las automatizaciones quedan para la parte 5b |
 | 0.9 | 2026-12-30 | El Owner decide D-MAIL-13..15 (§11.3) y pide la parte 5b («seguir con la parte 5b»): bienvenida y serie por lista, campaña que se repite como borrador (§11.8). Arreglo: sin nombre, «Hola {{nombre}}:» queda «Hola:» |
+| 0.10 | 2026-12-30 | El Owner pide «gestión de bandeja de entrada para cada buzón de correo, filtros, etiquetas, borrar correos» y decide D-MAIL-16..19 (§11.3). Fase 6: Papelera, etiquetas y filtros (§11.9). Las aperturas y clics (D-MAIL-19) quedan para la fase 7 |
 
 ---
 
@@ -306,6 +307,8 @@ Pedido del Owner: «quiero mejores cuerpos, y agregar fuentes, firma, programaci
 | 4 | Plantillas | **Implementada** (v0.7, §11.6) |
 | 5a | Envíos masivos: listas, campañas, baja de un clic | **Implementada** (v0.8, §11.7) |
 | 5b | Automatizaciones: bienvenida al entrar, campaña que se repite, serie de correos | **Implementada** (v0.9, §11.8) |
+| 6 | Gestión de la bandeja: Papelera, etiquetas y filtros (D-MAIL-16..18) | **Implementada** (v0.10, §11.9) |
+| 7 | Aperturas y clics de las campañas (D-MAIL-19) | **PENDIENTE** |
 
 ### 11.2 Fase 1: reglas (EXISTENTE desde este PR)
 
@@ -408,6 +411,20 @@ API nueva, misma puerta, bajo `/platform-admin/correo/masivos`: `GET listas/:id/
 
 Datos: migración EXPAND `20270106030000_correo_automatizaciones`. Columnas nuevas en `CorreoMasivoLista` (`serieActiva`, `serieActivadaEn`) y `CorreoMasivoCampana` (`repetir`, `siguienteEn`, `sugeridaPara`), enum `CorreoMasivoRepetir`, tabla `CorreoMasivoPaso`, y en `CorreoMasivoEnvio` `campanaId` pasa a opcional y se suma `pasoId` (uno de los dos). `db-roles/grants.sql` le quita `CorreoMasivoPaso` a `wapsell_app`. No pide configuración nueva. Rollback: borrar la tabla, el enum y las columnas (antes, borrar los envíos con `pasoId`).
 
+### 11.9 Fase 6: Papelera, etiquetas y filtros (EXISTENTE desde v0.10)
+
+| ID | Regla |
+|---|---|
+| BR-MAIL-049 | «Borrar» manda el hilo entero a la Papelera (sus borradores quedan donde estaban). Desde la Papelera se recupera, vuelve adonde estaba (Recibidos o Archivados). La Papelera no aparece en ninguna otra carpeta ni en la búsqueda de las otras (D-MAIL-16 A) |
+| BR-MAIL-050 | Lo que lleva más de 30 días en la Papelera se borra solo para siempre, con sus adjuntos del disco; el barrido corre una vez por hora, de a 200 correos. También se puede borrar para siempre un hilo de la Papelera, o vaciarla entera, con una confirmación. Borrar para siempre no se puede deshacer; el backup de PostgreSQL ya existente sigue siendo la única copia (R-MAIL-06) |
+| BR-MAIL-051 | Cada administrador tiene sus etiquetas (hasta 30, nombre de hasta 40 letras, sin repetir, y un color de una lista fija) y las usa en todos sus buzones (D-MAIL-17 A). Una etiqueta se pone al hilo entero; la bandeja se puede filtrar por etiqueta. Borrar una etiqueta la saca de los correos, sin moverlos |
+| BR-MAIL-052 | Un filtro mira el remitente, el destinatario (Para y CC) o el asunto: si contiene un texto (sin importar mayúsculas), le pone una etiqueta, lo archiva, lo marca como leído o lo manda a la Papelera; puede hacer varias cosas a la vez y valer para un buzón o para todos (D-MAIL-18). Hasta 50 filtros. Se aplica al llegar, solo a lo que llega desde que se creó, una vez por copia; si varios coinciden, se suman sus acciones |
+| BR-MAIL-053 | Etiquetas, filtros y Papelera son de cada administrador: los de otro se leen como inexistentes. Auditoría (solo ids): `PLATFORM_MAIL_TRASH`, `PLATFORM_MAIL_RESTORE`, `PLATFORM_MAIL_PURGE`, `PLATFORM_MAIL_TRASH_EMPTY`, `PLATFORM_MAIL_LABEL_CREATE`, `PLATFORM_MAIL_LABEL_UPDATE`, `PLATFORM_MAIL_LABEL_DELETE`, `PLATFORM_MAIL_LABEL_SET`, `PLATFORM_MAIL_FILTER_CREATE`, `PLATFORM_MAIL_FILTER_DELETE`. El borrado automático de los 30 días solo deja una línea en el log, sin direcciones |
+
+API nueva, misma puerta (`PlatformAdminGuard` + `PLATFORM_MAIL`), bajo `/platform-admin/correo`: `GET`/`POST etiquetas`; `PUT`/`DELETE etiquetas/:id`; `PUT mensajes/:id/etiquetas` `{ etiquetas }`; `GET`/`POST filtros`; `DELETE filtros/:id`; `DELETE papelera/:id`; `POST papelera/vaciar`. `PATCH mensajes/:id` acepta `papelera`; `GET mensajes` acepta `carpeta=papelera` y `etiqueta`. Pantallas: pestaña «Papelera», etiquetas en la bandeja y en el hilo, y «Etiquetas y filtros».
+
+Datos: migración EXPAND `20270106040000_correo_bandeja`: columna `CorreoPlataformaMensaje.eliminadoEn`, tablas `CorreoPlataformaEtiqueta`, `CorreoPlataformaMensajeEtiqueta` y `CorreoPlataformaFiltro`, enum `CorreoPlataformaFiltroCampo`. Sin `businessId` ni RLS: `db-roles/grants.sql` se las quita a `wapsell_app`. No pide configuración nueva. Rollback: borrar las tablas, el enum y la columna.
+
 ### 11.3 Decisiones de la fase 5 (envíos masivos) — DECIDIDAS por el Owner el 2026-12-29
 
 | ID | Decisión |
@@ -424,6 +441,10 @@ Alcance que pidió el Owner (2026-12-29): además de campañas a una lista (ahor
 | D-MAIL-13 | **A — Bienvenida y serie, solo a los nuevos** (Owner, 2026-12-30). Le llegan a quien entra a la lista después de activarla (a mano o por CSV); la gente que ya estaba no recibe nada |
 | D-MAIL-14 | **A — La campaña que se repite deja un borrador** (Owner, 2026-12-30). Cada semana o mes se arma sola una campaña nueva en borrador, copiada de la anterior, para revisarla y mandarla; no sale sola |
 | D-MAIL-15 | **A — Sin página pública para anotarse, por ahora** (Owner, 2026-12-30). A las listas solo se entra desde Plataforma |
+| D-MAIL-16 | **A — Papelera de 30 días** (Owner, 2026-12-30). Borrar un hilo lo manda a Papelera, de donde se recupera; a los 30 días se borra solo para siempre, con sus adjuntos del disco. También se puede borrar para siempre un hilo o vaciar la Papelera a mano. Alternativas descartadas: borrar para siempre en el momento; Papelera sin vencimiento |
+| D-MAIL-17 | **A — Etiquetas del administrador** (Owner, 2026-12-30). Cada administrador arma sus etiquetas (con color) una vez y las usa en todos sus buzones. Alternativa descartada: etiquetas por buzón |
+| D-MAIL-18 | **Filtros con cuatro acciones** (Owner, 2026-12-30). Cuando llega un correo cuyo remitente, destinatario o asunto contiene un texto, el filtro puede ponerle una etiqueta, archivarlo, marcarlo como leído o mandarlo a Papelera |
+| D-MAIL-19 | **Aperturas y clics en campañas** (Owner, 2026-12-30). Contar cuántos abrieron cada campaña y cuántos tocaron un enlace, con lo que informa Resend. Pide avisarlo en la política de privacidad y activar el seguimiento en Resend. Va en una fase aparte (§11.1, fase 7) |
 
 Preguntas originales:
 

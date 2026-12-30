@@ -37,7 +37,15 @@ import { HTML_MAX, SIGNATURE_MAX } from './platform-mail.html';
 import { OUTGOING_FILES_MAX, OUTGOING_FILE_MAX_BYTES } from './platform-mail.files';
 import { PlatformMailService, type MailFolder, type SendMode } from './platform-mail.service';
 
-const FOLDERS: readonly MailFolder[] = ['recibidos', 'enviados', 'borradores', 'programados'];
+const FOLDERS: readonly MailFolder[] = [
+  'recibidos',
+  'enviados',
+  'borradores',
+  'programados',
+  'papelera',
+];
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /* eslint-disable indent */
 export class CreateMailboxDto {
@@ -61,6 +69,11 @@ export class UpdateThreadDto {
   @IsOptional()
   @IsBoolean()
   leido?: boolean;
+
+  /** D-MAIL-16 A: to Papelera (true) or back from it (false). */
+  @IsOptional()
+  @IsBoolean()
+  papelera?: boolean;
 }
 /** The body: the editor's HTML, its plain text, or both (at least one, checked by the service). */
 class MailBodyDto {
@@ -199,6 +212,7 @@ export class PlatformMailController {
     @Query('archivados') archivados?: string,
     @Query('q') q?: string,
     @Query('carpeta') carpeta?: string,
+    @Query('etiqueta') etiqueta?: string,
   ) {
     const folder = FOLDERS.find((name) => name === carpeta);
     return this.mail.inbox(admin.id, {
@@ -206,6 +220,7 @@ export class PlatformMailController {
       archivados: archivados === '1',
       carpeta: folder,
       q: q?.slice(0, 200),
+      etiquetaId: etiqueta && UUID.test(etiqueta) ? etiqueta : undefined,
     });
   }
 

@@ -1,8 +1,9 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useParams, useSearchParams } from 'react-router';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { MailAttachments } from '~/components/platform/MailAttachments';
 import { MailEditor } from '~/components/platform/MailEditor';
+import { MailLabelChip } from '~/components/platform/MailLabelChip';
 import { SendButtons, UndoSendBanner } from '~/components/platform/MailSendControls';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { ApiError, apiRequest } from '~/services/api.server';
@@ -10,7 +11,7 @@ import { requireAuth } from '~/services/auth.server';
 import { KeptDraftError, TOO_BIG, readMailForm, saveMail } from '~/services/platform-mail.server';
 import { platformRequest } from '~/services/platform.server';
 import { formatDateTime } from '~/utils/format';
-import { addressList, afterSend, authenticityWarning, filesProblem, formText, pickedFiles, recipientsText, sendChoice, mailFrameDocument, pendingText, quotedMail, sizeText, startingBody, type Mail, type Thread } from '~/utils/platform-mail';
+import { addressList, afterSend, authenticityWarning, filesProblem, formText, pickedFiles, recipientsText, sendChoice, mailFrameDocument, pendingText, quotedMail, sizeText, startingBody, labelsOf, type Mail, type MailLabel, type Thread } from '~/utils/platform-mail';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 export const meta: MetaFunction = () => [{ title: 'Correo · Plataforma · Wapsell' }];
@@ -20,8 +21,11 @@ export const headers = mergeRouteHeaders;
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const id = encodeURIComponent(params.id ?? '');
-  const thread = await platformRequest<Thread>(token, `/correo/mensajes/${id}`);
-  return data({ thread }, { headers: { 'Cache-Control': 'private, no-store' } });
+  const [thread, { etiquetas }] = await Promise.all([
+    platformRequest<Thread>(token, `/correo/mensajes/${id}`),
+    platformRequest<{ etiquetas: MailLabel[] }>(token, '/correo/etiquetas'),
+  ]);
+  return data({ thread, etiquetas }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -50,15 +54,39 @@ export async function action({ request, params }: ActionFunctionArgs) {
       throw error;
     }
   }
-  const change = intent === 'archivar' ? { archivado: true } : intent === 'desarchivar' ? { archivado: false } : intent === 'no-leido' ? { leido: false } : null;
-  if (!change) return data({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+  return organizeThread(token, id, String(intent ?? ''), form, `/${params.lang ?? 'es'}/platform-admin/correo`);
+}
+
+/** What each button over a thread asks the API for, and where it lands afterwards. */
+const THREAD_CHANGES: Record<string, { change: Record<string, boolean>; to: string }> = {
+  archivar: { change: { archivado: true }, to: '' },
+  desarchivar: { change: { archivado: false }, to: '?ver=archivo' },
+  'no-leido': { change: { leido: false }, to: '' },
+  // SSD-MAIL-001 v0.10 (D-MAIL-16 A): Papelera and back.
+  borrar: { change: { papelera: true }, to: '?papelera=1' },
+  recuperar: { change: { papelera: false }, to: '' },
+};
+
+async function organizeThread(token: string, id: string, intent: string, form: FormData, inbox: string) {
   try {
-    await apiRequest(token, `/platform-admin/correo/mensajes/${id}`, { method: 'PATCH', body: JSON.stringify(change) });
+    if (intent === 'etiquetas') {
+      // D-MAIL-17 A: the thread's labels become exactly the ones ticked.
+      const etiquetas = form.getAll('etiqueta').map(String);
+      await apiRequest(token, `/platform-admin/correo/mensajes/${id}/etiquetas`, { method: 'PUT', body: JSON.stringify({ etiquetas }) });
+      return data({ ok: true, message: 'Listo, guardamos las etiquetas.' });
+    }
+    if (intent === 'borrar-definitivo') {
+      await apiRequest(token, `/platform-admin/correo/papelera/${id}`, { method: 'DELETE' });
+      return redirect(`${inbox}?ver=papelera&borradoDefinitivo=1`);
+    }
+    const known = THREAD_CHANGES[intent];
+    if (!known) return data({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+    await apiRequest(token, `/platform-admin/correo/mensajes/${id}`, { method: 'PATCH', body: JSON.stringify(known.change) });
+    return redirect(`${inbox}${known.to}`);
   } catch (error) {
     if (error instanceof ApiError) return data({ ok: false, message: error.message }, { status: error.status });
     throw error;
   }
-  return redirect(`/${params.lang ?? 'es'}/platform-admin/correo${intent === 'desarchivar' ? '?ver=archivo' : ''}`);
 }
 
 const card = 'rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-4 sm:p-5';
@@ -66,10 +94,11 @@ const soft = 'text-sm text-[color:var(--text-secondary)]';
 const button = 'rounded-xl border border-[color:var(--border-default)] px-4 py-2 text-sm font-semibold';
 
 export default function PlatformMailThread() {
-  const { thread } = useLoaderData<typeof loader>();
+  const { thread, etiquetas } = useLoaderData<typeof loader>();
   const { lang = 'es' } = useParams();
   const busy = useNavigation().state !== 'idle';
   const archived = thread.mensajes.some((mail) => mail.archivadoEn);
+  const trashed = thread.mensajes.some((mail) => mail.eliminadoEn);
   const subject = thread.mensajes[thread.mensajes.length - 1]?.asunto || '(sin asunto)';
   const failed = useActionData<typeof action>();
   const [params] = useSearchParams();
@@ -77,18 +106,39 @@ export default function PlatformMailThread() {
   return (
     <PlatformShell title={subject} subtitle={thread.buzon ? `En ${thread.buzon.direccion}` : undefined}>
       <div className="flex flex-wrap gap-2">
-        <Link to={`/${lang}/platform-admin/correo${archived ? '?ver=archivo' : ''}`} className={button}>
+        <Link to={`/${lang}/platform-admin/correo${backQuery(trashed, archived)}`} className={button}>
           Volver
         </Link>
-        <Form method="post" className="flex flex-wrap gap-2">
-          <button type="submit" name="intent" value={archived ? 'desarchivar' : 'archivar'} className={button} disabled={busy}>
-            {archived ? 'Volver a recibidos' : 'Archivar'}
-          </button>
-          <button type="submit" name="intent" value="no-leido" className={button} disabled={busy}>
-            Marcar como no leído
-          </button>
-        </Form>
+        {trashed ? (
+          <Form method="post" className="flex flex-wrap gap-2" onSubmit={confirmForever}>
+            <button type="submit" name="intent" value="recuperar" className={button} disabled={busy}>
+              Recuperar
+            </button>
+            <button type="submit" name="intent" value="borrar-definitivo" className={button} disabled={busy}>
+              Borrar para siempre
+            </button>
+          </Form>
+        ) : (
+          <Form method="post" className="flex flex-wrap gap-2">
+            <button type="submit" name="intent" value={archived ? 'desarchivar' : 'archivar'} className={button} disabled={busy}>
+              {archived ? 'Volver a recibidos' : 'Archivar'}
+            </button>
+            <button type="submit" name="intent" value="no-leido" className={button} disabled={busy}>
+              Marcar como no leído
+            </button>
+            <button type="submit" name="intent" value="borrar" className={button} disabled={busy}>
+              Borrar
+            </button>
+          </Form>
+        )}
       </div>
+      {trashed ? <p className={soft}>Está en la Papelera: se borra solo para siempre a los 30 días.</p> : null}
+      <ThreadLabels thread={thread} etiquetas={etiquetas} busy={busy} />
+      {failed?.ok ? (
+        <p role="status" className="text-[color:var(--status-success-strong)]">
+          {failed.message}
+        </p>
+      ) : null}
       {params.get('reenvio') === 'fallo' ? (
         <p role="alert" className="text-[color:var(--status-danger-strong)]">
           No se pudo reenviar ese correo. Probá de nuevo.
@@ -109,6 +159,53 @@ export default function PlatformMailThread() {
       </ol>
       {last ? <ReplyForm thread={thread} last={last} busy={busy} /> : null}
     </PlatformShell>
+  );
+}
+
+const backQuery = (trashed: boolean, archived: boolean) => {
+  if (trashed) return '?ver=papelera';
+  return archived ? '?ver=archivo' : '';
+};
+
+/** «Borrar para siempre» asks first: it cannot be undone. */
+function confirmForever(event: FormEvent<HTMLFormElement>) {
+  const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+  if (submitter?.value !== 'borrar-definitivo') return;
+  if (!globalThis.confirm('¿Borrar este hilo para siempre? No se puede deshacer.')) event.preventDefault();
+}
+
+/** D-MAIL-17 A — the thread's labels, and ticking which ones it has. */
+function ThreadLabels({ thread, etiquetas, busy }: Readonly<{ thread: Thread; etiquetas: MailLabel[]; busy: boolean }>) {
+  const lang = useParams().lang ?? 'es';
+  const current = labelsOf(thread.etiquetas, etiquetas);
+  return (
+    <details className={card}>
+      <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm font-semibold">
+        Etiquetas
+        {current.map((label) => (
+          <MailLabelChip key={label.id} label={label} />
+        ))}
+      </summary>
+      {etiquetas.length === 0 ? (
+        <p className={`${soft} mt-3`}>
+          Todavía no tenés etiquetas. <Link className="underline" to={`/${lang}/platform-admin/correo/organizar`}>Crear etiquetas</Link>
+        </p>
+      ) : (
+        <Form method="post" className="mt-3 grid gap-2">
+          <div className="flex flex-wrap gap-3">
+            {etiquetas.map((label) => (
+              <label key={label.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="etiqueta" value={label.id} defaultChecked={(thread.etiquetas ?? []).includes(label.id)} />
+                <MailLabelChip label={label} />
+              </label>
+            ))}
+          </div>
+          <button type="submit" name="intent" value="etiquetas" className={`${button} justify-self-start`} disabled={busy}>
+            Guardar etiquetas
+          </button>
+        </Form>
+      )}
+    </details>
   );
 }
 
