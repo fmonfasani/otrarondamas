@@ -38,6 +38,8 @@ export type SeriesStep = {
   asunto: string;
   createdAt: string;
   enviados: number;
+  /** v0.11 (D-MAIL-19): how many opened it, as Resend reports it. */
+  abiertos?: number;
 };
 export type Series = { activa: boolean; activadaEn: string | null; pasos: SeriesStep[] };
 export type SeriesStepFull = { id: string; dias: number; asunto: string; html: string };
@@ -57,6 +59,9 @@ export type CampaignCounts = {
   ENVIADO: number;
   ERROR: number;
   OMITIDO: number;
+  /** v0.11 (D-MAIL-19): how many opened it and how many touched a link. */
+  abiertos?: number;
+  conClic?: number;
 };
 
 export type CampaignSummary = {
@@ -126,6 +131,18 @@ export function campaignMissText(counts: CampaignCounts | undefined): string | n
   if (counts.ERROR) parts.push(`${counts.ERROR} con error`);
   if (counts.OMITIDO) parts.push(`${counts.OMITIDO} sin enviar (se dieron de baja o se frenó)`);
   return parts.length ? parts.join(' · ') : null;
+}
+
+/**
+ * SSD-MAIL-001 v0.11 (D-MAIL-19) — «La abrieron 12 de 28 (43 %) · 3 tocaron un enlace», or null
+ * before anything went out. An estimate: some programs block the picture that counts the opens.
+ */
+export function openText(sent: number, opened = 0, clicked = 0): string | null {
+  if (!sent) return null;
+  const share = (n: number) => `${Math.round((n / sent) * 100)} %`;
+  const opens = `La abrieron ${opened} de ${sent} (${share(opened)})`;
+  if (!clicked) return opens;
+  return `${opens} · ${clicked === 1 ? '1 tocó' : `${clicked} tocaron`} un enlace`;
 }
 
 /** What a list import added, in a sentence. */

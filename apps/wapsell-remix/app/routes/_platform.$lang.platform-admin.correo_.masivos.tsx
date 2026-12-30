@@ -172,6 +172,9 @@ export default function PlatformMassMail() {
                 </Link>
                 <span className={soft}>A {campana.lista.nombre}</span>
                 <span className={soft}>{campaignStateText(campana, formatDateTime)}</span>
+                {campana.envios?.ENVIADO ? (
+                  <span className={soft}>Abiertos: {campana.envios.abiertos ?? 0}</span>
+                ) : null}
               </li>
             ))}
           </ul>

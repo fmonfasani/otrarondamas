@@ -290,10 +290,22 @@ export class MassMailService {
         })
       : [];
     const count = new Map(sent.map((row) => [row.pasoId, row._count._all]));
+    const opened = pasos.length
+      ? await this.prisma.correoMasivoEnvio.groupBy({
+          by: ['pasoId'],
+          where: { pasoId: { in: pasos.map((p) => p.id) }, abiertoEn: { not: null } },
+          _count: { _all: true },
+        })
+      : [];
+    const opens = new Map(opened.map((row) => [row.pasoId, row._count._all]));
     return {
       activa: lista.serieActiva,
       activadaEn: lista.serieActivadaEn,
-      pasos: pasos.map((p) => ({ ...p, enviados: count.get(p.id) ?? 0 })),
+      pasos: pasos.map((p) => ({
+        ...p,
+        enviados: count.get(p.id) ?? 0,
+        abiertos: opens.get(p.id) ?? 0,
+      })),
     };
   }
 
@@ -435,12 +447,38 @@ export class MassMailService {
       : [];
     const out = new Map<string, Record<string, number>>();
     for (const id of ids)
-      out.set(id, { total: 0, PENDIENTE: 0, ENVIANDO: 0, ENVIADO: 0, ERROR: 0, OMITIDO: 0 });
+      out.set(id, {
+        total: 0,
+        PENDIENTE: 0,
+        ENVIANDO: 0,
+        ENVIADO: 0,
+        ERROR: 0,
+        OMITIDO: 0,
+        abiertos: 0,
+        conClic: 0,
+      });
     for (const group of groups) {
-      const row = out.get(group.campanaId);
+      const row = group.campanaId ? out.get(group.campanaId) : undefined;
       if (!row) continue;
       row[group.estado] = group._count._all;
       row.total += group._count._all;
+    }
+    // D-MAIL-19: how many opened it and how many touched a link, as Resend reports them.
+    for (const [key, field] of [
+      ['abiertos', 'abiertoEn'],
+      ['conClic', 'clicEn'],
+    ] as const) {
+      const seen = ids.length
+        ? await this.prisma.correoMasivoEnvio.groupBy({
+            by: ['campanaId'],
+            where: { campanaId: { in: ids }, [field]: { not: null } },
+            _count: { _all: true },
+          })
+        : [];
+      for (const group of seen) {
+        const row = group.campanaId ? out.get(group.campanaId) : undefined;
+        if (row) row[key] = group._count._all;
+      }
     }
     return out;
   }

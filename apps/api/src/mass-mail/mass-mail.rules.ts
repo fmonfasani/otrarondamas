@@ -197,3 +197,26 @@ export function stepWindow(
   const hasta = new Date(now.getTime() - step.dias * DAY_MS);
   return hasta.getTime() >= desde.getTime() ? { desde, hasta } : null;
 }
+
+/** SSD-MAIL-001 v0.11 (D-MAIL-19) — an open or a click as Resend reports it, or null. */
+export type TrackingEvent = { tipo: 'APERTURA' | 'CLIC'; emailId: string; at: Date };
+
+const TRACKED: Record<string, TrackingEvent['tipo']> = {
+  'email.opened': 'APERTURA',
+  'email.clicked': 'CLIC',
+};
+
+/** Reads only the type, the email id and the time; the rest (IP, browser, link) is not kept. */
+export function readTrackingEvent(payload: unknown, now = new Date()): TrackingEvent | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const { type, created_at, data } = payload as {
+    type?: unknown;
+    created_at?: unknown;
+    data?: { email_id?: unknown };
+  };
+  const tipo = typeof type === 'string' ? TRACKED[type] : undefined;
+  const emailId = typeof data?.email_id === 'string' ? data.email_id.trim() : '';
+  if (!tipo || !emailId) return null;
+  const at = typeof created_at === 'string' ? new Date(created_at) : now;
+  return { tipo, emailId, at: Number.isNaN(at.getTime()) ? now : at };
+}

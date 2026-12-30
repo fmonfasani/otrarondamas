@@ -4653,6 +4653,11 @@ model CorreoMasivoEnvio {
   proveedorEmailId String?
   error            String?
   enviadoEn        DateTime?
+  /// SSD-MAIL-001 v0.11 (D-MAIL-19) — as Resend reports them: the first open, the first click and
+  /// how many clicks. Nothing else of the event is kept (no IP, no browser, no link).
+  abiertoEn        DateTime?
+  clicEn           DateTime?
+  clics            Int                     @default(0)
   createdAt        DateTime                @default(now())
   updatedAt        DateTime                @updatedAt
 
@@ -4663,6 +4668,7 @@ model CorreoMasivoEnvio {
   @@unique([pasoId, email])
   @@index([estado, campanaId])
   @@index([estado, enviadoEn])
+  @@index([proveedorEmailId])
 }
 
 enum CorreoPlataformaSentido {

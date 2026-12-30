@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
+import { MassMailModule } from '../mass-mail/mass-mail.module';
 import { PlatformMailWebhookController } from './platform-mail-webhook.controller';
 import { PlatformMailController } from './platform-mail.controller';
 import { PlatformMailService } from './platform-mail.service';
@@ -19,7 +20,8 @@ import { ResendProvider } from '../email/providers/resend.provider';
  * keeps it per business (EmailLog); nothing here ever carries a business (BR-MAIL-005).
  */
 @Module({
-  imports: [PrismaModule],
+  // v0.11: the same Resend webhook also reports opens and clicks of mass mail (D-MAIL-19).
+  imports: [PrismaModule, MassMailModule],
   controllers: [
     PlatformMailWebhookController,
     PlatformMailTemplatesController,

@@ -15,6 +15,7 @@ import { Public } from '../auth/decorators/public.decorator';
 import { PlatformMailIngestService } from './platform-mail-ingest.service';
 import { PlatformMailFetcher } from './platform-mail-fetcher';
 import { verifySvixSignature } from './platform-mail.rules';
+import { MassMailTracking } from '../mass-mail/mass-mail.tracking';
 
 /**
  * SSD-MAIL-001 — Resend's «email received» notices for the platform's own mail.
@@ -22,6 +23,9 @@ import { verifySvixSignature } from './platform-mail.rules';
  * Public: no session. Authenticated only by Resend's Svix signature over the raw body, with
  * RESEND_INBOUND_WEBHOOK_SECRET (BR-MAIL-002). Without the secret it answers 503 and keeps
  * nothing, so the feature stays off until the Owner configures it.
+ *
+ * v0.11 (D-MAIL-19): the same webhook also brings `email.opened` and `email.clicked` of mass mail,
+ * once the Owner ticks them in Resend; they go to MassMailTracking.
  */
 @Controller('platform-mail')
 export class PlatformMailWebhookController {
@@ -30,6 +34,7 @@ export class PlatformMailWebhookController {
   constructor(
     private readonly ingest: PlatformMailIngestService,
     private readonly fetcher: PlatformMailFetcher,
+    private readonly tracking: MassMailTracking,
   ) {}
 
   @Public()
@@ -58,6 +63,7 @@ export class PlatformMailWebhookController {
       throw new UnauthorizedException('Firma inválida');
     }
 
+    if (await this.tracking.record(req.body)) return { ok: true };
     const result = await this.ingest.ingest(req.body);
     // Fetch the body now instead of waiting for the next sweep; the answer does not wait for it.
     if (result.kind === 'STORED') void this.fetcher.fetchDue();
