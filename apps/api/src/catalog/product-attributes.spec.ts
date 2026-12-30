@@ -1,4 +1,4 @@
-import { cleanAttributes } from './product-attributes';
+import { cleanAttributes, storedAttributes } from './product-attributes';
 
 describe('SSD-CAT-ALTA-001: product attributes', () => {
   it('trims them and drops the ones without name or value', () => {
@@ -18,5 +18,15 @@ describe('SSD-CAT-ALTA-001: product attributes', () => {
         { nombre: 'color', valor: 'rojo' },
       ]),
     ).toMatchObject({ ok: false });
+  });
+});
+
+describe('storedAttributes', () => {
+  it('reads the list and leaves out what is not a name with its value', () => {
+    const good = { nombre: 'Contenido', valor: '750 cc' };
+    expect(storedAttributes([{ ...good, otro: 1 }, null, 'x', { nombre: 'Color' }])).toEqual([
+      good,
+    ]);
+    expect(storedAttributes({})).toEqual([]);
   });
 });

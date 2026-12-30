@@ -1,6 +1,6 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { parseFormData } from '@remix-run/form-data-parser';
-import { Form, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSubmit } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSubmit } from 'react-router';
 import { useState, type FormEvent } from 'react';
 import { BrandMark } from '~/components/brand/BrandMark';
 import { requireAuth } from '~/services/auth.server';
@@ -336,6 +336,12 @@ export default function BrandPage() {
                 <button className="ws-link" type="submit" disabled={busy}>Sacar la portada</button>
               </Form>
             )}
+          </section>
+
+          <section className="ws-card" aria-labelledby="brand-products">
+            <h2 id="brand-products" className="ws-card__title">Publicaciones</h2>
+            <p className="ws-meta">Cómo se ven tus productos en la tienda: fondo, luz, sombra, efecto 3D, características y descripción.</p>
+            <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/marca/publicaciones">Elegir el estilo</Link>
           </section>
 
           <section className="ws-card" aria-labelledby="brand-docs">

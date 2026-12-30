@@ -3,6 +3,8 @@
  * API returns them (GET /negocio/marca, and `marca` in GET /:slug/tienda). The palettes are a closed
  * list in the API, each one checked for readable text; the page only paints what it receives.
  */
+import type { ProductStyle } from './publicacion';
+
 export type Palette = { id: string; nombre: string; primario: string; sobrePrimario: string; suave: string };
 export type LogoShape = 'CIRCULO' | 'CUADRADO' | 'INCLINADO' | 'HEXAGONO' | 'ESCUDO' | 'SELLO' | 'FLOR' | 'HOJA' | 'ARCO';
 export type LogoFill = 'PLENO' | 'SUAVE' | 'CONTORNO';
@@ -19,7 +21,7 @@ export type GeneratedLogo = {
 };
 export type BrandLogo = GeneratedLogo | { tipo: 'IMAGEN'; version: string };
 export type DocumentSettings = { logoEnComprobantes: boolean; contactoEnComprobantes: boolean; pie: string };
-export type Brand = { paleta: Palette; logo: BrandLogo | null; documentos: DocumentSettings };
+export type Brand = { paleta: Palette; logo: BrandLogo | null; documentos: DocumentSettings; /** OR-B4-072: how the store shows its products (its own pages and the panel). */ publicacion?: ProductStyle };
 export type BrandPanel = Brand & {
   /** The wide picture on top of the panel's Inicio; only the team sees it. */
   portada: { version: string } | null;
@@ -32,10 +34,10 @@ export type Rgb = [number, number, number];
 export const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
 export const hexOf = (rgb: Rgb) => `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
 /** `amount` of `b` into `a`: 0 leaves `a`, 1 gives `b`. */
-const mix = (a: Rgb, b: Rgb, amount: number) => a.map((c, i) => c + (b[i] - c) * amount) as Rgb;
+export const mix = (a: Rgb, b: Rgb, amount: number) => a.map((c, i) => c + (b[i] - c) * amount) as Rgb;
 
 /** WCAG relative luminance. */
-function luminance(rgb: Rgb) {
+export function luminance(rgb: Rgb) {
   const [r, g, b] = rgb.map((c) => {
     const v = c / 255;
     return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;

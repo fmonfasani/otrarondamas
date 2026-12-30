@@ -3,6 +3,7 @@
  * pure helpers that keep every filter in the link, so a search can be shared as it is.
  */
 import { formatMoney, parseArsNumber } from './format';
+import type { Attribute } from './publicacion';
 import type { StorePresentation, StoreProduct } from './store';
 
 export type CategoryFacet = {
@@ -40,6 +41,8 @@ export const EMPTY_LISTING: StoreListing = {
 export type StoreProductDetail = StoreProduct & {
   marca: string | null;
   descripcion: string | null;
+  /** OR-B4-072: empty until the store chooses to show them; older APIs leave it out. */
+  atributos?: Attribute[];
   /** Its photos, in order (OR-B4-046 rule 12). */
   fotos: string[];
   categoria: { id: string; nombre: string };

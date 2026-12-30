@@ -3,6 +3,7 @@ import { Link, useFetcher, useLoaderData, useSearchParams } from 'react-router';
 import { useEffect, useState } from 'react';
 import { announcePick } from '~/components/cart/CartNotice';
 import { ReportLink } from '~/components/customer/ReportLink';
+import { ProductAttributes, ProductDescription } from '~/components/store/Publication';
 import { StoreHeader } from '~/components/store/StoreHeader';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
@@ -11,6 +12,7 @@ import { whoIsIn, withCookie } from '~/services/store-entry.server';
 import { addToServerCart, fetchStore, fetchStoreProduct } from '~/services/store.server';
 import { addOne, readStoredCart, rememberAdded } from '~/utils/cart-storage';
 import { formatMoney } from '~/utils/format';
+import { pictureProps } from '~/utils/publicacion';
 import { addToCart, cartCount, newLine, offerUntil } from '~/utils/store';
 import { storePhotoSrc } from '~/utils/store-browse';
 
@@ -79,6 +81,8 @@ export default function ProductPage() {
   const chosen = presentations.find((p) => p.presentacionId === chosenId) ?? null;
   const canAdd = chosen ? chosen.disponible : product.disponible;
   const base = `/tienda/${store.slug}`;
+  const estilo = store.marca?.publicacion;
+  const picture = pictureProps(estilo, store.marca?.paleta);
   const say = (motivo?: string) => announcePick({ nombre: product.nombre, ok: motivo === undefined, motivo });
   useEffect(() => {
     if (!add.data) return;
@@ -122,7 +126,7 @@ export default function ProductPage() {
 
         <div className="product-page__body">
           <div className="product-gallery">
-            <div className="product-visual product-page__visual">
+            <div className={`${picture.className} product-page__visual`} style={picture.style}>
               {shown ? (
                 <img className="product-photo" src={storePhotoSrc(store.slug, product.productoId, shown)} alt={product.nombre} />
               ) : (
@@ -212,12 +216,8 @@ export default function ProductPage() {
               </button>
             )}
 
-            {product.descripcion ? (
-              <section className="product-page__description" aria-labelledby="descripcion">
-                <h2 id="descripcion">Descripción</h2>
-                <p>{product.descripcion}</p>
-              </section>
-            ) : null}
+            <ProductAttributes attributes={product.atributos} layout={estilo?.atributos} />
+            <ProductDescription text={product.descripcion} layout={estilo?.descripcion} />
             <ReportLink reported={{ tipo: 'PRODUCTO', tienda: store.slug, productoId: product.productoId }}>Reportar este producto</ReportLink>
           </div>
         </div>

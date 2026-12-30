@@ -21,6 +21,7 @@ import { fetchStore, fetchStoreCatalog, fetchStoreRatings, loadServerCart, place
 import { isSaving, saveAll, saveSoon } from '~/utils/cart-saver';
 import { readStoredCart, rememberStore, settleStoredCart, writeStoredCart } from '~/utils/cart-storage';
 import { formatMoney } from '~/utils/format';
+import { pictureProps } from '~/utils/publicacion';
 import {
   draftLines,
   draftSavings,
@@ -220,6 +221,7 @@ function Store() {
         <Catalog
           slug={store.slug}
           products={products}
+          picture={pictureProps(store.marca?.publicacion, store.marca?.paleta)}
           error={error}
           filtered={queryString !== ''}
           clearHref={base}
@@ -441,11 +443,12 @@ function useListing(base: string, listing: StoreListing, query: URLSearchParams)
 function Catalog({
   slug,
   products,
+  picture,
   error,
   filtered,
   clearHref,
   onAdd,
-}: Readonly<{ slug: string; products: StoreProduct[]; error: string | null; filtered: boolean; clearHref: string; onAdd: (product: StoreProduct) => void }>) {
+}: Readonly<{ slug: string; products: StoreProduct[]; picture: ReturnType<typeof pictureProps>; error: string | null; filtered: boolean; clearHref: string; onAdd: (product: StoreProduct) => void }>) {
   if (error) return <output className="catalog-state"><span>!</span><p>{error}</p></output>;
   if (products.length === 0) {
     return (
@@ -465,7 +468,7 @@ function Catalog({
     <div className="product-grid">
       {products.map((product) => (
         <article className="product-card" key={product.productoId}>
-          <Link className="product-visual" to={productHref(slug, product.productoId)} aria-label={`Ver ${product.nombre}`}>
+          <Link {...picture} to={productHref(slug, product.productoId)} aria-label={`Ver ${product.nombre}`}>
             {product.foto ? (
               <img className="product-photo" src={storePhotoSrc(slug, product.productoId, product.foto)} alt="" loading="lazy" />
             ) : (

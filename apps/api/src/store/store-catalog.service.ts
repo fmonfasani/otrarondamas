@@ -13,6 +13,7 @@ import { sellingPrice, type PriceShown } from '../offers/offer-price';
 import { bestLinePrice } from '../offers/best-price';
 import { reservedByProduct } from '../inventory/reservations';
 import { unitListPrice } from '../catalog/presentations';
+import { storedAttributes } from '../catalog/product-attributes';
 import { fitToStock, type CartLineState } from './cart-stock';
 import { PUBLIC_PRODUCT } from '../moderation/suspension';
 
@@ -372,6 +373,7 @@ export class StoreCatalogService {
         marca: true,
         codigoInterno: true,
         descripcion: true,
+        atributos: true,
         unidadBase: true,
         destacado: true,
         precioMinorista: true,
@@ -414,6 +416,7 @@ export class StoreCatalogService {
       marca: product.marca,
       codigoInterno: product.codigoInterno,
       descripcion: product.descripcion,
+      atributos: storedAttributes(product.atributos),
       unidadBase: product.unidadBase,
       destacado: product.destacado,
       fotos: product.ProductoFoto.map((f) => f.id),
