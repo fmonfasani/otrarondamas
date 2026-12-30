@@ -147,9 +147,15 @@ describe('Cobro por transferencia en la tienda', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     const ids = Object.values(shops).map((s) => s.id);
+    const scope = { where: { businessId: { in: ids } } };
     await deleteMessagingOf(prisma, ids);
-    await prisma.pago.deleteMany({ where: { businessId: { in: ids } } });
-    await prisma.checkoutPedido.deleteMany({ where: { businessId: { in: ids } } });
+    // The confirmed order, its payment and the trail name the Owner: they go before the people.
+    await prisma.auditLog.deleteMany(scope);
+    await prisma.pago.deleteMany(scope);
+    await prisma.checkoutPedido.deleteMany(scope);
+    await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: { in: ids } } } });
+    await prisma.pedido.deleteMany(scope);
+    await prisma.movimientoStock.deleteMany(scope);
     await prisma.membership.deleteMany({ where: { businessId: { in: ids } } });
     await prisma.user.deleteMany({
       where: { id: { in: Object.values(staff).map((s) => s.userId) } },
@@ -193,9 +199,10 @@ describe('Cobro por transferencia en la tienda', () => {
   });
 
   it('«Ya transferí» holds the units 30 minutes; nobody waits on the same last ones', async () => {
-    // 5 units in stock. Ana and Beto take 2 each and say they transferred.
+    // 5 units in stock. Ana, Beto and Caro open a checkout of 2 each: nothing is held yet.
     const ana = (await order('ana').expect(201)).body.checkoutId as string;
     const beto = (await order('beto').expect(201)).body.checkoutId as string;
+    const caro = (await order('caro').expect(201)).body.checkoutId as string;
     const anaSaid = await declare('ana', ana)
       .field('referencia', 'OP-123456')
       .attach('comprobante', PNG, { filename: 'comprobante.png', contentType: 'image/png' })
@@ -208,10 +215,12 @@ describe('Cobro por transferencia en la tienda', () => {
     // Saying it twice is refused.
     const twice = await declare('beto', beto).expect(409);
     expect(twice.body.message).toContain('Ya avisaste');
-    // Caro wants 2 more: only 1 is free, so she is told not to transfer.
-    const caro = (await order('caro').expect(201)).body.checkoutId as string;
+    // Ana and Beto hold 4 now: Caro, who has not transferred yet, is told not to.
     const none = await declare('caro', caro).expect(409);
     expect(none.body.message).toContain('No transfieras');
+    // And a new checkout of 2 is not even opened: only 1 is free.
+    const full = await order('caro').expect(400);
+    expect(full.body.message).toContain('Stock insuficiente');
     // A receipt that is not a photo is refused, and nothing changes.
     const dani = (await order('dani', {}, 1).expect(201)).body.checkoutId as string;
     await declare('dani', dani)
