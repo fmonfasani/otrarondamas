@@ -42,6 +42,9 @@ const CROSS_VARIANTS = [
   ],
 ];
 
+/** Orden estable de textos (nombres de archivo, etiquetas). */
+const byText = (a, b) => a.localeCompare(b);
+
 // ---------- lectura de markdown ----------
 
 function splitRow(line) {
@@ -73,7 +76,7 @@ function section(md, num) {
   const start = lines.findIndex((l) => new RegExp(`^## ${num}\\.`).test(l));
   if (start < 0) return [];
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((l) => /^## /.test(l));
+  const end = rest.findIndex((l) => l.startsWith('## '));
   return end < 0 ? rest : rest.slice(0, end);
 }
 
@@ -227,7 +230,7 @@ function parseErrors(md, code) {
     const h = t.header;
     const httpCol = col(h, 'HTTP');
     const firstIsId = norm(h[0]) === 'id';
-    const isValidation = firstIsId && t.rows.some((r) => /^VAL-/.test(cell(r, 0)));
+    const isValidation = firstIsId && t.rows.some((r) => cell(r, 0).startsWith('VAL-'));
     if (httpCol < 0 && !isValidation) continue;
     const whenCol = col(h, 'Situación', 'Cuándo', 'Cuando', 'Campo', 'Condición', 'Caso', 'Regla');
     const msgCol = col(h, 'Mensaje actual', 'Mensaje', 'Código propuesto', 'Error');
@@ -237,7 +240,7 @@ function parseErrors(md, code) {
       const id = looksLikeId(raw) ? raw : `ERR-${code}-${String(++n).padStart(2, '0')}`;
       out.push({
         id,
-        kind: /^VAL-/.test(id) ? 'validación' : 'error',
+        kind: id.startsWith('VAL-') ? 'validación' : 'error',
         http: cell(r, httpCol),
         when: cell(r, whenCol) || cell(r, firstIsId ? 1 : 0),
         message: cell(r, msgCol),
@@ -373,11 +376,11 @@ function build() {
     }
     cases = cases.map(withVariants).map((c) => ({
       ...c,
-      variants: c.variants.map((v) => ({ ...v, tests: [...(tags.get(v.id) ?? [])].sort() })),
+      variants: c.variants.map((v) => ({ ...v, tests: [...(tags.get(v.id) ?? [])].sort(byText) })),
       // [UC-CASH-08] sin variante: el test prueba algo del caso que el SPEC no lista.
-      extraTests: [...(tags.get(c.id) ?? [])].sort(),
+      extraTests: [...(tags.get(c.id) ?? [])].sort(byText),
       crossTests: Object.fromEntries(
-        CROSS_VARIANTS.map(([x]) => [x, [...(tags.get(`${c.id}.${x}`) ?? [])].sort()]).filter(
+        CROSS_VARIANTS.map(([x]) => [x, [...(tags.get(`${c.id}.${x}`) ?? [])].sort(byText)]).filter(
           ([, t]) => t.length,
         ),
       ),

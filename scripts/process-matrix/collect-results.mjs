@@ -73,7 +73,9 @@ for (const r of results) {
   }
 }
 
-const unknownTags = [...byTag.keys()].filter((t) => !known.has(t)).sort();
+const unknownTags = [...byTag.keys()]
+  .filter((t) => !known.has(t))
+  .sort((a, b) => a.localeCompare(b));
 const perModule = matrix.modules.map((m) => {
   const variantIds = m.cases.flatMap((c) => c.variants.map((v) => v.id));
   const touched = [...byTag.values()].filter((e) => known.get(e.tag)?.module === m.id);

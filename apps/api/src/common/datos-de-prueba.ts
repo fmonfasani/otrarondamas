@@ -88,7 +88,7 @@ export function emailDePrueba(usuario: string, corrida = corridaActual()): strin
 }
 
 export function esEmailDePrueba(email: string | null | undefined): boolean {
-  return Boolean(email && email.toLowerCase().endsWith(`@${DATOS_DE_PRUEBA.dominioEmail}`));
+  return email?.toLowerCase().endsWith(`@${DATOS_DE_PRUEBA.dominioEmail}`) ?? false;
 }
 
 /** Lee la marca de un Negocio, o null si no es de prueba. Solo cuenta la marca, no el nombre. */
