@@ -194,6 +194,8 @@ export class SignupService {
         slug,
         ownerNombre: nombre,
         ownerEmail: email,
+        // OR-B4-075: a Business that registers itself pays its plan, card first.
+        cobraPlan: true,
       });
       if (perfil) {
         // The structured profile, and the address the store shows (Ajustes → Contacto).

@@ -75,7 +75,7 @@ describe('STORE-V1-03 — customer account in a Business store', () => {
       nombre: companyA.nombre,
       slug: companyA.slug,
       suspendida: false,
-      // OR-B4-072: not paused for an unpaid Wapsell plan.
+      // OR-B4-074: not paused for an unpaid Wapsell plan.
       pausada: false,
       // OR-B4-055: store A takes online payments (fake Mercado Pago connected).
       pagosOnline: true,

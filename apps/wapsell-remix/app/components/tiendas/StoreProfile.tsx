@@ -32,7 +32,7 @@ export function profileTabHref(base: string, tab: ProfileTab): string {
 type ProfileStore = {
   nombre: string;
   slug: string;
-  /** OR-B4-072: paused for its plan; the customer never learns why. */
+  /** OR-B4-074: paused for its plan; the customer never learns why. */
   pausada?: boolean;
   pagosOnline?: boolean;
   contacto?: { telefono: string; direccion: string; horario: string; descripcion: string };

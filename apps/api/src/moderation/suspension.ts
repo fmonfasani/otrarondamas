@@ -11,7 +11,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
  */
 export const STORE_ON = {
   suspendidaAt: null,
-  // OR-B4-072: 7 days without paying the plan pause the store the same way.
+  // OR-B4-074: 7 days without paying the plan pause the store the same way.
   pausadaPorPagoAt: null,
 } satisfies Prisma.EmpresaWhereInput;
 
@@ -31,7 +31,7 @@ export const STORE_SUSPENDED_SIGN_UP =
   'Esta tienda está suspendida: por ahora no suma clientes nuevos.';
 
 /**
- * OR-B4-072: the store's plan went 7 days unpaid. The customer never learns why: the words say only
+ * OR-B4-074: the store's plan went 7 days unpaid. The customer never learns why: the words say only
  * that it is not available for now.
  */
 export const STORE_PAUSED = 'Esta tienda no está tomando pedidos por ahora.';
@@ -61,7 +61,7 @@ export async function assertTakesCustomers(
     where: { id: businessId, suspendidaAt: { not: null } },
   });
   if (suspended) throw new ConflictException(STORE_SUSPENDED_SIGN_UP);
-  // OR-B4-072: paused for its unpaid plan, with words that never say why.
+  // OR-B4-074: paused for its unpaid plan, with words that never say why.
   const paused = await db.empresa.count({
     where: { id: businessId, pausadaPorPagoAt: { not: null } },
   });

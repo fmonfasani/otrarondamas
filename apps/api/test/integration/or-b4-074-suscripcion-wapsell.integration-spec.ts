@@ -8,12 +8,12 @@ import { signStaffToken } from './helpers/staff-token.fixture';
 import { deleteStoreCompanies, waitPort } from './helpers/store-catalog.fixture';
 
 /**
- * OR-B4-072 — the Business pays its Wapsell plan with a monthly Mercado Pago debit into Wapsell's
+ * OR-B4-074 — the Business pays its Wapsell plan with a monthly Mercado Pago debit into Wapsell's
  * account. The plan starts when the card is authorized, a rejected debit puts it in mora, a store
  * paused for not paying opens again with the next approved debit, and every notice is signed and
  * read back from Mercado Pago. Mercado Pago is a local fake: no real account or money.
  */
-describe('OR-B4-072 — paying the Wapsell plan with Mercado Pago', () => {
+describe('OR-B4-074 — paying the Wapsell plan with Mercado Pago', () => {
   const PORT = '3541';
   const FAKE_MP_PORT = 3542;
   const BASE = `http://127.0.0.1:${PORT}`;
@@ -106,7 +106,7 @@ describe('OR-B4-072 — paying the Wapsell plan with Mercado Pago', () => {
     suffix = Date.now();
     company = await prisma.empresa.create({
       data: {
-        nombre: `OR-B4-072 ${suffix}`,
+        nombre: `OR-B4-074 ${suffix}`,
         slug: `or-b4-072-${suffix}`,
         configuracion: {},
         plan: 'NEGOCIO',
@@ -116,7 +116,7 @@ describe('OR-B4-072 — paying the Wapsell plan with Mercado Pago', () => {
     legacyOwner = await prisma.usuario.create({
       data: {
         businessId: company.id,
-        nombre: 'OR-B4-072 Owner',
+        nombre: 'OR-B4-074 Owner',
         email: `or-b4-072-owner-${suffix}@example.test`,
         activo: true,
         rol: 'OWNER',

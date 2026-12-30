@@ -3,10 +3,10 @@ import { loader } from '../app/routes/_business';
 import { sessionCookie, toResponse } from './helpers/route';
 
 type Loader = (args: { request: Request; params: Record<string, string>; context: Record<string, never> }) => Promise<Response>;
-const run = async () => {
+const run = async (path = '/panel') => {
   try {
     return toResponse(await (loader as unknown as Loader)({
-      request: new Request('http://app.test/panel', { headers: { Cookie: await sessionCookie() } }),
+      request: new Request(`http://app.test${path}`, { headers: { Cookie: await sessionCookie() } }),
       params: {},
       context: {},
     }));
@@ -34,5 +34,22 @@ describe('business panel layout', () => {
     const response = await run();
     expect(response.status).toBe(302);
     expect(response.headers.get('Location')).toBe('/es/platform-admin');
+  });
+
+  it('OR-B4-075: a new business without a card only opens «Tu plan»', async () => {
+    me = {
+      nombre: 'Lucía',
+      empresaNombre: 'Almacén',
+      rol: 'OWNER',
+      empresaInterna: false,
+      planImpago: { motivo: 'SIN_TARJETA', pausada: true, pausaEl: null },
+    };
+    const elsewhere = await run('/panel/productos');
+    expect(elsewhere.status).toBe(302);
+    expect(elsewhere.headers.get('Location')).toBe('/panel/plan');
+    expect((await run('/panel/plan')).status).toBe(200);
+    // A store paused for a debit not paid keeps the whole panel.
+    me.planImpago = { motivo: 'MORA', pausada: true, pausaEl: null };
+    expect((await run('/panel/productos')).status).toBe(200);
   });
 });

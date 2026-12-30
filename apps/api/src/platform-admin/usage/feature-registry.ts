@@ -1021,7 +1021,7 @@ export const MODULES: readonly Modulo[] = [
         ],
       },
       {
-        // OR-B4-072: the Owner pays the Wapsell plan with a monthly Mercado Pago debit.
+        // OR-B4-074: the Owner pays the Wapsell plan with a monthly Mercado Pago debit.
         clave: 'plan',
         nombre: 'Tu plan',
         ruta: '/plan',
@@ -1115,7 +1115,7 @@ export const NOT_USAGE_ACTIONS: readonly string[] = [
   'PLATFORM_PEDIDO_ATENDIDO',
   'PLATFORM_GUIA_PREPARADA',
   'PLATFORM_PLAN_CAMBIADO',
-  // OR-B4-072: Mercado Pago's notices and the hourly sweep write these, not a person.
+  // OR-B4-074: Mercado Pago's notices and the hourly sweep write these, not a person.
   'SUSCRIPCION_ACTIVA',
   'SUSCRIPCION_EN_MORA',
   'SUSCRIPCION_PAUSO_TIENDA',

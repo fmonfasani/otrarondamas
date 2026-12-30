@@ -16,12 +16,18 @@ function fakeDb(businessId: string) {
     plan: 'NEGOCIO',
     planDesde: new Date('2026-01-01T00:00:00Z'),
     pausadaPorPagoAt: null,
+    // OR-B4-075: a Business that registered itself, so it pays its plan.
+    cobroPlanDesde: new Date('2026-12-31T00:00:00Z'),
   };
   let seq = 0;
-  const matches = (row: Row, where: Record<string, unknown>) =>
+  const matches = (row: Row, where: Record<string, unknown>): boolean =>
     Object.entries(where).every(([key, value]) => {
+      if (key === 'OR') return (value as Record<string, unknown>[]).some((w) => matches(row, w));
       if (value && typeof value === 'object' && 'in' in (value as object)) {
         return (value as { in: unknown[] }).in.includes(row[key]);
+      }
+      if (value && typeof value === 'object' && 'not' in (value as object)) {
+        return row[key] !== (value as { not: unknown }).not;
       }
       return row[key] === value;
     });
@@ -54,6 +60,10 @@ function fakeDb(businessId: string) {
       ),
     },
     pagoSuscripcion: {
+      count: jest.fn(
+        async ({ where }: { where: Record<string, unknown> }) =>
+          pagos.filter((p) => matches(p, where)).length,
+      ),
       findUnique: jest.fn(
         async ({
           where,
@@ -139,7 +149,7 @@ function signed(dataId: string, secret: string) {
   return { signature: `ts=${ts},v1=${v1}`, requestId: 'req-1' };
 }
 
-describe('OR-B4-072 SuscripcionService', () => {
+describe('OR-B4-074 SuscripcionService', () => {
   const env = { ...process.env };
   beforeEach(() => {
     process.env.MERCADOPAGO_API_URL = 'https://mp.test';
@@ -232,6 +242,8 @@ describe('OR-B4-072 SuscripcionService', () => {
 
   it('an authorized card starts the plan; an approved debit pays a month; a repeat changes nothing', async () => {
     const { service, subs, empresa, pagos } = setup();
+    // A Business from before that chose to pay: no free days (OR-B4-075), the month counts at once.
+    empresa.cobroPlanDesde = null;
     subs.push({
       id: 'sub-1',
       businessId: BUSINESS,
@@ -304,17 +316,17 @@ describe('OR-B4-072 SuscripcionService', () => {
     expect(subs[0]).toMatchObject({ estado: 'EN_MORA', enMoraDesde: failedAt });
 
     // Not yet 7 days: the store stays open.
-    await expect(
-      service.pauseIfDue(BUSINESS, 'sub-1', new Date('2027-02-07T10:00:00Z')),
-    ).resolves.toBe(false);
-    await expect(
-      service.pauseIfDue(BUSINESS, 'sub-1', new Date('2027-02-08T10:00:00Z')),
-    ).resolves.toBe(true);
+    await expect(service.pauseIfDue(BUSINESS, new Date('2027-02-07T10:00:00Z'))).resolves.toBe(
+      false,
+    );
+    await expect(service.pauseIfDue(BUSINESS, new Date('2027-02-08T10:00:00Z'))).resolves.toBe(
+      true,
+    );
     expect(empresa.pausadaPorPagoAt).toEqual(new Date('2027-02-08T10:00:00Z'));
     // A second sweep does not pause again.
-    await expect(
-      service.pauseIfDue(BUSINESS, 'sub-1', new Date('2027-02-09T10:00:00Z')),
-    ).resolves.toBe(false);
+    await expect(service.pauseIfDue(BUSINESS, new Date('2027-02-09T10:00:00Z'))).resolves.toBe(
+      false,
+    );
 
     routes['GET /authorized_payments/80'] = {
       id: 80,
@@ -355,5 +367,84 @@ describe('OR-B4-072 SuscripcionService', () => {
       { url: '/preapproval/pre-1', method: 'PUT', body: { status: 'cancelled' } },
     ]);
     expect(subs[0].estado).toBe('CANCELADA');
+  });
+
+  it('OR-B4-075: the first card of a new Business gets 14 free days, and the store opens with it', async () => {
+    const { service, subs, empresa } = setup();
+    empresa.pausadaPorPagoAt = new Date('2026-12-31T00:00:00Z'); // registered: paused until the card
+    const calls = mockMercadoPago({
+      'POST /preapproval': {
+        id: 'pre-1',
+        status: 'pending',
+        init_point: 'https://mp.test/checkout/pre-1',
+      },
+    });
+    const before = Date.now();
+    await service.subscribe(BUSINESS, 'u1', 'NEGOCIO', 'dueno@example.test');
+    const start = new Date(
+      (calls[0].body as { auto_recurring: { start_date: string } }).auto_recurring.start_date,
+    );
+    const days = (start.getTime() - before) / (24 * 60 * 60 * 1000);
+    expect(days).toBeGreaterThan(13.99);
+    expect(days).toBeLessThan(14.01);
+    expect((await service.status(BUSINESS)).conPrueba).toBe(true);
+
+    mockMercadoPago({
+      'GET /preapproval/pre-1': {
+        id: 'pre-1',
+        status: 'authorized',
+        external_reference: referenceOf(BUSINESS, subs[0].id as string),
+      },
+    });
+    await service.syncPreapproval('pre-1');
+    expect(subs[0].estado).toBe('ACTIVA');
+    expect((subs[0].pagadoHasta as Date).getTime()).toBeGreaterThan(Date.now() + 13 * 86_400_000);
+    expect(empresa.pausadaPorPagoAt).toBeNull();
+    const status = await service.status(BUSINESS);
+    expect(status.suscripcion?.enPrueba).toBe(true);
+    expect(status.aviso).toBeNull();
+    expect(status.conPrueba).toBe(false);
+  });
+
+  it('OR-B4-075: without a card, a new Business pauses; a Business from before never does', async () => {
+    const { service, empresa } = setup();
+    const now = new Date('2027-01-05T00:00:00Z');
+    await expect(service.pauseIfDue(BUSINESS, now)).resolves.toBe(true);
+    expect(empresa.pausadaPorPagoAt).toEqual(now);
+
+    const before = setup();
+    before.empresa.cobroPlanDesde = null;
+    await expect(before.service.pauseIfDue(BUSINESS, now)).resolves.toBe(false);
+    expect(before.empresa.pausadaPorPagoAt).toBeNull();
+    expect((await before.service.status(BUSINESS)).aviso).toBeNull();
+  });
+
+  it('OR-B4-075: an ended debit keeps the plan to the last paid day, then the store pauses', async () => {
+    const { service, subs, empresa } = setup();
+    subs.push({
+      id: 'sub-1',
+      businessId: BUSINESS,
+      plan: 'NEGOCIO',
+      estado: 'CANCELADA',
+      mpPreapprovalId: 'pre-1',
+      montoMensual: new Prisma.Decimal(39_000),
+      pagadoHasta: new Date('2027-03-01T00:00:00Z'),
+      enMoraDesde: null,
+      canceladaAt: new Date('2027-02-10T00:00:00Z'),
+    });
+    const status = await service.status(BUSINESS);
+    expect(status.aviso).toEqual({
+      motivo: 'BAJA',
+      pausada: false,
+      pausaEl: new Date('2027-03-01T00:00:00Z'),
+    });
+    expect(status.conPrueba).toBe(false);
+    await expect(service.pauseIfDue(BUSINESS, new Date('2027-02-28T00:00:00Z'))).resolves.toBe(
+      false,
+    );
+    await expect(service.pauseIfDue(BUSINESS, new Date('2027-03-01T00:00:00Z'))).resolves.toBe(
+      true,
+    );
+    expect(empresa.pausadaPorPagoAt).toEqual(new Date('2027-03-01T00:00:00Z'));
   });
 });

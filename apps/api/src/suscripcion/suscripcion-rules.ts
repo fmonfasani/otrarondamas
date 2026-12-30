@@ -2,7 +2,7 @@ import type { EstadoSuscripcion, PlanWapsell } from '@prisma/client';
 import { planInfo } from '../negocio/planes';
 
 /**
- * OR-B4-072 (Owner 2026-12-30) — the rules of the Wapsell plan's subscription, without I/O.
+ * OR-B4-074 (Owner 2026-12-30) — the rules of the Wapsell plan's subscription, without I/O.
  *
  * The Business pays its plan every month; Mercado Pago debits the card (a «preapproval» in
  * Wapsell's account). When a debit fails Mercado Pago retries and the panel warns; after
@@ -82,6 +82,75 @@ export function shouldPause(
 ): boolean {
   const since = unpaidSince(sub, now);
   return since !== null && pauseAt(since).getTime() <= now.getTime();
+}
+
+/**
+ * Whether Wapsell takes plan payments: its Mercado Pago account is configured on the server. Until
+ * then nobody is asked for a card, and no store pauses for lacking one.
+ */
+export function subscriptionsOn(): boolean {
+  return (process.env.MERCADOPAGO_WAPSELL_ACCESS_TOKEN ?? '') !== '';
+}
+
+/** OR-B4-075: the free days a new Business has once its card is in; the first debit comes after. */
+export const TRIAL_DAYS = 14;
+
+export function trialEnd(now: Date): Date {
+  return new Date(now.getTime() + TRIAL_DAYS * DAY_MS);
+}
+
+type SubDates = { estado: EstadoSuscripcion; enMoraDesde: Date | null; pagadoHasta: Date | null };
+
+/**
+ * Why the plan stops (or will stop) the store: no card yet (a new Business, OR-B4-075), a debit
+ * not paid (OR-B4-074), or a debit the Owner ended (OR-B4-075).
+ */
+export type PlanNotice = {
+  motivo: 'SIN_TARJETA' | 'MORA' | 'BAJA';
+  pausada: boolean;
+  /** When the store pauses; null once it is paused, or when it pauses as soon as it can. */
+  pausaEl: Date | null;
+};
+
+/**
+ * OR-B4-074/075 — what the plan's payment means for the store now. `paying` is the subscription
+ * that pays (ACTIVA or EN_MORA); `ended` the last cancelled one that ever paid. A Business that
+ * does not pay its plan (no `cobroPlanDesde`: it existed before OR-B4-075) is never stopped.
+ */
+export function planNotice(
+  input: {
+    cobroPlanDesde: Date | null;
+    pausadaPorPagoAt: Date | null;
+    paying: SubDates | null;
+    ended: SubDates | null;
+  },
+  now: Date,
+): PlanNotice | null {
+  if (input.cobroPlanDesde === null) return null;
+  // Without plan payments on the server, a missing card stops nothing (see subscriptionsOn).
+  if (!input.paying && !input.ended && !subscriptionsOn()) return null;
+  const pausada = input.pausadaPorPagoAt !== null;
+  if (input.paying) {
+    const since = unpaidSince(input.paying, now);
+    if (since) return { motivo: 'MORA', pausada, pausaEl: pausada ? null : pauseAt(since) };
+    // Paused, with a card again: it opens with the next approved debit.
+    return pausada ? { motivo: 'MORA', pausada, pausaEl: null } : null;
+  }
+  const ended = input.ended;
+  if (!ended || (!ended.pagadoHasta && !ended.enMoraDesde)) {
+    return { motivo: 'SIN_TARJETA', pausada, pausaEl: null };
+  }
+  // Ended: the plan lasts to the last paid day (or the grace of a debit it never paid).
+  const ends = [ended.pagadoHasta, ended.enMoraDesde ? pauseAt(ended.enMoraDesde) : null]
+    .filter((d): d is Date => d !== null)
+    .map((d) => d.getTime());
+  return { motivo: 'BAJA', pausada, pausaEl: pausada ? null : new Date(Math.max(...ends)) };
+}
+
+/** Whether the store must pause now for this notice. */
+export function pausesNow(notice: PlanNotice | null, now: Date): boolean {
+  if (!notice || notice.pausada) return false;
+  return notice.pausaEl === null || notice.pausaEl.getTime() <= now.getTime();
 }
 
 /** A plausible email: Mercado Pago checks it is the account that pays. */

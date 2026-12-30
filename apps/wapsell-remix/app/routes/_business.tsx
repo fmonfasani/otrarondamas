@@ -27,6 +27,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // ADR-IDN-014: the internal Wapsell business has no business panel — its accounts administer
   // the platform.
   if (user.empresaInterna) throw redirect('/es/platform-admin');
+  // OR-B4-075: a new Business enters its card first; until then the panel only opens «Tu plan».
+  // The API keeps the store closed meanwhile; this only spares the team screens it cannot use yet.
+  if (user.planImpago?.motivo === 'SIN_TARJETA' && !new URL(request.url).pathname.endsWith('/panel/plan')) {
+    throw redirect('/panel/plan');
+  }
   const shellUser: ShellUser = {
     nombre: user.nombre ?? user.email,
     empresaNombre: user.empresaNombre ?? '',

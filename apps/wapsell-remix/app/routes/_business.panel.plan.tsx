@@ -16,13 +16,19 @@ export const handle = { pageHeader: true };
 
 type PlanId = 'NEGOCIO' | 'CADENA' | 'FRANQUICIA' | 'HOLDING';
 
-/** GET /suscripcion (OR-B4-072). */
+/** GET /suscripcion (OR-B4-074). */
 export interface PlanStatus {
   disponible: boolean;
   plan: PlanId;
   planDesde: string | null;
   pausada: boolean;
   diasDeGracia: number;
+  /** OR-B4-075: this Business pays its plan (it registered after the ruling). */
+  cobra: boolean;
+  aviso: null | { motivo: 'SIN_TARJETA' | 'MORA' | 'BAJA'; pausada: boolean; pausaEl: string | null };
+  diasDePrueba: number;
+  /** Entering a card now gives the free days. */
+  conPrueba: boolean;
   planes: Array<{ id: PlanId; nombre: string; precioMensual: number | null }>;
   suscripcion: null | {
     id: string;
@@ -31,6 +37,7 @@ export interface PlanStatus {
     montoMensual: string;
     emailPagador: string;
     pagadoHasta: string | null;
+    enPrueba: boolean;
     sinPagarDesde: string | null;
     pausaEl: string | null;
   };
@@ -49,7 +56,7 @@ export function planName(status: PlanStatus, id: PlanId): string {
 }
 
 /**
- * Tu plan — OR-B4-072 (Owner 2026-12-30): the Owner pays the Wapsell plan with a monthly debit on
+ * Tu plan — OR-B4-074 (Owner 2026-12-30): the Owner pays the Wapsell plan with a monthly debit on
  * a card, through Mercado Pago. Wapsell never sees the card: the Owner enters it in Mercado Pago.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -107,10 +114,23 @@ export default function TuPlan() {
       {denied ? <p className="ws-alert">Solo el Owner del negocio puede ver y pagar el plan.</p> : null}
       {error ? <p className="ws-alert">{error}</p> : null}
 
-      {status?.pausada ? (
+      {status?.aviso?.motivo === 'SIN_TARJETA' ? (
+        <p className="ws-alert" role="alert">
+          Para empezar a usar Wapsell, cargá una tarjeta de crédito o débito. Los primeros {status.diasDePrueba} días son gratis: el primer débito llega después.
+          Hasta entonces el resto del panel y tu tienda online quedan cerrados.
+        </p>
+      ) : null}
+      {status?.pausada && status.aviso?.motivo !== 'SIN_TARJETA' ? (
         <p className="ws-alert">
-          Tu tienda está en pausa porque el plan lleva {status.diasDeGracia} días sin pagarse: no muestra sus productos ni toma pedidos nuevos.
+          {status.aviso?.motivo === 'BAJA'
+            ? 'Tu tienda está en pausa porque diste de baja el plan: no muestra sus productos ni toma pedidos nuevos.'
+            : `Tu tienda está en pausa porque el plan lleva ${status.diasDeGracia} días sin pagarse: no muestra sus productos ni toma pedidos nuevos.`}{' '}
           El panel y tus datos siguen acá. Apenas se pague, vuelve a abrir.
+        </p>
+      ) : null}
+      {status?.aviso?.motivo === 'BAJA' && !status.pausada && status.aviso.pausaEl ? (
+        <p className="ws-notice">
+          Diste de baja el débito: tu plan sigue hasta el {formatDateTime(status.aviso.pausaEl)}. Después la tienda se pausa, hasta que vuelvas a pagar.
         </p>
       ) : null}
 
@@ -124,7 +144,13 @@ export default function TuPlan() {
                 <span className={`ws-chip ${STATES[sub.estado].chip}`}>{STATES[sub.estado].text}</span>{' '}
                 Plan {planName(status, sub.plan)} · {formatMoney(sub.montoMensual)} por mes · cuenta {sub.emailPagador}
               </p>
-              {sub.pagadoHasta ? <p>Pagado hasta el {formatDateTime(sub.pagadoHasta)}.</p> : null}
+              {sub.pagadoHasta ? (
+                <p>
+                  {sub.enPrueba
+                    ? `Prueba gratis hasta el ${formatDateTime(sub.pagadoHasta)}: ese día llega el primer débito.`
+                    : `Pagado hasta el ${formatDateTime(sub.pagadoHasta)}.`}
+                </p>
+              ) : null}
               {sub.estado === 'EN_MORA' && sub.pausaEl && !status.pausada ? (
                 <p className="ws-alert">
                   Mercado Pago no pudo cobrar el plan y lo va a volver a intentar. Revisá la tarjeta en Mercado Pago: si sigue sin pagarse, la tienda se pausa el {formatDateTime(sub.pausaEl)}.
@@ -135,7 +161,8 @@ export default function TuPlan() {
               ) : null}
               {paying ? (
                 <Form method="post" onSubmit={(event) => {
-                  if (!window.confirm('¿Dar de baja el débito automático del plan? No se te va a cobrar más.')) event.preventDefault();
+                  const lasts = status.cobra ? ' Tu plan sigue hasta el último día pagado; después la tienda se pausa.' : '';
+                  if (!window.confirm(`¿Dar de baja el débito automático del plan? No se te va a cobrar más.${lasts}`)) event.preventDefault();
                 }}>
                   <input type="hidden" name="intent" value="cancel" />
                   <button className="ws-button ws-button--outline ws-button--auto" type="submit" disabled={busy}>Dar de baja el débito</button>
@@ -153,8 +180,10 @@ export default function TuPlan() {
           <section className="ws-card" aria-labelledby="elegir-plan">
             <h2 id="elegir-plan" className="ws-card__title">Elegí tu plan</h2>
             <p>
-              Te llevamos a Mercado Pago para cargar la tarjeta (Visa, Mastercard, Cordobesa y otras que acepte Mercado Pago). Wapsell no ve los datos de tu tarjeta.
-              Se cobra el mismo día cada mes.
+              Te llevamos a Mercado Pago para cargar la tarjeta de crédito o débito (Visa, Mastercard, Cordobesa y otras que acepte Mercado Pago). Wapsell no ve los datos de tu tarjeta.
+              {status.conPrueba
+                ? `Los primeros ${status.diasDePrueba} días son gratis; después se cobra el mismo día cada mes.`
+                : 'Se cobra el mismo día cada mes.'}
             </p>
             <Form method="post" className="ws-form">
               <input type="hidden" name="intent" value="subscribe" />
@@ -181,7 +210,7 @@ export default function TuPlan() {
                 </span>
               </label>
               <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>
-                {busy ? 'Abriendo Mercado Pago…' : 'Pagar con Mercado Pago'}
+                {busy ? 'Abriendo Mercado Pago…' : status.conPrueba ? 'Cargar la tarjeta en Mercado Pago' : 'Pagar con Mercado Pago'}
               </button>
             </Form>
           </section>

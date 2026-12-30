@@ -8,6 +8,10 @@ const status: PlanStatus = {
   planDesde: '2026-12-01T00:00:00Z',
   pausada: false,
   diasDeGracia: 7,
+  cobra: false,
+  aviso: null,
+  diasDePrueba: 14,
+  conPrueba: false,
   planes: [
     { id: 'NEGOCIO', nombre: 'Negocio', precioMensual: 39000 },
     { id: 'CADENA', nombre: 'Cadena', precioMensual: 89000 },
@@ -16,7 +20,7 @@ const status: PlanStatus = {
   suscripcion: null,
 };
 
-describe('Tu plan route (OR-B4-072)', () => {
+describe('Tu plan route (OR-B4-074)', () => {
   let api: ReturnType<typeof stubApi>;
   beforeEach(() => {
     api = stubApi('OWNER');
