@@ -137,7 +137,7 @@ export default function Privacidad() {
         </li>
         <li>
           <b>Anthropic</b> (inteligencia artificial, solo si un negocio la usa: las fotos de facturas que
-          manda a leer y lo que escribe para crear su logo).
+          manda a leer y lo que escribe para crear su logo o su portada).
         </li>
       </ul>
       <p>

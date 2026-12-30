@@ -1580,6 +1580,18 @@ What it means (engineering choices within that ruling):
   more than reading a photo.
 - This entry does not prove implementation.
 
+### OR-B4-070 — The cover of Inicio drawn with AI — 2026-12-29
+
+**Status:** APPROVED — OWNER RULING. Request (verbatim): "listo, ya mergee el 818, pero me gustaria generarcon con IA la Portada, y
+que esta sea utilizada para el inicio".
+
+What it means (engineering choices within that ruling):
+
+- It works as the logos of OR-B4-069: the AI draws shapes, Wapsell puts the store's colors and writes the name in the middle.
+- The chosen cover is saved as any uploaded cover and opens the panel's Inicio. The public store still does not show it.
+- A cover uses one of the plan's monthly requests, shared with the logos, so the cost per plan does not change.
+- This entry does not prove implementation.
+
 ### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28
 
 **Status:** RECORDED FROM THE CODE — PENDING OWNER CONFIRMATION. The code cites both rulings, but no document in

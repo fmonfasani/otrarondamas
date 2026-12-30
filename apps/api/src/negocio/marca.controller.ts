@@ -181,7 +181,16 @@ export class MarcaController {
   @ApiOperation({ summary: 'Draw logos with AI (Owner)' })
   async createLogos(@CurrentUser() user: AuthenticatedUser, @Body() dto: LogoAiDto) {
     const companyId = await this.owner(user);
-    return this.logoAi.create(companyId, user.id, dto.descripcion, dto.estilo);
+    return this.logoAi.logos(companyId, user.id, dto.descripcion, dto.estilo);
+  }
+
+  /** OR-B4-070: up to four covers, with the same monthly requests; the chosen one is uploaded. */
+  @CanonicalPermission('BRAND_MANAGE')
+  @Post('portada-ia')
+  @ApiOperation({ summary: 'Draw covers with AI (Owner)' })
+  async createCovers(@CurrentUser() user: AuthenticatedUser, @Body() dto: LogoAiDto) {
+    const companyId = await this.owner(user);
+    return this.logoAi.covers(companyId, user.id, dto.descripcion, dto.estilo);
   }
 
   /** The cover (Owner, 2026-12-29), the picture on top of Inicio: JPG, PNG or WebP, up to 5 MB. */

@@ -4444,6 +4444,8 @@ enum UsoLecturaIA {
   ETIQUETA
   /// OR-B4-069: a logo drawn with AI. It counts against the plan, not against cupoLecturasIA.
   LOGO
+  /// OR-B4-070: a cover drawn with AI; it shares the monthly requests of the logos.
+  PORTADA
 }
 
 enum ResultadoLecturaIA {
