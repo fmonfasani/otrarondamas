@@ -1173,6 +1173,8 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-mixer__row input[type='color'] { width: 56px; height: 48px; padding: 4px; border: 1px solid var(--border-default); border-radius: 12px; background: none; cursor: pointer; }
 .ws-mixer__channel { display: grid; grid-template-columns: 48px 1fr 32px; align-items: center; gap: var(--space-12); min-height: 44px; font-size: 14px; }
 .ws-mixer__channel output { text-align: right; font-variant-numeric: tabular-nums; }
+.ws-mixer p { display: flex; align-items: center; gap: var(--space-8); }
+.ws-brand__forms .ws-settings-fields { margin-bottom: var(--space-12); }
 .ws-mixer__chip { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; }
 .ws-brand__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 /* The cover (Owner, 2026-12-29): on top of Inicio, and its preview in Tu marca. */
