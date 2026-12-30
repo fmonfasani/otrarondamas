@@ -7,7 +7,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-FUL-001. El archivo conserva el nombre `SPEC-FUL-001_Fulfillment_v0.1.md` (ver D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.6 (pines distintos en el mapa) — sucede a 0.5 |
+| Versión | 0.7 (trayecto probable por las calles) — sucede a 0.6 |
 | Estado | **DRAFT**. Decisiones nuevas D-FUL-01..06 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2). **Implementadas: D-FUL-01, D-FUL-03, D-FUL-04 y D-FUL-06. Faltan: D-FUL-02 y D-FUL-05.** Hereda como aprobadas ADR-005, ADR-008, ADR-009, R8-ORD-002 (D1, E1, K1) y OR-B4-054 |
 | Fecha | 2026-12-19 |
 | Dominio | Fulfillment (Entregas) |
@@ -25,6 +25,7 @@
 | 0.4 | 2026-12-29 | Estado real de las seis decisiones contra el código. Seguimiento en el mapa: tiempo estimado, tramo que falta, aviso de ubicación vieja y pantalla del repartidor encendida; nueva vista FUL-V05, mapa en vivo del negocio (rama `feat/seguimiento-mapa`). Nueva decisión pendiente D-FUL-07 |
 | 0.5 | 2026-12-30 | D-FUL-04 A: el pago en efectivo al repartidor sale de la caja abierta (BR-FUL-021); opción «por otro medio» |
 | 0.6 | 2026-12-30 | En los mapas, el local y el destino se distinguen por dibujo y color (FUL-V03, V04 y V05) |
+| 0.7 | 2026-12-30 | D-FUL-07 B: el Owner elige el motor de rutas propio. El tramo que falta sigue las calles y su sentido; sin motor o si falla, línea recta como antes. **Falta instalarlo en el servidor** (`infra/maps/update-argentina-routes.sh`) |
 
 ## 2. Resumen ejecutivo
 
@@ -623,7 +624,7 @@ stateDiagram-v2
 
 Parte de ORD-V07: muestra el código con el texto «Decíselo a … cuando llegue. Sin el código no puede entregarte el pedido.», el nombre del repartidor y el mapa con su posición mientras está en camino.
 
-Desde 0.4 suma el tiempo estimado (BR-FUL-019), los kilómetros que faltan, el tramo pendiente en línea de puntos, el aviso de ubicación vieja (BR-FUL-020) y el encuadre del recorrido completo. El tramo pendiente es una línea recta, no un camino por calles (D-FUL-07).
+Desde 0.4 suma el tiempo estimado (BR-FUL-019), los kilómetros que faltan, el tramo pendiente en línea de puntos, el aviso de ubicación vieja (BR-FUL-020) y el encuadre del recorrido completo. Desde 0.7 el tramo pendiente es el camino probable por las calles, respetando su sentido, y los kilómetros y el tiempo salen de ese camino. No incluye el tránsito. Se calcula una vez por entrega y de nuevo solo si el repartidor se aparta más de 60 m. Si el motor no está instalado (`ROUTES_URL`) o no responde, se dibuja la línea recta (D-FUL-07).
 
 En todos los mapas de entregas el local es un pin coral con una tienda y el destino un pin azul con una casa: se distinguen también sin ver el color. El repartidor sigue siendo un punto redondo.
 
@@ -795,7 +796,7 @@ Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apru
 | D-FUL-04 | ¿El pago al repartidor sale de la caja? | Sí: si hay un turno de caja abierto, registrar un egreso con el monto; si no, queda solo el registro | No: es un registro informativo, como hoy | Pedir siempre un turno abierto para pagar | **A — APROBADA 2026-12-28**. HECHA; suma «por otro medio» para no descontar de la caja una transferencia |
 | D-FUL-05 | ¿Cómo llegan las entregas a PI? | Eventos en el outbox de D2, dentro del caso del pedido | Proceso propio separado del pedido | Nada hasta D2 | **A — APROBADA 2026-12-28**. FALTA: espera el outbox de D2 |
 | D-FUL-06 | ¿Qué datos del cliente ve el repartidor? | Nombre, dirección e indicaciones; el teléfono solo mientras la entrega está en camino | Como hoy: nombre y teléfono siempre | Sin teléfono: se comunica por el chat del negocio | **A — APROBADA 2026-12-28**. HECHA |
-| D-FUL-07 | ¿El recorrido y el tiempo siguen las calles? | Estimación en línea recta, sin costo (lo implementado) | Motor de rutas propio (OSRM) en el servidor | Servicio pago de rutas | **PENDIENTE** |
+| D-FUL-07 | ¿El recorrido y el tiempo siguen las calles? | Estimación en línea recta, sin costo (lo implementado) | Motor de rutas propio (OSRM) en el servidor | Servicio pago de rutas | **APROBADA: B** (Owner, 2026-12-30). Código listo; falta instalar el motor en producción |
 
 ## 38. Matriz de trazabilidad
 

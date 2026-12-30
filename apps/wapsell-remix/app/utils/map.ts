@@ -64,6 +64,9 @@ export function distanceLabel(km: number): string {
   return `a ${Math.round(km)} km`;
 }
 
+/** D-FUL-07: the courier's likely way along the streets, up to the door; `plan` changes when they take another. */
+export type StreetRoute = { puntos: LatLng[]; km: number; plan: number };
+
 /** Changes each time the distance roughly halves: the map is framed again then, not at every position. */
 export const frameStep = (km: number): number => Math.ceil(Math.log2(km + 0.1));
 

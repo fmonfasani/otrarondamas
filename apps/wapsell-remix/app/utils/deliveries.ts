@@ -1,4 +1,5 @@
 import { formatMoney } from './format';
+import type { StreetRoute } from './map';
 /**
  * Fase 5 (OR-B4-054) — the courier's screen and the store's couriers. Pure helpers; the API checks
  * every step again (only the courier given the order reaches it).
@@ -13,6 +14,8 @@ export interface CourierJob {
   direccion: string | null;
   indicaciones: string | null;
   destino: { lat: number; lng: number } | null;
+  /** The likely way left along the streets; null when it could not be planned. */
+  trayecto?: StreetRoute | null;
   costoEnvio: string;
   intentosRestantes: number;
   items: Array<{ producto: string; cantidad: number }>;

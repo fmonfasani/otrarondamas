@@ -23,6 +23,7 @@ import {
 } from './order-states';
 import { OrderEventsService } from './order-events.service';
 import { orderHistory } from './order-history';
+import { StreetRoutesService } from './street-routes.service';
 import { OrderRefundsService } from '../payments/mercadopago/order-refunds.service';
 
 /**
@@ -103,6 +104,7 @@ export class OrdersService {
     // Fase 3: the team's open screens hear each change at once.
     @Optional() private readonly events?: OrderEventsService,
     @Optional() private readonly refunds?: OrderRefundsService,
+    @Optional() private readonly routes?: StreetRoutesService,
   ) {}
 
   /**
@@ -228,6 +230,19 @@ export class OrdersService {
         })
       : [];
     const carrying = ['ASIGNADO', 'EN_CAMINO'].includes(order.estado);
+    // D-FUL-07 B: the likely way left along the streets, or null.
+    const route =
+      this.routes &&
+      order.estado === 'EN_CAMINO' &&
+      path[0] &&
+      order.latEntrega != null &&
+      order.lngEntrega != null
+        ? await this.routes.left(
+            order.id,
+            { lat: path[0].lat, lng: path[0].lng },
+            { lat: order.latEntrega, lng: order.lngEntrega },
+          )
+        : null;
     return {
       // Fase 5: who brings it (first name only) and the code to tell them, only while it is coming.
       repartidor: order.Repartidor ? order.Repartidor.nombre.split(' ')[0] : null,
@@ -235,6 +250,7 @@ export class OrdersService {
       // When the last position arrived, so the screen can say when it is old.
       ultimaPosicionAt: path[0]?.createdAt ?? null,
       recorrido: path.reverse().map(({ lat, lng }) => ({ lat, lng })),
+      trayecto: route,
       id: order.id,
       numero: order.numero,
       estado: order.estado,

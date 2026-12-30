@@ -76,10 +76,12 @@ export async function action({ request }: ActionFunctionArgs) {
 type Sharing = 'off' | 'on' | 'denied' | 'unsupported';
 
 /** While a delivery is on its way, the phone's position goes to the customer every few seconds. */
-function useShareLocation(orderId: string | null) {
+function useShareLocation(orderId: string | null, onSent: () => void) {
   const [sharing, setSharing] = useState<Sharing>('off');
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
   const lastSent = useRef(0);
+  const sent = useRef(onSent);
+  sent.current = onSent;
   useEffect(() => {
     if (!orderId) {
       setSharing('off');
@@ -100,9 +102,11 @@ function useShareLocation(orderId: string | null) {
         body.set('orderId', orderId);
         body.set('lat', String(point.lat));
         body.set('lng', String(point.lng));
-        fetch('/panel/entregas/posicion', { method: 'POST', body, credentials: 'same-origin' }).catch(() => {
-          // The next position goes anyway.
-        });
+        fetch('/panel/entregas/posicion', { method: 'POST', body, credentials: 'same-origin' })
+          .then(() => sent.current())
+          .catch(() => {
+            // The next position goes anyway.
+          });
       },
       (error) => setSharing(error.code === error.PERMISSION_DENIED ? 'denied' : 'off'),
       { enableHighAccuracy: true, maximumAge: 5_000, timeout: 20_000 },
@@ -156,10 +160,11 @@ export default function CourierPage() {
   const busy = navigation.state !== 'idle';
   const job = currentJob(day.entregas);
   const onTheWay = job?.estado === 'EN_CAMINO';
-  const { sharing, here } = useShareLocation(onTheWay ? job.id : null);
+  const revalidator = useRevalidator();
+  // Each position sent brings back the way left from there: it changes when they take another street.
+  const { sharing, here } = useShareLocation(onTheWay ? job.id : null, () => revalidate.current());
   useScreenOn(Boolean(onTheWay));
 
-  const revalidator = useRevalidator();
   const revalidate = useRef(revalidator.revalidate);
   revalidate.current = revalidator.revalidate;
   useEffect(() => {
@@ -168,6 +173,7 @@ export default function CourierPage() {
   }, []);
 
   const links = job?.destino ? navigationLinks(job.destino) : null;
+  const left = here && onTheWay && job.destino ? job.trayecto?.puntos ?? [here, job.destino] : null;
   const others = day.entregas.filter((other) => other.id !== job?.id);
 
   return (
@@ -183,9 +189,9 @@ export default function CourierPage() {
             zoom={15}
             pins={[{ id: 'destino', label: 'Destino', tipo: 'destino', ...job.destino }]}
             courier={here}
-            pending={here && onTheWay ? [[here, job.destino]] : []}
-            fit={here ? [here, job.destino] : undefined}
-            fitKey={here ? `${job.id}:${frameStep(distanceKm(here, job.destino))}` : job.id}
+            pending={left ? [left] : []}
+            fit={here ? [here, job.destino, ...(left ?? [])] : undefined}
+            fitKey={here ? `${job.id}:${frameStep(distanceKm(here, job.destino))}:${job.trayecto?.plan ?? ''}` : job.id}
           />
           <div className="wc-courier__top">
             {onTheWay ? (

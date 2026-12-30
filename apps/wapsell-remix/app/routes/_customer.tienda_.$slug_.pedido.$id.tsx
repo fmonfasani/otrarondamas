@@ -128,11 +128,12 @@ export default function TrackOrder() {
   const path = tracked.recorrido ?? [];
   const courierAt = tracked.estado === 'EN_CAMINO' ? path.at(-1) ?? null : null;
   const center = courierAt ?? ((delivery && tracked.destino) || store.centro);
-  const arrival = arrivalOf(courierAt, tracked.destino, tracked.ultimaPosicionAt, now);
+  const arrival = arrivalOf(courierAt, tracked.destino, tracked.ultimaPosicionAt, now, tracked.trayecto?.km);
   const headline = trackingHeadline(tracked, now, arrival);
-  const places = [courierAt, ...pins].filter((p): p is LatLng => p !== null);
+  const left = courierAt && tracked.destino ? tracked.trayecto?.puntos ?? [courierAt, tracked.destino] : null;
+  const places = [courierAt, ...pins, ...(left ?? [])].filter((p): p is LatLng => p !== null);
   // Framed again at each step and when the courier is near, not at every position.
-  const fitKey = `${tracked.estado}:${courierAt ? 'con' : 'sin'}:${arrival ? frameStep(arrival.km) : ''}`;
+  const fitKey = `${tracked.estado}:${courierAt ? 'con' : 'sin'}:${arrival ? frameStep(arrival.km) : ''}:${tracked.trayecto?.plan ?? ''}`;
 
   return (
     <main className="wt-track">
@@ -148,7 +149,7 @@ export default function TrackOrder() {
             pins={pins}
             route={path}
             courier={courierAt}
-            pending={courierAt && tracked.destino ? [[courierAt, tracked.destino]] : []}
+            pending={left ? [left] : []}
             fit={places.length > 1 ? places : undefined}
             fitKey={fitKey}
           />

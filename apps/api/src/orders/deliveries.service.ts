@@ -17,6 +17,7 @@ import { locationOf } from '../negocio/ubicacion';
 import { OrderNoticeService } from '../customer-notices/order-notice.service';
 import { OrderEventsService } from './order-events.service';
 import { OrdersService } from './orders.service';
+import { StreetRoutesService } from './street-routes.service';
 import { ASSIGNABLE_STATES } from './order-states';
 
 /** After this many wrong codes the delivery locks: no code, no delivery (OR-B4-054 #5). */
@@ -59,6 +60,7 @@ export class DeliveriesService {
     private readonly orders: OrdersService,
     @Optional() private readonly events?: OrderEventsService,
     @Optional() private readonly notices?: OrderNoticeService,
+    @Optional() private readonly routes?: StreetRoutesService,
   ) {}
 
   /** The team members who can carry an order, couriers first, and who is out now. */
@@ -153,6 +155,15 @@ export class DeliveriesService {
       }),
       db.empresa.findUnique({ where: { id: companyId }, select: { nombre: true } }),
     ]);
+    const going = orders.find((order) => order.estado === 'EN_CAMINO');
+    const seen = going
+      ? await db.posicionRepartidor.findFirst({
+          where: { pedidoId: going.id, usuarioId: courierId },
+          orderBy: { createdAt: 'desc' },
+          select: { lat: true, lng: true },
+        })
+      : null;
+    const route = going ? await this.routeLeft(going, seen) : null;
     return {
       negocio: business?.nombre ?? '',
       aCobrar: {
@@ -175,6 +186,7 @@ export class DeliveriesService {
           order.latEntrega != null && order.lngEntrega != null
             ? { lat: order.latEntrega, lng: order.lngEntrega }
             : null,
+        trayecto: order.id === going?.id ? route : null,
         costoEnvio: order.costoEnvio,
         intentosRestantes: Math.max(0, CODE_ATTEMPTS - order.intentosCodigo),
         items: order.PedidoItem.map((item) => soldAs(item)),
@@ -218,6 +230,7 @@ export class DeliveriesService {
         }),
       ),
     );
+    const routes = await Promise.all(orders.map((order, i) => this.routeLeft(order, last[i])));
     const place = locationOf(business?.configuracion ?? null);
     return {
       local: place ? { nombre: business?.nombre ?? '', lat: place.lat, lng: place.lng } : null,
@@ -234,9 +247,23 @@ export class DeliveriesService {
               ? { lat: order.latEntrega, lng: order.lngEntrega }
               : null,
           posicion: seen ? { lat: seen.lat, lng: seen.lng, at: seen.createdAt } : null,
+          trayecto: routes[index],
         };
       }),
     };
+  }
+
+  /** D-FUL-07 B: the likely way left along the streets, or null (the screens draw a straight line). */
+  private async routeLeft(
+    order: { id: string; latEntrega: number | null; lngEntrega: number | null },
+    seen: { lat: number; lng: number } | null,
+  ) {
+    if (!this.routes || !seen || order.latEntrega == null || order.lngEntrega == null) return null;
+    return this.routes.left(
+      order.id,
+      { lat: seen.lat, lng: seen.lng },
+      { lat: order.latEntrega, lng: order.lngEntrega },
+    );
   }
 
   /** One of the courier's own orders, in one of the expected states; 404 for anyone else's. */
