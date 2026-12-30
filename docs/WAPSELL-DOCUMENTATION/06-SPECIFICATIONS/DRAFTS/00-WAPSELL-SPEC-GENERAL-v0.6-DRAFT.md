@@ -621,10 +621,10 @@ Los conflictos resueltos por la Owner Review posterior a v0.3 se conservan como 
 | 2 | `REQ-CART-001` vs `OR-B2-011` sobre titularidad del Cart | **Resuelto.** Cart puede existir sin Customer; el mecanismo técnico queda para Architecture. |
 | 3 | `REQ-MSG-003` vs `OR-B2-021` sobre pertenencia de Conversation | **Resuelto.** Cada Conversation pertenece exactamente a un Business. |
 | 4 | `G67` vs `OR-B2-009` sobre Owner/Admin | **Resuelto.** Owner y Admin son roles distintos. |
-| 5 | Specialized Identity spec conserva roles históricos de ejemplo | **No normativo.** Rigen los roles de §7; el documento especializado requiere reconciliación posterior. |
-| 6 | Specialized Identity spec contiene codificación dañada | **Defecto documental pendiente.** No altera la autoridad de esta SPEC. |
+| 5 | Specialized Identity spec conserva roles históricos de ejemplo | **Resuelto (#170).** La Identity SPEC v0.4 usa los roles vigentes y corrige los ejemplos de su línea base histórica. |
+| 6 | Specialized Identity spec contiene codificación dañada | **Resuelto (#170).** Codificación corregida en las Identity y Commerce SPEC v0.4. |
 | 7 | `R1/R2/R3` mantiene doble significado | **OPEN — C-20.** |
-| 8 | Specialized specs conservan texto previo a OR-B2 | **Pendiente de propagación especializada.** Esta SPEC general prevalece donde existe Owner Ruling aplicable. |
+| 8 | Specialized specs conservan texto previo a OR-B2 | **Resuelto para Identity y Commerce (#170)**: v0.4 propaga R8 y OR-B4. Esta SPEC general sigue prevaleciendo donde exista Owner Ruling aplicable. |
 | 9 | `OR-B4-031` (el chat del cliente abre con el Owner) vs regla I-2 de Messaging (no se suman personas a una conversación directa) | **OPEN — Owner Decision.** Hoy rige I-2; el chat queda con el Owner. |
 | 10 | `OR-B4-009` (MFA antes del segundo Business) vs `OR-B4-039` (alta de negocios ya habilitada) | **Resuelto por `OR-B4-042`:** el alta queda en pausa hasta el MFA. |
 
