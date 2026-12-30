@@ -5,7 +5,7 @@ import { SuscripcionService } from './suscripcion.service';
 const SWEEP_MS = 60 * 60 * 1000;
 
 /**
- * OR-B4-074 — once an hour, the subscriptions that may have gone GRACE_DAYS unpaid, in every
+ * OR-B4-074/075 — once an hour, the Businesses whose plan may have to pause their store, in every
  * Business. Only finding them needs the system client (ADR-DAT-019); each pause is decided and
  * written inside its own Business (SuscripcionService.pauseIfDue).
  */
@@ -34,27 +34,45 @@ export class SuscripcionSweepService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
-  /** Paying or in mora, in a store not paused yet: pauseIfDue decides each one. */
+  /**
+   * The Businesses that pay their plan (OR-B4-075) and may have to pause, in a store not paused
+   * yet: a debit in mora or a month with no charge, or no card that pays and nothing paid ahead.
+   * pauseIfDue decides each one inside its own Business.
+   */
   async sweep(now = new Date()) {
-    const candidates = await this.prisma.suscripcionWapsell.findMany({
+    const candidates = await this.prisma.empresa.findMany({
       where: {
-        estado: { in: ['ACTIVA', 'EN_MORA'] },
-        Empresa: { pausadaPorPagoAt: null },
-        OR: [{ estado: 'EN_MORA' }, { pagadoHasta: { lt: now } }],
+        cobroPlanDesde: { not: null },
+        pausadaPorPagoAt: null,
+        OR: [
+          { SuscripcionWapsell: { some: { estado: 'EN_MORA' } } },
+          { SuscripcionWapsell: { some: { estado: 'ACTIVA', pagadoHasta: { lt: now } } } },
+          {
+            SuscripcionWapsell: {
+              none: {
+                OR: [
+                  { estado: { in: ['ACTIVA', 'EN_MORA'] } },
+                  { estado: 'CANCELADA', pagadoHasta: { gte: now } },
+                ],
+              },
+            },
+          },
+        ],
       },
-      select: { id: true, businessId: true },
-      take: 200,
+      select: { id: true },
+      orderBy: { id: 'asc' },
+      take: 500,
     });
     let paused = 0;
-    for (const sub of candidates) {
+    for (const business of candidates) {
       try {
         // NOSONAR: one after another, each in its own Business's transaction
-        if (await this.subscriptions.pauseIfDue(sub.businessId, sub.id, now)) paused += 1;
+        if (await this.subscriptions.pauseIfDue(business.id, now)) paused += 1;
       } catch (error) {
         this.logger.warn(
           JSON.stringify({
             event: 'suscripcion.sweep.pause_failed',
-            subscriptionId: sub.id,
+            businessId: business.id,
             error: String(error).slice(0, 200),
           }),
         );

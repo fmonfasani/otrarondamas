@@ -98,6 +98,13 @@ describe('P17-2 — alta de negocio (registro)', () => {
         where: { businessId: owner.businessId, accion: 'NEGOCIO_REGISTRADO' },
       }),
     ).toBe(1);
+    // OR-B4-075: it pays its plan; with no plan payments on this server it is not closed for a card.
+    expect(
+      await prisma.empresa.findUniqueOrThrow({
+        where: { id: owner.businessId },
+        select: { cobroPlanDesde: true, pausadaPorPagoAt: true },
+      }),
+    ).toMatchObject({ cobroPlanDesde: expect.any(Date), pausadaPorPagoAt: null });
     // The response never carries the password link.
     expect(JSON.stringify(res.body)).not.toContain('token');
   });

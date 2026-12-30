@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { ensureRoleTemplates } from '../authorization/business-roles';
 import { claimStaffUser } from '../auth/person';
+import { subscriptionsOn } from '../suscripcion/suscripcion-rules';
 
 export type NewBusiness = {
   nombre: string;
@@ -9,6 +10,11 @@ export type NewBusiness = {
   ownerEmail: string;
   fondoFijo?: number;
   passwordHash?: string | null;
+  /**
+   * OR-B4-075: the Business pays its Wapsell plan (it registered itself). It starts paused (once
+   * Wapsell takes plan payments): the Owner enters the card first, and the store opens with it.
+   */
+  cobraPlan?: boolean;
 };
 
 /** Store addresses: lowercase letters, numbers and dashes; 3 to 40 characters. */
@@ -25,7 +31,14 @@ export async function createBusinessWithOwner(tx: Prisma.TransactionClient, inpu
   const empresa =
     (await tx.empresa.findUnique({ where: { slug: input.slug } })) ??
     (await tx.empresa.create({
-      data: { nombre: input.nombre, slug: input.slug, configuracion: {} },
+      data: {
+        nombre: input.nombre,
+        slug: input.slug,
+        configuracion: {},
+        ...(input.cobraPlan ? { cobroPlanDesde: new Date() } : {}),
+        // Closed until the card, once Wapsell takes plan payments (until then nobody is asked).
+        ...(input.cobraPlan && subscriptionsOn() ? { pausadaPorPagoAt: new Date() } : {}),
+      },
     }));
 
   const caja =

@@ -125,13 +125,16 @@ describe('AuthController GET /auth/google/callback', () => {
 });
 
 describe('AuthController GET /auth/me', () => {
-  it('OR-B4-074: says when the unpaid plan will pause the store, and when it did', async () => {
-    const record = (pausadaPorPagoAt: Date | null) => ({
+  it('OR-B4-074/075: says when the unpaid plan will pause the store, and when it did', async () => {
+    const record = (
+      pausadaPorPagoAt: Date | null,
+      cobroPlanDesde: Date | null = new Date('2026-12-31T00:00:00.000Z'),
+    ) => ({
       id: 'usuario-1',
       email: 'owner@example.com',
       nombre: 'Owner',
       businessId: 'empresa-1',
-      Empresa: { nombre: 'Negocio Uno', pausadaPorPagoAt },
+      Empresa: { nombre: 'Negocio Uno', pausadaPorPagoAt, cobroPlanDesde },
       UsuarioPermiso: [],
       fotoUrl: null,
       googleId: null,
@@ -140,11 +143,15 @@ describe('AuthController GET /auth/me', () => {
       estadoLegajo: 'APROBADO',
     });
     const findUnique = jest.fn();
-    const findFirst = jest.fn().mockResolvedValue({
+    let paying: unknown = {
       estado: 'EN_MORA',
       enMoraDesde: new Date('2027-02-01T10:00:00.000Z'),
       pagadoHasta: null,
-    });
+    };
+    // The paying subscription; no cancelled one that paid.
+    const findFirst = jest.fn(async ({ where }: { where: { estado: unknown } }) =>
+      where.estado === 'CANCELADA' ? null : paying,
+    );
     const controller = new AuthController(
       {} as AuthService,
       {} as AuthGoogleService,
@@ -166,11 +173,30 @@ describe('AuthController GET /auth/me', () => {
 
     findUnique.mockResolvedValueOnce(record(null));
     expect((await controller.me(auth)).planImpago).toEqual({
+      motivo: 'MORA',
       pausada: false,
       pausaEl: '2027-02-08T10:00:00.000Z',
     });
     findUnique.mockResolvedValueOnce(record(new Date('2027-02-08T10:00:00.000Z')));
-    expect((await controller.me(auth)).planImpago).toEqual({ pausada: true, pausaEl: null });
+    expect((await controller.me(auth)).planImpago).toEqual({
+      motivo: 'MORA',
+      pausada: true,
+      pausaEl: null,
+    });
+    // OR-B4-075: a new Business with no card yet; a Business from before pays nothing.
+    paying = null;
+    const token = process.env.MERCADOPAGO_WAPSELL_ACCESS_TOKEN;
+    process.env.MERCADOPAGO_WAPSELL_ACCESS_TOKEN = 'token-wapsell';
+    findUnique.mockResolvedValueOnce(record(new Date('2026-12-31T00:00:00.000Z')));
+    expect((await controller.me(auth)).planImpago).toEqual({
+      motivo: 'SIN_TARJETA',
+      pausada: true,
+      pausaEl: null,
+    });
+    findUnique.mockResolvedValueOnce(record(null, null));
+    expect((await controller.me(auth)).planImpago).toBeNull();
+    if (token === undefined) delete process.env.MERCADOPAGO_WAPSELL_ACCESS_TOKEN;
+    else process.env.MERCADOPAGO_WAPSELL_ACCESS_TOKEN = token;
   });
 
   it('returns current database permissions instead of stale JWT claims', async () => {

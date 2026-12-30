@@ -4,6 +4,8 @@ import {
   monthlyPrice,
   paidUntilAfter,
   pauseAt,
+  pausesNow,
+  planNotice,
   shouldPause,
   stateForPreapproval,
   unpaidSince,
@@ -72,5 +74,69 @@ describe('OR-B4-074 subscription rules', () => {
     expect(validPayerEmail('dueno@example.test')).toBe(true);
     expect(validPayerEmail('no es un email')).toBe(false);
     expect(validPayerEmail(undefined)).toBe(false);
+  });
+});
+
+describe('OR-B4-075 who pays, the card first and an ended debit', () => {
+  const now = at('2027-02-10T00:00:00Z');
+  const base = { cobroPlanDesde: at('2027-01-01T00:00:00Z'), pausadaPorPagoAt: null };
+  const env = { ...process.env };
+  beforeEach(() => {
+    process.env.MERCADOPAGO_WAPSELL_ACCESS_TOKEN = 'token-wapsell';
+  });
+  afterEach(() => {
+    process.env = { ...env };
+  });
+
+  it('a Business from before never pays: nothing to warn, nothing to pause', () => {
+    const notice = planNotice({ ...base, cobroPlanDesde: null, paying: null, ended: null }, now);
+    expect(notice).toBeNull();
+    expect(pausesNow(notice, now)).toBe(false);
+  });
+
+  it('a new Business with no card pauses as soon as it can', () => {
+    const notice = planNotice({ ...base, paying: null, ended: null }, now);
+    expect(notice).toEqual({ motivo: 'SIN_TARJETA', pausada: false, pausaEl: null });
+    expect(pausesNow(notice, now)).toBe(true);
+    expect(
+      pausesNow(
+        planNotice({ ...base, pausadaPorPagoAt: now, paying: null, ended: null }, now),
+        now,
+      ),
+    ).toBe(false);
+  });
+
+  it('until Wapsell takes plan payments, a missing card stops nothing', () => {
+    delete process.env.MERCADOPAGO_WAPSELL_ACCESS_TOKEN;
+    expect(planNotice({ ...base, paying: null, ended: null }, now)).toBeNull();
+  });
+
+  it('a paying card within its paid days warns nothing', () => {
+    const paying = {
+      estado: 'ACTIVA' as const,
+      enMoraDesde: null,
+      pagadoHasta: at('2027-02-24T00:00:00Z'),
+    };
+    expect(planNotice({ ...base, paying, ended: null }, now)).toBeNull();
+  });
+
+  it('an ended debit lasts to its last paid day, or the grace of the debit it missed', () => {
+    const paid = {
+      estado: 'CANCELADA' as const,
+      enMoraDesde: null,
+      pagadoHasta: at('2027-03-01T00:00:00Z'),
+    };
+    const notice = planNotice({ ...base, paying: null, ended: paid }, now);
+    expect(notice).toEqual({ motivo: 'BAJA', pausada: false, pausaEl: at('2027-03-01T00:00:00Z') });
+    expect(pausesNow(notice, now)).toBe(false);
+    expect(pausesNow(notice, at('2027-03-01T00:00:00Z'))).toBe(true);
+    const missed = {
+      estado: 'CANCELADA' as const,
+      enMoraDesde: at('2027-02-05T00:00:00Z'),
+      pagadoHasta: at('2027-02-05T00:00:00Z'),
+    };
+    expect(planNotice({ ...base, paying: null, ended: missed }, now)?.pausaEl).toEqual(
+      at('2027-02-12T00:00:00Z'),
+    );
   });
 });

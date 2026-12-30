@@ -57,7 +57,8 @@ import {
   AUTHENTICATED,
 } from '../authorization/canonical-permission.decorator';
 import { separatedSites } from '../common/web-sites';
-import { pauseAt, unpaidSince } from '../suscripcion/suscripcion-rules';
+import { planNotice } from '../suscripcion/suscripcion-rules';
+import { ENDED_ORDER, ENDED_WHERE, PAYING_WHERE } from '../suscripcion/suscripcion.service';
 
 const googleLogger = new Logger('GoogleSignIn');
 
@@ -175,19 +176,39 @@ export class AuthController {
         desde: userRecord.Empresa.suspendidaAt.toISOString(),
         motivo: userRecord.Empresa.suspensionMotivo ?? '',
       },
-      planImpago: await this.unpaidPlan(userRecord.businessId, userRecord.Empresa.pausadaPorPagoAt),
+      planImpago: await this.unpaidPlan(userRecord.businessId, userRecord.Empresa),
     };
   }
 
-  /** OR-B4-074: whether the Business's Wapsell plan is unpaid, for the panel's warning. */
-  private async unpaidPlan(businessId: string, pausadaPorPagoAt: Date | null) {
-    if (pausadaPorPagoAt) return { pausada: true, pausaEl: null };
-    const sub = await this.prisma.suscripcionWapsell.findFirst({
-      where: { businessId, estado: { in: ['ACTIVA', 'EN_MORA'] } },
-      select: { estado: true, enMoraDesde: true, pagadoHasta: true },
-    });
-    const since = sub ? unpaidSince(sub, new Date()) : null;
-    return since ? { pausada: false, pausaEl: pauseAt(since).toISOString() } : null;
+  /**
+   * OR-B4-074/075: what the Wapsell plan's payment means for the store, for the panel: no card yet
+   * (the panel only opens «Tu plan»), a debit unpaid, or an ended one. Null when nothing is due.
+   */
+  private async unpaidPlan(
+    businessId: string,
+    empresa: { cobroPlanDesde: Date | null; pausadaPorPagoAt: Date | null },
+  ) {
+    if (!empresa.cobroPlanDesde) return null;
+    const dates = { estado: true, enMoraDesde: true, pagadoHasta: true } as const;
+    const [paying, ended] = await Promise.all([
+      this.prisma.suscripcionWapsell.findFirst({
+        where: { businessId, ...PAYING_WHERE },
+        select: dates,
+      }),
+      this.prisma.suscripcionWapsell.findFirst({
+        where: { businessId, ...ENDED_WHERE },
+        orderBy: ENDED_ORDER,
+        select: dates,
+      }),
+    ]);
+    const notice = planNotice({ ...empresa, paying, ended }, new Date());
+    return (
+      notice && {
+        motivo: notice.motivo,
+        pausada: notice.pausada,
+        pausaEl: notice.pausaEl?.toISOString() ?? null,
+      }
+    );
   }
 
   /** Mi perfil — your photo (the stored copy), for the panel. */

@@ -680,11 +680,14 @@ model Empresa {
   suspendidaAt            DateTime?
   /// OR-B4-065: why, in plain words. The business reads it; it never says who reported.
   suspensionMotivo        String?
-  /// OR-B4-072: the plan went 7 days unpaid. Like a suspension, the public store and new orders
+  /// OR-B4-074: the plan went 7 days unpaid. Like a suspension, the public store and new orders
   /// stop; the panel and its data go on. Null again when it is paid.
   pausadaPorPagoAt        DateTime?
+  /// OR-B4-075 (Owner 2026-12-30): since when this Business pays its Wapsell plan. Set when it
+  /// registers itself; null for the Businesses that already existed (they do not pay).
+  cobroPlanDesde          DateTime?
   /// D-PLT-03 (Owner 2026-12-26): the Wapsell plan (src/negocio/planes.ts has prices and limits).
-  /// The platform changes it (PLATFORM_PLAN_CAMBIADO), and so does a paid subscription (OR-B4-072).
+  /// The platform changes it (PLATFORM_PLAN_CAMBIADO), and so does a paid subscription (OR-B4-074).
   plan                    PlanWapsell               @default(NEGOCIO)
   /// D-PLT-03: since when the Business has this plan.
   planDesde               DateTime                  @default(now())
@@ -779,12 +782,12 @@ model Empresa {
   /// PLAN-PLT-USO-002 fase 2: the daily snapshot of the usage map.
   UsoFuncionDiario        UsoFuncionDiario[]
   UsoPantallaDiario       UsoPantallaDiario[]
-  /// OR-B4-072: what the Business pays Wapsell for its plan.
+  /// OR-B4-074: what the Business pays Wapsell for its plan.
   SuscripcionWapsell      SuscripcionWapsell[]
   PagoSuscripcion         PagoSuscripcion[]
 }
 
-/// OR-B4-072 (Owner 2026-12-30): the Business pays its Wapsell plan every month, debited from its
+/// OR-B4-074 (Owner 2026-12-30): the Business pays its Wapsell plan every month, debited from its
 /// card by Mercado Pago (a «preapproval» in Wapsell's own account). One row per subscription; at
 /// most one not CANCELADA per Business (partial unique index in the migration).
 model SuscripcionWapsell {
@@ -814,7 +817,7 @@ model SuscripcionWapsell {
   @@index([estado])
 }
 
-/// OR-B4-072: one charge of a subscription, as the provider reported it. Idempotent per provider
+/// OR-B4-074: one charge of a subscription, as the provider reported it. Idempotent per provider
 /// and reference: a repeated notice updates the same row.
 model PagoSuscripcion {
   id                  String               @id @default(uuid())
@@ -837,13 +840,13 @@ model PagoSuscripcion {
   @@index([suscripcionId])
 }
 
-/// OR-B4-072: who charges the subscription.
+/// OR-B4-074: who charges the subscription.
 enum ProveedorSuscripcion {
   MERCADOPAGO
   GOCUOTAS
 }
 
-/// OR-B4-072 (SPEC-PLT-001 §21.2): PENDIENTE until the card is authorized; EN_MORA when a payment
+/// OR-B4-074 (SPEC-PLT-001 §21.2): PENDIENTE until the card is authorized; EN_MORA when a payment
 /// failed; CANCELADA when the Owner or Mercado Pago ends it.
 enum EstadoSuscripcion {
   PENDIENTE

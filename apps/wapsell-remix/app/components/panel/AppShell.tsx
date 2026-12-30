@@ -261,7 +261,7 @@ export interface ShellUser {
   /** OR-B4-065: Wapsell suspended the store, and why. */
   suspension?: { motivo: string } | null;
   /** OR-B4-074: the Wapsell plan is unpaid: paused already, or the date it will pause. */
-  planImpago?: { pausada: boolean; pausaEl: string | null } | null;
+  planImpago?: PlanNoticeData | null;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -476,21 +476,36 @@ function SuspensionNotice({ motivo }: Readonly<{ motivo: string }>) {
  * OR-B4-074 — the Wapsell plan went unpaid. The Owner, who pays it, gets the way to fix it; the rest
  * of the team only learns the store is (or will be) paused. «Tu plan» says it itself.
  */
+export type PlanNoticeData = { motivo?: 'SIN_TARJETA' | 'MORA' | 'BAJA'; pausada: boolean; pausaEl: string | null };
+
+/** What the notice says, by why the plan stops the store (OR-B4-074/075). */
+export function unpaidPlanText(plan: PlanNoticeData): string {
+  if (plan.motivo === 'SIN_TARJETA') {
+    return 'Para empezar a usar Wapsell, el Owner tiene que cargar una tarjeta de crédito o débito. Los primeros 14 días son gratis.';
+  }
+  if (plan.motivo === 'BAJA') {
+    return plan.pausada
+      ? 'Tu tienda está en pausa porque se dio de baja el plan de Wapsell: no se ve y no toma pedidos ni clientes nuevos.'
+      : `Se dio de baja el plan de Wapsell. La tienda sigue abierta hasta el ${plan.pausaEl ? formatDateTime(plan.pausaEl) : 'último día pagado'}; después se pausa.`;
+  }
+  return plan.pausada
+    ? 'Tu tienda está en pausa porque el plan de Wapsell no se pagó: no se ve y no toma pedidos ni clientes nuevos.'
+    : `No se pudo cobrar el plan de Wapsell. Si no se paga, la tienda se pausa el ${plan.pausaEl ? formatDateTime(plan.pausaEl) : 'en unos días'}.`;
+}
+
 export function UnpaidPlanNotice({
   plan,
   owner,
   onPlanPage,
-}: Readonly<{ plan: { pausada: boolean; pausaEl: string | null }; owner: boolean; onPlanPage: boolean }>) {
+}: Readonly<{ plan: PlanNoticeData; owner: boolean; onPlanPage: boolean }>) {
   if (onPlanPage) return null;
-  const what = plan.pausada
-    ? 'Tu tienda está en pausa porque el plan de Wapsell no se pagó: no se ve y no toma pedidos ni clientes nuevos.'
-    : `No se pudo cobrar el plan de Wapsell. Si no se paga, la tienda se pausa el ${plan.pausaEl ? formatDateTime(plan.pausaEl) : 'en unos días'}.`;
+  const what = unpaidPlanText(plan);
   return (
     <p className="ws-alert ws-dossier-notice" role="alert">
       <b>{what}</b>{' '}
       {owner ? (
         <Link className="ws-link" to="/panel/plan">
-          Revisar el pago del plan
+          {plan.motivo === 'SIN_TARJETA' ? 'Cargar la tarjeta' : 'Revisar el pago del plan'}
         </Link>
       ) : (
         'Avisale al Owner del negocio.'

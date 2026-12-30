@@ -17,8 +17,12 @@ import {
   monthlyPrice,
   paidUntilAfter,
   pauseAt,
-  shouldPause,
+  planNotice,
+  subscriptionsOn,
+  pausesNow,
   stateForPreapproval,
+  TRIAL_DAYS,
+  trialEnd,
   unpaidSince,
   validPayerEmail,
 } from './suscripcion-rules';
@@ -42,6 +46,16 @@ type AuthorizedPayment = {
 };
 
 const VIGENTE: EstadoSuscripcion[] = ['PENDIENTE', 'ACTIVA', 'EN_MORA'];
+
+/** OR-B4-075: the subscription that pays, and the last cancelled one that ever paid. */
+export const PAYING_WHERE = { estado: { in: ['ACTIVA', 'EN_MORA'] as EstadoSuscripcion[] } };
+export const ENDED_WHERE = {
+  estado: 'CANCELADA' as const,
+  OR: [{ pagadoHasta: { not: null } }, { enMoraDesde: { not: null } }],
+};
+export const ENDED_ORDER = { canceladaAt: 'desc' as const };
+
+type ScopedDb = ReturnType<CompanyScopedPrismaService['forCompany']>;
 
 /** The audit cites the person's Usuario (ADR-DAT-020), linked from their User. */
 type UserReader = {
@@ -97,7 +111,7 @@ export class SuscripcionService {
 
   /** Whether Wapsell can take subscriptions (its Mercado Pago account is configured). */
   available() {
-    return this.token() !== '';
+    return subscriptionsOn();
   }
 
   private async mp<T>(path: string, init?: { method: string; body: unknown; key?: string }) {
@@ -133,7 +147,7 @@ export class SuscripcionService {
   /** The panel's «Plan y pago»: the plans, the current one and how its payment goes. */
   async status(businessId: string, now = new Date()) {
     const db = this.prismaFactory.forCompany(businessId);
-    const [business, sub] = await Promise.all([
+    const [business, sub, state] = await Promise.all([
       db.empresa.findUnique({
         where: { id: businessId },
         select: { plan: true, planDesde: true, pausadaPorPagoAt: true },
@@ -142,14 +156,26 @@ export class SuscripcionService {
         where: { businessId, estado: { in: VIGENTE } },
         orderBy: { createdAt: 'desc' },
       }),
+      this.readPlan(db, businessId, now),
     ]);
     const since = sub ? unpaidSince(sub, now) : null;
+    // Free days: no debit approved yet and paid ahead (the 14 days of OR-B4-075).
+    const enPrueba =
+      sub?.estado === 'ACTIVA' &&
+      sub.pagadoHasta !== null &&
+      sub.pagadoHasta.getTime() > now.getTime() &&
+      (await db.pagoSuscripcion.count({ where: { suscripcionId: sub.id, aprobado: true } })) === 0;
     return {
       disponible: this.available(),
       plan: business?.plan ?? 'NEGOCIO',
       planDesde: business?.planDesde ?? null,
       pausada: business?.pausadaPorPagoAt != null,
       diasDeGracia: GRACE_DAYS,
+      // OR-B4-075: whether this Business pays its plan, and what it means for the store now.
+      cobra: state.cobra,
+      aviso: state.notice,
+      diasDePrueba: TRIAL_DAYS,
+      conPrueba: state.firstCard,
       planes: PLANES.map((p) => ({ id: p.id, nombre: p.nombre, precioMensual: p.precioMensual })),
       suscripcion: sub && {
         id: sub.id,
@@ -158,10 +184,49 @@ export class SuscripcionService {
         montoMensual: sub.montoMensual.toString(),
         emailPagador: sub.emailPagador,
         pagadoHasta: sub.pagadoHasta,
+        enPrueba,
         sinPagarDesde: since,
         pausaEl: since ? pauseAt(since) : null,
       },
     };
+  }
+
+  /** OR-B4-074/075: the plan's state for a Business, with its own client or inside a transaction. */
+  private async readPlan(
+    db: Pick<ScopedDb, 'empresa' | 'suscripcionWapsell'>,
+    businessId: string,
+    now: Date,
+  ) {
+    const [business, paying, ended] = await Promise.all([
+      db.empresa.findUnique({
+        where: { id: businessId },
+        select: { cobroPlanDesde: true, pausadaPorPagoAt: true },
+      }),
+      db.suscripcionWapsell.findFirst({ where: { businessId, ...PAYING_WHERE } }),
+      db.suscripcionWapsell.findFirst({
+        where: { businessId, ...ENDED_WHERE },
+        orderBy: ENDED_ORDER,
+      }),
+    ]);
+    const cobra = business?.cobroPlanDesde != null;
+    const notice = planNotice(
+      {
+        cobroPlanDesde: business?.cobroPlanDesde ?? null,
+        pausadaPorPagoAt: business?.pausadaPorPagoAt ?? null,
+        paying,
+        ended,
+      },
+      now,
+    );
+    // The first card of a Business that pays gets the free days (OR-B4-075).
+    const firstCard = cobra && !paying && !ended;
+    // What a new card does not charge yet: the free days, or what an ended one already paid.
+    const paidAhead = firstCard
+      ? trialEnd(now)
+      : ended?.pagadoHasta && ended.pagadoHasta.getTime() > now.getTime()
+        ? ended.pagadoHasta
+        : null;
+    return { cobra, notice, paying, ended, firstCard, paidAhead };
   }
 
   /**
@@ -185,6 +250,7 @@ export class SuscripcionService {
     }
     const payer = email.trim().toLowerCase();
     const db = this.prismaFactory.forCompany(businessId);
+    const now = new Date();
 
     const created = await db.$transaction(async (tx) => {
       const current = await tx.suscripcionWapsell.findFirst({
@@ -210,7 +276,8 @@ export class SuscripcionService {
         entidadId: sub.id,
         despues: { plan, montoMensual: price },
       });
-      return { sub, replaced: current?.mpPreapprovalId ?? null };
+      const { paidAhead } = await this.readPlan(tx, businessId, now);
+      return { sub, replaced: current?.mpPreapprovalId ?? null, paidAhead };
     });
     // The replaced pending one is cancelled in Mercado Pago too, so it can never charge.
     if (created.replaced) await this.cancelInMercadoPago(created.replaced).catch(() => undefined);
@@ -234,6 +301,8 @@ export class SuscripcionService {
             frequency_type: 'months',
             transaction_amount: price,
             currency_id: 'ARS',
+            // OR-B4-075: the first debit comes after the free days (or what is already paid).
+            ...(created.paidAhead ? { start_date: created.paidAhead.toISOString() } : {}),
           },
           status: 'pending',
         },
@@ -358,9 +427,14 @@ export class SuscripcionService {
         where: { id: sub.id, businessId: sub.businessId },
       });
       if (!current || current.estado !== 'PENDIENTE') return;
+      const { paidAhead } = await this.readPlan(tx, sub.businessId, new Date());
       await tx.suscripcionWapsell.update({
         where: { id: sub.id },
-        data: { estado: 'ACTIVA', mpPreapprovalId: String(preapproval.id) },
+        data: {
+          estado: 'ACTIVA',
+          mpPreapprovalId: String(preapproval.id),
+          ...(paidAhead ? { pagadoHasta: paidAhead } : {}),
+        },
       });
       const business = await tx.empresa.findUnique({
         where: { id: sub.businessId },
@@ -369,14 +443,19 @@ export class SuscripcionService {
       // The plan the Owner pays for applies from now.
       await tx.empresa.update({
         where: { id: sub.businessId },
-        data: { plan: sub.plan, planDesde: new Date() },
+        // OR-B4-075: with days paid ahead (the free ones), the store opens with the card.
+        data: {
+          plan: sub.plan,
+          planDesde: new Date(),
+          ...(paidAhead ? { pausadaPorPagoAt: null } : {}),
+        },
       });
       await recordAudit(tx, sub.businessId, null, {
         accion: 'SUSCRIPCION_ACTIVA',
         entidad: 'SuscripcionWapsell',
         entidadId: sub.id,
         antes: { plan: business?.plan ?? null },
-        despues: { plan: sub.plan },
+        despues: { plan: sub.plan, pagadoHasta: paidAhead?.toISOString() ?? null },
       });
     });
     return { handled: true };
@@ -482,33 +561,27 @@ export class SuscripcionService {
   }
 
   /**
-   * GRACE_DAYS without paying: the store pauses. Called by the sweep for each candidate; it checks
-   * again inside the Business's transaction, so two sweeps never pause twice.
+   * The hourly sweep's decision for one Business (OR-B4-074/075): no card yet, a debit unpaid for
+   * GRACE_DAYS, or an ended debit past its last paid day pauses the store. Never a Business that
+   * does not pay its plan.
    */
-  async pauseIfDue(businessId: string, subscriptionId: string, now = new Date()) {
+  async pauseIfDue(businessId: string, now = new Date()) {
     return this.prismaFactory.forCompany(businessId).$transaction(async (tx) => {
-      const sub = await tx.suscripcionWapsell.findFirst({
-        where: { id: subscriptionId, businessId },
-      });
-      if (!sub || !shouldPause(sub, now)) return false;
-      const business = await tx.empresa.findUnique({
-        where: { id: businessId },
-        select: { pausadaPorPagoAt: true },
-      });
-      if (business?.pausadaPorPagoAt) return false;
+      const { paying, notice } = await this.readPlan(tx, businessId, now);
+      if (!notice || !pausesNow(notice, now)) return false;
       // A month that ended without any charge counts as a missed payment too.
-      if (sub.estado === 'ACTIVA') {
+      if (paying?.estado === 'ACTIVA') {
         await tx.suscripcionWapsell.update({
-          where: { id: sub.id },
-          data: { estado: 'EN_MORA', enMoraDesde: sub.pagadoHasta ?? now },
+          where: { id: paying.id },
+          data: { estado: 'EN_MORA', enMoraDesde: paying.pagadoHasta ?? now },
         });
       }
       await tx.empresa.update({ where: { id: businessId }, data: { pausadaPorPagoAt: now } });
       await recordAudit(tx, businessId, null, {
         accion: 'SUSCRIPCION_PAUSO_TIENDA',
-        entidad: 'SuscripcionWapsell',
-        entidadId: sub.id,
-        despues: { pausadaPorPagoAt: now.toISOString() },
+        entidad: paying ? 'SuscripcionWapsell' : 'Empresa',
+        entidadId: paying?.id ?? businessId,
+        despues: { pausadaPorPagoAt: now.toISOString(), motivo: notice.motivo },
       });
       return true;
     });

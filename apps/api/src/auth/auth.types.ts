@@ -90,7 +90,11 @@ export interface UserProfile extends AuthenticatedUser {
    * OR-B4-074: the Wapsell plan is unpaid — `pausada` once the store paused, otherwise the date it
    * will (`pausaEl`). Null while it is paid or there is no subscription.
    */
-  planImpago?: { pausada: boolean; pausaEl: string | null } | null;
+  planImpago?: {
+    motivo: 'SIN_TARJETA' | 'MORA' | 'BAJA';
+    pausada: boolean;
+    pausaEl: string | null;
+  } | null;
   metodoLogin: 'google' | 'password';
   createdAt: string;
   // Multi-business: list of companies the user has access to (fresh from DB)
