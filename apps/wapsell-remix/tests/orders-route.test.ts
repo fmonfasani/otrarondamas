@@ -30,7 +30,7 @@ describe('orders routes', () => {
       { id: 'o-1', estado: 'RECIBIDO', total: '100', createdAt: recent, canalOrigen: 'web' },
       { id: 'o-2', estado: 'ENTREGADO', total: '50', createdAt: recent, canalOrigen: 'messaging' },
     ];
-    vi.mocked(fetch).mockResolvedValueOnce(ok(orders));
+    vi.mocked(fetch).mockResolvedValueOnce(ok(orders)).mockResolvedValueOnce(ok([{ id: 't-1' }, { id: 't-2' }]));
     const response = toResponse(await runRoute(ordersLoader, {
       request: await authedRequest('http://app.test/panel/pedidos?estado=RECIBIDO'),
       params: { lang: 'es' },
@@ -42,8 +42,14 @@ describe('orders routes', () => {
     expect(body.channels).toEqual(['messaging', 'web']);
     // The whole list comes from the API; the page filters it.
     expect(vi.mocked(fetch).mock.calls[1][0]).toBe('http://api.test/pedidos');
+    // D-PAY-24: the transfers waiting for the team, for the notice that leads to them.
+    expect(vi.mocked(fetch).mock.calls[2][0]).toBe('http://api.test/cobros/transferencias');
+    expect(body.transfers).toBe(2);
 
-    vi.mocked(fetch).mockResolvedValueOnce(ok({ id: 'u-1' })).mockResolvedValueOnce(ok(orders));
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(ok({ id: 'u-1' }))
+      .mockResolvedValueOnce(ok(orders))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Forbidden' }), { status: 403 }));
     const unknown = toResponse(await runRoute(ordersLoader, {
       request: await authedRequest('http://app.test/panel/pedidos?estado=DROP%20TABLE'),
       params: { lang: 'es' },
@@ -52,7 +58,9 @@ describe('orders routes', () => {
     const all = await unknown.json();
     expect(all.filters.estado).toBe('');
     expect(all.page.total).toBe(2);
-    expect(vi.mocked(fetch).mock.calls[3][0]).toBe('http://api.test/pedidos');
+    expect(vi.mocked(fetch).mock.calls[4][0]).toBe('http://api.test/pedidos');
+    // A role that cannot read the transfers sees no notice.
+    expect(all.transfers).toBe(0);
   });
 
   it('confirms an order with PATCH /estado and the bearer token', async () => {

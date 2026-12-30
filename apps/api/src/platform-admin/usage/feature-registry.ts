@@ -204,14 +204,6 @@ export const MODULES: readonly Modulo[] = [
             senales: [audit('PEDIDO_ESTADO', 'PEDIDO_CREADO')],
           },
           {
-            // D-PAY-22..27: orders paid by transfer, confirmed by the business.
-            clave: 'pedidos.transferencias',
-            nombre: 'Confirmar transferencias',
-            senales: [
-              audit('TRANSFERENCIA_AVISADA', 'TRANSFERENCIA_CONFIRMADA', 'TRANSFERENCIA_RECHAZADA'),
-            ],
-          },
-          {
             clave: 'pedidos.cancelar',
             nombre: 'Cancelar pedidos',
             senales: [audit('PEDIDO_CANCELADO', 'CANCELAR_ORDEN')],
@@ -237,6 +229,21 @@ export const MODULES: readonly Modulo[] = [
             clave: 'pedidos-vivo.ver',
             nombre: 'Mirar la cola',
             senales: [screen('/pedidos/vivo')],
+          },
+        ],
+      },
+      {
+        // D-PAY-22..27: orders paid by transfer, confirmed by the business.
+        clave: 'transferencias',
+        nombre: 'Transferencias',
+        ruta: '/pedidos/transferencias',
+        subfunciones: [
+          {
+            clave: 'transferencias.confirmar',
+            nombre: 'Confirmar transferencias',
+            senales: [
+              audit('TRANSFERENCIA_AVISADA', 'TRANSFERENCIA_CONFIRMADA', 'TRANSFERENCIA_RECHAZADA'),
+            ],
           },
         ],
       },

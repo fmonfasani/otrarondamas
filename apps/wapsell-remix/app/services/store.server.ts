@@ -1,7 +1,8 @@
 import type { ChatPoll } from '~/components/chat/PollCard';
 import type { Brand } from '~/utils/marca';
-import { ApiError, apiRequest, getApiBaseUrl } from './api.server';
+import { ApiError, apiRequest, apiUpload, getApiBaseUrl } from './api.server';
 import type { CartItemInput, ServerCart } from '~/utils/store';
+import type { CheckoutStatus, PaymentMethod } from '~/utils/transferencia';
 import type { DeliveryChoice, DeliveryQuoteAnswer, SavedAddress } from '~/utils/envios';
 import { EMPTY_LISTING, type StoreListing, type StoreProductDetail, type Suggestions } from '~/utils/store-browse';
 import type { OrderCardData } from '~/utils/order-card';
@@ -44,6 +45,8 @@ export const fetchStore = (slug: string) =>
     /** OR-B4-074: closed like a suspension, but the page says only «not available for now». */
     pausada?: boolean;
     pagosOnline?: boolean;
+    /** D-PAY-22: customers can pay an order by transfer to the store's account. */
+    transferencia?: boolean;
     /** Ajustes del negocio: what customers can see; empty strings when not set. */
     contacto?: { telefono: string; direccion: string; horario: string; descripcion: string };
     /** OR-B4-054: how customers can receive orders here. */
@@ -108,8 +111,8 @@ export async function replaceServerCart(jwt: string, items: CartItemInput[]) {
 }
 
 /**
- * OR-B4-055 — the customer closes the cart to pay it: a checkout, and the Mercado Pago link. The
- * store's order is born when the payment is approved.
+ * OR-B4-055 — the customer closes the cart to pay it: a checkout, and the Mercado Pago link (or,
+ * D-PAY-22, the store's account to transfer to). The store's order is born when it is paid.
  */
 export async function placeCustomerOrder(
   jwt: string,
@@ -117,10 +120,16 @@ export async function placeCustomerOrder(
   items: CartItemInput[],
   entrega?: DeliveryChoice,
   observaciones?: string,
+  medio: PaymentMethod = 'MERCADOPAGO',
 ) {
-  const order = await apiRequest<{ checkoutId: string; total: string; costoEnvio: string; pagar: string }>(jwt, storePath(slug, '/mis-pedidos'), {
+  const order = await apiRequest<{ checkoutId: string; total: string; costoEnvio: string; pagar?: string }>(jwt, storePath(slug, '/mis-pedidos'), {
     method: 'POST',
-    body: JSON.stringify({ items, ...(entrega ? { entrega } : {}), ...(observaciones ? { observaciones } : {}) }),
+    body: JSON.stringify({
+      items,
+      ...(entrega ? { entrega } : {}),
+      ...(observaciones ? { observaciones } : {}),
+      ...(medio === 'transferencia' ? { medio } : {}),
+    }),
   });
   // The order is placed; failing to empty the saved cart must not report it as failed.
   await replaceServerCart(jwt, []).catch(() => undefined);
@@ -142,6 +151,18 @@ export type CustomerOrder = {
   /** Money going back by Mercado Pago (rejected or cancelled). */
   reembolsos?: Array<{ estado: 'PENDIENTE' | 'REALIZADO' | 'FALLIDO'; monto: string }>;
 };
+
+/** D-PAY-22..24 — the customer's own checkout: its state and, while they must transfer, the account. */
+export const fetchCheckout = (jwt: string, slug: string, checkoutId: string) =>
+  apiRequest<CheckoutStatus>(jwt, storePath(slug, `/mis-checkouts/${encodeURIComponent(checkoutId)}`));
+
+/** «Ya transferí» (BR-PAY-037): the operation number and the receipt photo, both optional. */
+export const declareTransfer = (jwt: string, slug: string, checkoutId: string, body: FormData) =>
+  apiUpload<{ estado: 'ESPERA_TRANSFERENCIA'; confirmarAntes: string }>(
+    jwt,
+    storePath(slug, `/mis-checkouts/${encodeURIComponent(checkoutId)}/transferencia`),
+    body,
+  );
 
 /** OR-B4-055 — back to the Mercado Pago payment of a checkout still waiting for it. */
 export const payCheckout = (jwt: string, slug: string, checkoutId: string) =>
