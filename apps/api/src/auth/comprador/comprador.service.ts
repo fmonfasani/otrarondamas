@@ -87,7 +87,7 @@ export function joinEmailHtml(nombre: string, link: string): string {
   return `<div style="font-family:Inter,Arial,sans-serif;max-width:480px;margin:0 auto;color:#1a1a19">
   <h2 style="margin:0 0 12px">Uní tus cuentas de Wapsell</h2>
   <p>Hola ${escapeHtml(nombre)}, pediste unir tu cuenta para comprar con tu cuenta de trabajo.</p>
-  <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#d97757;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">Unir mis cuentas</a></p>
+  <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#f68677;color:#141413;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">Unir mis cuentas</a></p>
   <p style="font-size:12px;color:#6b6a65">Abrilo en el mismo dispositivo donde lo pediste. Vale 30 minutos. Si no lo pediste, ignorá este mail: nada cambia.</p>
 </div>`;
 }
@@ -97,7 +97,7 @@ export function verifyEmailHtml(nombre: string, link: string): string {
   <h1 style="font-size:22px">¡Hola, ${escapeHtml(nombre.split(' ')[0] || nombre)}!</h1>
   <p>Ya casi tenés tu cuenta de Wapsell para comprar en los negocios cerca tuyo.</p>
   <p>Confirmá tu email con este enlace. Sirve una sola vez y vence en 3 días.</p>
-  <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#d97757;color:#141413;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Confirmar mi email</a></p>
+  <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#f68677;color:#141413;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Confirmar mi email</a></p>
   <p style="font-size:12px;color:#6b6a65">Si no creaste una cuenta en Wapsell, ignorá este mail.</p>
 </div>`;
 }

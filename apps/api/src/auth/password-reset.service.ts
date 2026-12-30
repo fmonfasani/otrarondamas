@@ -251,7 +251,7 @@ export function resetEmailHtml(nombre: string, link: string): string {
 <tr><td style="font-size:11px;font-weight:600;letter-spacing:1px">VOLVAMOS A CONECTAR</td></tr>
 <tr><td style="padding-top:16px;font-size:28px;font-weight:700;letter-spacing:-1px">Recupera tu acceso.</td></tr>
 <tr><td style="padding-top:16px;font-size:14px;line-height:1.6">Hola ${safeName}, recibimos un pedido para crear una nueva contraseña en Wapsell. El enlace vence en 1 hora y se puede usar una sola vez.</td></tr>
-<tr><td style="padding-top:24px"><a href="${safeLink}" style="display:inline-block;background:#d97757;color:#141413;border-radius:999px;padding:14px 24px;font-size:14px;font-weight:600;text-decoration:none">Crear nueva contraseña</a></td></tr>
+<tr><td style="padding-top:24px"><a href="${safeLink}" style="display:inline-block;background:#f68677;color:#141413;border-radius:999px;padding:14px 24px;font-size:14px;font-weight:600;text-decoration:none">Crear nueva contraseña</a></td></tr>
 <tr><td style="padding-top:24px;font-size:12px;line-height:1.6;color:#141413">Si no lo pediste, ignora este correo: tu contraseña no cambia.</td></tr>
 </table></td></tr></table></body></html>`;
 }
@@ -262,7 +262,7 @@ export function welcomeEmailHtml(nombre: string, businessName: string, link: str
   <h1 style="font-size:22px">¡Hola, ${escapeHtml(nombre)}!</h1>
   <p>Creamos <b>${escapeHtml(businessName)}</b> en Wapsell y vos sos su Owner.</p>
   <p>Para entrar, creá tu contraseña con este enlace. Sirve una sola vez y vence en 7 días.</p>
-  <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#d97757;color:#141413;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Crear mi contraseña</a></p>
+  <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#f68677;color:#141413;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Crear mi contraseña</a></p>
   <p style="font-size:12px;color:#6b6a65">Si no esperabas este mail, ignoralo.</p>
 </div>`;
 }

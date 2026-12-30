@@ -160,7 +160,7 @@ export default function PlatformDesign() {
         </p>
       )}
       {result?.error && (
-        <p role="alert" className="rounded-xl border border-[color:var(--action-primary)] bg-[color:var(--status-danger-bg)] px-4 py-3 text-sm text-[color:var(--action-primary-strong)]">
+        <p role="alert" className="rounded-xl border border-[color:var(--action-primary)] bg-[color:var(--status-danger-bg)] px-4 py-3 text-sm text-[color:var(--status-danger-strong)]">
           {result.error}
         </p>
       )}
@@ -212,7 +212,7 @@ function SearchBox({ view, query }: { view: string; query: string }) {
         id="dsm-q"
         name="q"
         defaultValue={query}
-        placeholder="Buscar por nombre o valor (ej. action, #d97757)"
+        placeholder="Buscar por nombre o valor (ej. action, #f68677)"
         className="min-w-0 flex-1 rounded-xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] px-4 py-2 text-sm"
       />
       <button className="rounded-xl border border-[color:var(--text-primary)] bg-[color:var(--text-primary)] px-4 py-2 text-sm text-[color:var(--background-default)]">Buscar</button>
@@ -259,7 +259,7 @@ function TokensView({ registry, query }: { registry: DesignRegistry; query: stri
                       <td className="py-2 pr-3 text-xs text-[color:var(--text-secondary)]">
                         {editableName(t.editable)}
                         {t.impact === 'critical' && (
-                          <span className="ml-2 rounded-full bg-[color:var(--status-danger-bg)] px-2 py-0.5 text-[color:var(--action-primary-strong)]">crítico</span>
+                          <span className="ml-2 rounded-full bg-[color:var(--status-danger-bg)] px-2 py-0.5 text-[color:var(--status-danger-strong)]">crítico</span>
                         )}
                       </td>
                     </tr>
@@ -312,7 +312,7 @@ function DraftView({ registry, query, needCode }: Readonly<{ registry: DesignReg
             : 'Cambiá uno o más valores abajo y guardá: se crea un borrador que nadie ve hasta que lo publiques.'}
         </p>
         {draft && draft.failed.length > 0 && (
-          <div role="alert" className="mt-4 rounded-xl border border-[color:var(--action-primary)] bg-[color:var(--status-danger-bg)] p-4 text-sm text-[color:var(--action-primary-strong)]">
+          <div role="alert" className="mt-4 rounded-xl border border-[color:var(--action-primary)] bg-[color:var(--status-danger-bg)] p-4 text-sm text-[color:var(--status-danger-strong)]">
             <p className="font-semibold">No se puede publicar: estos controles no se cumplen</p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               {draft.failed.map((c) => (

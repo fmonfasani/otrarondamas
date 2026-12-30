@@ -26,7 +26,7 @@ export function PlatformShell({
   const { lang = 'es' } = useParams();
   const base = `/${lang}/platform-admin`;
   const link = ({ isActive }: { isActive: boolean }) =>
-    `flex whitespace-nowrap rounded-xl px-4 py-3 ${isActive ? 'bg-[color:var(--status-danger-bg)] font-semibold text-[color:var(--action-primary-strong)]' : 'text-[color:var(--text-secondary)] hover:bg-[color:var(--background-default)]'}`;
+    `flex whitespace-nowrap rounded-xl px-4 py-3 ${isActive ? 'bg-[color:var(--status-danger-bg)] font-semibold text-[color:var(--status-danger-strong)]' : 'text-[color:var(--text-secondary)] hover:bg-[color:var(--background-default)]'}`;
   return (
     <main className="min-h-screen bg-[color:var(--background-default)] text-[color:var(--text-primary)]">
       <div className="flex min-h-screen">

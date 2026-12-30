@@ -19,7 +19,7 @@ import {
 import { START_HREF } from './HeroSection';
 
 /** Semantic tint of the slide's icon container (Design System 2.0 §2.3): a hint, never a fill. */
-type Tone = 'terracota' | 'azul' | 'verde' | 'amarillo';
+type Tone = 'coral' | 'azul' | 'verde' | 'amarillo';
 
 type Slide = {
   id: string;
@@ -50,26 +50,26 @@ const SLIDES: Slide[] = [
     tag: 'Tienda online',
     title: <>Tu tienda abierta <em>las 24 horas.</em></>,
     body: 'Subí tus productos con foto y precio y compartí el link. Tus clientes compran y pagan cuando quieren.',
-    tone: 'terracota',
+    tone: 'coral',
     visual: (
       <div className="fc-mock">
         <div className="fc-mock__bar">tu-negocio.wapsell.com</div>
         <div className="fc-grid">
           {[
-            ['Taza cerámica', '$ 8.500'],
-            ['Cuaderno kraft', '$ 5.200'],
-            ['Yerba 1 kg', '$ 4.900'],
-            ['Café en grano', '$ 12.400'],
-          ].map(([n, p], i) => (
+            ['Taza cerámica', '$ 8.500', '☕'],
+            ['Cuaderno kraft', '$ 5.200', '📒'],
+            ['Yerba 1 kg', '$ 4.900', '🧉'],
+            ['Miel pura', '$ 5.600', '🍯'],
+          ].map(([n, p, photo], i) => (
             <div key={n} className="fc-prod" style={{ animationDelay: `${0.1 + i * 0.12}s` }}>
-              <i />
+              <i>{photo}</i>
               <b>{n}</b>
               <small>{p}</small>
               <span>Agregar</span>
             </div>
           ))}
         </div>
-        <div className="fc-toast"><CheckCircle2 size={18} aria-hidden="true" /> Nuevo pedido · $ 26.290</div>
+        <div className="fc-toast"><CheckCircle2 size={18} aria-hidden="true" /> Nuevo pedido · $ 10.500</div>
       </div>
     ),
   },
@@ -115,7 +115,7 @@ const SLIDES: Slide[] = [
     tag: 'Ventas en el local',
     title: <>Cobrá en el mostrador <em>en segundos.</em></>,
     body: 'Buscás el producto, elegís cómo paga y listo. La caja cuadra sola al final del día.',
-    tone: 'terracota',
+    tone: 'coral',
     visual: (
       <div className="fc-mock">
         {[
@@ -210,12 +210,12 @@ const SLIDES: Slide[] = [
     tag: 'Tu marca',
     title: <>Una tienda con <em>tu cara.</em></>,
     body: 'Elegí los colores de tu tienda, subí tu logo o armá uno simple. Tus comprobantes salen con tu marca.',
-    tone: 'terracota',
+    tone: 'coral',
     visual: (
       <div className="fc-mock">
         <p className="fc-mock__title">Colores de tu tienda</p>
         <div className="fc-swatches">
-          {['#c2410c', '#0f766e', '#1d4ed8', '#6d28d9', '#be185d'].map((c, i) => (
+          {['#15803d', '#0f766e', '#1d4ed8', '#6d28d9', '#be185d'].map((c, i) => (
             <span key={c} className={i === 1 ? 'is-on' : ''} style={{ background: c, animationDelay: `${i * 0.1}s` }} />
           ))}
         </div>
@@ -277,7 +277,7 @@ const INTERVAL_MS = 6500;
 
 /**
  * The landing's stage: Wapsell's main features one after the other, in Design System 2.0 (light
- * matte surfaces, terracota for action, semantic tints only on small signals). Advances alone
+ * matte surfaces, coral for action, semantic tints only on small signals). Advances alone
  * (paused on hover, focus, a hidden tab or reduced motion) and moves with the tabs, the arrows,
  * the keyboard or a swipe.
  */

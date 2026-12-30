@@ -1,7 +1,7 @@
 # Wapsell Design System 2.0
 
 **Document ID:** DS-WAPSELL-002  
-**Version:** 2.0.0  
+**Version:** 2.1.0 (pastel palette, Owner 2026-12-29)  
 **Status:** OWNER-APPROVED DESIGN DIRECTION — IMPLEMENTATION CONTRACT PENDING  
 **Approval scope:** Visual direction, color roles, hierarchy, component principles and design-system architecture  
 **Repository:** `fmonfasani/otrarondamas`  
@@ -21,7 +21,7 @@ The interface must remain calm and readable during long operational sessions. Co
 - **Cards and working surfaces are light.** Separate them through subtle borders, restrained elevation and spacing.
 - **Text is primarily neutral.** Main text is near-black; secondary text is a readable neutral gray; tertiary text is used sparingly.
 - **Dark backgrounds are reserved for visual assets** such as logos, icons, illustrations, image treatments and brand artwork. They are not the default page, dashboard, form, table or card background.
-- **Identity colors are accents.** Terracotta, blue, green, yellow and red are applied according to semantic roles and controlled intensity scales.
+- **Identity colors are accents.** Coral, blue, green, yellow and red are applied according to semantic roles and controlled intensity scales.
 - **No arbitrary color use.** Components consume semantic tokens, never choose unrelated HEX values locally.
 
 ## 2. Color system
@@ -33,7 +33,7 @@ The following values establish the initial identity anchors. Existing values are
 | Palette | Anchor | Primary role | Status |
 |---|---|---|---|
 | Black / ink | `#141413` | Primary text, strong iconography, selected high-contrast artwork | Approved direction; exact neutral ramp to validate |
-| Terracotta | `#D97757` | Primary action, brand accent, selected emphasis | Existing Wapsell CSS anchor |
+| Coral | `#F68677` | Brand accent, borders of the primary action, selected emphasis. Terracotta and brown tones are retired (Owner, 2026-12-29) | `--action-primary` |
 | Blue | `#6A9BCC` | Secondary action, selected filters, informational emphasis | Existing Wapsell CSS anchor |
 | Green | `#A8DB85` | Positive state, success, completed/available indicators | Existing Wapsell CSS anchor |
 | Yellow | `#F5E07A` | Attention, highlights, pending/notice indicators | Existing Wapsell CSS anchor |
@@ -164,7 +164,7 @@ Action hierarchy must remain clear without using highly saturated fills across l
 
 | Action | Surface | Text / icon | Border | Behavior |
 |---|---|---|---|---|
-| Primary action | Terracotta anchor `#D97757` where contrast is validated; otherwise a contrast-safe tone from its ramp | High-contrast foreground | Transparent or matching tone | Main task completion or primary CTA |
+| Primary action | Pastel coral `#FDE4DF` | Ink `#141413` | Coral `#F68677` | Main task completion or primary CTA |
 | Informational / consult | Soft blue tint, illustrative value `#E8EEF2` | Muted blue, illustrative value `#49677E` | Subtle blue-neutral | Secondary action such as “Consultar información” |
 | Destructive | Soft red tint, illustrative value `#F1E5E2` | Muted red, illustrative value `#89564E` | Subtle red-neutral | Destructive action such as “Eliminar producto”; pair with confirmation when impact warrants it |
 | Neutral secondary | Warm neutral surface | Primary or secondary neutral text | Neutral border | Cancel, back, close or low-priority action |
@@ -412,7 +412,7 @@ No bulk replacement of HEX values is permitted as a migration strategy.
 - **DS20-AC-01:** Admin page, dashboard, forms, tables and cards use light matte neutral surfaces by default.
 - **DS20-AC-02:** Dark surfaces are limited to approved visual assets/icon treatments and do not become general page/card backgrounds.
 - **DS20-AC-03:** Primary text is near-black; secondary and tertiary text use defined neutral semantic roles.
-- **DS20-AC-04:** Terracotta, blue, green, yellow and red have documented semantic roles and controlled tonal ramps.
+- **DS20-AC-04:** Coral, blue, green, yellow and red have documented semantic roles and controlled tonal ramps.
 - **DS20-AC-05:** All component color usage resolves through semantic tokens; no arbitrary component-level HEX values.
 - **DS20-AC-06:** Shared components implement consistent borders, radius, spacing, typography and interaction states.
 - **DS20-AC-07:** All final semantic pairings pass WCAG 2.2 AA contrast requirements.

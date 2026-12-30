@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Logo } from '~/components/brand/Logo';
+import { DemoDialog } from './DemoDialog';
+import { DemoVideo } from './DemoVideo';
 import {
   ArrowRight,
   BarChart3,
   CheckCircle2,
   ChevronDown,
-  Play,
   ShoppingCart,
   Truck,
   Users,
@@ -14,8 +15,6 @@ import {
 
 export const LOGIN_HREF = '/es/auth/login';
 export const START_HREF = '/vender';
-/** No demo video yet: «Ver demo» opens the interactive feature tour right below the hero. */
-export const DEMO_HREF = '#funciones';
 
 type NavLink = { label: string; href: string };
 type NavItem = NavLink | { label: string; items: NavLink[] };
@@ -25,8 +24,9 @@ const NAV: NavItem[] = [
   {
     label: 'Producto',
     items: [
+      { label: 'Así se usa', href: '#recorrido' },
+      { label: 'Facturas con IA', href: '#plataforma' },
       { label: 'Funciones', href: '#funciones' },
-      { label: 'Plataforma inteligente', href: '#plataforma' },
     ],
   },
   {
@@ -36,7 +36,6 @@ const NAV: NavItem[] = [
       { label: 'Tu marca', href: '#tu-marca' },
     ],
   },
-  { label: 'Integraciones', href: '#plataforma' },
   { label: 'Precios', href: '#preguntas' },
   {
     label: 'Recursos',
@@ -49,10 +48,10 @@ const NAV: NavItem[] = [
 ];
 
 const BENEFITS = [
-  { icon: ShoppingCart, title: 'Más ventas', body: 'Convertí conversaciones en pedidos.' },
-  { icon: Truck, title: 'Pedidos sin complicaciones', body: 'Prepará, despachá y seguí entregas.' },
-  { icon: Users, title: 'Tu equipo, coordinado', body: 'Asigná y hacé seguimiento.' },
-  { icon: BarChart3, title: 'Todo en un solo lugar', body: 'Conversaciones, ventas y reportes.' },
+  { icon: ShoppingCart, tone: 'azul', title: 'Más ventas', body: 'Convertí conversaciones en pedidos.' },
+  { icon: Truck, tone: 'durazno', title: 'Pedidos sin complicaciones', body: 'Prepará, despachá y seguí entregas.' },
+  { icon: Users, tone: 'verde', title: 'Tu equipo, coordinado', body: 'Asigná y hacé seguimiento.' },
+  { icon: BarChart3, tone: 'coral', title: 'Todo en un solo lugar', body: 'Conversaciones, ventas y reportes.' },
 ];
 
 /** Closes an open menu on an outside click or on Escape (the menus are <details>, so they work without JS). */
@@ -84,16 +83,15 @@ function useNavMenus() {
   return ref;
 }
 
-/** Dark hero (owner design of 2026-12-16): header, promise, product shot and four benefits. */
+/** Light hero on the Design System: header, promise, the real panel in motion and four benefits. */
 export function HeroSection() {
   const navRef = useNavMenus();
 
   return (
     <header className="lp-top">
-      {/* The backdrop photo sits behind the header and the hero only; the benefits stay on the plain band. */}
       <div className="lp-stage">
         <div className="lp-inner lp-header">
-          <Logo variant="light" />
+          <Logo variant="dark" />
           <nav className="lp-nav" aria-label="Principal" ref={navRef}>
             {NAV.map((item) =>
               'items' in item ? (
@@ -113,7 +111,7 @@ export function HeroSection() {
             )}
           </nav>
           <div className="lp-header__actions">
-            <a className="lp-btn lp-btn--ghost" href={LOGIN_HREF}>Iniciar sesión</a>
+            <a className="lp-btn lp-btn--ghost" href={LOGIN_HREF}>Ingresar</a>
             <a className="lp-btn lp-btn--primary" href={START_HREF}>Probar gratis</a>
           </div>
         </div>
@@ -124,7 +122,7 @@ export function HeroSection() {
               <Zap size={18} aria-hidden="true" /> Conversaciones, ventas y pedidos en un solo lugar
             </span>
             <h1 className="lp-hero__title">
-              Atendé, vendé, gestioná pedidos y hacé crecer <span className="lp-hero__accent">tu negocio.</span>
+              Nunca fue tan <span className="lp-hero__accent">fácil</span> vender y comprar
             </h1>
             <p className="lp-hero__lead">
               Centralizá tus canales, convertí conversaciones en ventas, despachá pedidos y seguí cada entrega en
@@ -134,9 +132,7 @@ export function HeroSection() {
               <a className="lp-btn lp-btn--primary lp-btn--lg" href={START_HREF}>
                 Probar gratis por 14 días <ArrowRight size={18} aria-hidden="true" />
               </a>
-              <a className="lp-btn lp-btn--ghost lp-btn--lg" href={DEMO_HREF}>
-                <span className="lp-play" aria-hidden="true"><Play size={12} /></span> Ver demo (2 min)
-              </a>
+              <DemoDialog />
             </div>
             <ul className="lp-checks">
               {['Sin tarjeta de crédito', 'Implementación rápida', 'Soporte en español'].map((item) => (
@@ -144,60 +140,14 @@ export function HeroSection() {
               ))}
             </ul>
           </div>
-          <div className="lp-hero__visual">
-            <img
-              className="lp-hero__piece lp-hero__piece--mug"
-              src="/landing/hero/mug-240.webp"
-              width={240}
-              height={212}
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-            />
-            <img
-              className="lp-hero__piece lp-hero__piece--laptop"
-              src="/landing/hero/laptop-1200.webp"
-              srcSet="/landing/hero/laptop-720.webp 720w, /landing/hero/laptop-1200.webp 1200w"
-              sizes="(min-width: 1024px) 50vw, 90vw"
-              width={1200}
-              height={800}
-              alt="El panel de Wapsell en una laptop, con conversaciones, ventas y un pedido, y el seguimiento de la entrega en el celular"
-              fetchPriority="high"
-            />
-            <img
-              className="lp-hero__piece lp-hero__piece--phone"
-              src="/landing/hero/phone-360.webp"
-              width={360}
-              height={719}
-              alt=""
-              aria-hidden="true"
-            />
-            <img
-              className="lp-hero__piece lp-hero__piece--notebook"
-              src="/landing/hero/notebook-460.webp"
-              width={460}
-              height={348}
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-            />
-            <img
-              className="lp-hero__piece lp-hero__piece--pen"
-              src="/landing/hero/pen-440.webp"
-              width={440}
-              height={215}
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-            />
-          </div>
+          <DemoVideo clip="pedidos" label="Un pedido se acepta, se prepara y queda listo" />
         </div>
       </div>
 
       <ul className="lp-inner lp-benefits">
-        {BENEFITS.map(({ icon: Icon, title, body }) => (
+        {BENEFITS.map(({ icon: Icon, tone, title, body }) => (
           <li key={title}>
-            <span className="lp-benefits__icon"><Icon size={26} aria-hidden="true" /></span>
+            <span className={`lp-tile lp-tile--${tone}`}><Icon size={26} aria-hidden="true" /></span>
             <span>
               <b>{title}</b>
               <small>{body}</small>

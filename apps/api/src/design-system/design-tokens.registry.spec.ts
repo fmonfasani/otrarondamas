@@ -69,7 +69,14 @@ describe('DSM Stage 1 — token registry', () => {
     // later are not in it and take their registry value (effectiveValues).
     const seeded = REGISTRY.filter((t) => t.cssVar in tokens);
     expect(seeded).toHaveLength(Object.keys(tokens).length);
-    const css = generateCss(seeded.map((t) => ({ ...t, value: tokens[t.cssVar] })));
+    const css = generateCss(
+      seeded.map((t) => ({
+        ...t,
+        value: tokens[t.cssVar],
+        // As cssOf does: a color may have been a mix that day and a hex now.
+        type: typeOf(tokens[t.cssVar]) ?? t.type,
+      })),
+    );
     expect(createHash('sha256').update(css).digest('hex').slice(0, 16)).toBe(seed![2]);
   });
 

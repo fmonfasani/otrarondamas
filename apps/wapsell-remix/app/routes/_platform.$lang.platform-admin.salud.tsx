@@ -16,7 +16,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 const TONE: Record<Severity, string> = {
-  alta: 'border-[color:var(--action-primary)] bg-[color:var(--status-danger-bg)] text-[color:var(--action-primary-strong)]',
+  alta: 'border-[color:var(--action-primary)] bg-[color:var(--status-danger-bg)] text-[color:var(--status-danger-strong)]',
   media: 'border-[color:var(--status-warning-fg)] bg-[color:var(--status-warning-bg)] text-[color:var(--text-primary)]',
   baja: 'border-[color:var(--border-default)] bg-[color:var(--background-default)] text-[color:var(--text-secondary)]',
 };

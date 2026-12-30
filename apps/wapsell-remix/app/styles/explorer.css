@@ -29,7 +29,7 @@
 .wx-store__body { display: grid; gap: 3px; padding: 10px 12px 12px; }
 .wx-store__body b { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .wx-store__body small { color: var(--wx-muted); font-size: 12.5px; }
-.wx-open { justify-self: start; margin-top: 2px; padding: 2px 8px; border-radius: 999px; background: var(--status-danger-bg); color: color-mix(in oklch, var(--tone-red-fg) 62%, var(--text-primary)); font-size: 11.5px; font-weight: 600; }
+.wx-open { justify-self: start; margin-top: 2px; padding: 2px 8px; border-radius: 999px; background: var(--status-danger-bg); color: var(--badge-danger-fg); font-size: 11.5px; font-weight: 600; }
 .wx-open.is-open { background: var(--status-success-bg); color: var(--status-success-strong); }
 .wx-badge { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 999px; background: var(--text-primary); color: var(--background-default); font-size: 11.5px; font-weight: 700; }
 .wx-badge--off { background: var(--offer-bg); color: var(--offer-ink); }

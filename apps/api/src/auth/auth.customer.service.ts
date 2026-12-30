@@ -35,7 +35,7 @@ export function confirmStoreEmailHtml(nombre: string, tienda: string, link: stri
   <h1 style="font-size:22px">¡Hola, ${escapeHtml(nombre.split(' ')[0] || nombre)}!</h1>
   <p>Creaste tu cuenta para comprar en <strong>${escapeHtml(tienda)}</strong>.</p>
   <p>Confirmá tu email con este enlace. Sirve una sola vez y vence en 3 días.</p>
-  <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#d97757;color:#141413;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Confirmar mi email</a></p>
+  <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#f68677;color:#141413;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Confirmar mi email</a></p>
   <p style="font-size:12px;color:#6b6a65">Si no creaste esta cuenta, ignorá este mail.</p>
 </div>`;
 }

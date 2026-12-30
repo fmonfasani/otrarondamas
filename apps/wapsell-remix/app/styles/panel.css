@@ -280,7 +280,7 @@
   line-height: normal;
   white-space: nowrap;
 }
-.ws-chip--success { background: var(--feedback-success); }
+.ws-chip--success { background: var(--status-success-bg); }
 .ws-chip--warning { background: var(--feedback-warning); }
 .ws-chip--secondary { background: var(--action-secondary); }
 .ws-chip--muted { background: var(--background-default); border: 1px solid var(--text-muted); }
@@ -480,7 +480,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--feedback-success);
+  background: var(--status-success-bg);
   box-shadow: 0 0 0 2px var(--surface-card);
 }
 .ws-alerts-toggle { display: inline-flex; align-items: center; gap: var(--space-4); }
@@ -1006,7 +1006,7 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
   color: var(--text-primary);
   font: 14px var(--font-sans);
 }
-.ws-sheet-input:focus { outline: 0; border-color: var(--text-primary); box-shadow: 0 0 0 3px rgba(217, 119, 87, 0.25); }
+.ws-sheet-input:focus { outline: 0; border-color: var(--border-focus); box-shadow: 0 0 0 3px color-mix(in oklch, var(--action-secondary) 25%, transparent); }
 .ws-table--sheet .is-num .ws-sheet-input { display: block; margin-left: auto; text-align: right; }
 .ws-sheet__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); }
 .ws-sheet__summary { margin: 0; font-size: 13px; }
@@ -1289,7 +1289,7 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
   border-radius: var(--radius-control); font-size: 15px; font-weight: 600; text-decoration: none;
 }
 .ws-pager__num:hover, .ws-pager__step:hover:not(.is-off) { background: var(--background-default); }
-.ws-pager__num.is-current { background: var(--tone-red-bg); color: var(--action-primary-strong); }
+.ws-pager__num.is-current { background: var(--tone-red-bg); color: var(--text-primary); }
 .ws-pager__step.is-off { opacity: 0.35; }
 
 @media (max-width: 720px) {
@@ -1310,10 +1310,10 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 @media (max-width: 1280px) { .ws-kpi { gap: 12px; padding: 16px; } .ws-kpi__icon { width: 40px; height: 40px; } }
 .ws-kpi__value { overflow: hidden; text-overflow: ellipsis; }
 
-/* DS 2.0 §5-E: primary action in terracota 600 with white text (contrast validated: 4.55:1). */
+/* DS 2.0 §5-E: primary action in pastel coral with ink text and a coral edge. */
 /* Primary button: coral with dark text, as everywhere (Owner 2026-12-03). The hover lightens
    the coral so the dark text keeps 4.5:1. */
-.ws-panel .ws-button--primary { background: var(--button-primary-bg); color: var(--button-primary-fg); }
+.ws-panel .ws-button--primary { border-color: var(--button-primary-border); background: var(--button-primary-bg); color: var(--button-primary-fg); }
 .ws-panel .ws-button--primary:hover:not(:disabled) { background: color-mix(in oklch, var(--button-primary-bg) 86%, var(--surface-card)); filter: none; }
 .ws-panel .ws-button--primary:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
 /* DS 2.0 Ejemplo C: failed or cancelled reads as a soft red tint, with its text. */
@@ -1341,7 +1341,7 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-table--team td:first-child { min-width: 240px; }
 
 /* Mensajería: the customer's cart always in view under «Información del cliente» (Owner's
-   mockup, DS 2.0 card: white surface, thin border; one terracota action). */
+   mockup, DS 2.0 card: white surface, thin border; one coral action). */
 .ws-inbox__side { display: none; }
 @media (min-width: 1024px) {
   .ws-inbox:has(.ws-inbox__side) { grid-template-columns: 278px minmax(0, 1fr) 300px; }
@@ -1364,8 +1364,8 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 .ws-level { display: inline-block; padding: 2px var(--space-8); border-radius: var(--radius-control); font-size: 12px; font-weight: 600; }
 .ws-level--leer { background: var(--tone-blue-bg); color: color-mix(in oklch, var(--tone-blue-fg) 70%, var(--text-primary)); }
 .ws-level--escribir { background: var(--tone-green-bg); color: color-mix(in oklch, var(--tone-green-fg) 70%, var(--text-primary)); }
-.ws-level--modificar { background: var(--tone-yellow-bg); color: color-mix(in oklch, var(--tone-yellow-fg) 70%, var(--text-primary)); }
-.ws-level--borrar { background: var(--tone-red-bg); color: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary)); }
+.ws-level--modificar { background: var(--tone-yellow-bg); color: var(--badge-warning-fg); }
+.ws-level--borrar { background: var(--tone-red-bg); color: var(--badge-danger-fg); }
 .ws-table--roles th[scope='row'] { text-align: left; font-weight: 500; }
 .ws-table--roles td { text-align: center; white-space: nowrap; }
 
@@ -1495,9 +1495,9 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 }
 
 /* SSD-CAT-ALTA-001 stage 1 — the «Nuevo producto» card (D-ALTA-02 A) and the quick create (CAT-V14). */
-.ws-new-product { flex-direction: row; align-items: center; gap: var(--space-16); padding: var(--space-24); color: var(--text-primary); text-decoration: none; border-color: var(--button-primary-bg); transition: background-color .15s; }
+.ws-new-product { flex-direction: row; align-items: center; gap: var(--space-16); padding: var(--space-24); color: var(--text-primary); text-decoration: none; border-color: var(--button-primary-border); transition: background-color .15s; }
 .ws-new-product:hover { background: color-mix(in oklch, var(--button-primary-bg) 6%, var(--surface-card)); }
-.ws-new-product:focus-visible { outline: 2px solid var(--button-primary-bg); outline-offset: 2px; }
+.ws-new-product:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
 .ws-new-product__icon { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: var(--radius-pill); background: var(--button-primary-bg); color: var(--button-primary-fg); }
 .ws-new-product__text { display: grid; gap: var(--space-4); }
 .ws-new-product__text strong { font-size: 20px; }
@@ -1505,15 +1505,15 @@ a.ws-kpi:focus-visible { outline: 2px solid var(--text-primary); outline-offset:
 
 .ws-quick__steps { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
 .ws-quick__steps li { display: inline-flex; align-items: center; gap: var(--space-8); padding: var(--space-4) var(--space-12) var(--space-4) var(--space-4); border: 1px solid var(--border-default); border-radius: var(--radius-pill); color: var(--text-secondary); font-size: 14px; }
-.ws-quick__steps li.is-current { border-color: var(--button-primary-bg); color: var(--text-primary); font-weight: 700; }
+.ws-quick__steps li.is-current { border-color: var(--button-primary-border); color: var(--text-primary); font-weight: 700; }
 .ws-quick__steps li.is-done { color: var(--text-secondary); }
 .ws-quick__step-number { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-pill); background: var(--surface-card); border: 1px solid var(--border-default); font-size: 12px; }
-.ws-quick__steps li.is-current .ws-quick__step-number { background: var(--button-primary-bg); border-color: var(--button-primary-bg); color: var(--button-primary-fg); }
+.ws-quick__steps li.is-current .ws-quick__step-number { background: var(--button-primary-bg); border-color: var(--button-primary-border); color: var(--button-primary-fg); }
 .ws-quick { max-width: 720px; }
 .ws-quick__nav { display: flex; justify-content: space-between; gap: var(--space-12); }
 .ws-quick__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .ws-quick__photo-pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-12); min-height: 220px; padding: var(--space-24); border: 2px dashed var(--border-default); border-radius: var(--radius-card); color: var(--text-secondary); text-align: center; cursor: pointer; }
-.ws-quick__photo-pick:hover, .ws-quick__photo-pick:focus-within { border-color: var(--button-primary-bg); color: var(--text-primary); }
+.ws-quick__photo-pick:hover, .ws-quick__photo-pick:focus-within { border-color: var(--button-primary-border); color: var(--text-primary); }
 .ws-quick__photo { display: grid; justify-items: start; gap: var(--space-12); margin: 0; }
 .ws-quick__photo img { max-width: 100%; max-height: 320px; border-radius: var(--radius-card); object-fit: contain; }
 .ws-quick__inline-link { justify-self: start; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; cursor: pointer; }

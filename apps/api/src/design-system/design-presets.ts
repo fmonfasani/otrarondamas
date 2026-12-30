@@ -13,35 +13,23 @@ export interface DesignPreset {
 
 export const DESIGN_PRESETS: readonly DesignPreset[] = [
   {
-    id: 'clasico',
-    name: 'Wapsell clásico',
-    description: 'Terracota #d97757 y celeste #6a9bcc: los valores con los que arrancó el sistema.',
-    changes: {},
-  },
-  {
-    id: 'salmon',
-    name: 'Salmón suave',
+    id: 'pastel',
+    name: 'Wapsell pastel',
     description:
-      'Principal coral #f48771; botón principal coral clarito #fde4df con letra coral oscura #a8463a; secundario celeste claro con borde azul.',
-    changes: {
-      '--action-primary': '#f48771',
-      '--action-primary-strong': 'color-mix(in oklch, var(--action-primary) 55%, #141413)',
-      '--action-primary-600': 'color-mix(in oklch, var(--action-primary) 66%, #141413)',
-      '--button-primary-bg': '#fde4df',
-      '--button-primary-fg': '#a8463a',
-      '--tone-blue-bg': '#d6eafa',
-    },
+      'Coral, celeste, verde, durazno y amarillo suaves, con texto negro y enlaces en azul. Sin marrones: es la base del sistema.',
+    changes: {},
   },
   {
     id: 'alto-contraste',
     name: 'Alto contraste',
-    description: 'Terracota oscuro con texto claro, textos secundarios y bordes más marcados.',
+    description:
+      'La misma paleta con el botón principal azul, textos secundarios y bordes más marcados.',
     changes: {
-      '--action-primary': '#a8452c',
-      '--on-action-primary': 'var(--surface-card)',
+      '--button-primary-bg': '#1f5490',
       '--button-primary-fg': 'var(--surface-card)',
-      '--action-primary-strong': 'color-mix(in oklch, var(--action-primary) 85%, #141413)',
-      '--action-primary-hover': 'color-mix(in oklch, var(--action-primary) 88%, #141413)',
+      '--button-primary-border': '#1f5490',
+      '--action-primary-strong': '#1f5490',
+      '--action-primary-600': '#1f5490',
       '--text-secondary': 'color-mix(in oklch, #77746d 55%, #141413)',
       '--border-default': '#cfc9bd',
       '--border-strong': '#57544e',

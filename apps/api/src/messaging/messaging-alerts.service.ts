@@ -111,8 +111,8 @@ export function unreadEmail(input: {
   const html = `<div style="font-family:Inter,Arial,sans-serif;color:#141413;max-width:520px">
   <p>Hola ${escapeHtml(input.personName)},</p>
   <p><b>${escapeHtml(input.customerName)}</b> te dejó ${count} en <b>${escapeHtml(input.businessName)}</b> y todavía no lo leíste:</p>
-  <blockquote style="margin:16px 0;padding:12px 16px;border-left:3px solid #d97757;background:#faf9f5">${escapeHtml(input.preview)}</blockquote>
-  <p><a href="${escapeHtml(input.link)}" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#d97757;color:#fff;text-decoration:none;font-weight:600">Responder</a></p>
+  <blockquote style="margin:16px 0;padding:12px 16px;border-left:3px solid #f68677;background:#faf9f5">${escapeHtml(input.preview)}</blockquote>
+  <p><a href="${escapeHtml(input.link)}" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#f68677;color:#141413;text-decoration:none;font-weight:600">Responder</a></p>
   <p style="color:#77736d;font-size:12px">Te avisamos porque pasaron ${input.afterMinutes} minutos y no tenías Wapsell abierto.</p>
 </div>`;
   return { subject, html };
@@ -132,7 +132,7 @@ export function replyEmail(input: {
   <p>Hola ${escapeHtml(input.customerName)},</p>
   <p><b>${escapeHtml(input.businessName)}</b> te dejó ${count} que todavía no leíste:</p>
   <blockquote style="margin:16px 0;padding:12px 16px;border-left:3px solid #0a6fd6;background:#f3f8fd">${escapeHtml(input.preview)}</blockquote>
-  <p><a href="${escapeHtml(input.link)}" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#d97757;color:#fff;text-decoration:none;font-weight:600">Ver el chat</a></p>
+  <p><a href="${escapeHtml(input.link)}" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#f68677;color:#141413;text-decoration:none;font-weight:600">Ver el chat</a></p>
   <p style="color:#77736d;font-size:12px">Te avisamos porque le escribiste a ${escapeHtml(input.businessName)} desde su tienda en Wapsell.</p>
 </div>`;
   return { subject, html };

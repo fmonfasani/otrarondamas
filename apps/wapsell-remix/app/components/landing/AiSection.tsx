@@ -1,37 +1,22 @@
-import { Bell, Megaphone, PackageSearch, Sparkles, TrendingUp } from 'lucide-react';
+import { Camera, PackageCheck, Sparkles } from 'lucide-react';
+import { DemoVideo } from './DemoVideo';
 
-const SUGGESTIONS = [
-  { icon: PackageSearch, title: 'Reponer stock', body: '3 productos por quedarse sin stock' },
-  { icon: TrendingUp, title: 'Demanda en alza', body: 'Las bebidas se venden más los viernes' },
-  { icon: Megaphone, title: 'Oportunidad', body: '12 clientes que hace un mes no compran' },
-];
-
-/** Owner decision 2026-11-30: the landing presents Wapsell's AI assistant. */
+/** Wapsell's AI as it works today (SSD-PROC-DOC-001 E2): it reads the supplier's invoice. */
 export function AiSection() {
   return (
-    <section id="plataforma" className="lp-section lp-ai" aria-labelledby="lp-ai-title">
-      <div className="lp-inner lp-split">
+    <section id="plataforma" className="lp-section lp-section--tint lp-ai" aria-labelledby="lp-ai-title">
+      <div className="lp-inner lp-split lp-split--video">
         <div className="lp-intro lp-intro--left">
-          <p className="lp-eyebrow">PLATAFORMA INTELIGENTE</p>
-          <h2 id="lp-ai-title" className="lp-title">Conectá, gestioná y <em>anticipá</em> tu negocio.</h2>
-          <p className="lp-lead">
-            Wapsell junta tus ventas, pedidos, stock y clientes, y con IA te avisa lo que conviene mirar:
-            qué reponer, qué se vende más y a quién volver a escribirle.
-          </p>
+          <p className="lp-eyebrow">INTELIGENCIA ARTIFICIAL</p>
+          <h2 id="lp-ai-title" className="lp-title">Sacale una foto a la factura. <em>La IA la carga.</em></h2>
+          <p className="lp-lead">Se terminó copiar renglón por renglón lo que te trae el proveedor.</p>
           <ul className="lp-checks lp-checks--col">
-            <li><Sparkles size={16} aria-hidden="true" /> Sugerencias a partir de tus propios datos</li>
-            <li><Bell size={16} aria-hidden="true" /> Alertas de stock y pedidos en tiempo real</li>
+            <li><Camera size={18} aria-hidden="true" /> Subís la foto o el PDF</li>
+            <li><Sparkles size={18} aria-hidden="true" /> La IA lee productos, cantidades y precios</li>
+            <li><PackageCheck size={18} aria-hidden="true" /> Revisás, confirmás y se suma a tu stock</li>
           </ul>
         </div>
-        <div className="lp-ai__panel" aria-hidden="true">
-          <p className="lp-ai__head"><Sparkles size={18} /> Wapsell te sugiere</p>
-          {SUGGESTIONS.map(({ icon: Icon, title, body }) => (
-            <div className="lp-ai__item" key={title}>
-              <span><Icon size={20} /></span>
-              <div><b>{title}</b><small>{body}</small></div>
-            </div>
-          ))}
-        </div>
+        <DemoVideo clip="factura" label="La IA lee una factura y los productos se suman al stock" />
       </div>
     </section>
   );

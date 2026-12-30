@@ -56,16 +56,16 @@ describe('PlatformAdminService.designLoadDraft', () => {
 
   it('replaces the open draft with a preset over the baseline', async () => {
     await service.designLoadDraft({ version: 1 }, 'admin');
-    await service.designLoadDraft({ preset: 'salmon' }, 'admin');
+    await service.designLoadDraft({ preset: 'alto-contraste' }, 'admin');
     expect(rows.filter((r) => r.status === 'DRAFT')).toHaveLength(1);
-    expect((draft()?.tokens as Record<string, string>)['--action-primary']).toBe('#f48771');
-    expect((draft()?.tokens as Record<string, string>)['--tone-blue-bg']).toBe('#d6eafa');
-    expect(draft()?.note).toBe('Cargado desde el preestablecido «Salmón suave»');
+    expect((draft()?.tokens as Record<string, string>)['--action-primary']).toBe('#f68677');
+    expect((draft()?.tokens as Record<string, string>)['--button-primary-bg']).toBe('#1f5490');
+    expect(draft()?.note).toBe('Cargado desde el preestablecido «Alto contraste»');
   });
 
   it('lists the presets with the registry', async () => {
     const registry = await service.designRegistry();
-    expect(registry.presets.map((p) => p.id)).toEqual(['clasico', 'salmon', 'alto-contraste']);
+    expect(registry.presets.map((p) => p.id)).toEqual(['pastel', 'alto-contraste']);
   });
 
   it('rejects an unknown preset or version', async () => {

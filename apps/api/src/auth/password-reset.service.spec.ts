@@ -9,7 +9,7 @@ describe('password reset email and DTOs', () => {
     expect(html).not.toContain('<b>Lucía</b>');
     expect(html).toContain('&#60;b&#62;Lucía&#60;/b&#62;');
     expect(html).toContain('token=a&#34;b');
-    expect(html).toContain('#d97757');
+    expect(html).toContain('#f68677');
   });
 
   it('requires a password of 8 to 72 characters', async () => {
