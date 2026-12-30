@@ -177,10 +177,12 @@ export class MessagingGateway
     this.alerts?.usePresence((businessId, actor) => this.isOnline(businessId, actor));
     this.performance?.useOnline(() => this.presence.size);
     this.unsubscribeOrders = this.orderEvents?.onChanged(
-      ({ businessId, orderId, nuevo, customerId, team }) => {
+      ({ businessId, orderId, nuevo, customerId, team, transferencia }) => {
         // Ids only, to the team of that Business: the board reloads through HTTP.
         if (team)
           this.namespace?.to(ordersRoom(businessId)).emit('orders.changed', { orderId, nuevo });
+        // Owner 2026-12-30: a new paid order or transfer also reaches the phones of who answers it.
+        if (team && nuevo) this.pushOrderInBackground({ businessId, orderId, transferencia });
         // Fase 4: and to the customer whose order it is, for their tracking screen.
         const own = customerId ? actorRoom(businessId, { userId: null, customerId }) : null;
         if (own) this.namespace?.to(own).emit('orders.changed', { orderId, nuevo: false });
@@ -468,6 +470,23 @@ export class MessagingGateway
     );
     // E3: push to whoever of the conversation is away. Best-effort, never back to the caller.
     this.pushInBackground(message.id);
+  }
+
+  private pushOrderInBackground(event: {
+    businessId: string;
+    orderId: string;
+    transferencia?: boolean;
+  }): void {
+    if (!this.alerts) return;
+    Promise.resolve()
+      .then(() => this.alerts?.pushOrderToTeam(event))
+      .catch((error: unknown) =>
+        this.logger.warn(
+          `order push failed for ${event.orderId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        ),
+      );
   }
 
   private pushInBackground(messageId: string): void {

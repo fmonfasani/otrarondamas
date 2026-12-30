@@ -7,6 +7,7 @@ import {
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
@@ -15,6 +16,7 @@ import { checkoutUnits, reservedByProduct } from '../inventory/reservations';
 import { photoPath, PHOTO_MAX_BYTES, sniffPhoto } from '../catalog/product-photos';
 import { transferOf, transferReady, type TransferSettings } from '../negocio/transferencia';
 import { STORE_ON } from '../moderation/suspension';
+import { OrderEventsService } from '../orders/order-events.service';
 
 /** D-PAY-24 (Owner, 2026-12-30): the business confirms a transfer within 30 minutes of the notice. */
 export const TRANSFER_CONFIRM_MINUTES = 30;
@@ -49,7 +51,11 @@ type Receipt = { buffer: Buffer; size: number } | undefined;
  */
 @Injectable()
 export class StoreTransferService {
-  constructor(private readonly prismaFactory: CompanyScopedPrismaService) {}
+  constructor(
+    private readonly prismaFactory: CompanyScopedPrismaService,
+    // D-PAY-24: the team hears it at once (board and phones).
+    @Optional() private readonly orderEvents?: OrderEventsService,
+  ) {}
 
   /** The customer's checkout, as their store page shows it. */
   async status(businessId: string, customerId: string, checkoutId: string) {
@@ -177,6 +183,7 @@ export class StoreTransferService {
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
+      this.orderEvents?.transfer(businessId, checkoutId, true);
       return { estado: 'ESPERA_TRANSFERENCIA' as const, confirmarAntes: result.confirmarAntes };
     } catch (error) {
       if (stored) await fs.rm(stored.file, { force: true }).catch(() => undefined);
