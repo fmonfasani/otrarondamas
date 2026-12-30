@@ -25,7 +25,7 @@
 | 0.4 | 2026-12-29 | Estado real de las seis decisiones contra el código. Seguimiento en el mapa: tiempo estimado, tramo que falta, aviso de ubicación vieja y pantalla del repartidor encendida; nueva vista FUL-V05, mapa en vivo del negocio (rama `feat/seguimiento-mapa`). Nueva decisión pendiente D-FUL-07 |
 | 0.5 | 2026-12-30 | D-FUL-04 A: el pago en efectivo al repartidor sale de la caja abierta (BR-FUL-021); opción «por otro medio» |
 | 0.6 | 2026-12-30 | En los mapas, el local y el destino se distinguen por dibujo y color (FUL-V03, V04 y V05) |
-| 0.7 | 2026-12-30 | D-FUL-07 B: el Owner elige el motor de rutas propio. El tramo que falta sigue las calles y su sentido; sin motor o si falla, línea recta como antes. **Falta instalarlo en el servidor** (`infra/maps/update-argentina-routes.sh`) |
+| 0.7 | 2026-12-30 | D-FUL-07 B: el Owner elige el motor de rutas propio. El tramo que falta sigue las calles y su sentido; sin motor o si falla, línea recta como antes. Instalado en producción el 2026-12-30 con `infra/maps/update-argentina-routes.sh` (contenedor `wapsell-rutas`) |
 
 ## 2. Resumen ejecutivo
 
@@ -796,7 +796,7 @@ Nuevas, **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida («Apru
 | D-FUL-04 | ¿El pago al repartidor sale de la caja? | Sí: si hay un turno de caja abierto, registrar un egreso con el monto; si no, queda solo el registro | No: es un registro informativo, como hoy | Pedir siempre un turno abierto para pagar | **A — APROBADA 2026-12-28**. HECHA; suma «por otro medio» para no descontar de la caja una transferencia |
 | D-FUL-05 | ¿Cómo llegan las entregas a PI? | Eventos en el outbox de D2, dentro del caso del pedido | Proceso propio separado del pedido | Nada hasta D2 | **A — APROBADA 2026-12-28**. FALTA: espera el outbox de D2 |
 | D-FUL-06 | ¿Qué datos del cliente ve el repartidor? | Nombre, dirección e indicaciones; el teléfono solo mientras la entrega está en camino | Como hoy: nombre y teléfono siempre | Sin teléfono: se comunica por el chat del negocio | **A — APROBADA 2026-12-28**. HECHA |
-| D-FUL-07 | ¿El recorrido y el tiempo siguen las calles? | Estimación en línea recta, sin costo (lo implementado) | Motor de rutas propio (OSRM) en el servidor | Servicio pago de rutas | **APROBADA: B** (Owner, 2026-12-30). Código listo; falta instalar el motor en producción |
+| D-FUL-07 | ¿El recorrido y el tiempo siguen las calles? | Estimación en línea recta, sin costo (lo implementado) | Motor de rutas propio (OSRM) en el servidor | Servicio pago de rutas | **APROBADA: B** (Owner, 2026-12-30). Implementada; motor en producción desde el 2026-12-30 |
 
 ## 38. Matriz de trazabilidad
 
