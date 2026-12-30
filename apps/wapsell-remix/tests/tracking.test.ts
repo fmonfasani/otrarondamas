@@ -101,6 +101,12 @@ describe('courier arrival', () => {
     expect(trackingHeadline(order({ estado: 'EN_CAMINO' }), now, arrival).title).toBe('Llega en unos 8 min');
   });
 
+  it('measures over the streets when the way is known', () => {
+    const arrival = arrivalOf(north(2), home, '2026-12-30T14:59:50.000Z', now, 4);
+    expect(arrival).toMatchObject({ km: 4, minutes: 12 });
+    expect(arrivalOf(north(2), home, '2026-12-30T14:59:50.000Z', now, null)?.minutes).toBe(8);
+  });
+
   it('says it is arriving within 250 m', () => {
     expect(arrivalText(arrivalOf(north(0.2), home, '2026-12-30T15:00:00.000Z', now)!)).toBe('Está llegando');
   });

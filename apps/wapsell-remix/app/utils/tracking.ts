@@ -3,7 +3,7 @@
  * the steps bar and the headline of each state. The API decides what each customer may see.
  */
 
-import { distanceKm, type LatLng } from './map';
+import { distanceKm, type LatLng, type StreetRoute } from './map';
 
 export interface TrackedOrder {
   id: string;
@@ -31,6 +31,8 @@ export interface TrackedOrder {
   repartidor?: string | null;
   codigoEntrega?: string | null;
   recorrido?: Array<{ lat: number; lng: number }>;
+  /** The likely way left along the streets; null when it could not be planned. */
+  trayecto?: StreetRoute | null;
   /** When the last position arrived. */
   ultimaPosicionAt?: string | null;
 }
@@ -54,15 +56,16 @@ export interface Arrival {
 }
 
 /**
- * How far the courier is and about how long it takes: an estimate over the straight line (no
- * street routing), so the screens always say «unos». Null without a position or a destination.
+ * How far the courier is and about how long it takes, over the streets when the way is known and
+ * over the straight line otherwise. Without traffic, so the screens always say «unos». Null without
+ * a position or a destination.
  */
-export function arrivalOf(from: LatLng | null, to: LatLng | null, at: string | null | undefined, now: number): Arrival | null {
+export function arrivalOf(from: LatLng | null, to: LatLng | null, at: string | null | undefined, now: number, streetKm?: number | null): Arrival | null {
   if (!from || !to) return null;
   const straight = distanceKm(from, to);
   const age = at ? Math.floor((now - Date.parse(at)) / 60_000) : 0;
   const stale = age >= STALE_MIN;
-  const km = straight * STREET_FACTOR;
+  const km = streetKm ?? straight * STREET_FACTOR;
   return {
     km,
     arriving: !stale && straight <= ARRIVING_KM,

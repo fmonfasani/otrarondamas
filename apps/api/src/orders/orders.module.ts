@@ -10,6 +10,7 @@ import { OrderRatingsService } from './order-ratings.service';
 import { DeliveriesController } from './deliveries.controller';
 import { DeliveriesService } from './deliveries.service';
 import { CourierPositionsRetentionService } from './courier-positions-retention.service';
+import { StreetRoutesService } from './street-routes.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { BusinessContextModule } from '../business-context/business-context.module';
@@ -33,6 +34,7 @@ import { BusinessContextModule } from '../business-context/business-context.modu
     OrderRatingsService,
     OrderDeadlineService,
     DeliveriesService,
+    StreetRoutesService,
     CourierPositionsRetentionService,
   ],
 })

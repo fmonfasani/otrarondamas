@@ -1,4 +1,5 @@
 /** Entregas (panel): the shape of GET /pedidos/entregas and its states and cards. */
+import type { StreetRoute } from './map';
 import { dayKey, dayKeyBefore } from './panel-list';
 
 export interface DeliveryRow {
@@ -65,5 +66,7 @@ export interface LiveDeliveries {
     salioAt: string | null;
     destino: { lat: number; lng: number } | null;
     posicion: { lat: number; lng: number; at: string } | null;
+    /** The likely way left along the streets; null when it could not be planned. */
+    trayecto?: StreetRoute | null;
   }>;
 }

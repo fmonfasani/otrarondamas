@@ -22,13 +22,13 @@ export function DeliveriesMap({ live, tiles, ahora }: Readonly<{ live: LiveDeliv
     return () => window.clearInterval(timer);
   }, []);
 
-  const out = live.entregas.map((d) => ({ ...d, arrival: arrivalOf(d.posicion, d.destino, d.posicion?.at, now) }));
+  const out = live.entregas.map((d) => ({ ...d, arrival: arrivalOf(d.posicion, d.destino, d.posicion?.at, now, d.trayecto?.km) }));
   const nameOf = (d: { numero: number | null }) => (d.numero ? `Pedido N° ${d.numero}` : 'Pedido');
   const pins: MapPin[] = out.flatMap((d) => (d.destino ? [{ id: d.id, label: nameOf(d), detail: d.direccion ?? undefined, tipo: 'destino' as const, ...d.destino }] : []));
   if (live.local) pins.push({ id: 'local', label: live.local.nombre, detail: 'Tu local', tipo: 'tienda', lat: live.local.lat, lng: live.local.lng });
   const couriers = out.flatMap((d) => (d.posicion ? [{ id: d.id, label: `${d.repartidor ?? 'Repartidor'}, ${nameOf(d)}`, lat: d.posicion.lat, lng: d.posicion.lng }] : []));
-  const pending = out.flatMap((d): Array<[LatLng, LatLng]> => (d.posicion && d.destino ? [[d.posicion, d.destino]] : []));
-  const places: LatLng[] = [...pins, ...couriers];
+  const pending = out.flatMap((d): LatLng[][] => (d.posicion && d.destino ? [d.trayecto?.puntos ?? [d.posicion, d.destino]] : []));
+  const places: LatLng[] = [...pins, ...couriers, ...pending.flat()];
 
   return (
     <section className="ws-card ws-live-map" aria-labelledby="live-map-title">
@@ -45,7 +45,7 @@ export function DeliveriesMap({ live, tiles, ahora }: Readonly<{ live: LiveDeliv
             couriers={couriers}
             pending={pending}
             fit={places}
-            fitKey={out.map((d) => `${d.id}${d.posicion ? '+' : '-'}`).join()}
+            fitKey={out.map((d) => `${d.id}${d.posicion ? '+' : '-'}${d.trayecto?.plan ?? ''}`).join()}
           />
         ) : null}
         <ul className="ws-live-map__list">

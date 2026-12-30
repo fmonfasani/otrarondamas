@@ -28,8 +28,8 @@ type Props = Readonly<{
   courier?: LatLng | null;
   /** Several couriers at once (the store's map), each with its name. */
   couriers?: MapCourier[];
-  /** What is left to do: dashed straight lines, one per delivery. */
-  pending?: Array<[LatLng, LatLng]>;
+  /** What is left to do: dashed lines, one per delivery, along the streets when the way is known. */
+  pending?: LatLng[][];
   /** Frames these places instead of using center and zoom; again when `fitKey` changes. */
   fit?: LatLng[];
   fitKey?: string;
