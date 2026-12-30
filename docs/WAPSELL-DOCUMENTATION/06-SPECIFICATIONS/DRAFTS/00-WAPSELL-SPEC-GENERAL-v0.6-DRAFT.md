@@ -350,9 +350,9 @@ Flujo conceptual: `Customer → Cart → Order → confirmación comercial → S
 - El `Cart` pertenece al `Customer` cuando éste existe, con vínculo opcional al `User`. `[OR-B2-011]`
 - Un `Cart` **puede existir sin Customer**; el mecanismo técnico de titularidad/contexto queda para Architecture.
 - Un `Customer` puede existir sin `User`.
-- Para una operación comercial confirmada debe existir una identidad comercial; el MVP soportará el Customer genérico **Consumidor Final** para ventas sin identificación nominal. `[OR-B4-022]`
+- Para una operación comercial confirmada debe existir una identidad comercial; el Customer genérico **Consumidor Final** es la venta sin cliente (no hay un Customer «Consumidor Final» en la base): no puede dejar saldo y su devolución pide a qué cliente corresponde. `[OR-B4-022, OR-B4-034, OR-B4-078]`
 - El Cart anónimo es un estado de interacción previo al Order; se requiere Customer antes de crear el Order. `[R8-COM-004]`
-- Orden de implementación en el MVP: primero **Consumidor Final**, después el **Cart anónimo**. `[OR-B4-014]`
+- El **Cart anónimo** es el carrito del navegador: quien no tiene cuenta elige productos y, al entrar o registrarse, pasan al Cart de su cuenta. No se guarda un Cart anónimo en el servidor. `[OR-B4-014, OR-B4-029, OR-B4-078]`
 - El Cart de la tienda se guarda **en el servidor** y pertenece al Customer autenticado de esa tienda; quien navega sin cuenta puede elegir productos y se le pide ingresar al confirmar, sin perder lo elegido. `[OR-B4-029]`
 
 ### 10.3 Order
@@ -705,7 +705,6 @@ pendiente rastreado. Evidencia: código de `main` al 2026-11-16 (`VERIFICADO POR
 | P1 | Fulfillment / estados de Order | 10 estados reconciliados (§10.3) | Solo `CONFIRMADO` y `CANCELADO`; un pedido no llega a `ENTREGADO` | R8-ORD-002, OR-B4-013, D-016 | #168 |
 | P1 | Reserva de stock | Reserva al confirmar, decremento en la salida | Descuenta al confirmar | R8-INV-002, OR-B4-012 | #165 |
 | P1 | Cuenta corriente (AR) | MVP (§10.7) | Modelos `CuentaCorriente`/`Deuda` sin cobranza; la caja cuenta `DeudaCobro` en 0 | OR-B4-021 | nuevo |
-| P2 | Consumidor Final / Cart anónimo | §10.2 | Consumidor Final solo en devoluciones; sin Cart anónimo | R8-COM-004, OR-B4-014 | #167 |
 | P2 | Membership INACTIVE | 3 estados | `ACTIVE` / `SUSPENDED` | R8-ID-002, OR-B4-008 | #162 |
 | P2 | Location MAIN | MAIN por Business con lotes | No existe `Location` (sí `Lote`) | R8-INV-003, OR-B4-015 | #166 |
 | P2 | Business Audit: cobertura | §14.3 | Faltan ajustes de stock, descuentos, conexión de Mercado Pago e ingresos fallidos | OR-B4-041 | nuevo |
