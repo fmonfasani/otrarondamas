@@ -11,6 +11,7 @@ import { recordAudit } from '../auditoria/audit-catalog';
 import { pricingSettingsOf, type PricingSettings } from './pricing-settings';
 import { locationOf, type StoreLocation } from './ubicacion';
 import { deliveryOf, WAPSELL_DELIVERY, type DeliverySettings } from './envio';
+import { readTransfer, transferAudit, transferOf } from './transferencia';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
@@ -325,6 +326,52 @@ export class NegocioService {
         despues: after,
       });
       return { envios: after };
+    });
+  }
+
+  /** D-PAY-21 — the account the store's customers transfer to, as the Owner left it. */
+  async transfer(companyId: string) {
+    const business = await this.prisma.empresa.findUnique({
+      where: { id: companyId },
+      select: { configuracion: true },
+    });
+    if (!business) throw new NotFoundException('Negocio no encontrado');
+    return { transferencia: transferOf(business.configuracion) };
+  }
+
+  /**
+   * D-PAY-21 / BR-PAY-034 — the Owner sets the transfer account and turns transfers on or off.
+   * The CBU/CVU's check digits and the alias format are checked; the audit keeps only whether it
+   * is on and the account's last digits.
+   */
+  async setTransfer(
+    companyId: string,
+    userId: string,
+    input: { activo?: unknown; alias?: unknown; cbu?: unknown; titular?: unknown },
+  ) {
+    const read = readTransfer(input);
+    if ('error' in read) throw new BadRequestException(read.error);
+    const after = read.settings;
+    return await this.prisma.$transaction(async (tx) => {
+      const business = await tx.empresa.findUnique({
+        where: { id: companyId },
+        select: { configuracion: true },
+      });
+      if (!business) throw new NotFoundException('Negocio no encontrado');
+      const before = transferOf(business.configuracion);
+      const config = (business.configuracion ?? {}) as Record<string, unknown>;
+      await tx.empresa.update({
+        where: { id: companyId },
+        data: { configuracion: { ...config, transferencia: after } as Prisma.InputJsonValue },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'NEGOCIO_TRANSFERENCIA',
+        entidad: 'Empresa',
+        entidadId: companyId,
+        antes: transferAudit(before),
+        despues: transferAudit(after),
+      });
+      return { transferencia: after };
     });
   }
 

@@ -33,6 +33,7 @@ export type AuditAction =
   | 'NEGOCIO_DESCUENTOS_MEDIO_PAGO'
   | 'NEGOCIO_UBICACION'
   | 'NEGOCIO_ENVIOS'
+  | 'NEGOCIO_TRANSFERENCIA'
   | 'NEGOCIO_MARCA'
   | 'NEGOCIO_LOGO'
   | 'NEGOCIO_PORTADA'
@@ -273,6 +274,7 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   NEGOCIO_REGISTRADO: { tema: 'negocio', nombre: 'Registró el negocio' },
   NEGOCIO_UBICACION: { tema: 'negocio', nombre: 'Cambió la ubicación en el mapa' },
   NEGOCIO_ENVIOS: { tema: 'negocio', nombre: 'Cambió los envíos y el retiro' },
+  NEGOCIO_TRANSFERENCIA: { tema: 'negocio', nombre: 'Cambió el cobro por transferencia' },
   NEGOCIO_MARCA: { tema: 'negocio', nombre: 'Cambió la marca de la tienda' },
   NEGOCIO_LOGO: { tema: 'negocio', nombre: 'Cambió el logo del negocio' },
   NEGOCIO_PORTADA: { tema: 'negocio', nombre: 'Cambió la portada del negocio' },

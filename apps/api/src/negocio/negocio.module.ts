@@ -6,6 +6,7 @@ import { NegocioController } from './negocio.controller';
 import { NegocioService } from './negocio.service';
 import { UbicacionController } from './ubicacion.controller';
 import { EnviosController } from './envios.controller';
+import { TransferenciaController } from './transferencia.controller';
 import { MarcaController } from './marca.controller';
 import { AiModule } from '../ai/ai.module';
 import { LogoAiService } from './logo-ia.service';
@@ -15,7 +16,13 @@ import { GeorefService } from './georef.service';
 
 @Module({
   imports: [PrismaModule, AuthModule, BusinessContextModule, AiModule],
-  controllers: [NegocioController, UbicacionController, EnviosController, MarcaController],
+  controllers: [
+    NegocioController,
+    UbicacionController,
+    EnviosController,
+    TransferenciaController,
+    MarcaController,
+  ],
   providers: [NegocioService, GeorefService, LogoAiService],
 })
 export class NegocioModule {}
