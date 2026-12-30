@@ -13,6 +13,8 @@ import { SLUG_PATTERN, createBusinessWithOwner } from '../platform-admin/create-
 import { recordAudit } from '../auditoria/audit-catalog';
 import { PasswordResetService } from './password-reset.service';
 import { MfaService } from './mfa/mfa.service';
+import { MfaPolicyService } from './mfa/mfa-policy.service';
+import { AuthService } from './auth.service';
 import type { GoogleProfile } from './google.strategy';
 import { Prisma } from '@prisma/client';
 import { emailHasStaffUser } from './person';
@@ -107,7 +109,7 @@ export function slugFrom(name: string): string {
  * - with email: no password on the form; a welcome email with a single-use link (7 days) proves
  *   the address and lets them create it;
  * - with Google: the identity Google verified, after the Google sign-in found no account.
- * The Owner enrols MFA at the first sign-in (OR-B4-044). Nobody joins an existing Business this
+ * The second factor is the Owner's choice (OR-B4-073). Nobody joins an existing Business this
  * way: staff accounts still come from an invitation (RF-17). At most 20 sign-ups per hour overall.
  */
 @Injectable()
@@ -120,6 +122,8 @@ export class SignupService {
     private readonly passwords: PasswordResetService,
     private readonly mfa: MfaService,
     private readonly account: AccountService,
+    private readonly mfaPolicy: MfaPolicyService,
+    private readonly auth: AuthService,
   ) {}
 
   private throttle(now = Date.now()) {
@@ -293,7 +297,7 @@ export class SignupService {
     return { nombre: t.nombre, email: t.email };
   }
 
-  /** With Google: the Business is created and the next step is enrolling MFA. */
+  /** With Google: the Business is created and its Owner is signed in. */
   async registerWithGoogle(ticket: string, nombreNegocio: string, profile: ProfileInput = {}) {
     this.throttle();
     const t = await this.readTicket(ticket);
@@ -309,11 +313,12 @@ export class SignupService {
     });
     // Profile photo (Owner, 2026-12-11): a copy of the Google photo, in the background.
     void this.account.syncGooglePhoto(created.usuarioId, t.fotoUrl ?? null);
-    return {
-      negocio: created.nombreNegocio,
-      tienda: created.slug,
-      mfa: 'activar' as const,
-      ticket: await this.mfa.issueTicket(created.usuarioId),
-    };
+    const business = { negocio: created.nombreNegocio, tienda: created.slug };
+    // Only a Wapsell administrator still has to enrol the second factor first (OR-B4-073).
+    if (await this.mfaPolicy.requiresMfa(created.usuarioId)) {
+      const ticketMfa = await this.mfa.issueTicket(created.usuarioId);
+      return { ...business, mfa: 'activar' as const, ticket: ticketMfa };
+    }
+    return { ...business, ...(await this.auth.sessionOf(created.usuarioId)) };
   }
 }

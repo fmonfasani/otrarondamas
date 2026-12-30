@@ -1,10 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { MembershipStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 const CACHE_MS = 60_000;
 const MAX_PAUSE_MS = 45 * 24 * 60 * 60 * 1000;
-const ROLES_THAT_NEED_MFA = new Set(['OWNER', 'ADMIN']);
 
 /** The Wapsell administrators (same list as PlatformAdminGuard). */
 export function platformAdminEmails(): Set<string> {
@@ -28,9 +26,8 @@ export function mfaIsPaused(now = Date.now()): boolean {
 }
 
 /**
- * OR-B3-014, OR-B4-009, OR-B4-044 — who must pass the second factor to use a session:
- * an Owner or Admin of any Business (active Membership, or the legacy role while both models
- * coexist), a Wapsell platform administrator, and anyone who turned MFA on by choice.
+ * OR-B4-044, OR-B4-073 — who must pass the second factor to use a session: a Wapsell platform
+ * administrator, always, and anyone else who turned it on by choice. No Business role requires it.
  * Answers are cached for a minute per account (the check runs on every request).
  */
 @Injectable()
@@ -79,25 +76,15 @@ export class MfaPolicyService {
       where: { usuarioId },
       select: { confirmedAt: true },
     });
-    return Boolean(factor?.confirmedAt) || this.requiredByRole(usuarioId);
+    return Boolean(factor?.confirmedAt) || this.isMandatory(usuarioId);
   }
 
-  /** Required by role or platform access, regardless of a factor turned on by choice. */
-  async requiredByRole(usuarioId: string): Promise<boolean> {
+  /** Only the Wapsell platform administrators cannot turn it off (OR-B4-073). */
+  async isMandatory(usuarioId: string): Promise<boolean> {
     const usuario = await this.prisma.usuario.findUnique({
       where: { id: usuarioId },
-      select: { email: true, rol: true },
+      select: { email: true },
     });
-    if (!usuario) return false;
-    if (ROLES_THAT_NEED_MFA.has(usuario.rol)) return true;
-    if (platformAdminEmails().has(usuario.email.toLowerCase())) return true;
-    const managing = await this.prisma.membership.count({
-      where: {
-        status: MembershipStatus.ACTIVE,
-        role: { in: ['OWNER', 'ADMIN'] },
-        User: { usuarioId },
-      },
-    });
-    return managing > 0;
+    return Boolean(usuario && platformAdminEmails().has(usuario.email.toLowerCase()));
   }
 }

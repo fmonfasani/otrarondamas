@@ -663,7 +663,7 @@ function MemberTools({
             onSubmit={(event) => {
               if (
                 !window.confirm(
-                  `¿Resetear la verificación en dos pasos de ${member.nombre}? Va a tener que configurarla otra vez al ingresar.`,
+                  `¿Resetear la verificación en dos pasos de ${member.nombre}? Va a entrar solo con su contraseña hasta que la active de nuevo.`,
                 )
               ) {
                 event.preventDefault();

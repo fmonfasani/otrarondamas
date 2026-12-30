@@ -9,7 +9,7 @@ import {
 import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { useState } from 'react';
 import { AuthShell } from '~/components/auth/AuthShell';
-import { commitSession, getSession } from '~/services/auth.server';
+import { commitApiSession, commitSession, getSession, sessionFrom } from '~/services/auth.server';
 import { ApiError, getApiBaseUrl } from '~/services/api.server';
 import { authPublicPost } from '~/services/mfa.server';
 import { ArrowRight } from 'lucide-react';
@@ -20,8 +20,8 @@ export const meta: MetaFunction = () => [{ title: 'Vendé en Wapsell' }];
  * ADR-IDN-008 — «Vendé en Wapsell»: a Business with you as its Owner, in two short steps.
  *   1. You: nombre, apellido and email — or Google, which skips this step.
  *   2. Your business: name, CUIT (optional, ADR-IDN-004), address and rubro → subrubro (ADR-IDN-009).
- * With email a welcome email brings the link to create the password; with Google the next step
- * is MFA, then the panel with its first steps.
+ * With email a welcome email brings the link to create the password; with Google the
+ * panel opens at once with its first steps (the second factor is optional, OR-B4-073).
  */
 
 type Catalog = { rubros: Record<string, string[]>; provincias: string[] };
@@ -81,9 +81,14 @@ export async function action({ request }: ActionFunctionArgs) {
   try {
     const ticket = field('ticket');
     if (ticket) {
-      const done = await post<{ mfa: 'activar'; ticket: string }>('/google', { ticket, ...profile });
+      const done = await post<Record<string, unknown>>('/google', { ticket, ...profile });
+      if (done.mfa !== 'activar') {
+        const cookie = await commitApiSession(request, sessionFrom(done), true);
+        return redirect('/panel?bienvenida=1', { headers: { 'Set-Cookie': cookie } });
+      }
+      // A Wapsell administrator enrols the second factor first.
       const session = await getSession(request.headers.get('Cookie'));
-      session.set('mfaTicket', done.ticket);
+      session.set('mfaTicket', String(done.ticket));
       session.set('mfaStep', 'activar');
       session.set('mfaRemember', true);
       session.set('mfaRedirect', '/panel?bienvenida=1');

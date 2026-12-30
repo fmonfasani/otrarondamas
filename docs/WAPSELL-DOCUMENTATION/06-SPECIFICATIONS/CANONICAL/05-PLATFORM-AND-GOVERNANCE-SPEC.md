@@ -20,7 +20,7 @@ Relevant rulings:
 - **OR-B3-003:** SaaS Admin exists conceptually at platform level but is outside the operational MVP.
 - **OR-B3-012:** Kubernetes and GraphQL are neither approved nor prohibited; their adoption remains an open technical decision.
 - **OR-B3-013:** G001–G105 are a secondary functional source and do not override Owner Rulings or the approved precedence.
-- **OR-B3-014:** MFA/2FA is mandatory for Owner and Admin roles in the MVP security direction. Enrollment, recovery and enforcement details remain open.
+- **OR-B4-073 (2026-12-30, supersedes OR-B3-014):** MFA/2FA is optional for every Business role and mandatory for Wapsell platform administrators. Enrollment, recovery and enforcement: OR-B4-044.
 
 The authoritative decision text is in `03-DECISIONS/22-OR-B3-OWNER-DECISIONS-2026-10-03.md` and the corresponding entries in `03-DECISIONS/00-DECISION-REGISTER.md`.
 
@@ -31,7 +31,7 @@ This specification is intended to cover platform lifecycle and governance, platf
 Current approved conceptual boundaries:
 - SaaS Admin is outside the operational MVP; no operational SaaS Admin feature or permission model is approved by OR-B3-003.
 - Modular Monolith is the approved architectural direction. Concrete stack and infrastructure selections remain separate technical decisions.
-- MFA/2FA is mandatory for Owner and Admin roles in the MVP security direction.
+- MFA/2FA is optional for every Business role and mandatory for Wapsell platform administrators (OR-B4-073).
 - G001–G105 may inform functional discovery but are not normative decision authority.
 
 ## 3. Open specification work

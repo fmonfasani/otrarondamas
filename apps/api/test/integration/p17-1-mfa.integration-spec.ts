@@ -9,8 +9,8 @@ import { deleteStoreCompanies, waitPort, deleteMessagingOf } from './helpers/sto
 
 /**
  * OR-B4-044 — second factor with an authenticator app (TOTP).
- * Owner and Admin enrol at sign-in; Vendedor and Gestor de stock may opt in; a session without
- * the second factor is refused for those who need it; codes are never accepted twice; recovery
+ * A Wapsell administrator enrols at sign-in; every Business role may opt in (OR-B4-073); a session
+ * without the second factor is refused for those who need it; codes are never accepted twice; recovery
  * codes; remembered devices; lockout after 5 failures; the Owner resets a teammate's factor.
  */
 describe('P17-1 — verificación en dos pasos (MFA)', () => {
@@ -23,6 +23,7 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
   let shop: { id: string };
   const people: Record<string, { usuarioId: string; email: string; membershipId: string }> = {};
   const secrets: Record<string, string> = {};
+  const isPlatform = (key: string) => key === 'platform';
 
   async function person(role: 'OWNER' | 'ADMIN' | 'VENDEDOR', key: string) {
     const email = `p17-1-${key}-${suffix}@example.test`;
@@ -76,8 +77,9 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
     return codeAt(secrets[key], now());
   }
 
-  /** Enrols `key` from the sign-in ticket; returns the session (with the recovery codes). */
+  /** Turns it on: a Wapsell administrator from the sign-in ticket, anyone else by choice. */
   async function enrol(key: string) {
+    if (!isPlatform(key)) return enrolByChoice(key);
     const first = await login(key).expect(200);
     expect(first.body).toEqual({ mfa: 'activar', ticket: expect.any(String) });
     const started = await request(BASE)
@@ -90,6 +92,23 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
       .post('/auth/mfa/activar/confirmar')
       .send({ ticket: first.body.ticket, codigo: codeAt(secrets[key], now()) })
       .expect(200);
+    return done.body as { accessToken: string; codigosRecuperacion: string[] };
+  }
+
+  async function enrolByChoice(key: string) {
+    const token = (await login(key).expect(200)).body.accessToken as string;
+    const auth = `Bearer ${token}`;
+    const started = await request(BASE)
+      .post('/auth/mfa/iniciar')
+      .set('Authorization', auth)
+      .expect(200);
+    secrets[key] = started.body.clave;
+    const done = await request(BASE)
+      .post('/auth/mfa/confirmar')
+      .set('Authorization', auth)
+      .send({ codigo: codeAt(secrets[key], now()) })
+      .expect(200);
+    await me(token).expect(401); // the old session had no second factor
     return done.body as { accessToken: string; codigosRecuperacion: string[] };
   }
 
@@ -112,9 +131,15 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
       select: { id: true },
     });
     await person('OWNER', 'owner');
+    await person('OWNER', 'owner2'); // its own sign-ins: the API allows 8 per account
     await person('ADMIN', 'admin');
     await person('VENDEDOR', 'seller');
-    server = spawnApi({ PORT });
+    await person('VENDEDOR', 'platform');
+    server = spawnApi({
+      PORT,
+      PLATFORM_ADMIN_EMAILS: people.platform.email,
+      MFA_PAUSED_UNTIL: '',
+    });
     await waitPort(Number(PORT));
   }, 120000);
 
@@ -133,13 +158,16 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
     await prisma.$disconnect();
   });
 
-  it('lets a Vendedor in with the password alone', async () => {
-    const res = await login('seller').expect(200);
-    expect(res.body.accessToken).toEqual(expect.any(String));
-    await me(res.body.accessToken).expect(200);
-  });
+  it.each(['seller', 'admin', 'owner'])(
+    'lets the %s of a Business in with the password alone (OR-B4-073)',
+    async (key) => {
+      const res = await login(key).expect(200);
+      expect(res.body.accessToken).toEqual(expect.any(String));
+      await me(res.body.accessToken).expect(200);
+    },
+  );
 
-  it('makes an Owner enrol before any session, with 10 recovery codes shown once', async () => {
+  it('lets an Owner turn it on by choice, with 10 recovery codes shown once', async () => {
     const session = await enrol('owner');
     expect(session.codigosRecuperacion).toHaveLength(10);
     await me(session.accessToken).expect(200);
@@ -155,10 +183,12 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
     ).toBe(1);
   });
 
-  it('never gives a session to someone who needs MFA without it', async () => {
-    const res = await login('admin').expect(200);
+  it('makes a Wapsell administrator enrol before any session', async () => {
+    const res = await login('platform').expect(200);
     expect(res.body).toEqual({ mfa: 'activar', ticket: expect.any(String) });
     await me(res.body.ticket).expect(401); // a ticket is not a session
+    const session = await enrol('platform');
+    await me(session.accessToken).expect(200);
   });
 
   it('asks the code at sign-in and never accepts the same code twice', async () => {
@@ -247,20 +277,8 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
     });
   });
 
-  it('lets a Vendedor turn it on and off by choice, but not someone who needs it', async () => {
-    const seller = (await login('seller').expect(200)).body.accessToken as string;
-    const started = await request(BASE)
-      .post('/auth/mfa/iniciar')
-      .set('Authorization', `Bearer ${seller}`)
-      .expect(200);
-    secrets.seller = started.body.clave;
-    const confirmed = await request(BASE)
-      .post('/auth/mfa/confirmar')
-      .set('Authorization', `Bearer ${seller}`)
-      .send({ codigo: codeAt(secrets.seller, now()) })
-      .expect(200);
-    await me(seller).expect(401); // the old session had no second factor
-    const fresh = confirmed.body.accessToken as string;
+  it('lets a Business account turn it off, but not a Wapsell administrator', async () => {
+    const fresh = (await enrol('seller')).accessToken;
     const status = await request(BASE)
       .get('/auth/mfa')
       .set('Authorization', `Bearer ${fresh}`)
@@ -273,11 +291,16 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
       .expect(200);
     expect(await prisma.mfaFactor.count({ where: { usuarioId: people.seller.usuarioId } })).toBe(0);
 
-    const owner = await signIn('owner');
+    const platform = await signIn('platform');
+    const mine = await request(BASE)
+      .get('/auth/mfa')
+      .set('Authorization', `Bearer ${platform}`)
+      .expect(200);
+    expect(mine.body).toMatchObject({ activo: true, obligatorio: true });
     await request(BASE)
       .post('/auth/mfa/desactivar')
-      .set('Authorization', `Bearer ${owner}`)
-      .send({ codigo: await freshCode('owner') })
+      .set('Authorization', `Bearer ${platform}`)
+      .send({ codigo: await freshCode('platform') })
       .expect(403);
   });
 
@@ -297,9 +320,22 @@ describe('P17-1 — verificación en dos pasos (MFA)', () => {
       .set('Authorization', `Bearer ${owner}`)
       .expect(200);
     expect(await prisma.mfaFactor.count({ where: { usuarioId: people.admin.usuarioId } })).toBe(0);
-    expect((await login('admin').expect(200)).body.mfa).toBe('activar');
+    // Without the factor, the password alone opens the session again.
+    expect((await login('admin').expect(200)).body.accessToken).toEqual(expect.any(String));
     expect(
       await prisma.auditLog.count({ where: { businessId: shop.id, accion: 'MFA_RESETEADO' } }),
     ).toBe(1);
+  });
+
+  it('lets an Owner turn it off with a code, and sign in with the password alone', async () => {
+    const { accessToken: owner } = await enrol('owner2');
+    const off = (codigo: string) =>
+      request(BASE)
+        .post('/auth/mfa/desactivar')
+        .set('Authorization', `Bearer ${owner}`)
+        .send({ codigo });
+    await off('000000').expect(401);
+    await off(await freshCode('owner2')).expect(200);
+    expect((await login('owner2').expect(200)).body.accessToken).toEqual(expect.any(String));
   });
 });

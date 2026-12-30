@@ -37,7 +37,7 @@ Dónde está hoy (reconciliación documental contra `main` `529a2ce60d91d9622a9e
 - **Sesiones:** JWT de 8 horas para el personal; 30 días para el comprador; un token de comprador nunca sirve en el panel (validar TTL completo contra el módulo de sesión antes de certificarlo).
 - **Separación por app (SSD-IAM-003):** D-IAM3-01..04 están aprobadas. La configuración Android permite un host Negocios separado mediante `WAPSELL_NEGOCIOS_SITE`, pero su valor por defecto sigue siendo `app.wapsell.com`; no declarar la separación productiva como activa sin verificar DNS, hosting, configuración y pruebas de sesión por host.
 - **Membresías:** `MembershipService` es read-only; `BusinessContextService` usa Membership y deniega sin exactamente una activa. El flujo legacy `AuthService.switchBusiness` sigue usando `Usuario.UserEmpresa`; ambos modelos no son equivalentes ni representan todavía un único camino convergido.
-- **MFA (TOTP)** obligatorio para OWNER y ADMIN y para administradores de la plataforma; 5 errores bloquean 15 minutos; dispositivo recordado 30 días.
+- **MFA (TOTP)** opcional para todos los roles de un negocio y obligatorio para administradores de la plataforma (OR-B4-073); 5 errores bloquean 15 minutos; dispositivo recordado 30 días.
 - **Equipo:** invitaciones de 7 días, cambio de rol, suspender, reactivar, baja con traspaso de pendientes, y «puede asignar roles» para un ADMIN (OR-B4-060).
 - **Autorización:** catálogo canónico de permisos y matriz fija rol → permisos (AUTH-04), con motor en modo `enforce`; el modelo viejo (`UsuarioPermiso`, plantillas) solo se compara en el log.
 - **Identidad única del comprador (IAM-002):** `User` es la identidad canónica; `Comprador.userId` continúa nullable en el schema actual. El CHECK para compradores activos permanece PROPUESTO; la especificación complementaria IAM-002 v0.2 se tramita en PR #728 (abierta al corte de esta revisión).
@@ -45,7 +45,7 @@ Dónde está hoy (reconciliación documental contra `main` `529a2ce60d91d9622a9e
 
 ## 3. Contexto del negocio
 
-Wapsell sirve a comercios chicos donde la misma persona puede ser dueña de un negocio, empleada de otro y compradora en un tercero. El acceso tiene que ser simple para el comprador y seguro para quien maneja dinero (caja, cobros): por eso el MFA es obligatorio solo para quienes administran.
+Wapsell sirve a comercios chicos donde la misma persona puede ser dueña de un negocio, empleada de otro y compradora en un tercero. El acceso tiene que ser simple para el comprador y seguro para quien maneja dinero (caja, cobros): por eso el MFA se ofrece a todo el equipo y es obligatorio solo para quienes administran Wapsell (OR-B4-073).
 
 ## 4. Problema y objetivos
 
@@ -55,7 +55,7 @@ Wapsell sirve a comercios chicos donde la misma persona puede ser dueña de un n
 | O-IAM-02 | Que una cuenta de comprador nunca abra el panel | `JwtStrategy` rechaza tokens con `typ` |
 | O-IAM-03 | Que no se unan cuentas sin prueba | Test antisecuestro de IAM-002 en verde |
 | O-IAM-04 | Que todo endpoint tenga política declarada | `endpoint-policy-coverage.spec.ts` en verde |
-| O-IAM-05 | Que quien administra tenga segundo factor | 100 % de OWNER y ADMIN con MFA confirmado |
+| O-IAM-05 | Que quien administra Wapsell tenga segundo factor (OR-B4-073) | 100 % de los administradores de la plataforma con MFA confirmado |
 
 ## 5. Alcance funcional y exclusiones
 
@@ -159,7 +159,7 @@ flowchart LR
 
 **P-IAM-01 Alta de negocio.** `/registro` (`registro.tsx`, `registro_.google.tsx`) → `POST /auth/registro` o con Google (`google/iniciar`, `google/datos`, `google`). Crea el negocio, el `Usuario` OWNER, el `User` y la `Membership`; si el email ya tiene un `User` de solo persona, lo reutiliza (D-IAM2-06 A).
 
-**P-IAM-02 Login del personal.** `/:lang/auth/login` → `POST /auth/login { email, password, dispositivo? }` sobre `Usuario`. Si el rol o la plataforma exigen MFA: con MFA activo y dispositivo recordado entra; con MFA activo pide el código (`/auth/mfa/verificar`); sin MFA activo obliga a activarlo (`activar/iniciar`, `activar/confirmar`). Devuelve JWT de 8 horas. Google: `GET /auth/google` y su callback. **Sin límite de intentos** (D-IAM-01).
+**P-IAM-02 Login del personal.** `/:lang/auth/login` → `POST /auth/login { email, password, dispositivo? }` sobre `Usuario`. Si la cuenta activó el MFA o administra la plataforma (OR-B4-073): con MFA activo y dispositivo recordado entra; con MFA activo pide el código (`/auth/mfa/verificar`); sin MFA activo obliga a activarlo (`activar/iniciar`, `activar/confirmar`). Devuelve JWT de 8 horas. Google: `GET /auth/google` y su callback. **Sin límite de intentos** (D-IAM-01).
 
 **P-IAM-03 Elegir negocio (caminos coexistentes).** `GET /auth/memberships` y `POST /auth/switch-business/:businessId` son el flujo legacy que opera con `Usuario.UserEmpresa` (`auth.service.ts`). El `BusinessContextService` nuevo resuelve `User` → `Membership` y en V1 falla cerrado si hay más de una Membership activa; no asumir que el selector legacy ya resuelve ese límite del contexto nuevo. Reconciliación pendiente de migración/convergencia.
 
@@ -228,7 +228,7 @@ flowchart LR
 
 | ID | Historia | Criterios |
 |---|---|---|
-| HU-IAM-01 | Como dueño quiero que nadie entre a mi caja con solo mi contraseña | Dado un OWNER sin MFA, cuando inicia sesión, entonces debe activarlo antes de entrar |
+| HU-IAM-01 | Como dueño quiero que nadie entre a mi caja con solo mi contraseña | Dado un OWNER que activó el MFA, cuando inicia sesión, entonces necesita el código además de la contraseña (OR-B4-073) |
 | HU-IAM-02 | Como empleada de dos negocios quiero cambiar de negocio sin salir | Dado dos membresías activas, cuando elijo el otro, entonces opero con su rol |
 | HU-IAM-03 | Como dueño quiero sacar a alguien sin perder sus pendientes | Dado una baja con traspaso, entonces los pendientes pasan a la otra persona y el acceso se corta |
 | HU-IAM-04 | Como comprador quiero una sola cuenta para todas las tiendas | Dado mi cuenta universal, cuando entro a otra tienda, entonces soy su cliente sin registrarme de nuevo |
@@ -246,7 +246,7 @@ flowchart LR
 | BR-IAM-006 | La matriz rol → permisos es fija; no hay permisos por persona (AUTH-04) | `canonical-permissions.ts` | EXISTENTE |
 | BR-IAM-007 | Un token de comprador nunca es sesión del personal | `JwtStrategy` rechaza tokens con `typ` | EXISTENTE |
 | BR-IAM-008 | Sesión del personal de 8 horas; del comprador de 30 días | `auth-jwt.module.ts:14`; `BUYER_SESSION_TTL` | EXISTENTE |
-| BR-IAM-009 | MFA obligatorio para OWNER, ADMIN (por rol o por membresía) y administradores de la plataforma | `mfa-policy.service.ts` | EXISTENTE |
+| BR-IAM-009 | MFA obligatorio solo para administradores de la plataforma; opcional para todo rol de un negocio, que lo activa y desactiva por su cuenta (OR-B4-073) | `mfa-policy.service.ts` | EXISTENTE |
 | BR-IAM-010 | MFA: 5 errores → 15 minutos de bloqueo; un paso TOTP no se acepta dos veces; 10 códigos de recuperación guardados como hash; dispositivo recordado 30 días | `mfa.service.ts` | EXISTENTE |
 | BR-IAM-011 | Recuperar la contraseña responde igual exista o no la cuenta; link de un solo uso de 1 hora | `password-reset.service.ts` | EXISTENTE |
 | BR-IAM-012 | Una invitación vence a los 7 días; una sola pendiente por email y negocio | `invitations.service.ts` | EXISTENTE |
@@ -356,7 +356,7 @@ classDiagram
 | Agregado | Raíz | Invariantes |
 |---|---|---|
 | Persona | `User` | Email único |
-| Credencial del personal | `Usuario` | Email único global; MFA por rol |
+| Credencial del personal | `Usuario` | Email único global; MFA por elección, obligatorio en la plataforma |
 | Membresía | `Membership` | Única por `(userId, businessId)`; BR-IAM-013..016 |
 | Comprador | `Comprador` | Email único; unión con prueba |
 | Invitación | `Invitacion` | Token único; 7 días |
@@ -538,7 +538,7 @@ C4Component
     Component(eng, "Motor de autorización", "authorization-engine.ts", "Catálogo, matriz, enforce o shadow")
     Component(bc, "BusinessContextService", "Contexto", "Membresía activa del pedido")
   }
-  Rel(ac, mfa, "exige MFA por rol")
+  Rel(ac, mfa, "exige MFA a la plataforma y a quien lo activó")
   Rel(eng, bc, "rol del negocio activo")
 ```
 
@@ -771,7 +771,7 @@ Pide el email; responde siempre igual; el link vence en 1 hora y sirve una vez.
 | Atributo | Especificación |
 |---|---|
 | Entrada | Menú de la persona → `/panel/perfil` |
-| Contenido | Nombre, foto (subir o quitar), contraseña, estado del MFA con activar, regenerar códigos y desactivar (si el rol lo permite) |
+| Contenido | Nombre, foto (subir o quitar), contraseña, estado del MFA con activar, regenerar códigos y desactivar (salvo quien administra Wapsell) |
 | Acciones (`intent`) | `profile`, `password`, `foto-subir`, `foto-quitar`, `mfa-start`, `mfa-confirm`, `mfa-codes` |
 | Criterios | Al confirmar MFA se renueva el JWT de la sesión |
 | Marco | 🟧 (D-UI-05: encabezado y tabs, formulario en tarjetas, sin KPIs) |
@@ -810,7 +810,7 @@ Procesos PI: `IAM.ACCESO` (caso: sesión de login, desde el primer intento hasta
 - Invitaciones: tiempo hasta la activación, vencidas y anuladas.
 - Unión: cuántos C3 confirman y en cuánto tiempo (IAM-002 §9).
 - Excepciones: logins fallidos, bloqueos de MFA, accesos denegados por permiso.
-- Cumplimiento: 100 % de OWNER y ADMIN con MFA; 0 accesos con membresía no activa.
+- Cumplimiento: 100 % de los administradores de la plataforma con MFA; 0 accesos con membresía no activa.
 - Anomalías: picos de logins fallidos (posible ataque), siempre como alerta del proceso.
 
 ### 28.D Data Mining
@@ -819,7 +819,7 @@ Detección de abuso por picos de fallos y por IP (proceso, no persona); predicci
 
 ### 28.E Process Mining
 
-Discovery de los tres procesos; conformidad: un JWT de personal sin MFA para OWNER o ADMIN no debería existir; una membresía INACTIVE sin traspaso no debería existir.
+Discovery de los tres procesos; conformidad: un JWT de personal sin MFA para un administrador de la plataforma, o para quien lo activó, no debería existir; una membresía INACTIVE sin traspaso no debería existir.
 
 ### 28.F Visualización
 
@@ -885,7 +885,7 @@ Hoy se auditan cambios de rol, suspensión, reactivación, baja con traspaso, in
 
 UAT-IAM-001..010 de v0.1 se conservan (flujo principal, sin permiso, otro negocio, idempotencia, transición inválida, falla de dependencia, eventos con correlación, auditoría, vistas por permiso, compensaciones). Nuevos:
 
-- UAT-IAM-011: un OWNER sin MFA no entra hasta activarlo.
+- UAT-IAM-011: un OWNER sin MFA entra con su contraseña; un administrador de la plataforma sin MFA no entra hasta activarlo (OR-B4-073).
 - UAT-IAM-012: una persona dada de baja pierde el acceso en el siguiente pedido y su chat en vivo se desconecta.
 - UAT-IAM-013: un comprador con el email de un dueño no obtiene la cuenta del dueño.
 - UAT-IAM-014: una invitación vencida no se puede activar.

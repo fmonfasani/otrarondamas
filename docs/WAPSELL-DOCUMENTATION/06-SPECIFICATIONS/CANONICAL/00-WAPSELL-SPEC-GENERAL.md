@@ -617,7 +617,7 @@ Una Refund no modifica retroactivamente una `Sale` confirmada; registra una oper
 ## 14. Security (alcance conceptual)
 
 - Security se basa conceptualmente en identidad global, aislamiento por Business, Membership/Role/Permission y trazabilidad.
-- **MFA es obligatorio para Owner y Admin; opcional para Vendedor y Gestor de Stock.** La política concreta, enrollment y enforcement pertenecen a Security/Architecture.
+- **MFA es opcional para todos los roles de un negocio y obligatorio para la administración de Wapsell (OR-B4-073, 2026-12-30; antes, obligatorio para Owner y Admin).** La política concreta, enrollment y enforcement pertenecen a Security/Architecture.
 - Las operaciones críticas deben contar con auditabilidad.
 - PCI DSS, mecanismos concretos de autenticación, token enforcement, retención de auditoría y NFRs permanecen `OPEN DETAIL`.
 
@@ -882,7 +882,7 @@ Los conflictos resueltos por la Owner Review posterior a v0.3 se conservan como 
 - Messaging sigue siendo first-class y conversation-centric; Customer puede participar sin User.
 - G001–G105 permanece como fuente funcional secundaria.
 - Modular Monolith se mantiene como dirección; GraphQL/REST y Kubernetes se mantienen como decisiones de Architecture/OPEN.
-- **MFA: obligatorio para Owner/Admin; opcional para Vendedor/Gestor de Stock.**
+- **MFA: opcional para todo negocio; obligatorio para la administración de Wapsell (OR-B4-073).**
 - Se preserva la separación entre SPEC funcional, Architecture, Technical Specification e Implementation.
 
 ### Estado
@@ -908,7 +908,7 @@ Las decisiones OR-B3-001…OR-B3-014 quedan incorporadas como rulings posteriore
 - Cash: operaciones sensibles se gobiernan mediante Permissions específicas.
 - Fulfillment: incluido en MVP bajo Orders; Repartidor sigue fuera de Membership Roles MVP.
 - G001–G105: fuente funcional secundaria.
-- MFA/2FA: obligatorio para Owner/Admin; mecanismo técnico pendiente.
+- MFA/2FA: opcional para todo negocio; obligatorio para la administración de Wapsell (OR-B4-073). Mecanismo: OR-B4-044.
 - Kubernetes/GraphQL: permanecen OPEN como decisiones técnicas; no están prohibidos ni aprobados.
 
 Estos rulings no convierten la SPEC en Technical Specification aprobada. La autorización de implementar la da OR-B4-001 (v0.5).
@@ -925,7 +925,7 @@ pendiente rastreado. Evidencia: código de `main` al 2026-11-10 (`VERIFICADO POR
 | Roles | OWNER / ADMIN / VENDEDOR / GESTOR_DE_STOCK | OWNER, ASISTENTE_LOCAL, PROVEEDOR, REPARTIDOR | AUTH-01, OR-B4-006 | #160 |
 | Autorización | Catálogo único, matriz fija, motor único | UsuarioPermiso + RoleTemplate/Capability/Grant | AUTH-02…10, OR-B4-007 | #161 |
 | Membership | ACTIVE / SUSPENDED / INACTIVE | ACTIVE / SUSPENDED | R8-ID-002, OR-B4-008 | #162 |
-| MFA | Obligatorio Owner/Admin | No existe | OR-B3-014, OR-B4-009 | #163 |
+| MFA | Opcional para negocios; obligatorio para la administración de Wapsell | Existe (OR-B4-044) | OR-B4-073 | #163 |
 | Convivencia legacy | Cut-over por criterios | Usuario/Empresa conviven con User/Membership | R8-ID-003, OR-B4-010 | #164 |
 | Stock | Reserva al confirmar, decremento en la salida | Descuenta al confirmar | R8-INV-002, OR-B4-012 | #165 |
 | Locations | MAIN por Business | No existe | R8-INV-003, OR-B4-015 | #166 |

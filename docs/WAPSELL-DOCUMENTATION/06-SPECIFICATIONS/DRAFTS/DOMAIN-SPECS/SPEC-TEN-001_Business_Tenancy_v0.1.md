@@ -114,7 +114,7 @@ Negocios es el **núcleo compartido** del aislamiento: todos los dominios son co
 
 | ID | Proceso | Pasos | Estado |
 |---|---|---|---|
-| P-TEN-01 | Alta pública | Formulario → con email: link de un uso por 7 días; con Google: identidad verificada → nombre libre y slug libre → `createBusinessWithOwner` en una transacción → el Owner activa MFA en el primer ingreso | EXISTENTE (OR-B4-045) |
+| P-TEN-01 | Alta pública | Formulario → con email: link de un uso por 7 días; con Google: identidad verificada → nombre libre y slug libre → `createBusinessWithOwner` en una transacción → el Owner entra a su panel (MFA opcional, OR-B4-073) | EXISTENTE (OR-B4-045) |
 | P-TEN-02 | Alta desde la plataforma | Administrador con MFA → `POST /platform-admin/businesses` → `createBusinessWithOwner` (idempotente por slug) | EXISTENTE (OR-B4-042) |
 | P-TEN-03 | Resolver el contexto | Usuario autenticado → su `User` → membresías activas → una sola → `businessId`, rol y membresía | EXISTENTE |
 | P-TEN-04 | Cambiar los ajustes | Owner → `PATCH /negocio`, `/precios`, `/ubicacion`, `/envios`, `/marca` → en transacción, con auditoría (`NEGOCIO_UBICACION`, `NEGOCIO_ENVIOS`, `NEGOCIO_MARCA`, `NEGOCIO_LOGO`, `NEGOCIO_DESCUENTOS_MEDIO_PAGO`) | EXISTENTE |
@@ -148,7 +148,7 @@ Negocios es el **núcleo compartido** del aislamiento: todos los dominios son co
 
 | ID | Caso | Actor | Principal | Alternativos |
 |---|---|---|---|---|
-| CU-TEN-01 | Abrir mi negocio | Persona | Registra, recibe el link, crea y activa MFA | Nombre o email ya usados: rechazo; más de 20 altas por hora: 429 |
+| CU-TEN-01 | Abrir mi negocio | Persona | Registra, recibe el link, crea su contraseña y entra | Nombre o email ya usados: rechazo; más de 20 altas por hora: 429 |
 | CU-TEN-02 | Poner la dirección | Owner | Busca en Georef y elige | Sin resultados: carga manual (A verificar) |
 | CU-TEN-03 | Configurar el envío | Owner | Radio y tarifa (OR-B4-054) | Sin ubicación: no hay envío |
 | CU-TEN-04 | Cambiar la marca | Owner | Paleta, logo generado o subido (hasta 2 MB), pie | Archivo grande: rechazo |
@@ -412,7 +412,7 @@ flowchart LR
   A["Abrí tu negocio"] --> B{"¿Email o Google?"}
   B -- Email --> C["Link de un uso"] --> D["Crear"]
   B -- Google --> D
-  D --> E["Activar MFA"] --> F["Panel"]
+  D --> F["Panel"]
   F --> G["TEN-V01 Ajustes"]
 ```
 
@@ -475,7 +475,7 @@ stateDiagram-v2
 | Atributo | Especificación |
 |---|---|
 | Contenido | Nombre del negocio y email, o Google |
-| Reglas | Link de un uso por 7 días; MFA en el primer ingreso |
+| Reglas | Link de un uso por 7 días; MFA opcional (OR-B4-073) |
 
 ### TEN-V04 — Estado del negocio (PROPUESTO, Plataforma)
 
@@ -634,7 +634,7 @@ sequenceDiagram
   P->>A: abre el link
   A->>S: crear
   S->>DB: createBusinessWithOwner en una transacción
-  S-->>P: ingreso y alta de MFA
+  S-->>P: ingreso al panel
 ```
 
 ### 39.2 Resolver el contexto en cada pedido

@@ -96,6 +96,10 @@ export default function Privacidad() {
           Mozilla).
         </li>
         <li>
+          <b>Uso del panel:</b> contamos cuántas veces por día el equipo de cada comercio abre cada
+          pantalla, para mejorar Wapsell. No guardamos qué persona fue.
+        </li>
+        <li>
           <b>Datos técnicos:</b> registros de acceso y de errores necesarios para la seguridad y el
           funcionamiento.
         </li>
@@ -164,7 +168,7 @@ export default function Privacidad() {
       <h2>6. Seguridad</h2>
       <p>
         Conexiones cifradas (HTTPS), contraseñas guardadas con hash, verificación en dos pasos
-        obligatoria para dueños y administradores, secretos cifrados, aislamiento de los datos de
+        opcional para las cuentas del equipo y obligatoria para quienes administran Wapsell, secretos cifrados, aislamiento de los datos de
         cada comercio y copias de seguridad.
       </p>
 

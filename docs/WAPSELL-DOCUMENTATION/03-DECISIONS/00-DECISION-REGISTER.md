@@ -430,7 +430,7 @@ IMPLEMENTATION = NOT AUTHORIZED
 | OR-B3-011 | Fulfillment | CLOSED — MVP, sin Repartidor como Membership Role |
 | OR-B3-012 | Kubernetes / GraphQL | OPEN como decisión técnica; no prohibido ni aprobado |
 | OR-B3-013 | G001–G105 | CLOSED — fuente funcional secundaria |
-| OR-B3-014 | MFA/2FA | CLOSED — obligatorio para Owner/Admin |
+| OR-B3-014 | MFA/2FA | SUPERSEDED por OR-B4-073 (2026-12-30): opcional para todo negocio; obligatorio solo para la administración de Wapsell |
 
 **Límite:** estos rulings no aprueban la Technical Specification ni autorizan implementación.
 
@@ -1629,6 +1629,27 @@ What it means (engineering choices within that ruling):
 - A store that chooses nothing looks as before. The explorer, with products of many stores, keeps its own look.
 - Stored in `Empresa.configuracion.marca.publicacion`; no migration.
 - This entry does not prove implementation.
+
+### OR-B4-073 — The second factor is optional for Businesses — 2026-12-30
+
+**Status:** APPROVED — OWNER RULING. Question: "¿Querés que lo haga opcional para los negocios y lo deje obligatorio solo para la
+administración de Wapsell?". Answer (verbatim): "si, hacelo opcional para los negocios". It closes what the testing pause left open
+("despues lo dejamos opcional", amendment of OR-B4-044).
+
+**Supersedes:** OR-B3-014 and OR-B4-009 in what they require of a Business's Owner and Admin, the «Who» of OR-B4-044, and the enrolment
+at the first sign-in of OR-B4-045.
+
+- No role of a Business (Owner, Admin, Vendedor, Gestor de stock) must have a second factor. Each person turns it on or off from «Mi
+  cuenta»; turning it off needs a current code.
+- Whoever turned it on is asked for it at every sign-in, as before (code, recovery code or remembered device).
+- It stays mandatory for the Wapsell platform administrators (`PLATFORM_ADMIN_EMAILS`), who cannot turn it off. The platform keeps
+  refusing any session that did not pass it, and creating Businesses from the platform still needs it.
+- A Business registered with Google opens its panel at once: Google verified the identity.
+- The testing pause (`MFA_PAUSED_UNTIL`) ends by itself on its date. From then on, an Owner who still has a factor on is asked for it
+  until they turn it off.
+- Accepted risk: a Business account without a second factor is protected by its password (sign-in limit per account, D-IAM-01) or by
+  its Google account. The panel recommends turning it on to whoever handles the till or the payments.
+- No schema change. This entry does not prove implementation.
 
 ### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28
 

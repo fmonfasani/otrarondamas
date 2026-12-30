@@ -45,7 +45,7 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
     : defaultShouldRevalidate;
 
 /**
- * OR-B4-044 — first sign-in of an Owner or Admin: enrol the authenticator app. The secret is
+ * OR-B4-044 — first sign-in of a Wapsell administrator (OR-B4-073): enrol the authenticator app. The secret is
  * asked once and kept in the server-side session, so reloading shows the same QR.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -145,8 +145,8 @@ export default function EnrolMfa() {
         <p className="ws-intro__eyebrow">VERIFICACIÓN EN DOS PASOS</p>
         <h1 className="ws-intro__title">Protegé tu cuenta.</h1>
         <p className="ws-intro__lead">
-          Como Owner o administrador, tu cuenta necesita un segundo paso al ingresar. Se configura
-          una sola vez.
+          Para administrar Wapsell, tu cuenta necesita un segundo paso al ingresar. Se configura una
+          sola vez.
         </p>
       </div>
       <ol className="ws-mfa-steps">

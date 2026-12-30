@@ -341,7 +341,7 @@ function MfaCard({
             {/* «·», not a period: the time can end in «a. m.» and would read «a. m..». */}
             Activa desde {status.activadoEl ? formatDateTime(status.activadoEl) : '—'} · Te quedan{' '}
             {status.codigosRestantes} códigos de recuperación.
-            {status.obligatorio ? ' Para tu rol es obligatoria.' : ''}
+            {status.obligatorio ? ' Para administrar Wapsell es obligatoria.' : ''}
           </p>
           {notice('mfa-codes')}
           {notice('mfa-off')}
@@ -359,8 +359,10 @@ function MfaCard({
       ) : (
         <>
           <p className="ws-meta">
-            Al ingresar, además de la contraseña, te pide un código de una app en tu celular. Es
-            opcional para tu rol.
+            Al ingresar, además de la contraseña, te pide un código de una app en tu celular.{' '}
+            {status.obligatorio
+              ? 'Para administrar Wapsell es obligatoria.'
+              : 'Es opcional: la recomendamos si manejás la caja o los cobros.'}
           </p>
           {notice('mfa-off')}
           {notice('mfa-start')}

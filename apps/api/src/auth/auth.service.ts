@@ -60,7 +60,12 @@ export class AuthService {
   }
 
   /** OR-B4-044 — the session once the second factor is passed. */
-  async sessionAfterMfa(usuarioId: string) {
+  sessionAfterMfa(usuarioId: string) {
+    return this.sessionOf(usuarioId, { mfa: true });
+  }
+
+  /** The session of an account whose identity the caller already verified. */
+  async sessionOf(usuarioId: string, opts: { mfa?: boolean } = {}) {
     const user = await this.prisma.usuario.findUnique({
       where: { id: usuarioId },
       include: this.sessionInclude,
@@ -69,7 +74,7 @@ export class AuthService {
     return this.issueSession(
       user,
       user.UsuarioPermiso.map((up) => up.Permiso.nombre),
-      { mfa: true },
+      opts,
     );
   }
 

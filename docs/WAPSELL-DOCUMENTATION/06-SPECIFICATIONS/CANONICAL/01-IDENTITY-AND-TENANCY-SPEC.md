@@ -91,7 +91,7 @@ No SaaS Admin implementation or permission model is approved by this specificati
 
 - Authentication establishes the identity of the global User.
 - The specific authentication-provider set for the TO-BE remains open; AS-IS mechanisms are evidence, not automatically TO-BE commitments.
-- MFA/2FA is mandatory for `Owner` and `Admin`.
+- MFA/2FA is optional for every Business role, `Owner` and `Admin` included, and mandatory for Wapsell platform administrators (OR-B4-073, 2026-12-30).
 - The technical MFA mechanism remains open.
 
 ## 6. Migration Direction
@@ -403,7 +403,7 @@ Este bloque tiene autoridad posterior sobre cualquier formulación anterior de e
 3. **Locations:** concepto genérico, MAIN mínimo y múltiples Locations permitidas; no se crean Branch/Warehouse como conceptos separados por este ruling.
 4. **Roles MVP:** Owner, Admin, Vendedor y Gestor de Stock. Customer/Supplier no son Membership Roles; Repartidor sigue futuro/open.
 5. **Authorization:** Membership → Role → Permission. No se autoriza Profile/Capability/Overrides en MVP.
-6. **MFA/2FA:** obligatorio para Owner y Admin; mecanismo técnico de seguridad permanece abierto.
+6. **MFA/2FA:** opcional para todo negocio; obligatorio para la administración de Wapsell (OR-B4-073). Mecanismo: OR-B4-044.
 7. **Business Switch:** múltiples Memberships y cambio de Business siguen conceptualmente aprobados; mecanismo técnico continúa abierto.
 
 **Estado:** DRAFT — NOT APPROVED. `TECHNICAL SPECIFICATION = NOT APPROVED`; `IMPLEMENTATION = NOT AUTHORIZED`.
