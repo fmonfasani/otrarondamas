@@ -105,13 +105,23 @@ export class OrderNoticeService {
     return this.notices.notify(companyId, order.clienteId, `pedido-${order.id}-CONFIRMADO`, text);
   }
 
-  cancelled(companyId: string, order: Order, motivo?: string | null) {
+  /** BR-PAY-040: a transfer is given back by the store, by hand; the customer is told how much. */
+  async cancelled(companyId: string, order: Order, motivo?: string | null) {
     const reason = motivo?.trim();
+    const manual = await this.prisma.reembolsoPedido.aggregate({
+      where: { businessId: companyId, pedidoId: order.id, estado: 'PENDIENTE_MANUAL' },
+      _sum: { monto: true },
+    });
+    const owed = Number(manual._sum.monto ?? 0);
+    const back =
+      owed > 0
+        ? ` Te vamos a devolver ${money(owed)} por transferencia, a la cuenta desde la que pagaste; te avisamos cuando lo hagamos.`
+        : '';
     return this.notices.notify(
       companyId,
       order.clienteId,
       `pedido-${order.id}-CANCELADO`,
-      `Cancelamos ${orderName(order)}.${reason ? ` Motivo: ${reason}` : ''}`,
+      `Cancelamos ${orderName(order)}.${reason ? ` Motivo: ${reason}` : ''}${back}`,
     );
   }
 
@@ -156,13 +166,26 @@ export class OrderNoticeService {
     return this.notices.notify(companyId, order.clienteId, `pedido-${order.id}-${estado}`, text);
   }
 
-  /** OR-B4-055: the money of an order the store did not take went back to the customer. */
-  refunded(companyId: string, order: Order, refundId: string, amount: number | string) {
+  /**
+   * OR-B4-055: the money of an order the store did not take went back to the customer, by Mercado
+   * Pago; BR-PAY-040: or by the store, by hand, with the operation number it typed.
+   */
+  refunded(
+    companyId: string,
+    order: Order,
+    refundId: string,
+    refund: { monto: number | string; medio: string; referencia?: string },
+  ) {
+    const of = order.numero ? ` del pedido N° ${order.numero}` : '';
+    const text =
+      refund.medio === 'MERCADOPAGO'
+        ? `Te devolvimos ${money(refund.monto)} por Mercado Pago${of}. Puede tardar unos días en verse en tu cuenta.`
+        : `Te devolvimos ${money(refund.monto)}${of} por transferencia${refund.referencia ? ` (N.º de operación ${refund.referencia})` : ''}.`;
     return this.notices.notify(
       companyId,
       order.clienteId,
       `pedido-${order.id}-reembolso-${refundId}`,
-      `Te devolvimos ${money(amount)} por Mercado Pago${order.numero ? ` del pedido N° ${order.numero}` : ''}. Puede tardar unos días en verse en tu cuenta.`,
+      text,
     );
   }
 

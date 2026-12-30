@@ -26,7 +26,7 @@ import { useCartSummary } from '~/hooks/useCartSummary';
 import { returnState } from '~/utils/returns';
 import { PAYMENT_RETURN, checkoutToPay, paymentOf } from '~/utils/store';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
-import { isActive, orderToTrack } from '~/utils/tracking';
+import { isActive, orderToTrack, refundText } from '~/utils/tracking';
 import { checkoutToTransfer } from '~/utils/transferencia';
 
 /**
@@ -377,13 +377,6 @@ function OrderPayment({ order, pagosOnline, busy }: Readonly<{ order: CustomerOr
       </button>
     </Form>
   );
-}
-
-function refundText(refunds: NonNullable<CustomerOrder['reembolsos']>) {
-  const total = formatMoney(refunds.reduce((sum, r) => sum + Number(r.monto), 0));
-  if (refunds.every((r) => r.estado === 'REALIZADO')) return `Te devolvimos ${total} por Mercado Pago.`;
-  if (refunds.some((r) => r.estado === 'FALLIDO')) return `No pudimos devolverte ${total} solos: el negocio te lo devuelve. Escribile por el chat.`;
-  return `Te estamos devolviendo ${total} por Mercado Pago.`;
 }
 
 /**

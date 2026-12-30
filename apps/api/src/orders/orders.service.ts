@@ -214,7 +214,10 @@ export class OrdersService {
             Presentacion: { select: { nombre: true } },
           },
         },
-        ReembolsoPedido: { select: { estado: true, monto: true } },
+        // BR-PAY-040: by Mercado Pago, or by transfer by hand.
+        ReembolsoPedido: {
+          select: { estado: true, monto: true, Pago: { select: { medio: true } } },
+        },
         Repartidor: { select: { nombre: true } },
       },
     });
@@ -274,7 +277,11 @@ export class OrdersService {
       listoAt: order.listoAt,
       salioAt: order.salioAt,
       entregadoAt: order.entregadoAt,
-      reembolsos: order.ReembolsoPedido.map((r) => ({ estado: r.estado, monto: r.monto })),
+      reembolsos: order.ReembolsoPedido.map((r) => ({
+        estado: r.estado,
+        monto: r.monto,
+        medio: r.Pago.medio,
+      })),
       items: order.PedidoItem.map((item) => soldAs(item)),
     };
   }
@@ -373,6 +380,7 @@ export class OrdersService {
             intentos: true,
             ultimoError: true,
             realizadoAt: true,
+            Pago: { select: { medio: true } },
           },
           orderBy: { createdAt: 'asc' },
         },
