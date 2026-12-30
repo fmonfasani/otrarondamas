@@ -333,7 +333,7 @@ export const SOURCE_LABELS: Record<UsageSource, string> = {
   auditoria: 'auditoría',
   tabla: 'datos',
   configuracion: 'configuración',
-  pantalla: 'solo visitas',
+  pantalla: 'visitas',
 };
 
 /** The window in days from `?dias=`: 7, 30 or 90 (30 otherwise). */

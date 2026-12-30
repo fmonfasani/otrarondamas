@@ -25,9 +25,9 @@ import {
  */
 export async function loadCash(
   token: string,
-  want: { movements?: boolean; staff?: boolean; shifts?: boolean; shiftsQuery?: string },
+  want: { movements?: boolean; staff?: boolean; shifts?: boolean; shiftsQuery?: string; headers?: Record<string, string> },
 ): Promise<{ status: CashStatus | null; movements: Movement[]; staff: StaffUser[]; shifts: ShiftRow[] }> {
-  const status = await settle(apiRequest<CashStatus>(token, '/caja/estado'));
+  const status = await settle(apiRequest<CashStatus>(token, '/caja/estado', { headers: want.headers }));
   // GET /caja/movimientos lists the current shift, open or counted (EN_ARQUEO).
   const hasShift = Boolean(status?.aperturaVigente);
   const open = status?.caja.estado === 'ABIERTA';

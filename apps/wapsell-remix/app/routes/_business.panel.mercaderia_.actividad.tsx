@@ -2,6 +2,7 @@ import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { useLoaderData, useSearchParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { loadAuditPage } from '~/services/audit.server';
+import { screenVisit } from '~/services/api.server';
 import { auditQuery } from '~/utils/audit';
 import { PageHeader } from '~/components/panel/PageParts';
 import { AuditEntries, AuditPager } from '~/components/panel/AuditEntries';
@@ -16,7 +17,7 @@ export const handle = { pageHeader: true };
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  return data(await loadAuditPage(token, new URL(request.url).searchParams, { extra: { tema: 'precios' }, forbidden: 'Tu rol no tiene permiso para ver la actividad.' }));
+  return data(await loadAuditPage(token, new URL(request.url).searchParams, { extra: { tema: 'precios' }, forbidden: 'Tu rol no tiene permiso para ver la actividad.', headers: screenVisit('/mercaderia/actividad') }));
 }
 
 export default function MercaderiaActividad() {

@@ -48,6 +48,15 @@ async function errorFrom(response: Response): Promise<ApiError> {
  * Authenticated call to the Wapsell API from a loader or action. Throws ApiError with a
  * user-facing message on a non-2xx answer, and on network failure (status 503).
  */
+/**
+ * PLAN-PLT-USO-002 fase 3 (D-PLT-USO-05 B): tells the API which screen of the panel this request
+ * loads, so the platform counts the screens each business opens per day, never who. The path is
+ * the screen's path in the usage map (`/` is Inicio); any other path is not counted.
+ */
+export function screenVisit(path: string): Record<string, string> {
+  return { 'X-Wapsell-Pantalla': path };
+}
+
 export async function apiRequest<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {

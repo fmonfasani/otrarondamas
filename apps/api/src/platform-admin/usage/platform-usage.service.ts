@@ -310,6 +310,8 @@ export class PlatformUsageService {
     const { count } = await this.prisma.usoFuncionDiario.deleteMany({
       where: { dia: { lt: cutoff } },
     });
+    // The screen counts are kept as long as the snapshot (D-PLT-USO-06 B).
+    await this.prisma.usoPantallaDiario.deleteMany({ where: { dia: { lt: cutoff } } });
     return { dia: day, filas: data.length, borradas: count };
   }
 
@@ -370,7 +372,17 @@ export class PlatformUsageService {
           tableQueries.set(k, entry);
         }
 
-    const [auditRows, ...tableRows] = await Promise.all([
+    // Screens (fase 3): one query for every screen the subfunciones listen to.
+    const screenOwners = new Map<string, string[]>();
+    for (const sub of subs)
+      for (const s of sub.senales)
+        if (s.tipo === 'pantalla')
+          screenOwners.set(s.ruta, [...(screenOwners.get(s.ruta) ?? []), sub.clave]);
+
+    const [screenRows, auditRows, ...tableRows] = await Promise.all([
+      screenOwners.size
+        ? this.screenDays([...screenOwners.keys()], ids, since, until)
+        : Promise.resolve([]),
       actionOwners.size
         ? this.auditDays([...actionOwners.keys()], ids, since, until)
         : Promise.resolve([]),
@@ -402,6 +414,8 @@ export class PlatformUsageService {
     };
     for (const r of auditRows)
       for (const owner of actionOwners.get(r.a ?? '') ?? []) add(owner, r, r.p ?? []);
+    for (const r of screenRows)
+      for (const owner of screenOwners.get(r.a ?? '') ?? []) add(owner, r, []);
     [...tableQueries.values()].forEach((q, i) => {
       for (const r of tableRows[i]) {
         const people = (r.p ?? []).map((p) => (q.signal.personaUser ? (usuarioOf.get(p) ?? p) : p));
@@ -424,6 +438,17 @@ export class PlatformUsageService {
       FROM "UsoFuncionDiario"
       WHERE configurado AND subfuncion = ANY(${keys}::text[]) AND dia >= ${since}::date
       GROUP BY 1`;
+  }
+
+  /** Screens opened per Business and day (UsoPantallaDiario keeps days, never who). */
+  private screenDays(screens: string[], ids: string[], since: Date, until?: Date) {
+    const end = until ? Prisma.sql`AND dia < ${dayKey(until)}::date` : Prisma.empty;
+    return this.prisma.$queryRaw<DayRow[]>`
+      SELECT "businessId" AS b, pantalla AS a, to_char(dia, 'YYYY-MM-DD') AS d,
+        visitas AS n, NULL::text[] AS p
+      FROM "UsoPantallaDiario"
+      WHERE dia >= ${dayKey(since)}::date ${end} AND pantalla = ANY(${screens}::text[])
+        AND "businessId" = ANY(${ids}::text[])`;
   }
 
   private auditDays(actions: string[], ids: string[], since: Date, until?: Date) {

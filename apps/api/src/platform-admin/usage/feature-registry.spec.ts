@@ -1,7 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ACTIONS } from '../../auditoria/audit-catalog';
-import { MODULES, NOT_USAGE_ACTIONS, flatSubfunctions, includedIn } from './feature-registry';
+import {
+  MODULES,
+  NOT_USAGE_ACTIONS,
+  SCREEN_PATHS,
+  flatSubfunctions,
+  includedIn,
+} from './feature-registry';
 
 /** PLAN-PLT-USO-002 §6 — every screen and every audited action has its place in the map. */
 describe('feature registry', () => {
@@ -80,5 +86,23 @@ describe('feature registry', () => {
     expect(includedIn(encuestas.subfuncion, 'NEGOCIO')).toBe(false);
     expect(includedIn(encuestas.subfuncion, 'CADENA')).toBe(true);
     expect(includedIn(encuestas.subfuncion, 'HOLDING')).toBe(true);
+  });
+
+  it('counts each screen at its own path, and the panel tags every one of them', () => {
+    for (const { funcion, subfuncion } of flatSubfunctions())
+      for (const s of subfuncion.senales)
+        if (s.tipo === 'pantalla') expect(s.ruta).toBe(funcion.ruta || '/');
+    expect(SCREEN_PATHS.size).toBe(10);
+    const routes = join(process.cwd(), '..', 'wapsell-remix', 'app');
+    const tagged = new Set(
+      ['routes', 'services']
+        .flatMap((dir) =>
+          readdirSync(join(routes, dir))
+            .filter((f) => /\.tsx?$/.test(f))
+            .map((f) => readFileSync(join(routes, dir, f), 'utf8')),
+        )
+        .flatMap((text) => [...text.matchAll(/screenVisit\('([^']*)'\)/g)].map((m) => m[1])),
+    );
+    expect([...SCREEN_PATHS].filter((path) => !tagged.has(path))).toEqual([]);
   });
 });

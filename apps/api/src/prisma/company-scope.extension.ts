@@ -142,6 +142,7 @@ export const MODELS_WITH_BUSINESS_ID = [
   'LecturaInventario',
   // PLAN-PLT-USO-002 fase 2: the platform's daily usage snapshot, one row per business.
   'UsoFuncionDiario',
+  'UsoPantallaDiario',
   // Business-id rename, domain «caja» (D1 §4.4): since phase 3 the Prisma field businessId is the
   // database column "businessId"; "empresaId" was dropped in phase 6b.
   'Caja',

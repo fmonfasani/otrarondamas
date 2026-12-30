@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { data, redirect, type ActionFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
-import { ApiError, apiRequest, settle } from '~/services/api.server';
+import { ApiError, apiRequest, screenVisit, settle } from '~/services/api.server';
 import type { Hierarchy, Product } from '~/utils/catalog';
 import type { CashStatus } from '~/utils/cash';
 import type { AiStatus, CostRule, InboxItem, ProductToReview } from '~/utils/document-loading';
@@ -33,6 +33,13 @@ import type { SupplierStanding } from '~/utils/supplier-standing';
  */
 export type PurchasesTab = 'compras' | 'proveedores' | 'sugerencia' | 'a-pagar' | 'documentos' | 'comparar';
 
+/** The usage map counts these two tabs as screens of their own (PLAN-PLT-USO-002 fase 3). */
+function visitOf(tab: string): Record<string, string> | undefined {
+  if (tab === 'sugerencia') return screenVisit('/compras/sugerencia');
+  if (tab === 'comparar') return screenVisit('/compras/comparar');
+  return undefined;
+}
+
 export async function purchasesLoader(request: Request, tab: PurchasesTab) {
   const url = new URL(request.url);
   // Links from before the module had its own routes (?tab=proveedores, ?tab=sugerencia).
@@ -53,7 +60,7 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
   const comparing = tab === 'comparar';
   const compareId = comparing ? url.searchParams.get('producto') : null;
   const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, payables, recent, hierarchy, loadSettings, toReview, ai, payments, returns, cash, comparison, inbox, standing] = await Promise.all([
-    settle(apiRequest<Purchase[]>(token, '/compras')),
+    settle(apiRequest<Purchase[]>(token, '/compras', { headers: visitOf(tab) })),
     settle(apiRequest<Supplier[]>(token, '/proveedores')),
     selectedId ? settle(apiRequest<Purchase>(token, `/compras/${encodeURIComponent(selectedId)}`)) : null,
     composing || selectedId || supplierId || loading || comparing ? settle(apiRequest<Product[]>(token, '/catalogo/productos?activo=true')) : null,

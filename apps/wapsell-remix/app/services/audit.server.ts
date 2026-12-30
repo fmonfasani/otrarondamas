@@ -8,11 +8,13 @@ import { auditQuery, type AuditList } from '~/utils/audit';
 export async function loadAuditPage(
   token: string,
   search: URLSearchParams,
-  options: { extra?: Record<string, string>; forbidden: string },
+  options: { extra?: Record<string, string>; forbidden: string; headers?: Record<string, string> },
 ): Promise<{ list: AuditList | null; error: string | null }> {
   const page = Math.max(1, Number(search.get('page')) || 1);
   try {
-    const list = await apiRequest<AuditList>(token, `/auditoria?${auditQuery(search, { ...options.extra, page: String(page) })}`);
+    const list = await apiRequest<AuditList>(token, `/auditoria?${auditQuery(search, { ...options.extra, page: String(page) })}`, {
+      headers: options.headers,
+    });
     return { list, error: null };
   } catch (error) {
     if (error instanceof ApiError && error.status === 400) return { list: null, error: error.message };

@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BellRing, Bike, ChefHat, PackageCheck, Truck } from 'lucide-react';
 import { KpiCards, PageHeader } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
-import { ApiError, apiRequest } from '~/services/api.server';
+import { ApiError, apiRequest, screenVisit } from '~/services/api.server';
 import type { loader as businessLoader } from '~/routes/_business';
 import { useSharedLive } from '~/hooks/useLiveUpdates';
 import { useClock } from '~/hooks/useClock';
@@ -54,7 +54,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   try {
     const [board, couriers, owed] = await Promise.all([
-      apiRequest<Board>(token, '/pedidos/tablero'),
+      apiRequest<Board>(token, '/pedidos/tablero', { headers: screenVisit('/pedidos/vivo') }),
       // Fase 5: who can carry an order, and what the store owes each courier (Owner and Admin).
       orEmpty(apiRequest<Courier[]>(token, '/pedidos/repartidores'), [] as Courier[]),
       orEmpty(apiRequest<CourierOwed[]>(token, '/pedidos/repartidores/a-pagar'), null as CourierOwed[] | null),

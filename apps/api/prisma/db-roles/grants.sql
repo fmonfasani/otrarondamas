@@ -62,3 +62,4 @@ REVOKE ALL ON "CorreoPlataformaBuzon", "CorreoPlataformaMensaje", "CorreoPlatafo
 -- PLAN-PLT-USO-002 fase 2: the daily usage snapshot is the platform's (D-PLT-USO-10 A). Only the
 -- platform-admin path (wapsell_system) writes and reads it; never inside a business.
 REVOKE ALL ON "UsoFuncionDiario" FROM wapsell_app;
+REVOKE ALL ON "UsoPantallaDiario" FROM wapsell_app;

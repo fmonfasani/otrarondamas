@@ -2,7 +2,7 @@ import { data, type LoaderFunctionArgs, type MetaFunction, redirect } from 'reac
 import { Link, useLoaderData, useRouteLoaderData } from 'react-router';
 import { AlertTriangle, ImagePlus, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
-import { apiRequest, settle } from '~/services/api.server';
+import { apiRequest, screenVisit, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
 import { onboardingProgress, onboardingSteps, type OnboardingStep } from '~/utils/onboarding';
 import { missingPhoto, type Product } from '~/utils/catalog';
@@ -56,7 +56,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     owner ? settle(apiRequest<{ available: boolean; connected: boolean }>(token, '/cobros/mercadopago')) : null,
     owner ? settle(apiRequest<DeliveryPanel>(token, '/negocio/envios')) : null,
     owner ? settle(apiRequest<CuitStatus>(token, '/negocio/cuit')) : null,
-    settle(apiRequest<BrandPanel>(token, '/negocio/marca')),
+    settle(apiRequest<BrandPanel>(token, '/negocio/marca', { headers: screenVisit('/') })),
   ]);
   // Onboarding: the Owner sees the guide until every step is done; each one ticks from real data.
   const welcome = new URL(request.url).searchParams.get('bienvenida') === '1';

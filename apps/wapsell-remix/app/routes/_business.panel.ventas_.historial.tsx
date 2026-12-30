@@ -3,7 +3,7 @@ import { Form, Link, useLoaderData } from 'react-router';
 import { CalendarDays, Eye, Receipt, Search, Users } from 'lucide-react';
 import { PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
-import { ApiError, apiRequest, settle } from '~/services/api.server';
+import { ApiError, apiRequest, screenVisit, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney } from '~/utils/format';
 import { COLLECTION_OPTIONS, COLLECTION_STATES, saleNumber } from '~/utils/sales';
 
@@ -68,7 +68,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   let customers: Customer[] | null;
   try {
     [sales, customers] = await Promise.all([
-      apiRequest<SalesResponse>(token, `/ventas?${query.toString()}`),
+      apiRequest<SalesResponse>(token, `/ventas?${query.toString()}`, {
+        headers: screenVisit('/ventas/historial'),
+      }),
       settle(apiRequest<Customer[]>(token, '/clientes')),
     ]);
   } catch (error) {

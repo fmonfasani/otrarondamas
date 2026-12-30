@@ -57,6 +57,7 @@ describe('PlatformUsageService', () => {
         createMany: jest.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length })),
         deleteMany: jest.fn(async () => ({ count: 2 })),
       },
+      usoPantallaDiario: { deleteMany: jest.fn(async () => ({ count: 0 })) },
       $queryRaw: jest.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
         const text = textOf(strings, values);
         if (text.includes('"AuditLog"')) {
@@ -136,7 +137,21 @@ describe('PlatformUsageService', () => {
     const sinUso = tree.resumen.sinUso.map((f) => f.clave);
     expect(sinUso).toContain('historial');
     expect(sinUso).not.toContain('cobros-configuracion');
-    expect(sinUso).not.toContain('inicio');
+    // Since fase 3 a screen counts when opened: Inicio unopened is unused too.
+    expect(sinUso).toContain('inicio');
+  });
+
+  it('counts the screens a team opened, without people', async () => {
+    const tree = await service({
+      tables: {
+        UsoPantallaDiario: [{ b: 'b1', a: '/auditoria', d: '2026-12-28', n: 3, p: null }],
+      },
+    }).usage.tree(30, undefined, now);
+    const seen = findSub(tree, 'auditoria.ver');
+    expect(seen.medible).toBe(true);
+    expect(seen.fuentes).toEqual(['pantalla']);
+    expect(seen.uso).toMatchObject({ negocios: 1, eventos: 3, personas: 0, ultima: '2026-12-28' });
+    expect(findSub(tree, 'reportes.ver').uso.eventos).toBe(0);
   });
 
   it('filters by plan and refuses an unknown one', async () => {
@@ -235,6 +250,9 @@ describe('PlatformUsageService', () => {
       expect.objectContaining({ businessId: 'b2', subfuncion: 'cobros-configuracion.mercadopago' }),
     );
     expect(prisma.usoFuncionDiario.deleteMany).toHaveBeenCalledWith({
+      where: { dia: { lt: new Date('2025-11-28T00:00:00Z') } },
+    });
+    expect(prisma.usoPantallaDiario.deleteMany).toHaveBeenCalledWith({
       where: { dia: { lt: new Date('2025-11-28T00:00:00Z') } },
     });
   });
