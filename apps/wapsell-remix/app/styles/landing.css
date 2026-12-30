@@ -208,7 +208,7 @@
 
 .fc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .fc-prod { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--lp-line); border-radius: var(--radius-card); animation: fc-rise .4s both ease-out; }
-.fc-prod i { aspect-ratio: 4 / 3; border-radius: var(--radius-control); background: var(--lp-subtle); }
+.fc-prod i { display: grid; place-items: center; font-size: 44px; font-style: normal; aspect-ratio: 4 / 3; border-radius: var(--radius-control); background: var(--lp-subtle); }
 .fc-prod small { color: var(--lp-muted); }
 .fc-prod span { margin-top: 4px; padding: 6px; border-radius: var(--radius-button); background: var(--lp-button); color: var(--lp-on-button); font-weight: 600; text-align: center; font-size: 12px; }
 
@@ -327,7 +327,6 @@
 .lp-faq__item p { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--lp-muted); }
 
 /* Example products of the store slide: a drawing on a soft tint instead of an empty box. */
-.fc-prod i { display: grid; place-items: center; font-size: 44px; font-style: normal; }
 .fc-prod:nth-child(4n+1) i { background: var(--tone-blue-bg); }
 .fc-prod:nth-child(4n+2) i { background: var(--tone-yellow-bg); }
 .fc-prod:nth-child(4n+3) i { background: var(--tone-green-bg); }

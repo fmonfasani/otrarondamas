@@ -1,10 +1,21 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Play, X } from 'lucide-react';
 
 /** «Ver demo»: the one-minute tour in a dialog. Closing it stops the video. */
 export function DemoDialog() {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+
+  // A click on the backdrop also closes it (the keyboard has Escape and the close button).
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    const onClick = (event: MouseEvent) => {
+      if (event.target === el) el.close();
+    };
+    el.addEventListener('click', onClick);
+    return () => el.removeEventListener('click', onClick);
+  }, []);
 
   const open = () => {
     dialog.current?.showModal();
@@ -21,7 +32,6 @@ export function DemoDialog() {
         className="lp-demo"
         aria-label="Demo de Wapsell"
         onClose={() => video.current?.pause()}
-        onClick={(event) => event.target === event.currentTarget && dialog.current?.close()}
       >
         <button type="button" className="lp-demo__close" onClick={() => dialog.current?.close()} aria-label="Cerrar la demo">
           <X size={20} aria-hidden="true" />
