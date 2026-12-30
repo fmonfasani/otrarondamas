@@ -1,4 +1,5 @@
-import type { Palette } from './marca';
+import { fillColors, OUTLINE, SHAPES } from './logo-shapes';
+import type { LogoFill, LogoShape, Palette } from './marca';
 
 /**
  * OR-B4-069 — the logos drawn with AI, as the API sends them (src/negocio/logo-ia.ts): shapes with
@@ -16,7 +17,8 @@ export const LOGO_BRIEF_MAX = 200;
 type LogoColor = 'PRIMARIO' | 'CLARO' | 'SUAVE';
 type Shape = { d: string; color: LogoColor };
 export type LogoDrawing = {
-  forma: 'CIRCULO' | 'CUADRADO';
+  forma: LogoShape;
+  relleno: LogoFill;
   fondo: 'PRIMARIO' | 'SUAVE';
   idea: string;
   trazos: Shape[];
@@ -99,17 +101,28 @@ export function paintCover(ctx: CanvasRenderingContext2D, width: number, cover: 
 /** Paints a logo on a square canvas of `size` pixels. A null name leaves only the drawing. */
 export function paintLogo(ctx: CanvasRenderingContext2D, size: number, logo: LogoDrawing, paleta: Palette, nombre: string | null) {
   const colors = colorsOf(paleta);
+  const shape = SHAPES[logo.forma];
+  const { fondo, borde, tinta } = fillColors(logo.relleno, paleta);
   ctx.save();
   ctx.clearRect(0, 0, size, size);
   ctx.scale(size / 100, size / 100);
-  ctx.beginPath();
-  if (logo.forma === 'CIRCULO') ctx.arc(50, 50, 50, 0, Math.PI * 2);
-  else ctx.roundRect(0, 0, 100, 100, 20);
-  ctx.fillStyle = colors[logo.fondo];
-  ctx.fill();
+  const outline = new Path2D(shape.d);
+  ctx.save();
+  if (borde) {
+    ctx.translate(3, 3);
+    ctx.scale(0.94, 0.94);
+  }
+  ctx.fillStyle = fondo;
+  ctx.fill(outline);
+  if (borde) {
+    ctx.strokeStyle = borde;
+    ctx.lineWidth = OUTLINE;
+    ctx.stroke(outline);
+  }
+  ctx.restore();
 
   // The drawing's own 100×100 canvas, centered; with the name it goes smaller and higher.
-  const side = nombre ? 46 : 62;
+  const side = nombre ? 44 : 58;
   ctx.save();
   ctx.translate(50 - side / 2, nombre ? 15 : 50 - side / 2);
   ctx.scale(side / 100, side / 100);
@@ -117,16 +130,17 @@ export function paintLogo(ctx: CanvasRenderingContext2D, size: number, logo: Log
   ctx.rect(0, 0, 100, 100);
   ctx.clip();
   for (const { d, color } of logo.trazos) {
-    ctx.fillStyle = colors[color];
+    // An outline has nothing behind: its cut-outs are white, and its details soft.
+    const role = borde && color !== 'PRIMARIO' ? (color === 'SUAVE' ? 'CLARO' : 'SUAVE') : color;
+    ctx.fillStyle = colors[role];
     ctx.fill(new Path2D(d));
   }
   ctx.restore();
 
   if (nombre) {
     const lines = nameLines(nombre);
-    const room = logo.forma === 'CIRCULO' ? 64 : 84;
-    ctx.fillStyle = logo.fondo === 'PRIMARIO' ? colors.CLARO : colors.PRIMARIO;
-    writeLines(ctx, lines, 50, 74, fitText(ctx, lines, room, lines.length > 1 ? 9.5 : 13).px);
+    ctx.fillStyle = tinta;
+    writeLines(ctx, lines, 50, 72, fitText(ctx, lines, shape.room, lines.length > 1 ? 9.5 : 13).px);
   }
   ctx.restore();
 }

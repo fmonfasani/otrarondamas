@@ -1165,7 +1165,15 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-brand__swatch span { width: 24px; height: 24px; border-radius: 50%; flex: none; }
 .ws-brand__swatch.is-on, .ws-brand__shape.is-on { border-color: var(--text-primary); box-shadow: 0 0 0 1px var(--text-primary); }
 .ws-brand__swatch:focus-within, .ws-brand__shape:focus-within { outline: 2px solid var(--border-focus); outline-offset: 2px; }
-.ws-brand__shapes { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 12px; }
+.ws-brand__shapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 4px 0 12px; }
+.ws-brand__any { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+/* OR-B4-071: a color of one's own. */
+.ws-mixer { display: grid; gap: var(--space-8); max-width: 420px; margin-bottom: var(--space-12); }
+.ws-mixer__row { display: flex; align-items: flex-end; gap: var(--space-12); }
+.ws-mixer__row input[type='color'] { width: 56px; height: 48px; padding: 4px; border: 1px solid var(--border-default); border-radius: 12px; background: none; cursor: pointer; }
+.ws-mixer__channel { display: grid; grid-template-columns: 48px 1fr 32px; align-items: center; gap: var(--space-12); min-height: 44px; font-size: 14px; }
+.ws-mixer__channel output { text-align: right; font-variant-numeric: tabular-nums; }
+.ws-mixer__chip { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; }
 .ws-brand__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 /* The cover (Owner, 2026-12-29): on top of Inicio, and its preview in Tu marca. */
 .ws-cover { display: block; width: 100%; aspect-ratio: 4 / 1; border-radius: var(--radius-card); background: var(--background-subtle); object-fit: cover; }

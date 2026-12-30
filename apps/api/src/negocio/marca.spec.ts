@@ -1,5 +1,7 @@
 import {
   brandOf,
+  contrast,
+  customPalette,
   initialsOf,
   logoText,
   PALETTES,
@@ -8,19 +10,6 @@ import {
   publicBrand,
   storedBrand,
 } from './marca';
-
-/** WCAG relative luminance and contrast ratio. */
-function luminance(hex: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-function contrast(a: string, b: string) {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
 
 describe('Tu marca', () => {
   it('every palette keeps text readable on its main color and on white (WCAG AA)', () => {
@@ -34,6 +23,27 @@ describe('Tu marca', () => {
         ratio: true,
       });
     }
+  });
+
+  it('any color the Owner mixes ends up readable, and a readable one is left alone', () => {
+    const colors = ['#ffff00', '#00ff00', '#ffffff', '#87ceeb', '#ff69b4', '#000000', '#808080'];
+    for (const hex of colors) {
+      const p = customPalette(hex);
+      const readable = p && [p.sobrePrimario, p.suave].every((c) => contrast(p.primario, c) >= 4.5);
+      expect({ hex, readable }).toEqual({ hex, readable: true });
+    }
+    expect(customPalette('#1D4ED8')).toMatchObject({ id: '#1d4ed8', primario: '#1d4ed8' });
+    expect(customPalette('#FFD700')).toMatchObject({ primario: '#857000', suave: '#fffae0' });
+    expect(customPalette('red;}')).toBeNull();
+    expect(brandOf({ marca: { paleta: '#1d4ed8' } }).paleta.nombre).toBe('Tu color');
+  });
+
+  it('a logo can have its own color, and the store gets the colors to paint it', () => {
+    const logo = { tipo: 'GENERADO', texto: 'KS', forma: 'ESCUDO', relleno: 'SUAVE' };
+    const own = publicBrand(brandOf({ marca: { logo: { ...logo, color: 'azul' } } })).logo;
+    expect(own).toMatchObject({ forma: 'ESCUDO', relleno: 'SUAVE', colores: { id: 'azul' } });
+    const store = publicBrand(brandOf({ marca: { logo: { ...logo, color: 'x' } } })).logo;
+    expect(store).toMatchObject({ color: null, colores: null });
   });
 
   it('palette ids are unique', () => {
@@ -55,9 +65,16 @@ describe('Tu marca', () => {
 
   it('a generated logo keeps up to 3 letters, upper case, and a known shape', () => {
     const brand = brandOf({
-      marca: { logo: { tipo: 'GENERADO', texto: 'la esquina', forma: 'ROMBO' } },
+      marca: { logo: { tipo: 'GENERADO', texto: 'la esquina', forma: 'NUBE' } },
     });
-    expect(brand.logo).toEqual({ tipo: 'GENERADO', texto: 'LAE', forma: 'CIRCULO' });
+    expect(brand.logo).toEqual({
+      tipo: 'GENERADO',
+      texto: 'LAE',
+      forma: 'CIRCULO',
+      relleno: 'PLENO',
+      letra: 'MODERNA',
+      color: null,
+    });
   });
 
   it('logo text drops symbols and markup', () => {

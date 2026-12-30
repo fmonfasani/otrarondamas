@@ -1592,6 +1592,24 @@ What it means (engineering choices within that ruling):
 - A cover uses one of the plan's monthly requests, shared with the logos, so the cost per plan does not change.
 - This entry does not prove implementation.
 
+### OR-B4-071 — A color of one's own, more logo shapes and «Mejorar con IA» — 2026-12-29
+
+**Status:** APPROVED — OWNER RULING. Request (verbatim, first part): "quiero mejorar en la parte de la marca, la gama de colores del
+logo elegir el token, o de tal forma se pueda elegir #RRVVAA en cuanto a la gama de rojo verde y azul, o lo que vos recomiendes, y
+ademas mejorar las opciones de la parte fija, en cuanto a la forma y los distintos formas que puede usar el logo, y ademas de las
+posiilidad de elegir una parte fija y mejorarla con IA".
+
+What it means (engineering choices within that ruling):
+
+- The palettes stay as the recommendation. The Owner can also mix a color: with the color box, as #RRVVAA, or by red, green and blue.
+- A color nobody could read is darkened, keeping its hue, to WCAG AA. The screen says so. This replaces the closed list of
+  2026-12-01 without losing its reason: no store ends up unreadable.
+- The logo can follow the store's color or have its own.
+- The logo Wapsell draws has nine shapes, three fills and three kinds of letter.
+- «Mejorar con IA» keeps the shape and the fill the Owner chose and adds a drawing. It uses the same monthly requests (OR-B4-069).
+- The second part of the request, styles for the product publications, is a separate delivery.
+- This entry does not prove implementation.
+
 ### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28
 
 **Status:** RECORDED FROM THE CODE — PENDING OWNER CONFIRMATION. The code cites both rulings, but no document in

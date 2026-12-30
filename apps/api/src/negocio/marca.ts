@@ -56,11 +56,77 @@ export const PALETTES: readonly Palette[] = [
 
 export const DEFAULT_PALETTE = 'naranja';
 
-export const LOGO_SHAPES = ['CIRCULO', 'CUADRADO', 'INCLINADO'] as const;
-export type LogoShape = (typeof LOGO_SHAPES)[number];
+const HEX = /^#[0-9a-f]{6}$/i;
+type Rgb = [number, number, number];
+const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+const hexOf = (rgb: Rgb) =>
+  `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
+/** `amount` of `b` into `a`: 0 leaves `a`, 1 gives `b`. */
+const mix = (a: Rgb, b: Rgb, amount: number) => a.map((c, i) => c + (b[i] - c) * amount) as Rgb;
 
-/** A simple logo Wapsell draws: up to 3 letters on the palette color, in a shape. */
-export type GeneratedLogo = { tipo: 'GENERADO'; texto: string; forma: LogoShape };
+/** WCAG relative luminance. */
+function luminance(rgb: Rgb) {
+  const [r, g, b] = rgb.map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+export function contrast(a: string, b: string) {
+  const [hi, lo] = [luminance(rgbOf(a)), luminance(rgbOf(b))].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * OR-B4-071: the palette of a color the Owner mixed. A light color is darkened, keeping its hue,
+ * until white text reads on it and it reads on white and on its own soft background (WCAG AA).
+ * The web has the same function, so the preview is what is saved.
+ */
+export function customPalette(hex: string): Palette | null {
+  if (!HEX.test(hex)) return null;
+  const chosen = rgbOf(hex.toLowerCase());
+  const suave = hexOf(mix(chosen, [255, 255, 255], 0.88));
+  let primario = hex.toLowerCase();
+  for (let dark = 0.02; dark <= 1 && contrast(primario, suave) < 4.5; dark += 0.02) {
+    primario = hexOf(mix(chosen, [0, 0, 0], dark));
+  }
+  return {
+    id: hex.toLowerCase(),
+    nombre: 'Tu color',
+    primario,
+    sobrePrimario: '#ffffff',
+    suave,
+  };
+}
+
+export const LOGO_SHAPES = [
+  'CIRCULO',
+  'CUADRADO',
+  'INCLINADO',
+  'HEXAGONO',
+  'ESCUDO',
+  'SELLO',
+  'FLOR',
+  'HOJA',
+  'ARCO',
+] as const;
+export type LogoShape = (typeof LOGO_SHAPES)[number];
+/** PLENO: white letters on the color. SUAVE: the color on its soft background. CONTORNO: an outline. */
+export const LOGO_FILLS = ['PLENO', 'SUAVE', 'CONTORNO'] as const;
+export type LogoFill = (typeof LOGO_FILLS)[number];
+export const LOGO_LETTERS = ['MODERNA', 'CLASICA', 'INCLINADA'] as const;
+export type LogoLetters = (typeof LOGO_LETTERS)[number];
+
+/** A simple logo Wapsell draws: up to 3 letters in a shape. */
+export type GeneratedLogo = {
+  tipo: 'GENERADO';
+  texto: string;
+  forma: LogoShape;
+  relleno: LogoFill;
+  letra: LogoLetters;
+  /** Its own color, a palette id or #RRGGBB; null follows the store. */
+  color: string | null;
+};
 /** The Business's own logo file. `version` changes with every upload, for caching. */
 export type UploadedLogo = {
   tipo: 'IMAGEN';
@@ -92,10 +158,14 @@ export type Brand = {
 export const FOOTER_MAX = 200;
 export const LOGO_TEXT_MAX = 3;
 
+/** One of Wapsell's palettes, or the one of a color as #RRGGBB; null when it is neither. */
+export function knownPalette(id: unknown): Palette | null {
+  if (typeof id !== 'string') return null;
+  return PALETTES.find((p) => p.id === id) ?? customPalette(id);
+}
+
 export function paletteOf(id: unknown): Palette {
-  return (
-    PALETTES.find((p) => p.id === id) ?? (PALETTES.find((p) => p.id === DEFAULT_PALETTE) as Palette)
-  );
+  return knownPalette(id) ?? (PALETTES.find((p) => p.id === DEFAULT_PALETTE) as Palette);
 }
 
 /** Up to 3 letters or digits, upper case; null when nothing usable is left. */
@@ -129,15 +199,24 @@ function fileOf(raw: Record<string, unknown>): Cover | null {
   return { storageKey, mimeType, version };
 }
 
+/** `value` if it is one of `known`; the first one otherwise. */
+const oneOf = <T extends string>(known: readonly T[], value: unknown): T =>
+  known.find((k) => k === value) ?? known[0];
+
 function logoOf(raw: unknown): Logo | null {
   if (!raw || typeof raw !== 'object') return null;
   const logo = raw as Record<string, unknown>;
   if (logo.tipo === 'GENERADO') {
     const texto = logoText(logo.texto);
-    const forma = LOGO_SHAPES.includes(logo.forma as LogoShape)
-      ? (logo.forma as LogoShape)
-      : 'CIRCULO';
-    return texto ? { tipo: 'GENERADO', texto, forma } : null;
+    if (!texto) return null;
+    return {
+      tipo: 'GENERADO',
+      texto,
+      forma: oneOf(LOGO_SHAPES, logo.forma),
+      relleno: oneOf(LOGO_FILLS, logo.relleno),
+      letra: oneOf(LOGO_LETTERS, logo.letra),
+      color: knownPalette(logo.color)?.id ?? null,
+    };
   }
   const file = logo.tipo === 'IMAGEN' ? fileOf(logo) : null;
   return file && { tipo: 'IMAGEN', ...file };
@@ -173,11 +252,14 @@ export function storedBrand(brand: Brand) {
  * its version (so a new logo is never served from an old cache).
  */
 export function publicBrand(brand: Brand) {
-  const logo =
-    brand.logo?.tipo === 'IMAGEN'
-      ? { tipo: 'IMAGEN' as const, version: brand.logo.version }
-      : brand.logo;
-  return { paleta: brand.paleta, logo, documentos: brand.documentos };
+  return { paleta: brand.paleta, logo: publicLogo(brand.logo), documentos: brand.documentos };
+}
+
+function publicLogo(logo: Logo | null) {
+  if (!logo) return null;
+  if (logo.tipo === 'IMAGEN') return { tipo: 'IMAGEN' as const, version: logo.version };
+  // With its own color, the colors it is painted with.
+  return { ...logo, colores: knownPalette(logo.color) };
 }
 
 /** What the team sees: the public brand plus the cover, which the store does not show. */

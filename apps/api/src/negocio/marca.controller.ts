@@ -36,7 +36,16 @@ import { sendPhoto } from '../catalog/product-photos.service';
 import { LOGO_MAX_BYTES, NegocioService } from './negocio.service';
 import { LOGO_BRIEF_MAX, LOGO_STYLES, type LogoStyle } from './logo-ia';
 import { LogoAiService } from './logo-ia.service';
-import { FOOTER_MAX, LOGO_SHAPES, LOGO_TEXT_MAX, type LogoShape } from './marca';
+import {
+  FOOTER_MAX,
+  LOGO_FILLS,
+  LOGO_LETTERS,
+  LOGO_SHAPES,
+  LOGO_TEXT_MAX,
+  type LogoFill,
+  type LogoLetters,
+  type LogoShape,
+} from './marca';
 
 /* eslint-disable indent */
 export class GeneratedLogoDto {
@@ -47,6 +56,20 @@ export class GeneratedLogoDto {
 
   @IsIn(LOGO_SHAPES as unknown as string[])
   forma: LogoShape;
+
+  @IsOptional()
+  @IsIn(LOGO_FILLS as unknown as string[])
+  relleno?: LogoFill;
+
+  @IsOptional()
+  @IsIn(LOGO_LETTERS as unknown as string[])
+  letra?: LogoLetters;
+
+  /** A palette id or #RRGGBB; null follows the store. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  color?: string | null;
 }
 
 export class UpdateBrandDto {
@@ -83,6 +106,15 @@ export class LogoAiDto {
 
   @IsIn(LOGO_STYLES as unknown as string[])
   estilo: LogoStyle;
+
+  /** OR-B4-071 «Mejorar con IA»: keep the shape and the fill of the logo the Owner put together. */
+  @IsOptional()
+  @IsIn(LOGO_SHAPES as unknown as string[])
+  forma?: LogoShape;
+
+  @IsOptional()
+  @IsIn(LOGO_FILLS as unknown as string[])
+  relleno?: LogoFill;
 }
 /* eslint-enable indent */
 
@@ -181,7 +213,7 @@ export class MarcaController {
   @ApiOperation({ summary: 'Draw logos with AI (Owner)' })
   async createLogos(@CurrentUser() user: AuthenticatedUser, @Body() dto: LogoAiDto) {
     const companyId = await this.owner(user);
-    return this.logoAi.logos(companyId, user.id, dto.descripcion, dto.estilo);
+    return this.logoAi.logos(companyId, user.id, dto);
   }
 
   /** OR-B4-070: up to four covers, with the same monthly requests; the chosen one is uploaded. */

@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { BrandMark } from '~/components/brand/BrandMark';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload, settle } from '~/services/api.server';
+import { ColorMixer } from '~/components/panel/ColorMixer';
 import { BrandAi } from '~/components/panel/BrandAi';
 import { shrink } from '~/components/panel/ProductPhotos';
 import type { BrandAiAnswer, LogoAiStatus } from '~/utils/logo-ia';
@@ -15,10 +16,14 @@ import {
   LOGO_UPLOAD_MAX_BYTES,
   panelCoverUrl,
   panelLogoUrl,
-  SHAPE_LABELS,
+  customPalette,
   type BrandPanel,
+  type GeneratedLogo,
+  type LogoFill,
+  type LogoLetters,
   type LogoShape,
 } from '~/utils/marca';
+import { FILL_LABELS, LETTER_LABELS, SHAPES } from '~/utils/logo-shapes';
 import type { loader as businessLoader } from './_business';
 import { PageHeader, ResultNote } from '~/components/panel/PageParts';
 
@@ -34,6 +39,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 type ActionResult = { ok: boolean; message: string; intent: string; dibujos?: BrandAiAnswer };
+
+/** The fields that came with a value; the API has its own default for the rest. */
+const picked = (form: FormData, ...names: string[]) =>
+  Object.fromEntries(names.flatMap((name) => (form.get(name) ? [[name, String(form.get(name))]] : [])));
 
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
@@ -77,7 +86,7 @@ export async function action({ request }: ActionFunctionArgs) {
     if (intent === 'logo-ia' || intent === 'portada-ia') {
       const dibujos = await apiRequest<BrandAiAnswer>(token, `/negocio/marca/${intent}`, {
         method: 'POST',
-        body: JSON.stringify({ descripcion: String(form.get('descripcion') ?? ''), estilo: String(form.get('estilo') ?? '') }),
+        body: JSON.stringify({ descripcion: String(form.get('descripcion') ?? ''), estilo: String(form.get('estilo') ?? ''), ...picked(form, 'forma', 'relleno') }),
       });
       return data<ActionResult>({ ok: true, message: '', intent, dibujos });
     }
@@ -85,7 +94,7 @@ export async function action({ request }: ActionFunctionArgs) {
       await apiRequest(token, '/negocio/marca', {
         method: 'PATCH',
         body: JSON.stringify({
-          logoGenerado: { texto: String(form.get('texto') ?? ''), forma: String(form.get('forma') ?? 'CIRCULO') },
+          logoGenerado: { texto: String(form.get('texto') ?? ''), forma: 'CIRCULO', ...picked(form, 'forma', 'relleno', 'letra', 'color') },
         }),
       });
       return answer(true, 'Listo: tu logo nuevo ya está en la tienda.');
@@ -134,10 +143,19 @@ export default function BrandPage() {
   const nombre = layout?.user.empresaNombre ?? 'Tu negocio';
 
   const [paletteId, setPaletteId] = useState(data.paleta.id);
-  const palette = data.opciones.paletas.find((p) => p.id === paletteId) ?? data.paleta;
+  const paletteFor = (id: string) => data.opciones.paletas.find((p) => p.id === id) ?? customPalette(id);
+  const palette = paletteFor(paletteId) ?? data.paleta;
+  const mixed = paletteId.startsWith('#');
   const generated = data.logo?.tipo === 'GENERADO' ? data.logo : null;
   const [text, setText] = useState(generated?.texto ?? data.opciones.iniciales);
   const [shape, setShape] = useState<LogoShape>(generated?.forma ?? 'CIRCULO');
+  const [fill, setFill] = useState<LogoFill>(generated?.relleno ?? 'PLENO');
+  const [letters, setLetters] = useState<LogoLetters>(generated?.letra ?? 'MODERNA');
+  /** Empty: the logo follows the store. */
+  const [logoColor, setLogoColor] = useState(generated?.color ?? '');
+  const logoMixed = logoColor.startsWith('#');
+  const logoPalette = paletteFor(logoColor) ?? palette;
+  const mine: GeneratedLogo = { tipo: 'GENERADO', texto: text || '?', forma: shape, relleno: fill, letra: letters, colores: logoPalette };
   const uploadedSrc = data.logo?.tipo === 'IMAGEN' ? panelLogoUrl(data.logo.version) : null;
   const disabled = !data.puedeEditar || busy;
   // Each section says, under its own button, whether it was saved.
@@ -158,7 +176,7 @@ export default function BrandPage() {
         <div className="ws-brand__forms">
           <section className="ws-card" aria-labelledby="brand-colors">
             <h2 id="brand-colors" className="ws-card__title">Colores</h2>
-            <p className="ws-meta">Paletas pensadas para que todo se lea bien, en el celular y en la computadora.</p>
+            <p className="ws-meta">Elegí una paleta o mezclá tu color. Cuidamos que todo se lea bien, en el celular y en la computadora.</p>
             <Form method="post">
               <input type="hidden" name="intent" value="palette" />
               <fieldset className="ws-brand__palettes" disabled={disabled}>
@@ -176,7 +194,13 @@ export default function BrandPage() {
                     {p.nombre}
                   </label>
                 ))}
+                <label className={`ws-brand__swatch${mixed ? ' is-on' : ''}`}>
+                  <input type="radio" name="paleta" value={mixed ? paletteId : palette.primario} checked={mixed} onChange={() => setPaletteId(palette.primario)} />
+                  <span className={mixed ? undefined : 'ws-brand__any'} style={mixed ? { background: palette.primario } : undefined} aria-hidden="true" />
+                  Tu color
+                </label>
               </fieldset>
+              {mixed && data.puedeEditar && <ColorMixer value={paletteId} onChange={setPaletteId} />}
               {data.puedeEditar && (
                 <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>
                   Guardar cambios
@@ -188,7 +212,7 @@ export default function BrandPage() {
 
           <section className="ws-card" aria-labelledby="brand-logo">
             <h2 id="brand-logo" className="ws-card__title">Logo</h2>
-            <p className="ws-meta">Subí el logo que ya tenés, creá uno con IA o armá uno simple con tus iniciales.</p>
+            <p className="ws-meta">Subí el logo que ya tenés, armá uno con tus iniciales o creá uno con IA.</p>
 
             <Form method="post" encType="multipart/form-data" className="ws-brand__row">
               <input type="hidden" name="intent" value="upload" />
@@ -202,13 +226,6 @@ export default function BrandPage() {
                 <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>Subir logo</button>
               )}
             </Form>
-
-            {data.logoIa?.disponible && (
-              <>
-                <p className="ws-brand__or"><span>o</span></p>
-                <BrandAi kind="logo" status={data.logoIa} paleta={palette} nombre={nombre} />
-              </>
-            )}
 
             <p className="ws-brand__or"><span>o</span></p>
 
@@ -228,14 +245,44 @@ export default function BrandPage() {
                   </span>
                 </label>
                 <div className="ws-brand__shapes" role="radiogroup" aria-label="Forma del logo">
-                  {data.opciones.formas.map((f) => (
+                  {data.opciones.formas.filter((f) => f in SHAPES).map((f) => (
                     <label key={f} className={`ws-brand__shape${f === shape ? ' is-on' : ''}`}>
                       <input type="radio" name="forma" value={f} checked={f === shape} onChange={() => setShape(f)} />
-                      <BrandMark logo={{ tipo: 'GENERADO', texto: text || '?', forma: f }} paleta={palette} nombre={nombre} size={44} />
-                      {SHAPE_LABELS[f]}
+                      <BrandMark logo={{ ...mine, forma: f }} paleta={palette} nombre={nombre} size={44} />
+                      {SHAPES[f].nombre}
                     </label>
                   ))}
                 </div>
+                <div className="ws-brand__row">
+                  <label className="ws-field">
+                    <span className="ws-field__label">Relleno</span>
+                    <span className="ws-field__control">
+                      <select name="relleno" value={fill} onChange={(e) => setFill(e.target.value as LogoFill)}>
+                        {Object.entries(FILL_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                      </select>
+                    </span>
+                  </label>
+                  <label className="ws-field">
+                    <span className="ws-field__label">Letra</span>
+                    <span className="ws-field__control">
+                      <select name="letra" value={letters} onChange={(e) => setLetters(e.target.value as LogoLetters)}>
+                        {Object.entries(LETTER_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                      </select>
+                    </span>
+                  </label>
+                  <label className="ws-field">
+                    <span className="ws-field__label">Color del logo</span>
+                    <span className="ws-field__control">
+                      <select value={logoMixed ? 'propio' : logoColor} onChange={(e) => setLogoColor(e.target.value === 'propio' ? logoPalette.primario : e.target.value)}>
+                        <option value="">El de tu tienda</option>
+                        {data.opciones.paletas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                        <option value="propio">Otro color</option>
+                      </select>
+                    </span>
+                  </label>
+                </div>
+                <input type="hidden" name="color" value={logoColor} />
+                {logoMixed && <ColorMixer value={logoColor} onChange={setLogoColor} />}
               </fieldset>
               {data.puedeEditar && (
                 <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy || !text.trim()}>
@@ -244,6 +291,13 @@ export default function BrandPage() {
               )}
             </Form>
             {notice('upload', 'generate', 'remove-logo')}
+
+            {data.logoIa?.disponible && (
+              <>
+                <p className="ws-brand__or"><span>o</span></p>
+                <BrandAi kind="logo" status={data.logoIa} paleta={logoPalette} nombre={nombre} own={mine} />
+              </>
+            )}
 
             {data.logo && data.puedeEditar && (
               <Form method="post">
@@ -319,7 +373,7 @@ export default function BrandPage() {
           <div className="ws-brand__store">
             <div className="ws-brand__store-head">
               <BrandMark
-                logo={uploadedSrc ? data.logo : { tipo: 'GENERADO', texto: text || '?', forma: shape }}
+                logo={uploadedSrc ? data.logo : mine}
                 paleta={palette}
                 nombre={nombre}
                 src={uploadedSrc}

@@ -11,17 +11,26 @@ import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.serv
 import { AiReadingError, type AiProvider } from '../ai/ai-provider';
 import { monthStart } from '../ai/ai-readings.service';
 import { AiService } from '../ai/ai.service';
+import type { LogoFill, LogoShape } from './marca';
 import { planInfo } from './planes';
 import { COVER_DIRECTIONS, coverInstructions, coverOf, type CoverDrawing } from './portada-ia';
 import {
   drawingOf,
   LOGO_BRIEF_MIN,
-  LOGO_DIRECTIONS,
   LOGO_SCHEMA,
+  logoDirections,
   logoInstructions,
   type LogoDrawing,
   type LogoStyle,
 } from './logo-ia';
+
+/** What the Owner asks for; with a shape and a fill, it starts from the logo they put together. */
+type LogoWish = {
+  descripcion: string;
+  estilo: LogoStyle;
+  forma?: LogoShape;
+  relleno?: LogoFill;
+};
 
 /** What is asked for each option, and how its answer is read. */
 type Ask<T> = { instructions: string; read: (output: unknown) => T | null };
@@ -73,10 +82,10 @@ export class LogoAiService {
     };
   }
 
-  logos(companyId: string, userId: string, brief: string, style: LogoStyle) {
-    return this.create<LogoDrawing>(companyId, userId, 'LOGO', brief, (text) =>
-      LOGO_DIRECTIONS.map((direction) => ({
-        instructions: logoInstructions(text, style, direction),
+  logos(companyId: string, userId: string, wish: LogoWish) {
+    return this.create<LogoDrawing>(companyId, userId, 'LOGO', wish.descripcion, (text) =>
+      logoDirections(wish.forma, wish.relleno).map((direction) => ({
+        instructions: logoInstructions(text, wish.estilo, direction),
         read: (output) => drawingOf(output, direction),
       })),
     );
