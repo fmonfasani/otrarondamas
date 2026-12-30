@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   asRepeat,
   campaignMissText,
+  openText,
   campaignStateText,
   importText,
   repeatText,
@@ -57,5 +58,21 @@ describe('SSD-MAIL-001 v0.8 — envíos masivos en Plataforma', () => {
     expect(
       campaignStateText({ estado: 'BORRADOR', programadaPara: null, sugeridaPara: 'y' }, when),
     ).toBe('Borrador para revisar (va el [y])');
+  });
+});
+
+/** SSD-MAIL-001 v0.11 (D-MAIL-19) — aperturas y clics. */
+describe('openText', () => {
+  it('cuenta aperturas y clics sobre lo enviado', () => {
+    const base = { total: 28, PENDIENTE: 0, ENVIANDO: 0, ENVIADO: 28, ERROR: 0, OMITIDO: 0 };
+    expect(openText(undefined)).toBeNull();
+    expect(openText({ ...base, ENVIADO: 0 })).toBeNull();
+    expect(openText({ ...base, abiertos: 12 })).toBe('La abrieron 12 de 28 (43 %)');
+    expect(openText({ ...base, abiertos: 12, conClic: 1 })).toBe(
+      'La abrieron 12 de 28 (43 %) · 1 tocó un enlace',
+    );
+    expect(openText({ ...base, ENVIADO: 4, abiertos: 4, conClic: 3 })).toBe(
+      'La abrieron 4 de 4 (100 %) · 3 tocaron un enlace',
+    );
   });
 });

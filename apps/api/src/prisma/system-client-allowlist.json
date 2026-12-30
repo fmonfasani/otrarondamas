@@ -73,6 +73,7 @@
     "mass-mail/mass-mail.automation.ts",
     "mass-mail/mass-mail.delivery.ts",
     "mass-mail/mass-mail.service.ts",
+    "mass-mail/mass-mail.tracking.ts",
     "platform-mail/platform-mail-fetcher.ts",
     "platform-mail/platform-mail-ingest.service.ts",
     "platform-mail/platform-mail-organize.service.ts",

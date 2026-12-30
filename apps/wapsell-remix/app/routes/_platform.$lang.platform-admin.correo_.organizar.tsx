@@ -138,15 +138,13 @@ export default function PlatformMailOrganize() {
           Volver al correo
         </Link>
       </div>
-      {result ? (
-        <p
-          role={result.ok ? 'status' : 'alert'}
-          className={
-            result.ok
-              ? 'text-[color:var(--status-success-strong)]'
-              : 'text-[color:var(--status-danger-strong)]'
-          }
-        >
+      {result?.ok ? (
+        <output className="block text-[color:var(--status-success-strong)]">
+          {result.message}
+        </output>
+      ) : null}
+      {result && !result.ok ? (
+        <p role="alert" className="text-[color:var(--status-danger-strong)]">
           {result.message}
         </p>
       ) : null}

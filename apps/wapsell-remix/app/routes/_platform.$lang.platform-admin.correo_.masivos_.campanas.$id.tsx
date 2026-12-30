@@ -25,6 +25,7 @@ import {
   REPEAT_OPTIONS,
   asRepeat,
   campaignMissText,
+  openText,
   campaignStateText,
   repeatText,
   type Campaign,
@@ -174,6 +175,7 @@ export default function PlatformMassCampaign() {
   const editable = !campana || campana.estado === 'BORRADOR';
   const stoppable = campana?.estado === 'PROGRAMADA' || campana?.estado === 'ENVIANDO';
   const miss = campaignMissText(campana?.envios);
+  const opens = openText(campana?.envios);
   const startHtml = campana?.html || plantilla?.html || '<p></p>';
   return (
     <PlatformShell
@@ -203,6 +205,11 @@ export default function PlatformMassCampaign() {
         </p>
       ) : null}
       {miss ? <p className={soft}>{miss}</p> : null}
+      {opens ? (
+        <p className={soft}>
+          {opens}. Es aproximado: algunos programas de correo no avisan cuando se abre.
+        </p>
+      ) : null}
       {campana ? <RepeatNotes campana={campana} /> : null}
 
       {stoppable ? (

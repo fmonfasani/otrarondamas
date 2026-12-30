@@ -41,6 +41,7 @@ export function MassSeries({
               </Link>
               <span className={soft}>
                 {paso.enviados === 1 ? 'salió a 1' : `salió a ${paso.enviados}`}
+                {paso.enviados ? ` · la abrieron ${paso.abiertos ?? 0}` : ''}
               </span>
             </li>
           ))}

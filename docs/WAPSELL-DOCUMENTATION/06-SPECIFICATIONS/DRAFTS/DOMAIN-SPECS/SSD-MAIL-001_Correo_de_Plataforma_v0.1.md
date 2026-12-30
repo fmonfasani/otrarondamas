@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-MAIL-001 |
-| Versión | 0.10 (gestión de la bandeja, fase 6) — sucede a 0.9 |
+| Versión | 0.11 (aperturas y clics, fase 7) — sucede a 0.10 |
 | Estado | **DRAFT — no mergear**. Decisiones D-MAIL-01..08 **APROBADAS** con la opción sugerida (§9): Owner 2026-12-29 06:00 UTC, «si apruebo». Nada implementado todavía |
 | Fecha | 2026-12-29 |
 | Tipo | Adenda de SPEC-PLT-001 (Plataforma) y SPEC-INT-001 (Integraciones: correo) |
@@ -28,6 +28,7 @@
 | 0.8 | 2026-12-29 | El Owner decide D-MAIL-09..12 (§11.3) y pide la parte 5a («Empezar parte 5a»): listas, campañas y baja de un clic (§11.7). Las automatizaciones quedan para la parte 5b |
 | 0.9 | 2026-12-30 | El Owner decide D-MAIL-13..15 (§11.3) y pide la parte 5b («seguir con la parte 5b»): bienvenida y serie por lista, campaña que se repite como borrador (§11.8). Arreglo: sin nombre, «Hola {{nombre}}:» queda «Hola:» |
 | 0.10 | 2026-12-30 | El Owner pide «gestión de bandeja de entrada para cada buzón de correo, filtros, etiquetas, borrar correos» y decide D-MAIL-16..19 (§11.3). Fase 6: Papelera, etiquetas y filtros (§11.9). Las aperturas y clics (D-MAIL-19) quedan para la fase 7 |
+| 0.11 | 2026-12-30 | El Owner pide seguir con D-MAIL-19 («seguir con aperturas y clics»). Fase 7: aperturas y clics de los envíos masivos (§11.10) y aviso en la política de privacidad |
 
 ---
 
@@ -308,7 +309,7 @@ Pedido del Owner: «quiero mejores cuerpos, y agregar fuentes, firma, programaci
 | 5a | Envíos masivos: listas, campañas, baja de un clic | **Implementada** (v0.8, §11.7) |
 | 5b | Automatizaciones: bienvenida al entrar, campaña que se repite, serie de correos | **Implementada** (v0.9, §11.8) |
 | 6 | Gestión de la bandeja: Papelera, etiquetas y filtros (D-MAIL-16..18) | **Implementada** (v0.10, §11.9) |
-| 7 | Aperturas y clics de las campañas (D-MAIL-19) | **PENDIENTE** |
+| 7 | Aperturas y clics de las campañas (D-MAIL-19) | **Implementada** (v0.11, §11.10) |
 
 ### 11.2 Fase 1: reglas (EXISTENTE desde este PR)
 
@@ -424,6 +425,17 @@ Datos: migración EXPAND `20270106030000_correo_automatizaciones`. Columnas nuev
 API nueva, misma puerta (`PlatformAdminGuard` + `PLATFORM_MAIL`), bajo `/platform-admin/correo`: `GET`/`POST etiquetas`; `PUT`/`DELETE etiquetas/:id`; `PUT mensajes/:id/etiquetas` `{ etiquetas }`; `GET`/`POST filtros`; `DELETE filtros/:id`; `DELETE papelera/:id`; `POST papelera/vaciar`. `PATCH mensajes/:id` acepta `papelera`; `GET mensajes` acepta `carpeta=papelera` y `etiqueta`. Pantallas: pestaña «Papelera», etiquetas en la bandeja y en el hilo, y «Etiquetas y filtros».
 
 Datos: migración EXPAND `20270106040000_correo_bandeja`: columna `CorreoPlataformaMensaje.eliminadoEn`, tablas `CorreoPlataformaEtiqueta`, `CorreoPlataformaMensajeEtiqueta` y `CorreoPlataformaFiltro`, enum `CorreoPlataformaFiltroCampo`. Sin `businessId` ni RLS: `db-roles/grants.sql` se las quita a `wapsell_app`. No pide configuración nueva. Rollback: borrar las tablas, el enum y la columna.
+
+### 11.10 Fase 7: aperturas y clics de los envíos masivos (EXISTENTE desde v0.11)
+
+| ID | Regla |
+|---|---|
+| BR-MAIL-054 | Resend avisa por el mismo webhook firmado del correo (BR-MAIL-002) cuando se abre un envío masivo (`email.opened`) o se toca un enlace (`email.clicked`). Se busca el envío por el id de Resend; cualquier otro id no cambia nada. Solo cuenta si el Owner activa en Resend el seguimiento de aperturas y clics del subdominio de envíos masivos y suma esos dos eventos al webhook |
+| BR-MAIL-055 | De cada envío se guarda solo la primera apertura, el primer clic y cuántos clics hubo: ni IP, ni navegador, ni el enlace. Un clic cuenta también como apertura (la imagen que mide las aperturas pudo estar bloqueada) |
+| BR-MAIL-056 | Cada campaña muestra «La abrieron N de M (P %) · K tocaron un enlace» sobre los que salieron, con la aclaración de que es aproximado; la lista de campañas muestra los abiertos y la serie, cuántos abrieron cada correo. El correo de una persona (bandeja, respuestas) no se mide |
+| BR-MAIL-057 | La política de privacidad (`/privacidad`, §3) dice que se envían novedades con baja de un clic y que se miden aperturas y clics, sin IP, navegador ni enlace |
+
+Datos: migración EXPAND `20270106050000_correo_aperturas`: columnas `abiertoEn`, `clicEn` y `clics` (0) en `CorreoMasivoEnvio` y un índice por `proveedorEmailId`. No pide configuración nueva en el servidor. Rollback: borrar las columnas y el índice.
 
 ### 11.3 Decisiones de la fase 5 (envíos masivos) — DECIDIDAS por el Owner el 2026-12-29
 

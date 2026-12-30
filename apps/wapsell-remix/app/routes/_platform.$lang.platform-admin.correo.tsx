@@ -8,7 +8,7 @@ import { ApiError, apiRequest } from '~/services/api.server';
 import { requireAuth } from '~/services/auth.server';
 import { platformRequest } from '~/services/platform.server';
 import { formatDateTime } from '~/utils/format';
-import { MAIL_TABS, inboxQuery, labelsOf, mailTabOf, opensInEditor, threadNote, type MailLabel, type MailTab, type Mailbox, type ThreadSummary } from '~/utils/platform-mail';
+import { MAIL_TABS, formText, inboxQuery, labelsOf, mailTabOf, opensInEditor, threadNote, type MailLabel, type MailTab, type Mailbox, type ThreadSummary } from '~/utils/platform-mail';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 export const meta: MetaFunction = () => [{ title: 'Correo · Plataforma · Wapsell' }];
@@ -31,36 +31,36 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 type ActionData = { ok: boolean; message: string };
 
+const answer = (ok: boolean, message: string, status = ok ? 200 : 400) => data<ActionData>({ ok, message }, { status });
+
+/** The inbox's forms: the signature, emptying the Papelera and a new mailbox. */
+async function runInboxAction(token: string, form: FormData) {
+  const field = (name: string) => formText(form, name);
+  switch (field('intent')) {
+    case 'firma':
+      await apiRequest(token, `/platform-admin/correo/buzones/${encodeURIComponent(field('buzon'))}`, { method: 'PATCH', body: JSON.stringify({ firma: field('firma') }) });
+      return answer(true, 'Listo, guardamos tu firma. Va a aparecer al redactar y al responder.');
+    case 'vaciar-papelera': {
+      const done = await apiRequest<{ borrados: number }>(token, '/platform-admin/correo/papelera/vaciar', { method: 'POST' });
+      return answer(true, done.borrados ? 'Listo, vaciamos la Papelera.' : 'La Papelera ya estaba vacía.');
+    }
+    case 'crear-buzon': {
+      const usuario = field('usuario').trim();
+      const dominio = field('dominio').trim() || undefined;
+      if (!usuario) return answer(false, 'Escribí la parte de la dirección antes de la arroba.');
+      const created = await apiRequest<Mailbox>(token, '/platform-admin/correo/buzones', { method: 'POST', body: JSON.stringify({ usuario, dominio }) });
+      return answer(true, `Listo, ya existe ${created.direccion}. Lo que llegue ahí aparece en esta bandeja.`);
+    }
+    default:
+      return answer(false, 'Acción desconocida.');
+  }
+}
+
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
-  const answer = (ok: boolean, message: string, status = ok ? 200 : 400) => data<ActionData>({ ok, message }, { status });
-  if (form.get('intent') === 'firma') {
-    const buzon = encodeURIComponent(String(form.get('buzon') ?? ''));
-    try {
-      await apiRequest(token, `/platform-admin/correo/buzones/${buzon}`, { method: 'PATCH', body: JSON.stringify({ firma: String(form.get('firma') ?? '') }) });
-      return answer(true, 'Listo, guardamos tu firma. Va a aparecer al redactar y al responder.');
-    } catch (error) {
-      if (error instanceof ApiError) return answer(false, error.message, error.status);
-      throw error;
-    }
-  }
-  if (form.get('intent') === 'vaciar-papelera') {
-    try {
-      const done = await apiRequest<{ borrados: number }>(token, '/platform-admin/correo/papelera/vaciar', { method: 'POST' });
-      return answer(true, done.borrados ? 'Listo, vaciamos la Papelera.' : 'La Papelera ya estaba vacía.');
-    } catch (error) {
-      if (error instanceof ApiError) return answer(false, error.message, error.status);
-      throw error;
-    }
-  }
-  if (form.get('intent') !== 'crear-buzon') return answer(false, 'Acción desconocida.');
-  const usuario = String(form.get('usuario') ?? '').trim();
-  const dominio = String(form.get('dominio') ?? '').trim() || undefined;
-  if (!usuario) return answer(false, 'Escribí la parte de la dirección antes de la arroba.');
   try {
-    const created = await apiRequest<Mailbox>(token, '/platform-admin/correo/buzones', { method: 'POST', body: JSON.stringify({ usuario, dominio }) });
-    return answer(true, `Listo, ya existe ${created.direccion}. Lo que llegue ahí aparece en esta bandeja.`);
+    return await runInboxAction(token, form);
   } catch (error) {
     if (error instanceof ApiError) return answer(false, error.message, error.status);
     throw error;

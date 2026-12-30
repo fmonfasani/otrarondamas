@@ -12,7 +12,7 @@ export const meta: MetaFunction = () => [
 /** Política de privacidad (base; to be reviewed by a lawyer). Required by Google and Meta. */
 export default function Privacidad() {
   return (
-    <LegalPage title="Política de privacidad" updated="24 de diciembre de 2026">
+    <LegalPage title="Política de privacidad" updated="30 de diciembre de 2026">
       <p>
         Wapsell es una plataforma para que comercios vendan, cobren y conversen con sus clientes.
         Esta política explica qué datos personales tratamos, para qué y cómo podés ejercer tus
@@ -108,6 +108,14 @@ export default function Privacidad() {
         <li>
           Enviar emails necesarios del servicio: invitaciones, recuperación de contraseña y avisos
           de pedidos.
+        </li>
+        <li>
+          Enviar novedades de Wapsell a quien se anotó o nos dio su email. Cada correo trae un
+          enlace para darse de baja con un clic. Para saber si interesan, Resend nos avisa si se
+          abrió y si se tocó algún enlace: guardamos solo la primera apertura, el primer clic y
+          cuántos clics hubo, sin tu IP, tu navegador ni el enlace que tocaste. La apertura se
+          detecta con una imagen invisible; si tu programa de correo bloquea las imágenes, no nos
+          llega.
         </li>
         <li>Mantener la seguridad, prevenir fraudes y cumplir obligaciones legales.</li>
       </ul>
