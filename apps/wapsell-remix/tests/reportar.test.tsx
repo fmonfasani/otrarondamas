@@ -4,18 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formBody, postTo, toResponse } from './helpers/route';
 import { action as creatorsAction, ReportCreator } from '../app/routes/_business.panel.creadores';
 import ReportPage, { action, loader } from '../app/routes/_customer.reportar';
+import { ReportCopyView } from '../app/components/platform/ReportCopyView';
+import { StoreReviews } from '../app/components/tiendas/StoreProfile';
 import { buyerSignInCookie } from '../app/services/buyer-session.server';
 import { signInCookie } from '../app/services/customer-session.server';
 import { reasonsOf, reportedOf, reportedPlace, reportHref, type Reported } from '../app/utils/reportes';
 
 const PRODUCT = '0b9f3f0e-5a53-4a5e-9c55-0f3c5f6a7b80';
 const CHAT = '7d0c1f6a-2f5e-4b7a-8a51-6a3f0f9f1c22';
+const OPINION = '3c9a1f52-6a0e-4a37-9d1b-52f0c4f7e611';
 const ALL: Reported[] = [
   { tipo: 'TIENDA', tienda: 'demo' },
   { tipo: 'PRODUCTO', tienda: 'demo', productoId: PRODUCT },
   { tipo: 'CHAT', tienda: 'demo' },
   { tipo: 'CHAT', conversacionId: CHAT },
   { tipo: 'CREADOR', creador: 'lucia.reels' },
+  { tipo: 'OPINION', tienda: 'demo', opinionId: OPINION },
 ];
 
 // OR-B4-065 — «Reportar»: what is reported travels in the address of /reportar.
@@ -30,11 +34,12 @@ describe('the address of a report', () => {
       '/reportar?tienda=demo&chat=1',
       `/reportar?chat=${CHAT}`,
       '/reportar?creador=lucia.reels',
+      `/reportar?tienda=demo&opinion=${OPINION}`,
     ]);
   });
 
   it('is nothing when it names nothing we know', () => {
-    for (const query of ['', 'tienda=..%2Fadmin', 'tienda=demo&producto=1', 'chat=1', 'creador=a%2Fb']) expect(read(query)).toBeNull();
+    for (const query of ['', 'tienda=..%2Fadmin', 'tienda=demo&producto=1', 'tienda=demo&opinion=1', 'chat=1', 'creador=a%2Fb']) expect(read(query)).toBeNull();
   });
 
   it('goes back to where the person was', () => {
@@ -44,6 +49,7 @@ describe('the address of a report', () => {
       '/tienda/demo/chat',
       `/cuenta/red/chats/${CHAT}`,
       '/@/lucia.reels',
+      '/tienda/demo?seccion=opiniones',
     ]);
   });
 });
@@ -71,6 +77,8 @@ describe('/reportar', () => {
       [`/demo/tienda/productos/${PRODUCT}`]: () => reply({ productoId: PRODUCT, nombre: 'Yerba' }),
       '/red/@/lucia.reels': () => reply({ alias: 'lucia.reels', nombreVisible: 'Lucía' }),
       [`/red/chats/${CHAT}/mensajes`]: () => reply({ negocio: { nombre: 'Kiosco Sol', slug: 'sol' }, mensajes: [] }),
+      '/demo/tienda/valoraciones': () =>
+        reply({ promedio: 1, cantidad: 1, recientes: [{ id: OPINION, estrellas: 1, comentario: 'Un insulto', nombre: 'Caro P.', createdAt: '2026-12-30T12:00:00Z' }] }),
       '/auth/comprador/reportes': received,
       '/demo/tienda/reportes': received,
     };
@@ -101,12 +109,12 @@ describe('/reportar', () => {
   const open = (reported: Reported, cookies = [buyer]) => run(loader, reported, cookies);
   const send = (reported: Reported, cookies = [buyer], motivo = 'OTRO', detalle = ' No me gusta ') =>
     run(action, reported, cookies, [['motivo', motivo], ['detalle', detalle]]);
-  const [store, product, storeChat, creatorChat, creator] = ALL;
+  const [store, product, storeChat, creatorChat, creator, opinion] = ALL;
 
   it('names what is being reported, and keeps the page private', async () => {
     const names = [];
     for (const reported of ALL) names.push((await (await open(reported)).json()).nombre);
-    expect(names).toEqual(['Demo', 'Yerba · Demo', 'Demo', 'Kiosco Sol', 'Lucía · @lucia.reels']);
+    expect(names).toEqual(['Demo', 'Yerba · Demo', 'Demo', 'Kiosco Sol', 'Lucía · @lucia.reels', '«Un insulto» · Caro P., en Demo']);
     expect((await open(store)).headers.get('Cache-Control')).toBe('private, no-store');
   });
 
@@ -129,6 +137,14 @@ describe('/reportar', () => {
       ['/auth/comprador/reportes', 'buyer-jwt', { ...creator, ...said }],
       ['/auth/comprador/reportes', 'buyer-jwt', { ...creatorChat, ...said }],
     ]);
+  });
+
+  it('reports a comment, never offers to block the store for it, and misses one that is gone', async () => {
+    expect((await (await open(opinion)).json()).tienda).toBeNull();
+    await send(opinion, [customer], 'ACOSO');
+    expect(asked).toEqual([['/demo/tienda/reportes', 'store-jwt', { ...opinion, motivo: 'ACOSO', detalle: 'No me gusta' }]]);
+    answers['/demo/tienda/valoraciones'] = () => reply({ promedio: 1, cantidad: 1, recientes: [] });
+    expect((await open(opinion)).status).toBe(404);
   });
 
   it('works for who has an account in that store alone, but not for another store', async () => {
@@ -204,6 +220,23 @@ describe('/reportar', () => {
     expect(html).toContain(`href="/tienda/demo/producto/${PRODUCT}"`);
     expect(html).not.toContain('<form');
     expect(page(product, { sent: true, again: true, message: '' })).toContain('Ya nos habías avisado');
+  });
+});
+
+describe('a comment in «Opiniones» (OR-B4-076)', () => {
+  const said = { id: OPINION, estrellas: 1, comentario: 'Un insulto', nombre: 'Caro P.', createdAt: '2026-12-30T12:00:00Z' };
+
+  it('has its own «Reportar»', () => {
+    const store = { nombre: 'Demo', slug: 'demo' } as Parameters<typeof StoreReviews>[0]['store'];
+    const router = createMemoryRouter([{ path: '/', element: <StoreReviews store={store} ratings={{ promedio: 1, cantidad: 1, recientes: [said] }} /> }]);
+    const html = renderToStaticMarkup(<RouterProvider router={router} />).replaceAll('&amp;', '&');
+    expect(html).toContain(`href="/reportar?tienda=demo&opinion=${OPINION}"`);
+  });
+
+  it('is shown to Wapsell with its stars', () => {
+    const html = renderToStaticMarkup(<ReportCopyView copy={{ estrellas: 1, comentario: 'Un insulto' }} files="/x" tipo="OPINION" />);
+    expect(html).toContain('★☆☆☆☆');
+    expect(html).toContain('Un insulto');
   });
 });
 

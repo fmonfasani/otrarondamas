@@ -6,6 +6,7 @@ import { photoPath, photoStorageDir } from '../catalog/product-photos';
 import { EmailService } from '../email/email.service';
 import { ExplorerService } from '../explorer/explorer.service';
 import { isServableChatFile } from '../messaging/chat-files';
+import { publicName } from '../orders/order-ratings.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { fileOf, shownCopy, type ReportCopy } from './report-copy';
 import { liftedEmail, suspendedEmail } from './report-emails';
@@ -37,6 +38,7 @@ const REPORT = {
   productoId: true,
   creadorId: true,
   reportadoId: true,
+  opinionId: true,
   motivo: true,
   detalle: true,
   contenido: true,
@@ -59,6 +61,15 @@ const REPORT = {
       suspendidoAt: true,
       suspensionMotivo: true,
       Comprador: { select: { email: true, suspendidoAt: true, suspensionMotivo: true } },
+    },
+  },
+  Opinion: {
+    select: {
+      suspendidoAt: true,
+      suspensionMotivo: true,
+      Cliente: {
+        select: { nombre: true, email: true, Comprador: { select: { email: true } } },
+      },
     },
   },
   Usuario: { select: { nombre: true, email: true, Empresa: { select: { nombre: true } } } },
@@ -104,6 +115,16 @@ function subjectToday(row: Row) {
   }
   const store = row.Empresa as NonNullable<Row['Empresa']>;
   const page = `/tienda/${store.slug}`;
+  if (row.Opinion) {
+    return {
+      sobre,
+      nombre: publicName(row.Opinion.Cliente.nombre),
+      tienda: store.nombre,
+      enlace: `${page}?seccion=opiniones`,
+      suspendido: row.Opinion.suspendidoAt !== null,
+      motivo: row.Opinion.suspensionMotivo,
+    };
+  }
   if (sobre === 'TIENDA' || !row.Producto) {
     return {
       sobre,
@@ -148,7 +169,7 @@ const already = () => new ConflictException('Ese reporte ya se resolvió. Actual
 
 /**
  * OR-B4-065 — Wapsell's side of the reports: what was reported, together when it is about the same
- * store, product, creator or customer, and the two answers, suspend or dismiss (and lifting a suspension).
+ * store, product, creator, customer or comment, and the two answers, suspend or dismiss (and lifting a suspension).
  * The reported one reads the reason and never who reported: a business's audit trail and the
  * emails carry no name and no text of the reports. Platform-wide (system client, ADR-DAT-019
  * allowlist), only behind PlatformAdminGuard.
@@ -267,6 +288,12 @@ export class ModerationService {
           ...(at ? { publicado: false, destacado: false } : {}),
         },
       });
+    } else if (sobre === 'OPINION') {
+      // Only the words go: the stars keep counting in the store's average.
+      await tx.valoracionPedido.update({
+        where: { id },
+        data: { suspendidoAt: at, suspensionMotivo },
+      });
     } else if (sobre === 'CLIENTE') {
       await this.setCustomerSuspended(tx, id, { suspendidoAt: at, suspensionMotivo });
     } else {
@@ -307,6 +334,20 @@ export class ModerationService {
     why: string | null,
   ) {
     if (!report.comercioId || report.tipo === 'PERSONA') return;
+    if (report.tipo === 'OPINION') {
+      await tx.auditLog.create({
+        data: {
+          businessId: report.comercioId,
+          usuarioId: adminId,
+          accion: `PLATFORM_${action}_OPINION`,
+          entidadAfectada: 'ValoracionPedido',
+          entidadId: report.opinionId,
+          valoresPosteriores: { suspendido: action === 'SUSPENDIO' },
+          motivo: why,
+        },
+      });
+      return;
+    }
     const product = report.tipo === 'PRODUCTO' ? report.Producto : null;
     await tx.auditLog.create({
       data: {
@@ -341,8 +382,9 @@ export class ModerationService {
   }
 
   private async toTell(report: Row): Promise<string[]> {
-    if (report.Reportado) {
-      const { email, Comprador } = report.Reportado;
+    const person = report.Reportado ?? report.Opinion?.Cliente;
+    if (person) {
+      const { email, Comprador } = person;
       return [Comprador?.email ?? email ?? ''].filter(Boolean);
     }
     const people = await this.prisma.user.findMany({

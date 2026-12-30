@@ -704,6 +704,98 @@ describe('Reportes', () => {
     });
   });
 
+  describe('una opinión (OR-B4-076)', () => {
+    let insult: string;
+    let foreign: string;
+    const opinions = async () =>
+      (await http().get(`/${shop.slug}/tienda/valoraciones`).expect(200)).body;
+    const rated = async (clienteId: string, estrellas: number, comentario: string | null) => {
+      const pedido = await prisma.pedido.create({
+        data: {
+          businessId: shop.id,
+          clienteId,
+          estado: 'ENTREGADO',
+          canalOrigen: 'TIENDA',
+          total: 1000,
+        },
+        select: { id: true },
+      });
+      const { id } = await prisma.valoracionPedido.create({
+        data: { businessId: shop.id, pedidoId: pedido.id, clienteId, estrellas, comentario },
+        select: { id: true },
+      });
+      return id;
+    };
+
+    beforeAll(async () => {
+      insult = await rated(customers.caro.id, 1, 'El vendedor es un insulto');
+      await rated(customers.ana.id, 5, 'Todo bien');
+      foreign = await rated(customers.ana.id, 3, null);
+      await buyer('dora');
+      lastEmails();
+    });
+
+    afterAll(async () => {
+      await prisma.reporte.deleteMany({ where: { tipo: 'OPINION', comercioId: shop.id } });
+      await prisma.valoracionPedido.deleteMany({ where: { businessId: shop.id } });
+      await prisma.pedido.deleteMany({ where: { businessId: shop.id } });
+    });
+
+    it('is reported once by a buyer or a customer, only where it is seen', async () => {
+      const body = { tipo: 'OPINION', tienda: shop.slug, opinionId: insult, motivo: 'ACOSO' };
+      expect((await report('dora', body).expect(200)).body.repetido).toBe(false);
+      expect((await report('dora', body).expect(200)).body.repetido).toBe(true);
+      await reportInStore('caro', body).expect(200);
+      await report('dora', { ...body, tienda: other.slug }).expect(404);
+      await report('dora', { ...body, opinionId: undefined }).expect(404);
+      // Without words there is nothing to report.
+      await report('dora', { ...body, opinionId: foreign }).expect(404);
+      await report('dora', { ...body, motivo: 'PROHIBIDO' }).expect(400);
+      const row = await prisma.reporte.findFirst({
+        where: { opinionId: insult, compradorId: buyers.dora.id },
+      });
+      expect(row?.contenido).toEqual({ estrellas: 1, comentario: 'El vendedor es un insulto' });
+    });
+
+    it('hides the words and keeps the stars, tells who wrote it, and comes back', async () => {
+      lastEmails();
+      const before = await opinions();
+      expect(before.recientes).toHaveLength(2);
+      const found = await caseOf('abiertos', `OPINION:${insult}`);
+      expect(found).toMatchObject({ nombre: 'Nombre D.', suspendido: false });
+      expect(found?.reportes).toHaveLength(2);
+      const id = found?.reportes[0].id;
+
+      await wapsell('post', `/${id}/suspender`)
+        .send({ motivo: 'Insulta a una persona' })
+        .expect(200);
+      const hidden = await opinions();
+      expect(hidden).toMatchObject({ promedio: before.promedio, cantidad: before.cantidad });
+      expect(hidden.recientes.map((r: { comentario: string }) => r.comentario)).toEqual([
+        'Todo bien',
+      ]);
+      const emails = lastEmails();
+      expect(emails.map((e) => e.to)).toEqual([`reportes-caro-${suffix}@example.test`]);
+      expect(emails[0].html).toContain('Insulta a una persona');
+      const audit = await prisma.auditLog.findFirst({
+        where: { businessId: shop.id, accion: 'PLATFORM_SUSPENDIO_OPINION' },
+      });
+      expect(audit).toMatchObject({ entidadId: insult, motivo: 'Insulta a una persona' });
+      // The store itself was not touched, and what nobody sees cannot be reported again.
+      expect(await storesShown()).toContain(shop.slug);
+      await report('dora', {
+        tipo: 'OPINION',
+        tienda: shop.slug,
+        opinionId: insult,
+        motivo: 'ACOSO',
+      }).expect(404);
+
+      await wapsell('post', `/${id}/restituir`).expect(200);
+      expect((await opinions()).recientes).toHaveLength(2);
+      lastEmails();
+    });
+  });
+
   describe('descartar, y borrar la cuenta', () => {
     it('dismisses what was read, and nothing else happens', async () => {
       await reportInStore('caro', { tipo: 'TIENDA', motivo: 'OTRO', detalle: 'No me gusta' });

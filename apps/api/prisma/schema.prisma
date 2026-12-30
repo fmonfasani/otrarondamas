@@ -3665,9 +3665,13 @@ model ValoracionPedido {
   clienteId  String
   estrellas  Int
   comentario String?
+  /// OR-B4-076: Wapsell hid the comment after a report, and why. The stars keep counting.
+  suspendidoAt     DateTime?
+  suspensionMotivo String?
   createdAt  DateTime @default(now())
   Pedido     Pedido   @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Cliente    Cliente  @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Reporte    Reporte[]
 
   @@unique([businessId, id])
   @@unique([businessId, pedidoId])
@@ -4237,7 +4241,7 @@ model LecturaInventario {
 /// out of reach (db-roles/grants.sql) and nobody there learns who reported.
 model Reporte {
   id             String        @id @default(uuid())
-  /// TIENDA | PRODUCTO | CHAT | CREADOR | PERSONA (whom a team reports from a chat).
+  /// TIENDA | PRODUCTO | CHAT | CREADOR | PERSONA (whom a team reports from a chat) | OPINION.
   tipo           String
   /// The store of a TIENDA, PRODUCTO or CHAT report; the one that reports, in PERSONA.
   comercioId     String?
@@ -4247,6 +4251,8 @@ model Reporte {
   creadorId      String?
   /// The customer a team reported (PERSONA).
   reportadoId    String?
+  /// The customer's comment that was reported (OPINION, OR-B4-076).
+  opinionId      String?
   /// One of the reasons in moderation/report-rules.ts.
   motivo         String
   /// What the person wrote, 0-1000.
@@ -4274,11 +4280,13 @@ model Reporte {
   Reportado      Cliente?      @relation("Reporte_reportado", fields: [reportadoId, comercioId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Usuario        Usuario?      @relation("Reporte_usuario", fields: [usuarioId], references: [id], onDelete: Restrict)
   ResueltoPor    Usuario?      @relation("Reporte_resueltoPor", fields: [resueltoPorId], references: [id], onDelete: Restrict)
+  Opinion        ValoracionPedido? @relation(fields: [comercioId, opinionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([estado, createdAt])
   @@index([comercioId, estado])
   @@index([creadorId, estado])
   @@index([reportadoId, estado])
+  @@index([opinionId, estado])
   @@index([compradorId, createdAt])
   @@index([clienteId, createdAt])
   @@index([usuarioId, createdAt])

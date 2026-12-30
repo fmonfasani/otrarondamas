@@ -4,7 +4,7 @@ import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { getBuyer, personCall, redApi } from '~/services/buyer-session.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
 import { signInAgain, whoIsIn, withCookie } from '~/services/store-entry.server';
-import { fetchStore, fetchStoreProduct } from '~/services/store.server';
+import { fetchStore, fetchStoreProduct, fetchStoreRatings } from '~/services/store.server';
 import { loginTo } from '~/utils/explorer';
 import { placeOf } from '~/utils/request-place';
 import { BlockLink } from '~/components/customer/Blocks';
@@ -63,13 +63,18 @@ async function nameOf(reported: Reported, jwt: string): Promise<{ nombre: string
   const { tienda } = reported;
   const store = await fetchStore(tienda);
   if (!store) return 404;
+  if (reported.tipo === 'OPINION') {
+    // «Bloquear» is about the store, and this is about who wrote the comment.
+    const said = (await fetchStoreRatings(tienda))?.recientes.find(({ id }) => id === reported.opinionId);
+    return said ? { nombre: `«${said.comentario}» · ${said.nombre}, en ${store.nombre}`, tienda: null } : 404;
+  }
   if (reported.tipo !== 'PRODUCTO') return { nombre: store.nombre, tienda };
   const product = await fetchStoreProduct(tienda, reported.productoId);
   return product ? { nombre: `${product.nombre} · ${store.nombre}`, tienda } : 404;
 }
 
 /**
- * OR-B4-065 «Reportar» (Owner, 2026-12-23) — /reportar?tienda=… (and &producto= or &chat=1),
+ * OR-B4-065 «Reportar» (Owner, 2026-12-23) — /reportar?tienda=… (and &producto=, &opinion= or &chat=1),
  * ?creador=… or ?chat=…: why, a few words if they want, and it goes to Wapsell. The reported one
  * never hears of it. A plain page, so it works from any screen and without JavaScript.
  */

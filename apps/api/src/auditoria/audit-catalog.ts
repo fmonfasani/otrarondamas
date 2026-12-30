@@ -314,6 +314,14 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   PLATFORM_PLAN_CAMBIADO: { tema: 'plataforma', nombre: 'Wapsell cambió el plan del negocio' },
   PLATFORM_SUSPENDIO_TIENDA: { tema: 'plataforma', nombre: 'Wapsell suspendió la tienda' },
   PLATFORM_SUSPENDIO_PRODUCTO: { tema: 'plataforma', nombre: 'Wapsell suspendió un producto' },
+  PLATFORM_SUSPENDIO_OPINION: {
+    tema: 'plataforma',
+    nombre: 'Wapsell suspendió la opinión de un cliente',
+  },
+  PLATFORM_LEVANTO_SUSPENSION_OPINION: {
+    tema: 'plataforma',
+    nombre: 'Wapsell levantó la suspensión de una opinión',
+  },
   PLATFORM_LEVANTO_SUSPENSION_TIENDA: {
     tema: 'plataforma',
     nombre: 'Wapsell levantó la suspensión de la tienda',

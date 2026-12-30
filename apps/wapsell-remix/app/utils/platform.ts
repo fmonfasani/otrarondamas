@@ -229,6 +229,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   PLATFORM_LEVANTO_SUSPENSION_TIENDA: 'Levantó la suspensión de la tienda',
   PLATFORM_SUSPENDIO_PRODUCTO: 'Suspendió un producto',
   PLATFORM_LEVANTO_SUSPENSION_PRODUCTO: 'Levantó la suspensión de un producto',
+  PLATFORM_SUSPENDIO_OPINION: 'Suspendió la opinión de un cliente',
+  PLATFORM_LEVANTO_SUSPENSION_OPINION: 'Levantó la suspensión de una opinión',
 };
 
 /** Why the platform stays closed: not a platform administrator, or (D-PLT-01 A) no MFA. */

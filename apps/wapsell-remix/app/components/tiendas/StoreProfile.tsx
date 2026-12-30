@@ -200,12 +200,13 @@ export function StoreReviews({ store, ratings }: Readonly<{ store: ProfileStore;
       {ratings?.recientes.length ? (
         <ul className="wt-reviews">
           {ratings.recientes.map((r) => (
-            <li key={`${r.createdAt}-${r.nombre}`}>
+            <li key={r.id}>
               <span className="wt-reviews__stars" aria-label={`${r.estrellas} de 5 estrellas`}>{starsText(r.estrellas)}</span>
               <p>{r.comentario}</p>
               <small>
                 {r.nombre} · {new Date(r.createdAt).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', timeZone: 'America/Argentina/Buenos_Aires' })}
               </small>
+              <ReportLink reported={{ tipo: 'OPINION', tienda: store.slug, opinionId: r.id }}>Reportar</ReportLink>
             </li>
           ))}
         </ul>

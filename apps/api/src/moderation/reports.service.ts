@@ -8,9 +8,17 @@ import { contactOf } from '../negocio/negocio.service';
 import { brandOf } from '../negocio/marca';
 import { normalizeAlias } from '../network-profiles/profile-rules';
 import { PublicProfileReader } from '../network-profiles/public-profile.reader';
+import { publicName } from '../orders/order-ratings.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { shownTo } from '../store-blocks/blocks';
-import type { ChatCopy, CreatorCopy, ProductCopy, ReportCopy, StoreCopy } from './report-copy';
+import type {
+  ChatCopy,
+  CreatorCopy,
+  OpinionCopy,
+  ProductCopy,
+  ReportCopy,
+  StoreCopy,
+} from './report-copy';
 import { newReportEmail } from './report-emails';
 import { CHAT_COPY, REPORTS_PER_DAY, reasonOf, type Reason, type Subject } from './report-rules';
 import { businessWebUrl } from '../common/web-sites';
@@ -24,6 +32,8 @@ export type Reported =
   | { tipo: 'TIENDA'; businessId: string }
   | { tipo: 'PRODUCTO'; businessId: string; productoId: string }
   | { tipo: 'CREADOR'; alias: string }
+  /** OR-B4-076: a customer's comment in «Opiniones». */
+  | { tipo: 'OPINION'; businessId: string; opinionId: string }
   /** A chat of whoever reports it: a customer's with that store, or a creator's. */
   | {
       tipo: 'CHAT';
@@ -39,7 +49,7 @@ export type TeamReader = { businessId: string; userId: string; readsAll: boolean
 
 type Columns = Pick<
   Prisma.ReporteUncheckedCreateInput,
-  'comercioId' | 'productoId' | 'conversationId' | 'creadorId' | 'reportadoId'
+  'comercioId' | 'productoId' | 'conversationId' | 'creadorId' | 'reportadoId' | 'opinionId'
 >;
 /** What was found: the columns of the report, what it is about, its copy and its name in the email. */
 type Found = {
@@ -122,6 +132,7 @@ export class ReportsService {
     if (reported.tipo === 'PRODUCTO') return this.product(reported);
     if (reported.tipo === 'CREADOR') return this.creator(reported.alias);
     if (reported.tipo === 'PERSONA') return this.person(reported);
+    if (reported.tipo === 'OPINION') return this.opinion(reported);
     return this.chat(reported.persona);
   }
 
@@ -176,6 +187,36 @@ export class ReportsService {
       copy,
       nombre: product.nombre,
       tienda: product.Empresa.nombre,
+    };
+  }
+
+  /** A comment anyone sees in the store. Its copy keeps no name: whoever wrote it may leave. */
+  private async opinion(reported: { businessId: string; opinionId: string }): Promise<Found> {
+    const opinion = await this.prisma.valoracionPedido.findFirst({
+      where: {
+        id: reported.opinionId,
+        businessId: reported.businessId,
+        comentario: { not: null },
+        suspendidoAt: null,
+      },
+      select: {
+        id: true,
+        estrellas: true,
+        comentario: true,
+        Cliente: { select: { nombre: true, Empresa: { select: { nombre: true } } } },
+      },
+    });
+    if (!opinion) throw gone('Esa opinión ya no está.');
+    const copy: OpinionCopy = {
+      estrellas: opinion.estrellas,
+      comentario: opinion.comentario as string,
+    };
+    return {
+      columns: { comercioId: reported.businessId, opinionId: opinion.id },
+      sobre: 'OPINION',
+      copy,
+      nombre: publicName(opinion.Cliente.nombre),
+      tienda: opinion.Cliente.Empresa.nombre,
     };
   }
 
