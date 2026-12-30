@@ -75,6 +75,7 @@
     "mass-mail/mass-mail.service.ts",
     "platform-mail/platform-mail-fetcher.ts",
     "platform-mail/platform-mail-ingest.service.ts",
+    "platform-mail/platform-mail-organize.service.ts",
     "platform-mail/platform-mail-templates.service.ts",
     "platform-mail/platform-mail.service.ts",
     "process-intelligence/process-check.cli.ts",

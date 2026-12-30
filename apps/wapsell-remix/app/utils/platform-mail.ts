@@ -17,6 +17,8 @@ export type ThreadSummary = {
   /** Borradores and Programados: when it goes out, and why it could not. */
   programadoPara?: string | null;
   errorMensaje?: string | null;
+  /** SSD-MAIL-001 v0.10 (D-MAIL-17 A): the ids of the thread's labels. */
+  etiquetas?: string[];
 };
 
 export type MailState = 'RECIBIDO' | 'LISTO' | 'ERROR' | 'BORRADOR' | 'PROGRAMADO' | 'ENVIANDO';
@@ -81,10 +83,57 @@ export type Mail = {
   recibidoEn: string;
   leidoEn: string | null;
   archivadoEn: string | null;
+  /** D-MAIL-16 A: in Papelera since then. */
+  eliminadoEn?: string | null;
   adjuntos: MailAttachment[];
 };
 
-export type Thread = { buzon: { id: string; direccion: string; firma?: string | null } | null; hiloId: string; mensajes: Mail[] };
+export type Thread = { buzon: { id: string; direccion: string; firma?: string | null } | null; hiloId: string; etiquetas?: string[]; mensajes: Mail[] };
+
+/** SSD-MAIL-001 v0.10 (D-MAIL-17 A) — a label of the administrator, for all their mailboxes. */
+export type MailLabel = { id: string; nombre: string; color: string };
+
+/** D-MAIL-18 — what a filter looks at and what it does. */
+export type MailFilterRule = {
+  id: string;
+  buzonId: string | null;
+  campo: 'DE' | 'PARA' | 'ASUNTO';
+  contiene: string;
+  etiquetaId: string | null;
+  archivar: boolean;
+  marcarLeido: boolean;
+  papelera: boolean;
+};
+
+/** The colors a label can have, as the design system paints them. */
+export const LABEL_COLORS: [string, string, string][] = [
+  ['gris', 'Gris', 'var(--text-secondary)'],
+  ['rojo', 'Rojo', 'var(--status-danger-strong)'],
+  ['naranja', 'Naranja', 'var(--status-warning-fg)'],
+  ['amarillo', 'Amarillo', 'var(--status-warning-strong)'],
+  ['verde', 'Verde', 'var(--status-success-strong)'],
+  ['azul', 'Azul', 'var(--status-info-strong)'],
+  ['violeta', 'Violeta', 'var(--brand-accent)'],
+];
+
+export const labelColor = (color: string) => LABEL_COLORS.find(([key]) => key === color)?.[2] ?? 'var(--text-secondary)';
+
+/** The labels of a thread, by name, in the order of the administrator's list. */
+export const labelsOf = (ids: string[] | undefined, all: MailLabel[]) => all.filter((label) => (ids ?? []).includes(label.id));
+
+const FIELD_TEXT = { DE: 'el remitente', PARA: 'el destinatario', ASUNTO: 'el asunto' } as const;
+
+/** «Si el remitente contiene “x”: etiqueta Proveedores, archivar.» */
+export function filterText(filter: MailFilterRule, labels: MailLabel[], mailbox: string | null): string {
+  const does = [
+    filter.etiquetaId ? `etiqueta ${labels.find((l) => l.id === filter.etiquetaId)?.nombre ?? '(borrada)'}` : null,
+    filter.archivar ? 'archivar' : null,
+    filter.marcarLeido ? 'marcar como leído' : null,
+    filter.papelera ? 'mandar a Papelera' : null,
+  ].filter(Boolean);
+  const where = mailbox ? ` (en ${mailbox})` : '';
+  return `Si ${FIELD_TEXT[filter.campo]} contiene «${filter.contiene}»${where}: ${does.join(', ') || 'nada'}.`;
+}
 
 export const MAIL_TABS = [
   ['entrada', 'Recibidos'],
@@ -92,6 +141,7 @@ export const MAIL_TABS = [
   ['borradores', 'Borradores'],
   ['programados', 'Programados'],
   ['archivo', 'Archivados'],
+  ['papelera', 'Papelera'],
 ] as const;
 export type MailTab = (typeof MAIL_TABS)[number][0];
 
@@ -103,6 +153,7 @@ const FOLDER_OF: Record<Exclude<MailTab, 'archivo'>, string> = {
   enviados: 'enviados',
   borradores: 'borradores',
   programados: 'programados',
+  papelera: 'papelera',
 };
 
 /** Drafts and scheduled mails open in the editor, not as a thread. */
@@ -116,6 +167,8 @@ export function inboxQuery(params: URLSearchParams): string {
   else query.set('carpeta', FOLDER_OF[tab]);
   const q = (params.get('q') ?? '').trim().slice(0, 200);
   if (q) query.set('q', q);
+  const label = params.get('etiqueta') ?? '';
+  if (/^[0-9a-f-]{36}$/i.test(label)) query.set('etiqueta', label);
   const text = query.toString();
   return text ? `?${text}` : '';
 }

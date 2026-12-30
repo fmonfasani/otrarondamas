@@ -172,7 +172,7 @@ const INBOX_WINDOW = 500;
  * Recibidos: what came in; Enviados: what went out; Borradores: drafts; Programados: waiting to go
  * out. Without it, what came in and went out.
  */
-export type MailFolder = 'recibidos' | 'enviados' | 'borradores' | 'programados';
+export type MailFolder = 'recibidos' | 'enviados' | 'borradores' | 'programados' | 'papelera';
 
 /** The filter of each folder. */
 function folderWhere(carpeta: MailFolder | undefined) {
@@ -185,6 +185,9 @@ function folderWhere(carpeta: MailFolder | undefined) {
       return { estado: 'BORRADOR' as const };
     case 'programados':
       return { estado: { in: ['PROGRAMADO' as const, 'ENVIANDO' as const] } };
+    // D-MAIL-16 A: what was deleted, archived or not; Papelera is applied in inbox().
+    case 'papelera':
+      return { estado: { in: [...SHOWN] } };
     default:
       return { estado: { in: [...SHOWN] } };
   }
@@ -198,6 +201,8 @@ export type InboxFilter = {
   archivados?: boolean;
   q?: string;
   carpeta?: MailFolder;
+  /** D-MAIL-17 A: only the threads with this label of the administrator. */
+  etiquetaId?: string;
 };
 
 export interface ThreadSummary {
@@ -217,6 +222,8 @@ export interface ThreadSummary {
   /** Borradores and Programados: when it goes out, and why it could not. */
   programadoPara?: Date | null;
   errorMensaje?: string | null;
+  /** D-MAIL-17 A: the ids of the thread's labels. */
+  etiquetas: string[];
 }
 
 type InboxRow = {
@@ -233,7 +240,10 @@ type InboxRow = {
   programadoPara?: Date | null;
   errorMensaje?: string | null;
   _count: { Adjuntos: number };
+  Etiquetas?: { etiquetaId: string }[];
 };
+
+const labelIds = (row: InboxRow) => (row.Etiquetas ?? []).map((label) => label.etiquetaId);
 
 /** Drafts and waiting mails are listed one by one, each on its own. */
 export function singleMails(rows: InboxRow[]): ThreadSummary[] {
@@ -251,6 +261,7 @@ export function singleMails(rows: InboxRow[]): ThreadSummary[] {
     estado: row.estado,
     programadoPara: row.programadoPara ?? null,
     errorMensaje: row.errorMensaje ?? null,
+    etiquetas: labelIds(row),
   }));
 }
 
@@ -265,6 +276,7 @@ export function foldThreads(rows: InboxRow[]): ThreadSummary[] {
       known.cantidad += 1;
       known.noLeidos += unread;
       known.conAdjuntos ||= row._count.Adjuntos > 0;
+      known.etiquetas = [...new Set([...known.etiquetas, ...labelIds(row)])];
       continue;
     }
     threads.set(key, {
@@ -279,6 +291,7 @@ export function foldThreads(rows: InboxRow[]): ThreadSummary[] {
       noLeidos: unread,
       conAdjuntos: row._count.Adjuntos > 0,
       estado: row.estado,
+      etiquetas: labelIds(row),
     });
   }
   return [...threads.values()];
@@ -367,14 +380,17 @@ export class PlatformMailService {
   /** The inbox (or the archive) of the administrator's mailboxes, as threads. */
   async inbox(usuarioId: string, filter: InboxFilter) {
     const q = filter.q?.trim();
+    const trash = filter.carpeta === 'papelera';
     const drafts = !filter.archivados && isDraftFolder(filter.carpeta);
     const rows = await this.prisma.correoPlataformaMensaje.findMany({
       where: {
         Buzon: { usuarioId },
         ...(filter.buzonId ? { buzonId: filter.buzonId } : {}),
-        // A draft stays in Borradores even when its thread was archived.
-        ...(drafts ? {} : { archivadoEn: filter.archivados ? { not: null } : null }),
+        ...this.placeWhere(filter, trash, drafts),
         ...folderWhere(filter.archivados ? undefined : filter.carpeta),
+        ...(filter.etiquetaId
+          ? { Etiquetas: { some: { etiquetaId: filter.etiquetaId, Etiqueta: { usuarioId } } } }
+          : {}),
         ...(q
           ? {
               OR: [
@@ -400,9 +416,20 @@ export class PlatformMailService {
         programadoPara: true,
         errorMensaje: true,
         _count: { select: { Adjuntos: true } },
+        Etiquetas: { select: { etiquetaId: true } },
       },
     });
     return drafts ? singleMails(rows) : foldThreads(rows);
+  }
+
+  /**
+   * Where a mail is: Papelera holds what was deleted (archived or not, D-MAIL-16 A); every other
+   * folder leaves it out. A draft stays in Borradores even when its thread was archived.
+   */
+  private placeWhere(filter: InboxFilter, trash: boolean, drafts: boolean) {
+    if (trash) return { eliminadoEn: { not: null } };
+    if (drafts) return { eliminadoEn: null };
+    return { eliminadoEn: null, archivadoEn: filter.archivados ? { not: null } : null };
   }
 
   /** A whole thread, oldest first. Opening it marks its received mails as read. */
@@ -426,9 +453,11 @@ export class PlatformMailService {
         recibidoEn: true,
         leidoEn: true,
         archivadoEn: true,
+        eliminadoEn: true,
         Adjuntos: {
           select: { id: true, nombre: true, tipo: true, tamano: true, inline: true, ruta: true },
         },
+        Etiquetas: { select: { etiquetaId: true } },
       },
     });
     const unread = mails.filter((m) => m.sentido === 'ENTRANTE' && m.leidoEn === null);
@@ -446,21 +475,34 @@ export class PlatformMailService {
     return {
       buzon,
       hiloId: mail.hiloId,
-      mensajes: mails.map(({ Adjuntos, ...rest }) => ({
+      etiquetas: [...new Set(mails.flatMap((m) => m.Etiquetas.map((e) => e.etiquetaId)))],
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the labels go once, above
+      mensajes: mails.map(({ Adjuntos, Etiquetas, ...rest }) => ({
         ...rest,
         adjuntos: Adjuntos.map(({ ruta, ...file }) => ({ ...file, disponible: ruta !== null })),
       })),
     };
   }
 
-  /** Archive or bring back a whole thread; mark it unread again. */
+  /**
+   * Archive or bring back a whole thread; mark it unread again; send it to Papelera or bring it
+   * back from there (D-MAIL-16 A). Drafts of the thread are left as they are.
+   */
   async update(
     usuarioId: string,
     mensajeId: string,
-    change: { archivado?: boolean; leido?: boolean },
+    change: { archivado?: boolean; leido?: boolean; papelera?: boolean },
   ) {
     const mail = await this.owned(usuarioId, mensajeId);
     const where = { buzonId: mail.buzonId, hiloId: mail.hiloId };
+    if (change.papelera !== undefined) {
+      await this.prisma.correoPlataformaMensaje.updateMany({
+        where: { ...where, estado: { in: [...SHOWN] } },
+        data: { eliminadoEn: change.papelera ? new Date() : null },
+      });
+      const accion = change.papelera ? 'PLATFORM_MAIL_TRASH' : 'PLATFORM_MAIL_RESTORE';
+      await this.audit(usuarioId, accion, 'CorreoPlataformaMensaje', mail.id);
+    }
     if (change.archivado !== undefined) {
       await this.prisma.correoPlataformaMensaje.updateMany({
         where,

@@ -18,6 +18,9 @@ import {
   recipientsText,
   sizeText,
   startingBody,
+  filterText,
+  labelColor,
+  labelsOf,
 } from '../app/utils/platform-mail';
 
 /** SSD-MAIL-001 — Plataforma · Correo helpers. */
@@ -141,5 +144,49 @@ describe('platform mail helpers', () => {
   it('starts a mail from a template, with the signature after it', () => {
     expect(templateBody('<p>Hola</p>', '<p>Fede</p>')).toBe('<p>Hola</p><p></p><p>Fede</p>');
     expect(templateBody('<p>Hola</p>', null)).toBe('<p>Hola</p>');
+  });
+});
+
+/** SSD-MAIL-001 v0.10 — Papelera, etiquetas y filtros. */
+describe('platform mail: ordenar la bandeja', () => {
+  const labels = [
+    { id: 'a', nombre: 'Proveedores', color: 'azul' },
+    { id: 'b', nombre: 'Clientes', color: 'raro' },
+  ];
+  const label = '0f8fad5b-d9cb-469f-a165-70867728950e';
+
+  it('pide la Papelera y filtra por etiqueta', () => {
+    expect(mailTabOf('papelera')).toBe('papelera');
+    expect(inboxQuery(new URLSearchParams('ver=papelera'))).toBe('?carpeta=papelera');
+    expect(inboxQuery(new URLSearchParams(`etiqueta=${label}`))).toBe(
+      `?carpeta=recibidos&etiqueta=${label}`,
+    );
+    expect(inboxQuery(new URLSearchParams('etiqueta=no-es-un-id'))).toBe('?carpeta=recibidos');
+  });
+
+  it('muestra las etiquetas de un hilo con su color', () => {
+    expect(labelsOf(['b'], labels).map((l) => l.nombre)).toEqual(['Clientes']);
+    expect(labelsOf(undefined, labels)).toEqual([]);
+    expect(labelColor('azul')).toBe('var(--status-info-strong)');
+    expect(labelColor('raro')).toBe('var(--text-secondary)');
+  });
+
+  it('cuenta un filtro en palabras', () => {
+    const filter = {
+      id: 'f',
+      buzonId: null,
+      campo: 'DE' as const,
+      contiene: '@proveedor.com',
+      etiquetaId: 'a',
+      archivar: true,
+      marcarLeido: false,
+      papelera: false,
+    };
+    expect(filterText(filter, labels, null)).toBe(
+      'Si el remitente contiene «@proveedor.com»: etiqueta Proveedores, archivar.',
+    );
+    expect(filterText({ ...filter, etiquetaId: 'x', archivar: false }, labels, 'hola@w.com')).toBe(
+      'Si el remitente contiene «@proveedor.com» (en hola@w.com): etiqueta (borrada).',
+    );
   });
 });

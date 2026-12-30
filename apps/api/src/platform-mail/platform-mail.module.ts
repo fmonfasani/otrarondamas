@@ -5,6 +5,8 @@ import { PlatformMailController } from './platform-mail.controller';
 import { PlatformMailService } from './platform-mail.service';
 import { PlatformMailTemplatesController } from './platform-mail-templates.controller';
 import { PlatformMailTemplatesService } from './platform-mail-templates.service';
+import { PlatformMailOrganizeController } from './platform-mail-organize.controller';
+import { PlatformMailOrganizeService } from './platform-mail-organize.service';
 import { PlatformMailSender } from './platform-mail.sender';
 import { PlatformMailIngestService } from './platform-mail-ingest.service';
 import { PlatformMailFetcher } from './platform-mail-fetcher';
@@ -21,6 +23,7 @@ import { ResendProvider } from '../email/providers/resend.provider';
   controllers: [
     PlatformMailWebhookController,
     PlatformMailTemplatesController,
+    PlatformMailOrganizeController,
     PlatformMailController,
   ],
   providers: [
@@ -29,6 +32,7 @@ import { ResendProvider } from '../email/providers/resend.provider';
     ResendReceivingClient,
     PlatformMailService,
     PlatformMailTemplatesService,
+    PlatformMailOrganizeService,
     PlatformMailSender,
     ResendProvider,
   ],

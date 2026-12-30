@@ -3,6 +3,8 @@ import * as path from 'node:path';
 import {
   FETCH_MAX_ATTEMPTS,
   bareAddress,
+  filterActions,
+  filterMatches,
   bareAddresses,
   headerValue,
   isSafeDownloadUrl,
@@ -171,5 +173,39 @@ describe('SSD-MAIL-001 — replies', () => {
     expect(textToHtml('Hola <b>Ana</b>\n& chau')).toBe(
       '<div style="white-space:pre-wrap">Hola &lt;b&gt;Ana&lt;/b&gt;<br>&amp; chau</div>',
     );
+  });
+});
+
+describe('SSD-MAIL-001 v0.10 — filtros de la bandeja (D-MAIL-18)', () => {
+  const mail = {
+    de: 'facturas@proveedor.com',
+    para: ['hola@business.wapsell.com'],
+    cc: ['ventas@wapsell.com'],
+    asunto: 'Factura de diciembre',
+  };
+
+  it('coincide si el campo contiene el texto, sin mirar mayúsculas', () => {
+    expect(filterMatches({ campo: 'DE', contiene: 'PROVEEDOR' }, mail)).toBe(true);
+    expect(filterMatches({ campo: 'ASUNTO', contiene: 'factura' }, mail)).toBe(true);
+    expect(filterMatches({ campo: 'PARA', contiene: 'ventas@' }, mail)).toBe(true);
+    expect(filterMatches({ campo: 'DE', contiene: 'otro.com' }, mail)).toBe(false);
+    expect(filterMatches({ campo: 'ASUNTO', contiene: '   ' }, mail)).toBe(false);
+  });
+
+  it('junta lo que hacen todos los filtros que coinciden', () => {
+    const base = {
+      campo: 'DE' as const,
+      contiene: 'x',
+      archivar: false,
+      marcarLeido: false,
+      papelera: false,
+    };
+    expect(
+      filterActions([
+        { ...base, etiquetaId: 'e1', archivar: true },
+        { ...base, etiquetaId: 'e1', marcarLeido: true },
+        { ...base, etiquetaId: null },
+      ]),
+    ).toEqual({ etiquetas: ['e1'], archivar: true, marcarLeido: true, papelera: false });
   });
 });
