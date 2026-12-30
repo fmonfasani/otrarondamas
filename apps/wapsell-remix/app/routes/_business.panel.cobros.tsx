@@ -45,6 +45,26 @@ export const CUIT_STATES: Record<NonNullable<CuitStatus['estado']>, { chip: stri
   RECHAZADO: { chip: 'ws-chip--muted', text: 'No validado' },
 };
 
+/** D-PAY-21 (SPEC-PAY-001 §37.5) — the account the store's customers transfer to. */
+export interface TransferSettings {
+  activo: boolean;
+  alias: string | null;
+  cbu: string | null;
+  titular: string | null;
+}
+
+/** The CBU/CVU in its two blocks (bank and branch, account), easier to check against the bank's. */
+export function cbuText(cbu: string): string {
+  return cbu.length === 22 ? `${cbu.slice(0, 8)} ${cbu.slice(8)}` : cbu;
+}
+
+/** What the Owner reads after saving the transfer account. */
+export function transferOutcome(settings: TransferSettings): string {
+  return settings.activo
+    ? 'Listo: tu tienda ofrece pagar por transferencia. Vas a confirmar cada una cuando te llegue.'
+    : 'Guardamos los datos. La tienda no ofrece transferencia hasta que la actives.';
+}
+
 /** Outcome of Mercado Pago's redirect (?mp=…), as the API reports it. */
 export const CALLBACK_NOTICES: Record<string, { ok: boolean; text: string }> = {
   conectado: { ok: true, text: 'Listo: tu cuenta de Mercado Pago quedó conectada. Lo que cobres en la tienda entra ahí.' },
@@ -63,10 +83,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
   try {
     const status = await apiRequest<MercadoPagoStatus>(token, '/cobros/mercadopago');
     const cuit = await settle(apiRequest<CuitStatus>(token, '/negocio/cuit'));
-    return data({ status, cuit, denied: false, error: null as string | null });
+    const transfer = await settle(apiRequest<{ transferencia: TransferSettings }>(token, '/negocio/transferencia'));
+    return data({ status, cuit, transfer: transfer?.transferencia ?? null, denied: false, error: null as string | null });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 403) return data({ status: null, cuit: null, denied: true, error: null });
-    if (error instanceof ApiError) return data({ status: null, cuit: null, denied: false, error: error.message });
+    if (error instanceof ApiError && error.status === 403) return data({ status: null, cuit: null, transfer: null, denied: true, error: null });
+    if (error instanceof ApiError) return data({ status: null, cuit: null, transfer: null, denied: false, error: error.message });
     throw error;
   }
 }
@@ -95,6 +116,22 @@ export async function action({ request }: ActionFunctionArgs) {
       const cuit = await apiRequest<CuitStatus>(token, '/negocio/cuit/verificar', { method: 'POST' });
       return data({ ok: cuit.estado !== 'RECHAZADO', message: cuitOutcome(cuit) });
     }
+    if (intent === 'transferencia') {
+      const field = (name: string) => {
+        const value = form.get(name);
+        return typeof value === 'string' ? value : '';
+      };
+      const saved = await apiRequest<{ transferencia: TransferSettings }>(token, '/negocio/transferencia', {
+        method: 'PUT',
+        body: JSON.stringify({
+          activo: form.get('activo') === 'true',
+          alias: field('alias'),
+          cbu: field('cbu'),
+          titular: field('titular'),
+        }),
+      });
+      return data({ ok: true, message: transferOutcome(saved.transferencia) });
+    }
     if (intent === 'connect') {
       const { url } = await apiRequest<{ url: string }>(token, '/cobros/mercadopago/conectar', { method: 'POST' });
       return redirect(url);
@@ -111,7 +148,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function Cobros() {
-  const { status, cuit, denied, error } = useLoaderData<typeof loader>();
+  const { status, cuit, transfer, denied, error } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const [params] = useSearchParams();
@@ -124,7 +161,7 @@ export default function Cobros() {
       <PageHeader
         eyebrow="Pasarela de pagos"
         title="Cobros"
-        lead="Validá el CUIT del negocio y conectá la cuenta de Mercado Pago donde querés recibir lo que pagan tus clientes."
+        lead="Validá el CUIT del negocio, conectá tu cuenta de Mercado Pago y, si querés, aceptá transferencias a tu cuenta, sin comisión."
       />
 
       {notice ? <output className={notice.ok ? 'ws-notice' : 'ws-alert'}>{notice.text}</output> : null}
@@ -167,7 +204,62 @@ export default function Cobros() {
           )}
         </section>
       ) : null}
+
+      {transfer ? <TransferCard transfer={transfer} busy={busy} /> : null}
     </div>
+  );
+}
+
+function TransferCard({ transfer, busy }: Readonly<{ transfer: TransferSettings; busy: boolean }>) {
+  const account = [
+    transfer.alias ? `Alias ${transfer.alias}` : null,
+    transfer.cbu ? `CBU/CVU ${cbuText(transfer.cbu)}` : null,
+    transfer.titular,
+  ].filter(Boolean);
+  return (
+    <section className="ws-card" aria-labelledby="transfer-title">
+      <h2 id="transfer-title" className="ws-card__title">Transferencia</h2>
+      <p>
+        Tus clientes te transfieren directo a tu cuenta, sin comisión de pasarela. Vos confirmás cada transferencia cuando te llega: hasta entonces el
+        pedido no entra.
+      </p>
+      {transfer.activo ? (
+        <p>
+          <span className="ws-chip ws-chip--success">Activa</span> {account.join(' · ')}
+        </p>
+      ) : null}
+      <Form method="post" className="ws-form">
+        <input type="hidden" name="intent" value="transferencia" />
+        <label className="ws-field">
+          <span className="ws-field__label">Alias</span>
+          <span className="ws-field__control">
+            <input name="alias" defaultValue={transfer.alias ?? ''} placeholder="mi.negocio.mp" maxLength={20} autoComplete="off" />
+          </span>
+        </label>
+        <label className="ws-field">
+          <span className="ws-field__label">CBU o CVU</span>
+          <span className="ws-field__control">
+            <input name="cbu" inputMode="numeric" defaultValue={transfer.cbu ?? ''} placeholder="22 números" maxLength={30} autoComplete="off" />
+          </span>
+        </label>
+        <label className="ws-field">
+          <span className="ws-field__label">Titular de la cuenta</span>
+          <span className="ws-field__control">
+            <input name="titular" defaultValue={transfer.titular ?? ''} placeholder="Como figura en tu banco" maxLength={80} />
+          </span>
+        </label>
+        <label className="ws-check">
+          <input type="checkbox" name="activo" value="true" defaultChecked={transfer.activo} />
+          <span>
+            <b>Aceptar transferencias en la tienda</b>
+            <small>Necesita el alias o el CBU/CVU, y el titular. Tus clientes los ven al pagar.</small>
+          </span>
+        </label>
+        <button className="ws-button ws-button--primary ws-button--auto" type="submit" disabled={busy}>
+          Guardar
+        </button>
+      </Form>
+    </section>
   );
 }
 

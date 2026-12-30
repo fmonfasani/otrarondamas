@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ok, postTo, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
-import { action, loader, CALLBACK_NOTICES, CUIT_STATES, cuitOutcome, type CuitStatus } from '../app/routes/_business.panel.cobros';
+import {
+  action,
+  loader,
+  CALLBACK_NOTICES,
+  CUIT_STATES,
+  cbuText,
+  cuitOutcome,
+  transferOutcome,
+  type CuitStatus,
+} from '../app/routes/_business.panel.cobros';
 
 describe('Cobros (Mercado Pago account, OR-B4-032/033)', () => {
   let api: ReturnType<typeof stubApi>;
@@ -100,5 +109,63 @@ describe('CUIT del negocio (OR-B4-058)', () => {
 
   it('has a word for every state', () => {
     expect(Object.keys(CUIT_STATES).sort((a, b) => a.localeCompare(b))).toEqual(['FALTA_MP', 'PENDIENTE', 'RECHAZADO', 'VALIDADO']);
+  });
+});
+
+describe('Transferencia (D-PAY-21)', () => {
+  let api: ReturnType<typeof stubApi>;
+  beforeEach(() => {
+    api = stubApi('OWNER');
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const account = { activo: true, alias: 'tienda.ana', cbu: '2850590940090418135201', titular: 'Ana Gómez' };
+  const refusal = 'El CBU o CVU tiene 22 números y no coincide: revisalo en tu banco o billetera.';
+
+  it('loads the transfer account after Mercado Pago and the CUIT', async () => {
+    api.mockResolvedValueOnce(ok({ available: true, connected: false, mercadoPagoUserId: null, liveMode: null, connectedAt: null }));
+    api.mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Forbidden' }), { status: 403 }));
+    api.mockResolvedValueOnce(ok({ transferencia: account }));
+    const response = toResponse(await runRoute(loader, {
+      request: new Request('http://app.test/panel/cobros', { headers: { Cookie: await sessionCookie() } }),
+      params: {},
+      context: {},
+    }));
+    await expect(response.json()).resolves.toMatchObject({ transfer: account });
+    expect(api.mock.calls[2][0]).toBe('http://api.test/negocio/transferencia');
+  });
+
+  it('sends what the Owner typed, with the switch', async () => {
+    api.mockResolvedValueOnce(ok({ transferencia: account }));
+    const response = await postTo(action, 'cobros', [
+      ['intent', 'transferencia'],
+      ['alias', 'tienda.ana'],
+      ['cbu', '28505909 40090418135201'],
+      ['titular', 'Ana Gómez'],
+      ['activo', 'true'],
+    ]);
+    await expect(response.json()).resolves.toEqual({ ok: true, message: transferOutcome(account) });
+    const [url, init] = api.mock.calls[0];
+    expect(url).toBe('http://api.test/negocio/transferencia');
+    expect(init).toMatchObject({ method: 'PUT' });
+    expect(JSON.parse(String(init?.body))).toEqual({
+      activo: true,
+      alias: 'tienda.ana',
+      cbu: '28505909 40090418135201',
+      titular: 'Ana Gómez',
+    });
+  });
+
+  it('turns it off when the box is not checked, and shows the API reason', async () => {
+    api.mockResolvedValueOnce(new Response(JSON.stringify({ message: refusal }), { status: 400 }));
+    const response = await postTo(action, 'cobros', [['intent', 'transferencia'], ['cbu', '1']]);
+    expect(JSON.parse(String(api.mock.calls[0][1]?.body)).activo).toBe(false);
+    await expect(response.json()).resolves.toEqual({ ok: false, message: refusal });
+  });
+
+  it('says whether the store now offers transfers, and splits the CBU in its two blocks', () => {
+    expect(transferOutcome(account)).toContain('tu tienda ofrece pagar por transferencia');
+    expect(transferOutcome({ ...account, activo: false })).toContain('hasta que la actives');
+    expect(cbuText('2850590940090418135201')).toBe('28505909 40090418135201');
   });
 });

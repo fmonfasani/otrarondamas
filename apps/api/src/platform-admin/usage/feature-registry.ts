@@ -870,7 +870,7 @@ export const MODULES: readonly Modulo[] = [
       },
       {
         clave: 'cobros-configuracion',
-        nombre: 'Configuración · Mercado Pago y CUIT',
+        nombre: 'Configuración · Mercado Pago, CUIT y transferencia',
         ruta: '/cobros',
         subfunciones: [
           {
@@ -894,6 +894,21 @@ export const MODULES: readonly Modulo[] = [
             senales: [
               audit('CUIT_CARGADO'),
               { tipo: 'configuracion', prueba: (e) => e.cuitEstado === 'VALIDADO' },
+            ],
+          },
+          {
+            clave: 'cobros-configuracion.transferencia',
+            nombre: 'Acepta transferencias en la tienda',
+            senales: [
+              audit('NEGOCIO_TRANSFERENCIA'),
+              {
+                tipo: 'configuracion',
+                prueba: (e) => {
+                  const t = config(e.configuracion).transferencia as
+                    { activo?: unknown } | undefined;
+                  return t?.activo === true;
+                },
+              },
             ],
           },
         ],
