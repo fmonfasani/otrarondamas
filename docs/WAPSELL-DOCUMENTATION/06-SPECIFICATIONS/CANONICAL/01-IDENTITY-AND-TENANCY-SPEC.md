@@ -1,8 +1,8 @@
 # Wapsell — Identity, Tenancy, Membership & Authorization Specification
-**Version:** 0.3  
+**Version:** 0.4  
 **Status:** DRAFT — NOT APPROVED  
-**Reconciled:** 2026-10-03  
-**Basis:** OR-B2 + OR-B3 canonical reconciliation
+**Reconciled:** 2026-12-30 (v0.3: 2026-10-03)  
+**Basis:** OR-B2 + OR-B3 canonical reconciliation; v0.4 propagates the SPEC General v0.5 (OR-B4, 2026-11-10) and later Owner rulings (#170)
 
 > **Document authority:** This section is the current reconciled interpretation of Identity, Tenancy, Membership and Authorization. The historical baseline is retained below for traceability. Where historical wording conflicts with this section, the later Owner rulings prevail under ISS-08.
 
@@ -25,11 +25,12 @@
 ### 1.3 Membership
 - `Membership` is the N:N relationship between `User` and `Business`.
 - A Membership establishes the user's operating context inside a Business.
-- Conceptual Membership lifecycle is:
-  - `ACTIVE`
-  - `INACTIVE`
-- An `INACTIVE` Membership cannot operate on the Business.
-- Additional lifecycle states are not approved.
+- Conceptual Membership lifecycle has three states `[OR-B2-003, R8-ID-002, OR-B4-008]`:
+  - `ACTIVE`;
+  - `SUSPENDED`: temporary, decided by an authorized administrator, reversible;
+  - `INACTIVE`: permanent removal.
+- Only an `ACTIVE` Membership can operate on the Business.
+- Transitions, who activates or deactivates, reactivation and the effect on sessions remain implementation detail.
 - A User may have multiple Memberships and may change the active Business.
 - The Business Switch mechanism is implementation detail and remains open.
 
@@ -40,6 +41,12 @@ The MVP authorization model is strictly:
 `Membership → Role → Permission`
 
 No `Profile → Role → Capability → Overrides` model is approved for the MVP.
+
+- The Membership is the only authority for the effective role `[AUTH-02]`.
+- There is one canonical Permission catalog; "Capability" is not a parallel vocabulary `[AUTH-03, R8-AUTH-001]`.
+- Roles get Permissions through a fixed `Role → Permission` matrix, with no per-Membership grants or denials in the MVP `[AUTH-04]`.
+- There is one authorization engine, and an unknown policy fails closed `[AUTH-08, AUTH-10]`.
+- The catalog and the matrix are defined in the Authorization SPEC (`SPECIALIZED/05-AUTHORIZATION-SPEC.md`) `[OR-B4-007]`.
 
 ### 2.1 Conceptual authorization checks
 
@@ -62,14 +69,19 @@ The canonical MVP Membership Roles are:
 - `Admin`
 - `Vendedor`
 - `Gestor de Stock`
+- `Repartidor`
 
 `Owner` and `Admin` are distinct.
 
 `Customer` and `Supplier` are not Membership Roles.
 
-`Repartidor` is outside the MVP Membership Role catalog and remains `FUTURE / OPEN`.
+`Repartidor` is a Membership Role by the Owner's decision of 2026-11-27 (OR-B4-054 decision 1, amending OR-B2-008 and OR-B4-006): a team member who only carries their own deliveries (`DELIVERIES_OWN`). Recorded in PR #300 and `apps/api/src/authorization/canonical-permissions.ts`.
 
-The permission catalog and permission-to-role matrix remain open implementation detail.
+`Gestor de Stock` is the only normative name for that role.
+
+Transition: `ASISTENTE_LOCAL → VENDEDOR`; `PROVEEDOR` is not a Membership Role `[AUTH-01, OR-B4-006]`.
+
+The permissions of each role are in the Authorization SPEC `[OR-B4-007]`.
 
 ## 3. Customer and User
 
@@ -83,9 +95,9 @@ The permission catalog and permission-to-role matrix remain open implementation 
 
 ## 4. SaaS Administration
 
-A conceptual `SaaS Admin` exists at platform level, but it is outside the operational MVP.
+A conceptual `SaaS Admin` exists at platform level, outside the operational MVP `[OR-B3-003]`. It is not a Membership Role.
 
-No SaaS Admin implementation or permission model is approved by this specification.
+The existing `PlatformAdminModule` is kept for Wapsell's internal use only, not exposed as a product. Its permissions are defined in the Authorization SPEC `[OR-B4-020]`. MFA is mandatory for Wapsell platform administrators `[OR-B4-073]`.
 
 ## 5. Authentication and MFA
 
@@ -106,6 +118,8 @@ The approved conceptual transformation is incremental:
 
 Coexistence is temporary and bounded. Physical coexistence, compatibility mechanism, cutover, rollback and migration execution remain subject to a later approved specification.
 
+`Empresa` stays as the physical representation of `Business` during the transition `[R8-ID-002, R8-ID-003]`. Coexistence ends by criteria, not by date: no route authorizes by `Usuario` / `Usuario.empresaId`, the `Usuario.id → User.id` mapping has proven parity, and legacy permissions are mapped `[OR-B4-010, AUTH-07, AUTH-11]`. The cut-over plan is `SPECIALIZED/05a-AUTHORIZATION-CUTOVER-PLAN.md` (#164).
+
 ## 7. Business Context and Isolation
 
 Business operations are contextual to a Business and its Membership.
@@ -122,19 +136,17 @@ The following remain open:
 - Customer↔User physical association;
 - exact Customer/User matching;
 - Business Switch mechanism;
-- permission catalog and role-permission matrix;
 - authentication provider set;
 - token/session design;
 - technical MFA mechanism;
 - Business isolation enforcement;
 - migration mechanics, cutover and rollback;
-- additional Membership states;
-- SaaS Admin implementation;
+- Membership transitions, reactivation and the effect on sessions;
 - operational approval workflows not separately specified.
 
 ## 9. Governance and Status
 
-This reconciled section incorporates the scope of OR-B2 and OR-B3 without approving implementation.
+This reconciled section incorporates the scope of OR-B2 and OR-B3 without approving implementation. v0.4 (2026-12-30) propagates the SPEC General v0.5 and later Owner rulings, and fixes the damaged encoding and the historical example roles of the baseline below (SPEC General §19 conflicts #5, #6 and #8; #170).
 
 **Technical Specification: NOT APPROVED**
 
@@ -252,7 +264,7 @@ The following v0.2 material is retained as historical evidence. It is not the cu
 - **Unicidad:** La identidad de `User` es única a nivel de plataforma. *(Dirección: DEC-001:16 — "`User` es una identidad global").* **El mecanismo de unicidad es `OPEN DETAIL` / NOT DECIDED:** DEC-001:55-57 excluye explícitamente el modelo de datos, y `05-ASIS/04-ASIS-IDENTITY.md:68` registra `Usuario.email @unique` como pregunta abierta. La mención original a "email global o ID único" se retira por no tener respaldo.
 - **Ciclo de vida:** Incluye registro, autenticación, gestión de perfil, y desactivación/eliminación. Los detalles de cada estado (e.g., activo, inactivo, suspendido) son `OPEN DETAIL`.
 - **Estado:** `OPEN DETAIL`.
-- **AutenticaciÃ³n:** El `User` se autentica en la plataforma Wapsell, no en un `Business` especÃ­fico. *(D-006 `DERIVED / RECONSTRUCTED`: el texto reconstruido exige validar `User` + `Business` objetivo + `Membership` vÃ¡lido + roles/permisos, y establece que un token vÃ¡lido por sÃ­ solo no autoriza una operaciÃ³n sobre un `Business`. El mecanismo â€”tipos de token, guards, middlewareâ€” es `IMPLEMENTATION DETAIL` / `OPEN`.)*
+- **Autenticación:** El `User` se autentica en la plataforma Wapsell, no en un `Business` específico. *(D-006 `DERIVED / RECONSTRUCTED`: el texto reconstruido exige validar `User` + `Business` objetivo + `Membership` válido + roles/permisos, y establece que un token válido por sí solo no autoriza una operación sobre un `Business`. El mecanismo —tipos de token, guards, middleware— es `IMPLEMENTATION DETAIL` / `OPEN`.)*
 - **Relación con Membership:** Un `User` puede tener múltiples `Membership`s, cada una asociándolo a un `Business` diferente con un `Role` y `Permissions` específicos. Un `User` NO pertenece exclusivamente a un `Tenant`. *(APROBADO — DEC-001:16-19.)*
 
 ### 1.2. AS-IS Identity Context
@@ -285,7 +297,7 @@ The following v0.2 material is retained as historical evidence. It is not the cu
 - **Permisos contextuales:** Los `Permissions` se derivan del `Role` asignado a la `Membership` y son válidos solo en el contexto de ese `Business`.
 - **Estado de la relación:** Una `Membership` puede tener un estado (e.g., activa, pendiente, invitada, inactiva). Los detalles de los estados son `OPEN DETAIL`.
 - **Autorización dentro del Business:** La autorización para las acciones de un `User` dentro de un `Business` se determina a través de su `Membership` y los `Permissions` asociados a esta.
-- **Múltiples Memberships:** Un mismo `User` puede tener múltiples `Membership`s (e.g., ser Owner en Business A y Asistente en Business B). (D-002: N:N User ↔ Tenant mediante Membership).
+- **Múltiples Memberships:** Un mismo `User` puede tener múltiples `Membership`s (e.g., ser Owner en Business A y Vendedor en Business B). (D-002: N:N User ↔ Tenant mediante Membership).
 
 ## 4. ROLES
 
@@ -326,7 +338,7 @@ La autorización en Wapsell sigue un flujo conceptual:
 
 ### 6.2. Principios de Autorización
 - **Autorización estructural:** Basada en `User`, `Business`, `Membership`, `Role` y `Permission`. Esto define quién puede hacer qué en un `Tenant`.
-- **AutorizaciÃ³n por regla de negocio:** TO-BE PROPOSED â€” algunas operaciones podrÃ­an requerir aprobaciÃ³n adicional o condiciones especÃ­ficas definidas por reglas de negocio, incluso si el `User` tiene el `Permission` base. **(D-009 `DERIVED / RECONSTRUCTED` â€” NO CUBIERTO: el texto de D-009 trata gobernanza documental â€”la SPEC es fuente de verdad, propuestas vs requisitos aprobados, trazabilidadâ€”, no un proceso de aprobaciÃ³n por operaciÃ³n. `OPEN DETAIL`.)**
+- **Autorización por regla de negocio:** TO-BE PROPOSED — algunas operaciones podrían requerir aprobación adicional o condiciones específicas definidas por reglas de negocio, incluso si el `User` tiene el `Permission` base. **(D-009 `DERIVED / RECONSTRUCTED` — NO CUBIERTO: el texto de D-009 trata gobernanza documental —la SPEC es fuente de verdad, propuestas vs requisitos aprobados, trazabilidad—, no un proceso de aprobación por operación. `OPEN DETAIL`.)**
 - **Autorización especial/aprobación:** Ciertas operaciones críticas (e.g., arqueo de caja con diferencia) pueden requerir una aprobación explícita de otro `User` con el `Permission` adecuado, sin auto-autorización. Los detalles son `OPEN DETAIL`.
 - **No sobreinterpretación de Permisos:** Tener un `Permission` no implica automáticamente autorización para todas las operaciones si una regla de negocio (D-009) o una `Security Boundary` (Sección 10) impone una restricción adicional.
 
@@ -382,7 +394,7 @@ Platform (Wapsell Global Identity Layer)
   ├── User (Global Unique Identity)
   │     │
 │     ├── Membership (User ↔ Business N:N)
-  │     │     ├── Role (e.g., OWNER, ASISTENTE, VENDEDOR)
+  │     │     ├── Role (e.g., OWNER, ADMIN, VENDEDOR)
   │     │     └── Permissions (Derived from Role within Membership)
   │     │
   │     ├── Business A
@@ -401,7 +413,7 @@ Este bloque tiene autoridad posterior sobre cualquier formulación anterior de e
 1. **Customer ↔ User:** asociación opcional y controlada; el sistema puede detectar/proponer coincidencias, pero no vincula automáticamente solo por email sin el control/confirmación aplicable.
 2. **SaaS Admin:** existe conceptualmente a nivel plataforma, fuera del MVP operativo.
 3. **Locations:** concepto genérico, MAIN mínimo y múltiples Locations permitidas; no se crean Branch/Warehouse como conceptos separados por este ruling.
-4. **Roles MVP:** Owner, Admin, Vendedor y Gestor de Stock. Customer/Supplier no son Membership Roles; Repartidor sigue futuro/open.
+4. **Roles MVP:** Owner, Admin, Vendedor y Gestor de Stock. Customer/Supplier no son Membership Roles. Repartidor es Membership Role desde OR-B4-054 decisión 1 (Owner, 2026-11-27); ver §2.2.
 5. **Authorization:** Membership → Role → Permission. No se autoriza Profile/Capability/Overrides en MVP.
 6. **MFA/2FA:** opcional para todo negocio; obligatorio para la administración de Wapsell (OR-B4-073). Mecanismo: OR-B4-044.
 7. **Business Switch:** múltiples Memberships y cambio de Business siguen conceptualmente aprobados; mecanismo técnico continúa abierto.
