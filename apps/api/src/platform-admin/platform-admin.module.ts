@@ -26,6 +26,7 @@ import { SalesProcessService } from '../process-intelligence/sales-process.servi
 import { CashProcessService } from '../process-intelligence/cash-process.service';
 import { PurchasesProcessService } from '../process-intelligence/purchases-process.service';
 import { UsageSnapshotScheduler } from './usage/usage-snapshot.scheduler';
+import { UsageVisitCollector } from './usage/usage-visit.collector';
 
 @Module({
   imports: [PrismaModule, AuthModule],
@@ -57,7 +58,8 @@ import { UsageSnapshotScheduler } from './usage/usage-snapshot.scheduler';
     CashProcessService,
     PurchasesProcessService,
     UsageSnapshotScheduler,
+    UsageVisitCollector,
   ],
-  exports: [PlatformAdminService],
+  exports: [PlatformAdminService, UsageVisitCollector],
 })
 export class PlatformAdminModule {}

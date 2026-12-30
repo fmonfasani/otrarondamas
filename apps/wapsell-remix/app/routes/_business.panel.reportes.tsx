@@ -1,7 +1,7 @@
 import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useLoaderData, useSearchParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
-import { ApiError, apiRequest } from '~/services/api.server';
+import { ApiError, apiRequest, screenVisit } from '~/services/api.server';
 import { formatMoney } from '~/utils/format';
 import { PERIODS, barHeights, busyHours, dayLabel, hourLabel, methodName, periodFrom, variationText, type ReportSummary } from '~/utils/reports';
 import { CircleDollarSign, Receipt, RotateCcw, TrendingUp } from 'lucide-react';
@@ -21,6 +21,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const report = await apiRequest<ReportSummary>(
       token,
       `/reportes/resumen?desde=${encodeURIComponent(period.desde)}&hasta=${encodeURIComponent(period.hasta)}`,
+      { headers: screenVisit('/reportes') },
     );
     return data({ period, report, error: null as string | null });
   } catch (error) {

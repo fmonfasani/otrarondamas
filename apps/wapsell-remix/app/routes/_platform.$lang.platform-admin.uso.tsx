@@ -118,7 +118,7 @@ export default function PlatformUsage() {
         <MetricCard
           label="Funciones medidas"
           value={`${numberText(report.resumen.funcionesMedibles)} de ${numberText(report.resumen.funciones)}`}
-          detail={`${numberText(report.resumen.subfunciones)} subfunciones. Las pantallas de solo consulta necesitan el registro de visitas.`}
+          detail={`${numberText(report.resumen.subfunciones)} subfunciones. Las pantallas de solo consulta se cuentan desde que se activó el registro de visitas.`}
         />
         <MetricCard
           label={`Sin uso en ${dias} días`}

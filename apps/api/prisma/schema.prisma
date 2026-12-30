@@ -775,6 +775,7 @@ model Empresa {
   LecturaInventario       LecturaInventario[]
   /// PLAN-PLT-USO-002 fase 2: the daily snapshot of the usage map.
   UsoFuncionDiario        UsoFuncionDiario[]
+  UsoPantallaDiario       UsoPantallaDiario[]
 }
 
 /// PLAN-PLT-USO-002 fase 2: how a Business used one subfunción of the usage map on one day
@@ -794,6 +795,19 @@ model UsoFuncionDiario {
 
   @@id([businessId, dia, subfuncion])
   @@index([dia, subfuncion])
+}
+
+model UsoPantallaDiario {
+  businessId String
+  dia        DateTime @db.Date
+  /// The screen's path in platform-admin/usage/feature-registry.ts (`/caja/cierres`, `/` for Inicio).
+  pantalla   String
+  /// Times the Business's team opened it that day. Never who (D-PLT-USO-05 B).
+  visitas    Int      @default(0)
+  Empresa    Empresa  @relation(fields: [businessId], references: [id])
+
+  @@id([businessId, dia, pantalla])
+  @@index([dia, pantalla])
 }
 
 model AnalyticsEvent {

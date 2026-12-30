@@ -4,6 +4,7 @@ import { PageHeader, Pagination } from '~/components/panel/PageParts';
 import { ShiftsTable } from '~/components/panel/CashParts';
 import { requireAuth } from '~/services/auth.server';
 import { loadCash } from '~/services/cash.server';
+import { screenVisit } from '~/services/api.server';
 import { shiftDateFilter } from '~/utils/cash';
 import { paginate } from '~/utils/panel-list';
 
@@ -14,7 +15,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const filter = shiftDateFilter(new URL(request.url).searchParams);
   // A bad range is not sent: the page says why and lists nothing.
-  const cash = await loadCash(token, { shifts: !filter.error, shiftsQuery: filter.query });
+  const cash = await loadCash(token, {
+    shifts: !filter.error,
+    shiftsQuery: filter.query,
+    headers: screenVisit('/caja/cierres'),
+  });
   return data({ ...cash, filter });
 }
 

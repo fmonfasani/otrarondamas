@@ -33,8 +33,11 @@ export type UsageSignal =
     }
   /** Something the Business has set up now (no date): read from `Empresa`. */
   | { tipo: 'configuracion'; prueba: (empresa: UsageBusiness) => boolean }
-  /** Only visible with per-Business request counting (PLAN-PLT-USO-002 phase 3, D-PLT-USO-05). */
-  | { tipo: 'pantalla' };
+  /**
+   * Times the team opened a screen (PLAN-PLT-USO-002 fase 3, D-PLT-USO-05 B): the panel tags the
+   * request with the screen's path and the API counts it per Business and day, never who.
+   */
+  | { tipo: 'pantalla'; ruta: string };
 
 /** What the configuration signals can read of a Business. */
 export interface UsageBusiness {
@@ -71,7 +74,7 @@ const table = (
   tabla: string,
   options: { fecha?: string; filtro?: string; persona?: string; personaUser?: boolean } = {},
 ): UsageSignal => ({ tipo: 'tabla', tabla, fecha: options.fecha ?? 'createdAt', ...options });
-const SCREEN: UsageSignal = { tipo: 'pantalla' };
+const screen = (ruta: string): UsageSignal => ({ tipo: 'pantalla', ruta });
 /** A quoted SQL column name. */
 const q = (column: string) => `"${column}"`;
 
@@ -87,7 +90,7 @@ export const MODULES: readonly Modulo[] = [
         clave: 'inicio',
         nombre: 'Inicio',
         ruta: '',
-        subfunciones: [{ clave: 'inicio.ver', nombre: 'Mirar el tablero', senales: [SCREEN] }],
+        subfunciones: [{ clave: 'inicio.ver', nombre: 'Mirar el tablero', senales: [screen('/')] }],
       },
     ],
   },
@@ -222,7 +225,11 @@ export const MODULES: readonly Modulo[] = [
             nombre: 'Pausar y reanudar pedidos',
             senales: [audit('PEDIDOS_PAUSADOS', 'PEDIDOS_REANUDADOS')],
           },
-          { clave: 'pedidos-vivo.ver', nombre: 'Mirar la cola', senales: [SCREEN] },
+          {
+            clave: 'pedidos-vivo.ver',
+            nombre: 'Mirar la cola',
+            senales: [screen('/pedidos/vivo')],
+          },
         ],
       },
       {
@@ -304,7 +311,11 @@ export const MODULES: readonly Modulo[] = [
             nombre: 'Anular o modificar ventas',
             senales: [audit('VENTA_ANULADA', 'ACTUALIZAR_VENTA')],
           },
-          { clave: 'historial.ver', nombre: 'Consultar el historial', senales: [SCREEN] },
+          {
+            clave: 'historial.ver',
+            nombre: 'Consultar el historial',
+            senales: [screen('/ventas/historial')],
+          },
         ],
       },
       {
@@ -390,7 +401,11 @@ export const MODULES: readonly Modulo[] = [
         nombre: 'Cierres',
         ruta: '/caja/cierres',
         subfunciones: [
-          { clave: 'caja-cierres.ver', nombre: 'Consultar cierres', senales: [SCREEN] },
+          {
+            clave: 'caja-cierres.ver',
+            nombre: 'Consultar cierres',
+            senales: [screen('/caja/cierres')],
+          },
         ],
       },
     ],
@@ -615,7 +630,11 @@ export const MODULES: readonly Modulo[] = [
         nombre: 'Actividad',
         ruta: '/mercaderia/actividad',
         subfunciones: [
-          { clave: 'actividad.ver', nombre: 'Consultar la actividad', senales: [SCREEN] },
+          {
+            clave: 'actividad.ver',
+            nombre: 'Consultar la actividad',
+            senales: [screen('/mercaderia/actividad')],
+          },
         ],
       },
     ],
@@ -683,7 +702,11 @@ export const MODULES: readonly Modulo[] = [
         nombre: 'Sugerencia',
         ruta: '/compras/sugerencia',
         subfunciones: [
-          { clave: 'sugerencia.ver', nombre: 'Ver la compra sugerida', senales: [SCREEN] },
+          {
+            clave: 'sugerencia.ver',
+            nombre: 'Ver la compra sugerida',
+            senales: [screen('/compras/sugerencia')],
+          },
         ],
       },
       {
@@ -691,7 +714,11 @@ export const MODULES: readonly Modulo[] = [
         nombre: 'Comparar',
         ruta: '/compras/comparar',
         subfunciones: [
-          { clave: 'comparar.ver', nombre: 'Comparar proveedores', senales: [SCREEN] },
+          {
+            clave: 'comparar.ver',
+            nombre: 'Comparar proveedores',
+            senales: [screen('/compras/comparar')],
+          },
         ],
       },
       {
@@ -877,7 +904,11 @@ export const MODULES: readonly Modulo[] = [
         nombre: 'Creadores',
         ruta: '/creadores',
         subfunciones: [
-          { clave: 'creadores.buscar', nombre: 'Buscar creadores', senales: [SCREEN] },
+          {
+            clave: 'creadores.buscar',
+            nombre: 'Buscar creadores',
+            senales: [screen('/creadores')],
+          },
         ],
       },
       {
@@ -903,7 +934,12 @@ export const MODULES: readonly Modulo[] = [
         nombre: 'Reportes',
         ruta: '/reportes',
         subfunciones: [
-          { clave: 'reportes.ver', nombre: 'Ver reportes', senales: [SCREEN], desdePlan: 'CADENA' },
+          {
+            clave: 'reportes.ver',
+            nombre: 'Ver reportes',
+            senales: [screen('/reportes')],
+            desdePlan: 'CADENA',
+          },
         ],
       },
       {
@@ -916,7 +952,11 @@ export const MODULES: readonly Modulo[] = [
             nombre: 'Descargar la auditoría',
             senales: [audit('AUDITORIA_EXPORTADA')],
           },
-          { clave: 'auditoria.ver', nombre: 'Consultar la auditoría', senales: [SCREEN] },
+          {
+            clave: 'auditoria.ver',
+            nombre: 'Consultar la auditoría',
+            senales: [screen('/auditoria')],
+          },
         ],
       },
     ],
@@ -1086,5 +1126,12 @@ export function flatSubfunctions() {
   );
 }
 
-/** Whether a node can be measured without per-Business request counting. */
-export const measurable = (sub: Subfuncion) => sub.senales.some((s) => s.tipo !== 'pantalla');
+/** Whether a node has something to measure it by (screens count since fase 3). */
+export const measurable = (sub: Subfuncion) => sub.senales.length > 0;
+
+/** The screens the panel may tag a request with (`/` is Inicio); anything else is not counted. */
+export const SCREEN_PATHS: ReadonlySet<string> = new Set(
+  flatSubfunctions().flatMap(({ subfuncion }) =>
+    subfuncion.senales.flatMap((s) => (s.tipo === 'pantalla' ? [s.ruta] : [])),
+  ),
+);

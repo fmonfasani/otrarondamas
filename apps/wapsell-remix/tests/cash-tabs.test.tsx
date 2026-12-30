@@ -47,7 +47,8 @@ async function load(loader: typeof summaryLoader, path: string, estado: CashStat
   api.mockImplementation(async (url) => (url.endsWith('/caja/estado') ? ok(status(estado)) : ok([])));
   const request = new Request(`http://app.test/panel/${path}`, { headers: { Cookie: await sessionCookie() } });
   const response = toResponse(await runRoute(loader, { request, params: { lang: 'es' }, context: {} }));
-  return { body: await response.json(), urls: api.mock.calls.map(([url]) => url.replace('http://api.test', '')) };
+  const screens = api.mock.calls.map(([, init]) => new Headers(init?.headers).get('X-Wapsell-Pantalla'));
+  return { body: await response.json(), urls: api.mock.calls.map(([url]) => url.replace('http://api.test', '')), screens };
 }
 
 describe('Caja tab loaders', () => {
@@ -76,6 +77,11 @@ describe('Caja tab loaders', () => {
 
   it('Cierres asks only for the shifts', async () => {
     expect((await load(closingsLoader, 'caja/cierres', 'CERRADA')).urls).toEqual(['/caja/estado', '/caja/turnos']);
+  });
+
+  it('Cierres tells the API it is the Cierres screen, once, and the other tabs do not (usage map)', async () => {
+    expect((await load(closingsLoader, 'caja/cierres', 'CERRADA')).screens).toEqual(['/caja/cierres', null]);
+    expect((await load(summaryLoader, 'caja', 'ABIERTA')).screens).toEqual([null, null, null]);
   });
 
   it('Cierres sends the business-day range to the shift list', async () => {

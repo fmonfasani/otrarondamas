@@ -6,6 +6,11 @@ import type { NextFunction, Request, Response } from 'express';
 import { PerformanceCollector } from './performance/performance.collector';
 import { routeKey } from './performance/performance-math';
 import { PrometheusMetricsService } from './observability/prometheus-metrics.service';
+import {
+  SCREEN_HEADER,
+  UsageVisitCollector,
+  teamBusinessOf,
+} from './platform-admin/usage/usage-visit.collector';
 
 async function bootstrap() {
   // rawBody: SSD-MAIL-001 checks Resend's signature over the body exactly as it arrived.
@@ -15,6 +20,8 @@ async function bootstrap() {
   // Rendimiento: how long each request takes, by its route pattern (never ids, data or who).
   const performance = app.get(PerformanceCollector);
   const prometheusMetrics = app.get(PrometheusMetricsService);
+  // Uso de funciones (D-PLT-USO-05 B): which screen each Business's team opened; never who.
+  const visits = app.get(UsageVisitCollector);
   app.use((req: Request, res: Response, next: NextFunction) => {
     const started = process.hrtime.bigint();
     res.on('finish', () => {
@@ -28,6 +35,7 @@ async function bootstrap() {
         res.statusCode,
         ms / 1000,
       );
+      if (res.statusCode < 400) visits.record(teamBusinessOf(req), req.headers[SCREEN_HEADER]);
     });
     next();
   });

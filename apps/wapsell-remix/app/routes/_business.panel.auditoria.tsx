@@ -2,6 +2,7 @@ import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useLoaderData, useSearchParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { loadAuditPage } from '~/services/audit.server';
+import { screenVisit } from '~/services/api.server';
 import { auditQuery, hasFilters } from '~/utils/audit';
 import { PageHeader } from '~/components/panel/PageParts';
 import { AuditEntries, AuditPager } from '~/components/panel/AuditEntries';
@@ -15,7 +16,7 @@ export const handle = { pageHeader: true };
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  return data(await loadAuditPage(token, new URL(request.url).searchParams, { forbidden: 'Tu rol no tiene permiso para ver la auditoría del negocio.' }));
+  return data(await loadAuditPage(token, new URL(request.url).searchParams, { forbidden: 'Tu rol no tiene permiso para ver la auditoría del negocio.', headers: screenVisit('/auditoria') }));
 }
 
 export default function Auditoria() {

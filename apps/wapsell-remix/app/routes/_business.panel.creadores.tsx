@@ -10,7 +10,7 @@ import { BadgeCheck, Eye, Heart, MapPin, MessageCircle, Share2, Sparkles, Tag, U
 import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { InstagramCard, type InstagramAccount } from '~/components/red/InstagramCard';
 import { requireAuth } from '~/services/auth.server';
-import { ApiError, apiRequest, settle } from '~/services/api.server';
+import { ApiError, apiRequest, screenVisit, settle } from '~/services/api.server';
 import type { Page } from '~/utils/panel-list';
 import { DETAIL_MAX, reasonsOf } from '~/utils/reportes';
 import type { loader as businessLoader } from './_business';
@@ -130,7 +130,11 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
   const onlyFavorites = url.pathname.endsWith('/favoritos');
   const selected = url.searchParams.get('c');
   const [result, favorites, showcase] = await Promise.all([
-    settle(apiRequest<SearchResult>(token, `/red/creadores${searchQuery(url, onlyFavorites)}`)),
+    settle(
+      apiRequest<SearchResult>(token, `/red/creadores${searchQuery(url, onlyFavorites)}`, {
+        headers: screenVisit('/creadores'),
+      }),
+    ),
     settle(apiRequest<SearchResult>(token, '/red/creadores?favoritos=1')),
     selected ? settle(apiRequest<Showcase>(token, `/red/creadores/${encodeURIComponent(selected)}`)) : null,
   ]);

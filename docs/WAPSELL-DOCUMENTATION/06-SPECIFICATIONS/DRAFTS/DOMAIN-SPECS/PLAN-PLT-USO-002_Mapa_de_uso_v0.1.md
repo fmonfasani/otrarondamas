@@ -199,7 +199,7 @@ módulo → función (ruta del menú, roles, planes) → subfunción (señales: 
 | 0 | Corrección de los conteos actuales (PLAN-PLT-USO-001 #1) | No | S | Bajo |
 | 1 | Registro de funciones + tests de cobertura + servicio con fuentes A y B + árbol, ficha y matriz | No | L (1–2 semanas) | Medio: consultas sobre `AuditLog` sin índice. Con 17 negocios alcanza; hay que medir en producción (no verificado) |
 | 2 | Índice en `AuditLog` (`businessId, fechaHora` y `accion, fechaHora`) + foto diaria agregada (`UsoFuncionDiario`: negocio, subfunción, día, acciones, personas), proceso nocturno, tendencias rápidas e historia de lo configurado | Sí, aditiva | M | Bajo; el índice sobre una tabla grande se crea `CONCURRENTLY` |
-| 3 | Telemetría de pedidos por negocio (fuente D): contador en memoria por negocio, ruta y día en el middleware existente, volcado por minuto a la foto diaria. Cubre las pantallas de consulta | Sí, aditiva | M | Decisión de privacidad (D-PLT-USO-05) y volumen |
+| 3 | Telemetría de pedidos por negocio (fuente D): contador en memoria por negocio, ruta y día en el middleware existente, volcado por minuto a la foto diaria. Cubre las pantallas de consulta | Sí, aditiva | M | Decisión de privacidad (D-PLT-USO-05) y volumen. **Implementado así** (D-PLT-USO-05 B): el panel marca el pedido que carga cada pantalla de consulta con su ruta (`X-Wapsell-Pantalla`, solo las 10 pantallas del registro) y la API suma visitas por negocio, pantalla y día en `UsoPantallaDiario`, sin persona. Se eligió la pantalla y no la ruta de la API porque varias pantallas comparten la misma ruta (`GET /auditoria`, `GET /ventas`, `GET /caja/turnos`) |
 | 4 | Perfil de uso del negocio, funciones sin uso y flujos de proceso | No | M | Bajo |
 | 5 | Acciones desde Plataforma sobre lo que el mapa muestra (guías al Owner) | Según D-PLT-USO-01 | M | Escribe a negocios: solo con el sí del Owner |
 
@@ -209,7 +209,7 @@ Todo es solo lectura salvo la fase 5. Las fases 1 a 4 van después del 1/1/2027.
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
-| D-PLT-USO-05 | ¿Se registra el uso por negocio a partir de los pedidos HTTP? | No: solo escrituras (A, B) | Sí: negocio, ruta y día, sin persona | Sí, con persona | **B** |
+| D-PLT-USO-05 | ¿Se registra el uso por negocio a partir de los pedidos HTTP? | No: solo escrituras (A, B) | Sí: negocio, ruta y día, sin persona | Sí, con persona | **B**. Decidida por el Owner el 2026-12-30 («Sí, registrá pantallas») |
 | D-PLT-USO-06 | ¿Cuánto tiempo se guarda la foto diaria? | 90 días | 13 meses | Sin límite | **B** (permite comparar contra el mismo mes del año anterior) |
 | D-PLT-USO-07 | ¿El uso del Owner cuenta igual que el del equipo? | Igual | Separado por rol | Solo equipo | **B** |
 | D-PLT-USO-08 | ¿«Disponible» sale del plan, aunque los límites todavía no se aplican? | Sí, desde `planes.ts` | No, todo disponible para todos hasta que se apliquen | — | **A**, marcado como «según plan» |
