@@ -1763,6 +1763,24 @@ How it is built (engineering choices within that ruling):
 - Only a business that never had a card nor a gratificación is limited to «Tu plan» until it enters one (OR-B4-075).
 - This entry does not prove implementation.
 
+### OR-B4-077 — A customer's comment can be reported — 2026-12-30
+
+**Status:** APPROVED — the Owner approved it by merging its pull request (#840) on 2026-12-30. It was OR-B4-076 there; the
+number was also taken by the gratificaciones (#841), and this entry was lost when both were joined. The migration
+`20270109010000_reportar_opiniones` keeps the old number, because an applied migration is not edited.
+
+It extends OR-B4-065 to the one content written by
+people that had no «Reportar»; Google Play asks for it in apps with content written by their users.
+
+- Each comment in a store's «Opiniones» has «Reportar», for a buyer or a customer of that store. A rating without words has
+  nothing to report.
+- Wapsell suspends it or dismisses the report, as with the rest. Suspending hides only the words: the stars keep counting, so
+  a report never improves a store's average.
+- Whoever wrote it gets an email with the reason and never learns who reported it. The store's audit trail shows that Wapsell
+  did it.
+- `ValoracionPedido.suspendidoAt` and `suspensionMotivo`; `Reporte.tipo = 'OPINION'` with `opinionId`.
+- This entry does not prove implementation.
+
 ### OR-B4-046 and OR-B4-052 — Rulings cited in the code, recorded from it (D-PROC-18) — 2026-12-28
 
 **Status:** RECORDED FROM THE CODE — PENDING OWNER CONFIRMATION. The code cites both rulings, but no document in

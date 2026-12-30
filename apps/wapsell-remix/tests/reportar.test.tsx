@@ -223,7 +223,7 @@ describe('/reportar', () => {
   });
 });
 
-describe('a comment in «Opiniones» (OR-B4-076)', () => {
+describe('a comment in «Opiniones» (OR-B4-077)', () => {
   const said = { id: OPINION, estrellas: 1, comentario: 'Un insulto', nombre: 'Caro P.', createdAt: '2026-12-30T12:00:00Z' };
 
   it('has its own «Reportar»', () => {

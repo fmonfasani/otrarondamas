@@ -82,7 +82,7 @@ describe('«Reportar»: the rules (OR-B4-065)', () => {
     });
   });
 
-  it('keeps a comment apart from its store (OR-B4-076)', () => {
+  it('keeps a comment apart from its store (OR-B4-077)', () => {
     const opinion = subjectOf(target('OPINION', { comercioId: 'e1', opinionId: 'v1' }));
     expect(opinion).toEqual({ sobre: 'OPINION', id: 'v1' });
     expect(reportsAbout(opinion)).toEqual({ tipo: 'OPINION', opinionId: 'v1' });
