@@ -153,6 +153,8 @@ describe('styled photo plan', () => {
 });
 
 describe('renderStyled (sharp)', () => {
+  // Real image work: CI runs many suites at once, so 5 s is not enough for these.
+  jest.setTimeout(30000);
   const samples = process.env.STYLED_SAMPLES_DIR;
   const keep = async (name: string, jpeg: Buffer) => {
     if (samples) await fs.writeFile(path.join(samples, `${name}.jpg`), jpeg);

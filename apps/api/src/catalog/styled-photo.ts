@@ -295,24 +295,30 @@ export function adjustPixels(data: Uint8Array | Buffer, channels: number, ajuste
   const s = 1 + ajuste.saturacion / 100;
   const t = Math.max(-20, Math.min(20, ajuste.calidez)) / 20;
   const warm = [1 + 0.12 * t, 1 + 0.03 * t, 1 - 0.12 * t];
-  const sat = [
-    [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s],
-    [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s],
-    [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s],
-  ];
+  // Brightness then contrast depend on one channel only: a table of 256 values.
+  const tone = new Float64Array(256);
+  for (let v = 0; v < 256; v += 1) tone[v] = clamp((clamp(v * b) - 127.5) * c + 127.5);
+  if (s === 1) {
+    // Without saturation each channel is a table to the end: three lookups per pixel.
+    const out = warm.map((w) => Uint8Array.from(tone, (v) => Math.round(clamp(v * w))));
+    for (let i = 0; i + 2 < data.length; i += channels) {
+      data[i] = out[0][data[i]];
+      data[i + 1] = out[1][data[i + 1]];
+      data[i + 2] = out[2][data[i + 2]];
+    }
+    return;
+  }
+  const [m00, m01, m02] = [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s];
+  const [m10, m11, m12] = [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s];
+  const [m20, m21, m22] = [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s];
+  const [w0, w1, w2] = warm;
   for (let i = 0; i + 2 < data.length; i += channels) {
-    let r = clamp(data[i] * b);
-    let g = clamp(data[i + 1] * b);
-    let bl = clamp(data[i + 2] * b);
-    r = clamp((r - 127.5) * c + 127.5);
-    g = clamp((g - 127.5) * c + 127.5);
-    bl = clamp((bl - 127.5) * c + 127.5);
-    const sr = clamp(sat[0][0] * r + sat[0][1] * g + sat[0][2] * bl);
-    const sg = clamp(sat[1][0] * r + sat[1][1] * g + sat[1][2] * bl);
-    const sb = clamp(sat[2][0] * r + sat[2][1] * g + sat[2][2] * bl);
-    data[i] = Math.round(clamp(sr * warm[0]));
-    data[i + 1] = Math.round(clamp(sg * warm[1]));
-    data[i + 2] = Math.round(clamp(sb * warm[2]));
+    const r = tone[data[i]];
+    const g = tone[data[i + 1]];
+    const bl = tone[data[i + 2]];
+    data[i] = Math.round(clamp(clamp(m00 * r + m01 * g + m02 * bl) * w0));
+    data[i + 1] = Math.round(clamp(clamp(m10 * r + m11 * g + m12 * bl) * w1));
+    data[i + 2] = Math.round(clamp(clamp(m20 * r + m21 * g + m22 * bl) * w2));
   }
 }
 
