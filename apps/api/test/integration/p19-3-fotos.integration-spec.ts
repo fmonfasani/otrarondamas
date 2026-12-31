@@ -77,7 +77,7 @@ describe('P19-3 — fotos de productos', () => {
       .post(`/catalogo/productos/${productId}/fotos`)
       .set('Authorization', people[who])
       .attach('archivo', file, name);
-  const panel = (who: string, method: 'get' | 'patch' | 'delete', url: string) =>
+  const panel = (who: string, method: 'get' | 'patch' | 'post' | 'delete', url: string) =>
     request(BASE)[method](url).set('Authorization', people[who]);
   const ids = async (productId: string) =>
     (await panel('owner', 'get', `/catalogo/productos/${productId}/fotos`).expect(200)).body.map(
@@ -246,5 +246,88 @@ describe('P19-3 — fotos de productos', () => {
     await upload('seller', hidden, jpg()).expect(403);
     await panel('seller', 'get', `/catalogo/productos/${hidden}/fotos`).expect(200);
     await upload('stock', hidden, png()).expect(201);
+  });
+
+  // SSD-CAT-FOTO-001 PR-FOTO-01/02: the Fotos screen and the tags of each photo.
+  it('lists every photo of the matching products, with the filters of Productos', async () => {
+    const all = await panel('owner', 'get', '/catalogo/fotos?estado=todos').expect(200);
+    const order = await ids(published);
+    const own = all.body.fotos.filter((f: { productoId: string }) => f.productoId === published);
+    expect(own.map((f: { id: string }) => f.id)).toEqual(order);
+    expect(own[0]).toMatchObject({ principal: true, etiquetas: [] });
+    expect(all.body.fotos.some((f: { productoId: string }) => f.productoId === foreign)).toBe(
+      false,
+    );
+    const hiddenOnly = await panel(
+      'owner',
+      'get',
+      '/catalogo/fotos?estado=todos&tienda=sin-publicar',
+    ).expect(200);
+    expect(
+      hiddenOnly.body.fotos.every(
+        (f: { producto: { publicado: boolean } }) => !f.producto.publicado,
+      ),
+    ).toBe(true);
+    // Everyone in the team sees the photos; another Business sees none of these.
+    await panel('seller', 'get', '/catalogo/fotos').expect(200);
+    const foreignView = await panel('otherOwner', 'get', '/catalogo/fotos?estado=todos').expect(
+      200,
+    );
+    expect(
+      foreignView.body.fotos.some((f: { productoId: string }) => f.productoId === published),
+    ).toBe(false);
+  });
+
+  it('tags a photo, refuses a change over an older copy, and finds it by its tag', async () => {
+    const [first] = await ids(published);
+    const url = `/catalogo/productos/${published}/fotos/${first}`;
+    const tagged = await panel('owner', 'patch', url)
+      .send({ etiquetas: [' Promo ', 'FRENTE', 'promo'], textoAlternativo: '  Botella de frente ' })
+      .expect(200);
+    expect(tagged.body).toMatchObject({
+      etiquetas: ['promo', 'frente'],
+      textoAlternativo: 'Botella de frente',
+    });
+    await panel('owner', 'patch', url)
+      .send({ etiquetas: ['otra'], updatedAt: '2020-01-01T00:00:00.000Z' })
+      .expect(409);
+    await panel('owner', 'patch', url)
+      .send({ etiquetas: ['x'.repeat(31)] })
+      .expect(400);
+    const found = await panel('owner', 'get', '/catalogo/fotos?estado=todos&etiqueta=promo').expect(
+      200,
+    );
+    expect(found.body.fotos.map((f: { id: string }) => f.id)).toEqual([first]);
+    expect(found.body.opciones.etiqueta).toEqual(
+      expect.arrayContaining([expect.objectContaining({ valor: 'promo', cantidad: 1 })]),
+    );
+    await panel('seller', 'patch', url)
+      .send({ etiquetas: ['nada'] })
+      .expect(403);
+    await panel('otherOwner', 'patch', url)
+      .send({ etiquetas: ['nada'] })
+      .expect(404);
+  });
+
+  it('adds and takes away tags in several photos, never in another Business', async () => {
+    const order = await ids(published);
+    const res = await panel('stock', 'post', '/catalogo/fotos/etiquetas')
+      .send({ ids: order, agregar: ['Verano'], quitar: ['promo'] })
+      .expect(201);
+    expect(res.body).toEqual({ cambiadas: order.length, sinLugar: 0, encontradas: order.length });
+    const rows = await prisma.productoFoto.findMany({
+      where: { id: { in: order } },
+      select: { etiquetas: true },
+    });
+    expect(
+      rows.every((r) => r.etiquetas.includes('verano') && !r.etiquetas.includes('promo')),
+    ).toBe(true);
+    const foreignTry = await panel('otherOwner', 'post', '/catalogo/fotos/etiquetas')
+      .send({ ids: order, agregar: ['ajena'], quitar: [] })
+      .expect(201);
+    expect(foreignTry.body).toEqual({ cambiadas: 0, sinLugar: 0, encontradas: 0 });
+    await panel('seller', 'post', '/catalogo/fotos/etiquetas')
+      .send({ ids: order, agregar: ['x'], quitar: [] })
+      .expect(403);
   });
 });

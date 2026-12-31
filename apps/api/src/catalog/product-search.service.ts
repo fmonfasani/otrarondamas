@@ -152,6 +152,28 @@ export class ProductSearchService {
   }
 
   /**
+   * SSD-CAT-FOTO-001 PR-FOTO-01: every product that matches the same filters as Productos, in
+   * their order, with the options of every filter and what the photo cards show of each product.
+   */
+  async matching(companyId: string, role: string, query: Record<string, unknown>) {
+    const { db, rows, names } = await this.load(companyId, role);
+    const found = searchProducts(rows, names, productSearchParams(query));
+    const products = new Map(
+      rows.map((r) => [
+        r.id,
+        { nombre: r.nombre, codigo: r.codigoInterno, publicado: r.publicado, activo: r.activo },
+      ]),
+    );
+    return {
+      db,
+      ids: found.ids,
+      opciones: found.opciones,
+      sugerencias: found.sugerencias,
+      products,
+    };
+  }
+
+  /**
    * BR-SRC-010/011: every product that matches, for an action over all the results. The filters
    * are applied again here, never trusted from the screen; up to MAX_IDS.
    */

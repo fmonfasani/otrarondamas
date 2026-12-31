@@ -1800,3 +1800,22 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
 .ws-transfers__body { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; overflow-wrap: anywhere; }
 .ws-transfers__detail { margin: 0; font-size: 13px; color: var(--text-secondary); }
 .ws-transfers__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+
+/* SSD-CAT-FOTO-001 FOTO-V01: the Fotos screen. */
+.ws-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: var(--space-12); margin: var(--space-12) 0; padding: 0; list-style: none; }
+.ws-gallery__item { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--border-default); border-radius: var(--radius-control); background: var(--surface-card); }
+.ws-gallery__item.is-selected { border-color: var(--action-primary); box-shadow: 0 0 0 2px var(--action-primary); }
+.ws-gallery__open { display: flex; flex-direction: column; gap: 6px; color: inherit; text-decoration: none; }
+.ws-gallery__open img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-control); background: var(--background-default); }
+.ws-gallery__open:focus-visible { outline: 2px solid var(--action-primary); outline-offset: 2px; }
+.ws-gallery__name { font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.ws-gallery__main { position: absolute; top: 12px; left: 12px; padding: 2px 6px; border-radius: var(--radius-pill); background: var(--action-secondary); font-size: 10px; font-weight: 700; }
+.ws-gallery__pick { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: var(--surface-card); }
+.ws-gallery__pick input { width: 18px; height: 18px; margin: 0; }
+.ws-gallery__tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+.ws-gallery__tags .ws-label { cursor: default; }
+.ws-gallery__batch { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-12); margin: var(--space-12) 0; padding: var(--space-12); border: 1px solid var(--action-primary); border-radius: var(--radius-control); background: var(--background-default); }
+.ws-gallery__batch .ws-field { flex: 1 1 160px; }
+.ws-gallery__detail { display: grid; gap: var(--space-12); }
+.ws-gallery__big { display: block; width: 100%; max-height: 420px; object-fit: contain; border-radius: var(--radius-control); background: var(--background-default); }
+.ws-gallery__meta { margin: 0; color: var(--text-secondary); font-size: 13px; }

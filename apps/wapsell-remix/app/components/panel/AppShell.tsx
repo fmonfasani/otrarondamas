@@ -77,6 +77,8 @@ export interface NavGroup {
 const SELLING = ['OWNER', 'ADMIN', 'VENDEDOR'] as const;
 const MANAGERS = ['OWNER', 'ADMIN'] as const;
 const STOCK = ['OWNER', 'ADMIN', 'GESTOR_DE_STOCK'] as const;
+// SSD-CAT-FOTO-001 BR-FOTO-012: the sellers see the photos (to send them), without changing them.
+const PHOTO_VIEWERS = [...STOCK, 'VENDEDOR', 'ASISTENTE_LOCAL'] as const;
 
 /** AS-IS role names the panel may receive, as canonical roles (OR-B4-027 alias). */
 const CANONICAL_ROLE: Record<string, string> = { ASISTENTE_LOCAL: 'VENDEDOR' };
@@ -135,7 +137,7 @@ function allGroups(): NavGroup[] {
         { to: `${base}/mercaderia/ofertas`, label: 'Ofertas', icon: Tag },
         { to: `${base}/mercaderia/precios`, label: 'Precios', icon: Percent, roles: MANAGERS },
         { to: `${base}/mercaderia/importar`, label: 'Importar', icon: FileSpreadsheet, roles: MANAGERS },
-        { to: `${base}/mercaderia/fotos`, label: 'Fotos', icon: Image, roles: STOCK },
+        { to: `${base}/mercaderia/fotos`, label: 'Fotos', icon: Image, roles: PHOTO_VIEWERS },
         { to: `${base}/mercaderia/actividad`, label: 'Actividad', icon: History, roles: STOCK },
       ],
     },

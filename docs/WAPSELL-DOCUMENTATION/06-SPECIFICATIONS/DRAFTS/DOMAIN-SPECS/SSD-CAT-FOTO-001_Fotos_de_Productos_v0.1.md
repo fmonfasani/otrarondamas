@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-CAT-FOTO-001 |
-| Versión | 0.2 (esqueleto `ssd-modulo`, vistas con `panel-layout`) |
-| Estado | **DRAFT**. D-FOTO-01..04 **APROBADAS** (Owner, 2026-12-30); D-FOTO-05 y D-FOTO-06 **APROBADAS** (Owner, 2026-12-31). Nada implementado |
+| Versión | 0.3 (esqueleto `ssd-modulo`, vistas con `panel-layout`) |
+| Estado | **DRAFT**. D-FOTO-01..04 **APROBADAS** (Owner, 2026-12-30); D-FOTO-05 y D-FOTO-06 **APROBADAS** (Owner, 2026-12-31). PR 2 (galería y etiquetas) **IMPLEMENTADO**; PR 3–5 pendientes |
 | Fecha | 2026-12-30 |
 | Dominio | Catálogo (Mercadería). Extiende SSD-CAT-001 P-CAT-09 y usa la marca (OR-B4-072, Marca › Publicaciones) y la IA (`apps/api/src/ai/`) |
 | Se usa en | **Panel del negocio**: Gestión de Inventario › Fotos; Ajustes › Tu marca › Publicaciones. **App Cliente**: tienda y página de producto. Chat (tarjeta de producto) |
@@ -21,6 +21,7 @@ Pedido del Owner (2026-12-30, textual): «quiero mejorar la solapa foto del inve
 |---|---|---|
 | 0.1 | 2026-12-30 | Primer SSD: AS-IS verificado de fotos, estilo y IA; tres versiones por foto; galería con filtros y etiquetas; quitar fondo sin IA en el navegador; ajuste elegido por IA; 5 vistas; eventos PI; D-FOTO-01..04 aprobadas en la conversación, D-FOTO-05..06 pendientes |
 | 0.2 | 2026-12-31 | D-FOTO-05 aprobada A (versión con estilo en el servidor, al usarla, con `sharp`) y D-FOTO-06 aprobada A (límite propio por plan `ajustesFotoIA`: 30 / 150 / 500 al mes) |
+| 0.3 | 2026-12-31 | PR 2 implementado: galería (FOTO-V01), detalle con etiquetas y descripción (FOTO-V02), etiquetar en lote (FOTO-V05), `GET /catalogo/fotos`, `PATCH .../fotos/:fotoId`, `POST /catalogo/fotos/etiquetas`, columnas `etiquetas` y `updatedAt`. Ajustes al diseño: el orden usa el mismo parámetro `orden` que Productos (`recientes` es el de las fotos); la auditoría reusa `PRODUCTO_EDITADO`; la solapa también la ve ASISTENTE_LOCAL, que ve lo mismo que VENDEDOR |
 
 ## 2. Resumen ejecutivo
 
@@ -79,7 +80,7 @@ Fuera:
 | VENDEDOR | Sí (solo ver, `CATALOG_VIEW`) | No | No | Ve |
 | REPARTIDOR | No | No | No | No |
 
-Permisos canónicos (`EXISTENTE`, SSD-CAT-001 §6): `CATALOG_VIEW` para ver y `CATALOG_MANAGE` para cambiar. La solapa hoy se muestra a `STOCK` (OWNER, ADMIN, GESTOR_DE_STOCK; `AppShell.tsx:79,138`). Se propone mostrarla también a VENDEDOR en solo lectura (BR-FOTO-012). El estilo lo edita solo el Owner (`brand.puedeEditar`, EXISTENTE).
+Permisos canónicos (`EXISTENTE`, SSD-CAT-001 §6): `CATALOG_VIEW` para ver y `CATALOG_MANAGE` para cambiar. La solapa hoy se muestra a `STOCK` (OWNER, ADMIN, GESTOR_DE_STOCK; `AppShell.tsx:79,138`). Se muestra también a VENDEDOR y ASISTENTE_LOCAL en solo lectura (BR-FOTO-012, `PHOTO_VIEWERS` en `AppShell.tsx`; IMPLEMENTADO). El estilo lo edita solo el Owner (`brand.puedeEditar`, EXISTENTE).
 
 ## 7. Contexto del dominio y DDD
 
@@ -210,9 +211,9 @@ flowchart TD
 | BR-FOTO-008 | La versión con estilo está desactualizada si cambió la foto, su sin fondo, su ajuste o el estilo de la marca (huella `estiloHash`); se rehace la próxima vez que se pide | D-FOTO-05 | PROPUESTO |
 | BR-FOTO-009 | El ajuste con IA solo devuelve parámetros dentro de rangos fijos (§24.3); el programa los aplica; nada se guarda hasta que una persona lo acepta | D-FOTO-01 | PROPUESTO |
 | BR-FOTO-010 | Cada pedido de ajuste con IA cuenta un uso contra el cupo, se acepte o no; uno que falla por tiempo no cuenta (como `TIEMPO_AGOTADO` hoy). Límite mensual por plan `ajustesFotoIA`: Inicial 30, Crecimiento 150, Pro 500; sin límite donde `logosIA` no tiene | D-FOTO-06 | PROPUESTO |
-| BR-FOTO-011 | Etiquetas: hasta 10 por foto, 1 a 30 caracteres, en minúsculas y sin espacios en los extremos; se guardan sin repetir | D-FOTO-03 | PROPUESTO |
-| BR-FOTO-012 | VENDEDOR ve la galería y descarga; no cambia nada | §6 | PROPUESTO |
-| BR-FOTO-013 | Acciones en lote: hasta 100 fotos por vez; quitar fondo en lote, hasta 20 (corre en el navegador) | Rendimiento | PROPUESTO |
+| BR-FOTO-011 | Etiquetas: hasta 10 por foto, 1 a 30 caracteres, en minúsculas y sin espacios en los extremos; se guardan sin repetir | D-FOTO-03 | IMPLEMENTADO |
+| BR-FOTO-012 | VENDEDOR ve la galería y descarga; no cambia nada | §6 | IMPLEMENTADO |
+| BR-FOTO-013 | Acciones en lote: hasta 100 fotos por vez; quitar fondo en lote, hasta 20 (corre en el navegador) | Rendimiento | IMPLEMENTADO (etiquetas; quitar fondo en lote en PR 3) |
 | BR-FOTO-014 | Al IA se le manda solo la imagen y las instrucciones; nunca nombre del negocio, producto ni precio | `ai-provider.ts` (AiExtractRequest.instructions) | PROPUESTO |
 
 ## 17. Validaciones y excepciones
@@ -270,10 +271,10 @@ Se extiende `ProductoFoto` (sin tablas nuevas):
 | `usarSinFondo` | Boolean | No (default `true`) | Si la tienda usa la versión sin fondo cuando existe | PROPUESTO |
 | `ajuste` | Json | Sí | Parámetros (§24.3); null = sin ajuste | PROPUESTO |
 | `ajusteOrigen` | Enum `MANUAL \| IA` | Sí | Quién lo eligió | PROPUESTO |
-| `etiquetas` | String[] | No (default `{}`) | Etiquetas libres (BR-FOTO-011); índice GIN `[businessId, etiquetas]` | PROPUESTO |
+| `etiquetas` | String[] | No (default `{}`) | Etiquetas libres (BR-FOTO-011); índice GIN sobre `etiquetas` (RLS ya filtra por negocio) | IMPLEMENTADO (`20270112010000_producto_foto_etiquetas`) |
 | `estiloKey` | String | Sí | Archivo con estilo para fuera de la tienda | PROPUESTO (D-FOTO-05) |
 | `estiloHash` | String | Sí | Huella del estilo, ajuste y versión usados | PROPUESTO (D-FOTO-05) |
-| `updatedAt` | DateTime | No | Concurrencia optimista (409) | PROPUESTO |
+| `updatedAt` | DateTime | No | Concurrencia optimista (409) | IMPLEMENTADO |
 
 `UsoLecturaIA` suma `AJUSTE_FOTO` (PROPUESTO). Migración aditiva, sin tocar filas existentes.
 
@@ -349,12 +350,12 @@ C4Container
 | Componente | Responsabilidad | Estado |
 |---|---|---|
 | `ProductPhotosService` (`catalog/product-photos.service.ts`) | Subir, ordenar, quitar, servir; suma sin fondo, ajuste, etiquetas | EXISTENTE + PROPUESTO |
-| `PhotoGalleryService` (`catalog/photo-gallery.service.ts`) | Listado de fotos con filtros de productos + etiquetas + versión | PROPUESTO |
+| `PhotoGalleryService` (`catalog/photo-gallery.service.ts`) + `photo-gallery.ts` (puro) | Listado de fotos con filtros de productos + etiquetas (la versión llega en PR 3) | IMPLEMENTADO |
 | `PhotoAdjustAiService` (`catalog/photo-adjust-ai.service.ts`) | Pide parámetros a `AiService`, valida rangos, registra `LecturaIA` | PROPUESTO |
 | `photo-adjust.ts` (puro) | Rangos, normalización y huella (`estiloHash`) | PROPUESTO |
 | `StyledPhotoService` (`catalog/styled-photo.service.ts`) | Arma la versión con estilo con `sharp` cuando se pide y está desactualizada; la guarda con su huella | PROPUESTO (D-FOTO-05) |
 
-La búsqueda reutiliza `ProductSearchParams` (`product-search.ts:58`) para elegir productos y une con sus fotos; filtros propios: `etiqueta[]`, `version` (`original`, `sin-fondo`, `con-ajuste`), `orden` (`recientes`, `producto`).
+La búsqueda reutiliza `ProductSearchParams` (`product-search.ts:58`) para elegir productos y une con sus fotos; filtros propios: `etiqueta[]` (cualquiera de las elegidas; `sin-etiqueta` = sin ninguna) y `orden=recientes`; cualquier otro `orden` sigue el orden de Productos (IMPLEMENTADO). `version` (`original`, `sin-fondo`, `con-ajuste`) llega con PR 3.
 
 ## 24. APIs, DTOs y contratos
 
@@ -366,9 +367,9 @@ La búsqueda reutiliza `ProductSearchParams` (`product-search.ts:58`) para elegi
 
 | Método y ruta | Permiso | Cuerpo / query | Respuesta |
 |---|---|---|---|
-| `GET /catalogo/fotos` | CATALOG_VIEW | Filtros de productos (`q`, `categoria[]`, `marca[]`, `proveedor[]`, `atributo[]`, `stock[]`, `estado`, …) + `etiqueta[]`, `version`, `pagina` | `{ fotos: FotoGaleria[], total, pagina, opciones: { etiquetas: SearchOption[] } }` |
-| `PATCH /catalogo/productos/:id/fotos/:fotoId` | CATALOG_MANAGE | `{ etiquetas?, textoAlternativo?, usarSinFondo?, ajuste?: Ajuste \| null, updatedAt }` | `FotoGaleria` |
-| `POST /catalogo/fotos/etiquetas` | CATALOG_MANAGE | `{ ids: uuid[≤100], agregar: string[], quitar: string[] }` | `{ cambiadas: number }` |
+| `GET /catalogo/fotos` | CATALOG_VIEW | Filtros de productos (`q`, `categoria[]`, `marca[]`, `proveedor[]`, `atributo[]`, `stock[]`, `estado`, …) + `etiqueta[]`, `version`, `pagina` | `{ fotos, total, pagina, paginas, porPagina, opciones: { …de Productos, etiqueta: SearchOption[] }, sugerencias }` (IMPLEMENTADO) |
+| `PATCH /catalogo/productos/:id/fotos/:fotoId` | CATALOG_MANAGE | `{ etiquetas?, textoAlternativo?, updatedAt? }` (IMPLEMENTADO); `usarSinFondo?`, `ajuste?` en PR 3 y 4 | la foto |
+| `POST /catalogo/fotos/etiquetas` | CATALOG_MANAGE | `{ ids: uuid[≤100], agregar: string[], quitar: string[] }` | `{ cambiadas, sinLugar, encontradas }` (IMPLEMENTADO) |
 | `PUT /catalogo/productos/:id/fotos/:fotoId/sin-fondo` | CATALOG_MANAGE | multipart `archivo` (PNG) + `updatedAt` | `FotoGaleria` |
 | `DELETE /catalogo/productos/:id/fotos/:fotoId/sin-fondo` | CATALOG_MANAGE | — | `FotoGaleria` |
 | `GET /catalogo/productos/:id/fotos/:fotoId?version=original\|sin-fondo\|estilo` | CATALOG_VIEW | — | Archivo; `version` por defecto: original |
@@ -422,9 +423,9 @@ Sin textos libres ni etiquetas en el registro de procesos (como los otros logs):
 
 | Pieza | Responsabilidad | Estado |
 |---|---|---|
-| `_business.panel.mercaderia_.fotos.tsx` | Suma `loader` y pantalla (hoy solo `action`) | EXISTENTE + PROPUESTO |
-| `components/panel/PhotoGallery.tsx` | Grilla, selección, barra de lote | PROPUESTO |
-| `components/panel/PhotoFilters.tsx` | Reusa los filtros de Productos + etiquetas + versión | PROPUESTO |
+| `_business.panel.mercaderia_.fotos.tsx` | Suma `loader`, pantalla e intents `tags` y `retag` (los de Mercadería siguen igual) | IMPLEMENTADO |
+| Grilla, selección y barra de lote | Dentro de la ruta (`PhotosPage`, `BatchBar`, `PhotoDetail`); estilos `.ws-gallery*` en `panel.css` | IMPLEMENTADO |
+| `utils/photo-gallery.ts` `PHOTO_SEARCH` | Reusa `ListSearch` y los filtros de Productos + etiquetas | IMPLEMENTADO |
 | `components/panel/BackgroundEraser.tsx` | Editor sin fondo (canvas, barra, pincel, deshacer) | PROPUESTO |
 | `workers/background-removal.worker.ts` | Algoritmo sin IA (§26.1), fuera del hilo principal | PROPUESTO |
 | `utils/photo-adjust.ts` | Ajuste → CSS (`filter`, encuadre) para tienda y panel | PROPUESTO |
@@ -558,7 +559,7 @@ sequenceDiagram
 
 ## 31. Auditoría y trazabilidad
 
-`recordAudit` (EXISTENTE, `auditoria/product-audit`) suma: `FOTO_SIN_FONDO`, `FOTO_SIN_FONDO_QUITADA`, `FOTO_AJUSTE` (con origen), `FOTO_ETIQUETAS`. Sin guardar la imagen en la auditoría.
+`recordAudit` (EXISTENTE, `auditoria/product-audit`): las etiquetas se registran como `PRODUCTO_EDITADO` con `antes`/`despues` `{ nombre, foto, etiquetas }` (IMPLEMENTADO, igual que hoy las fotos); sin fondo y ajuste, igual, en PR 3 y 4. Sin guardar la imagen en la auditoría.
 
 ## 32. Observabilidad y métricas
 

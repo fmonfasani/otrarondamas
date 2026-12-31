@@ -1670,11 +1670,16 @@ model ProductoFoto {
   origenUrl        String?
   /// Text describing the photo for people who cannot see it.
   textoAlternativo String?
+  /// SSD-CAT-FOTO-001 BR-FOTO-011: free tags to find the photo (lowercase, 1 to 30 letters, up to 10).
+  etiquetas        String[] @default([])
   createdAt        DateTime @default(now())
+  /// SSD-CAT-FOTO-001 §30: a change made over an older copy of the photo is refused (409).
+  updatedAt        DateTime @default(now()) @updatedAt
   Empresa          Empresa  @relation(fields: [businessId], references: [id])
   Producto         Producto @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([businessId, productoId, orden])
+  @@index([etiquetas], type: Gin)
 }
 
 model ProductoProveedor {
