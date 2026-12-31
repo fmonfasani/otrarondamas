@@ -81,6 +81,8 @@ export class SalesController {
       companyId,
       user.id,
       hasCanonicalPermission(context.role, 'SALES_ADJUST'),
+      // OR-B4-082: what stays owed follows the customer's credit rule.
+      { puedeAutorizar: hasCanonicalPermission(context.role, 'RECEIVABLES_MANAGE') },
     );
   }
 

@@ -230,7 +230,7 @@ describe('OR-B4-081 — cuenta corriente', () => {
     );
     expect(Number(res.body.total)).toBe(sum);
     const other = await request(BASE).get('/cuenta-corriente').set('Authorization', stranger.auth);
-    expect(other.body).toEqual({ total: '0.00', clientes: [] });
+    expect(other.body).toEqual({ total: '0.00', reglas: false, clientes: [] });
     const mine = res.body.clientes[0].id;
     await post(
       `/cuenta-corriente/${mine}/cobros`,

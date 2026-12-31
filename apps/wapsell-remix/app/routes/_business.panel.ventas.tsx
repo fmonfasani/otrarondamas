@@ -5,13 +5,14 @@ import {
   type LoaderFunctionArgs,
   type MetaFunction,
 } from 'react-router';
-import { Link, useFetcher, useLoaderData, useParams } from 'react-router';
+import { Link, useFetcher, useLoaderData, useParams, useRouteLoaderData } from 'react-router';
 import { useEffect, useState } from 'react';
 import { ChevronDown, CircleDollarSign, Clock, Eye, Minus, Percent, Plus, Receipt, Search, ShoppingCart, Trash2, Wallet } from 'lucide-react';
 import { KpiCards, PageHeader, StatusPill } from '~/components/panel/PageParts';
 import { deltaVsYesterday } from '~/utils/panel-list';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
+import { canWritePriorDebts, creditText, overCredit, type CustomerAccount } from '~/utils/cuenta-corriente';
 import { formatMoney, formatTime } from '~/utils/format';
 import {
   byCollectionState,
@@ -47,6 +48,8 @@ import {
   type CounterPresentation,
 } from '~/utils/sales';
 
+import type { loader as businessLoader } from './_business';
+
 export const meta: MetaFunction = () => [{ title: 'Ventas · Wapsell' }];
 export const handle = { pageHeader: true };
 
@@ -79,7 +82,14 @@ interface CashStatus {
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  const q = new URL(request.url).searchParams.get('q')?.trim() ?? '';
+  const params = new URL(request.url).searchParams;
+  // OR-B4-082: what the chosen customer owes and may take, for «Lo paga después».
+  const accountId = params.get('cuenta');
+  if (accountId) {
+    const account = await settle(apiRequest<CustomerAccount>(token, `/cuenta-corriente/${encodeURIComponent(accountId)}`));
+    return data({ kind: 'account' as const, id: accountId, account: account && { deuda: account.deuda, credito: account.credito } });
+  }
+  const q = params.get('q')?.trim() ?? '';
   if (q) {
     if (q.length < 2) return data({ kind: 'search' as const, results: [] as SearchProduct[] });
     const results = await settle(apiRequest<SearchProduct[]>(token, `/ventas/productos?search=${encodeURIComponent(q)}`));
@@ -200,7 +210,13 @@ export async function action({ request }: ActionFunctionArgs) {
     // and the seller stays on the cart with the reason.
     const sale = await apiRequest<{ id: string; total: string }>(token, '/ventas', {
       method: 'POST',
-      body: JSON.stringify({ ...body, idempotencyKey: saleKey || undefined, pagos, autorizacionDescuento }),
+      body: JSON.stringify({
+        ...body,
+        idempotencyKey: saleKey || undefined,
+        pagos,
+        autorizacionDescuento,
+        ...(later && form.get('autorizarFiado') === '1' ? { autorizarFiado: true } : {}),
+      }),
     });
     return redirect(`/panel/ventas/${sale.id}?nueva=1`);
   } catch (error) {
@@ -489,6 +505,7 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
             cashOpen={cashOpen}
           />
         )}
+        {later && clienteId && <CreditNotice key={clienteId} clienteId={clienteId} owes={Math.max(0, total - (parseNumber(advance) ?? 0))} />}
         {later ? null : medio === 'efectivo' ? (
           <label className="ws-field">
             <span className="ws-field__label">Paga con (opcional)</span>
@@ -589,6 +606,35 @@ function PayLater({
           <span className="ws-field__label">{referenceLabel(method)}</span>
           <span className="ws-field__control">
             <input name="referencia" placeholder={referenceLabel(method)} required minLength={3} maxLength={100} />
+          </span>
+        </label>
+      )}
+    </>
+  );
+}
+
+/** OR-B4-082: what the customer owes and how much more they may take; Owner and Admin may sell anyway. */
+function CreditNotice({ clienteId, owes }: Readonly<{ clienteId: string; owes: number }>) {
+  const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
+  const fetcher = useFetcher<typeof loader>();
+  useEffect(() => {
+    fetcher.load(`/panel/ventas?cuenta=${encodeURIComponent(clienteId)}`);
+    // Only the chosen customer matters.
+  }, [clienteId]);
+  const account = fetcher.data?.kind === 'account' ? fetcher.data.account : null;
+  if (!account) return null;
+  const over = overCredit(account.credito, owes);
+  const owed = Number(account.deuda) > 0 ? `Ya debe ${formatMoney(account.deuda)}. ` : 'No debe nada. ';
+  if (!over) return <p className="ws-notice">{owed}{creditText(account.credito)}</p>;
+  return (
+    <>
+      <p className="ws-alert" role="alert">{owed}{over}</p>
+      {canWritePriorDebts(layout?.user.rol ?? '') && (
+        <label className="ws-check">
+          <input type="checkbox" name="autorizarFiado" value="1" />
+          <span>
+            <b>Fiarle igual</b>
+            <small>Queda anotado que lo autorizaste vos.</small>
           </span>
         </label>
       )}

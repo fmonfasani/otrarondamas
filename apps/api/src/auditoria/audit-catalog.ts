@@ -58,6 +58,12 @@ export type AuditAction =
   | 'DEUDA_ANTERIOR_ANOTADA'
   | 'DEUDA_ANTERIOR_ANULADA'
   | 'DEUDA_COBRADA'
+  // OR-B4-082: rules for selling on credit.
+  | 'FIADO_REGLAS'
+  | 'FIADO_CLIENTE'
+  | 'FIADO_AUTORIZADO'
+  | 'ACUERDO_PAGO_ANOTADO'
+  | 'ACUERDO_PAGO_ANULADO'
   | 'PRODUCTO_EDITADO'
   | 'PRODUCTO_ACTIVADO'
   | 'PRODUCTO_DESACTIVADO'
@@ -184,6 +190,11 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   DEUDA_ANTERIOR_ANOTADA: { tema: 'ventas', nombre: 'Anotó una deuda anterior de un cliente' },
   DEUDA_ANTERIOR_ANULADA: { tema: 'ventas', nombre: 'Anuló una deuda anterior de un cliente' },
   DEUDA_COBRADA: { tema: 'ventas', nombre: 'Cobró lo que debía un cliente' },
+  FIADO_REGLAS: { tema: 'ventas', nombre: 'Activó o apagó las reglas para fiar' },
+  FIADO_CLIENTE: { tema: 'ventas', nombre: 'Cambió cuánto se le fía a un cliente' },
+  FIADO_AUTORIZADO: { tema: 'ventas', nombre: 'Fió por encima de la regla' },
+  ACUERDO_PAGO_ANOTADO: { tema: 'ventas', nombre: 'Arregló cuotas con un cliente' },
+  ACUERDO_PAGO_ANULADO: { tema: 'ventas', nombre: 'Anuló las cuotas de un cliente' },
   NEGOCIO_DESCUENTOS_MEDIO_PAGO: {
     tema: 'precios',
     nombre: 'Cambió los descuentos por medio de pago',

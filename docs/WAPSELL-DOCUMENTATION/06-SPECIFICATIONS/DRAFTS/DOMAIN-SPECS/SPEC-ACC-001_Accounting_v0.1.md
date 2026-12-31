@@ -321,6 +321,9 @@ Ninguna API contable.
 | GET | `/cuenta-corriente` | `RECEIVABLES_VIEW` | OR-B4-081 — EXISTENTE |
 | POST | `/cuenta-corriente/:clienteId/cobros` | `PAYMENTS_REGISTER` | OR-B4-081 — EXISTENTE |
 | POST | `/cuenta-corriente/:clienteId/deudas`, `/deudas/:deudaId/anular` | `RECEIVABLES_MANAGE` | OR-B4-081 — EXISTENTE |
+| GET | `/cuenta-corriente/:clienteId`, `/cuenta-corriente/configuracion` | `RECEIVABLES_VIEW` | OR-B4-082 — SSD-CTA-001 |
+| PUT | `/cuenta-corriente/configuracion`, `/cuenta-corriente/:clienteId/credito` | `RECEIVABLES_MANAGE` | OR-B4-082 — SSD-CTA-001 |
+| POST | `/cuenta-corriente/:clienteId/acuerdos`, `/acuerdos/:acuerdoId/anular` | `RECEIVABLES_MANAGE` | OR-B4-082 — SSD-CTA-001 |
 | GET, PUT | `/contabilidad/plan` | `ACCOUNTING_MANAGE` | D-ACC-02 |
 | GET | `/contabilidad/asientos`, `/mayor` | `ACCOUNTING_VIEW` | D-ACC-03 |
 | POST | `/contabilidad/periodos/:mes/cerrar`, `/reabrir` | `ACCOUNTING_CLOSE` | D-ACC-05 |

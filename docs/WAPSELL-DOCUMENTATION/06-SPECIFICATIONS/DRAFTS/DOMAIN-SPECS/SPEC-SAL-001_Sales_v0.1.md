@@ -337,7 +337,7 @@ Escenarios de excepción clave: producto inactivo (422), stock insuficiente (409
 | BR-SAL-021 | La anulación exige `SALES_CANCEL`, motivo y compensa stock y cobros. | — | PROPUESTO D-SAL-02 | PR-SAL-05 |
 | BR-SAL-022 | Una venta con devoluciones procesadas no se anula. | — | PROPUESTO | PR-SAL-05 |
 | BR-SAL-023 | Toda venta reconocida termina con comprobante fiscal autorizado. | ADR-015 | PENDIENTE D-SAL-08 (Billing no existe) | PR-SAL-08 |
-| BR-SAL-024 | Una venta fiada queda en la cuenta corriente de su cliente, sin límite de crédito por ahora. | OR-B4-081 | EXISTENTE | PR-SAL-07 |
+| BR-SAL-024 | Una venta fiada queda en la cuenta corriente de su cliente. Si el cliente está suspendido, tiene un tope o el negocio prendió las reglas para fiar, no puede superar lo que se le permite, salvo autorización del Dueño o un Administrador (SSD-CTA-001). | OR-B4-081, OR-B4-082 | EXISTENTE | PR-SAL-07 |
 | BR-SAL-025 | Toda operación valida negocio, actor, permiso y legajo aprobado en el servidor. | v0.1 §5.2, RF-17 | EXISTENTE | guards |
 | BR-SAL-026 | Los eventos se publican solo tras confirmar la transacción (outbox). | v0.1 §6 | PROPUESTO | §25 |
 | BR-SAL-027 | La auditoría guarda actor, acción, objeto, negocio, motivo y valores. | v0.1 §9 | EXISTENTE parcial | §31 |

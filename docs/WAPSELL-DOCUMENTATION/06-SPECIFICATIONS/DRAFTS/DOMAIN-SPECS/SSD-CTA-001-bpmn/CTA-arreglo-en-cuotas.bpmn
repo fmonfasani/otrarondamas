@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_Arreglo_Cuotas" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:process id="Proc_Arreglo_Cuotas" name="Cuenta corriente · Arreglar en cuotas" isExecutable="false">
+    <bpmn:startEvent id="s" name="Debe y no puede pagar todo">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="acordar" name="Anotar total, cuotas, cada cuánto y primera fecha">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="valida" name="Validar: no más de lo que debe, uno solo vigente">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_ok" name="¿Válido?">
+      <bpmn:incoming>F_2</bpmn:incoming>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="cobrar" name="Cobrar como siempre">
+      <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:incoming>F_10</bpmn:incoming>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="estado" name="Calcular cuotas pagadas y vencidas">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_fin" name="¿Pagó todo?">
+      <bpmn:incoming>F_7</bpmn:incoming>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="e" name="Cumplido">
+      <bpmn:incoming>F_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="mal" name="Mostrar qué corregir">
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_sigue" name="¿Sigue el arreglo?">
+      <bpmn:incoming>F_9</bpmn:incoming>
+      <bpmn:outgoing>F_10</bpmn:outgoing>
+      <bpmn:outgoing>F_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="anular" name="Anular con motivo; la deuda no cambia">
+      <bpmn:incoming>F_11</bpmn:incoming>
+      <bpmn:outgoing>F_12</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="e2" name="Anulado">
+      <bpmn:incoming>F_12</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="acordar" />
+    <bpmn:sequenceFlow id="F_1" sourceRef="acordar" targetRef="valida" />
+    <bpmn:sequenceFlow id="F_2" sourceRef="valida" targetRef="g_ok" />
+    <bpmn:sequenceFlow id="F_3" name="Sí" sourceRef="g_ok" targetRef="cobrar" />
+    <bpmn:sequenceFlow id="F_4" name="No" sourceRef="g_ok" targetRef="mal" />
+    <bpmn:sequenceFlow id="F_5" sourceRef="mal" targetRef="acordar" />
+    <bpmn:sequenceFlow id="F_6" sourceRef="cobrar" targetRef="estado" />
+    <bpmn:sequenceFlow id="F_7" sourceRef="estado" targetRef="g_fin" />
+    <bpmn:sequenceFlow id="F_8" name="Sí" sourceRef="g_fin" targetRef="e" />
+    <bpmn:sequenceFlow id="F_9" name="No" sourceRef="g_fin" targetRef="g_sigue" />
+    <bpmn:sequenceFlow id="F_10" name="Sí" sourceRef="g_sigue" targetRef="cobrar" />
+    <bpmn:sequenceFlow id="F_11" name="No" sourceRef="g_sigue" targetRef="anular" />
+    <bpmn:sequenceFlow id="F_12" sourceRef="anular" targetRef="e2" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="D_Proc_Arreglo_Cuotas">
+    <bpmndi:BPMNPlane id="P_Proc_Arreglo_Cuotas" bpmnElement="Proc_Arreglo_Cuotas">
+      <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="127" y="102" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acordar_di" bpmnElement="acordar"><dc:Bounds x="270" y="80" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="valida_di" bpmnElement="valida"><dc:Bounds x="460" y="80" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="g_ok_di" bpmnElement="g_ok"><dc:Bounds x="690" y="95" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="cobrar_di" bpmnElement="cobrar"><dc:Bounds x="840" y="80" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="estado_di" bpmnElement="estado"><dc:Bounds x="1030" y="80" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="g_fin_di" bpmnElement="g_fin"><dc:Bounds x="1260" y="95" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="e_di" bpmnElement="e"><dc:Bounds x="1457" y="102" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="mal_di" bpmnElement="mal"><dc:Bounds x="460" y="220" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="g_sigue_di" bpmnElement="g_sigue"><dc:Bounds x="1070" y="235" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="anular_di" bpmnElement="anular"><dc:Bounds x="1220" y="220" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="e2_di" bpmnElement="e2"><dc:Bounds x="1457" y="242" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0"><di:waypoint x="163" y="120" /><di:waypoint x="270" y="120" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1"><di:waypoint x="400" y="120" /><di:waypoint x="460" y="120" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2"><di:waypoint x="590" y="120" /><di:waypoint x="690" y="120" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3"><di:waypoint x="740" y="120" /><di:waypoint x="840" y="120" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4"><di:waypoint x="715" y="145" /><di:waypoint x="715" y="260" /><di:waypoint x="590" y="260" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5"><di:waypoint x="525" y="220" /><di:waypoint x="525" y="120" /><di:waypoint x="400" y="120" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6"><di:waypoint x="970" y="120" /><di:waypoint x="1030" y="120" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7"><di:waypoint x="1160" y="120" /><di:waypoint x="1260" y="120" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8"><di:waypoint x="1310" y="120" /><di:waypoint x="1457" y="120" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9"><di:waypoint x="1285" y="145" /><di:waypoint x="1285" y="260" /><di:waypoint x="1120" y="260" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_10_di" bpmnElement="F_10"><di:waypoint x="1095" y="235" /><di:waypoint x="1095" y="120" /><di:waypoint x="970" y="120" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_11_di" bpmnElement="F_11"><di:waypoint x="1120" y="260" /><di:waypoint x="1220" y="260" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_12_di" bpmnElement="F_12"><di:waypoint x="1350" y="260" /><di:waypoint x="1457" y="260" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsOptional,
   IsUUID,
@@ -64,4 +65,12 @@ export class CreateSaleDto {
   @ValidateNested()
   @Type(() => DiscountAuthorizationDto)
   autorizacionDescuento?: DiscountAuthorizationDto;
+
+  /**
+   * OR-B4-082: sell on credit although the customer's rule does not allow it. Only counts from
+   * someone with RECEIVABLES_MANAGE (Owner, Admin); it stays in the audit.
+   */
+  @IsOptional()
+  @IsBoolean()
+  autorizarFiado?: boolean;
 }

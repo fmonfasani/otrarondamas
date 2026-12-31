@@ -1,5 +1,5 @@
 /** Pure helpers of the counter sale screen (Ventas / POS), wired to /ventas on the API. */
-import { parseArsNumber } from './format';
+import { formatMoney, parseArsNumber } from './format';
 
 export type SearchProduct = {
   id: string;
@@ -295,6 +295,8 @@ const CODES: Record<string, string> = {
   MEDIO_PAGO_DEL_DESCUENTO: 'Esta venta tiene el descuento de un medio de pago: cobrala con ese medio.',
   PAGO_EXCEDE_SALDO: 'El pago supera lo que falta cobrar.',
   MONTO_RECIBIDO_INSUFICIENTE: 'Lo que entrega el cliente no alcanza para el total.',
+  // OR-B4-082: the customer's credit rule.
+  FIADO_SUSPENDIDO: 'Ese cliente tiene la cuenta suspendida: no se le fía hasta que se la habilite de nuevo.',
   CUPON_REQUERIDO: 'Cargá el N.º de cupón del posnet.',
   PRODUCTO_NO_ENCONTRADO: 'Uno de los productos ya no existe.',
   PRODUCTO_INACTIVO: 'Uno de los productos está desactivado.',
@@ -318,6 +320,12 @@ export function saleErrorMessage(message: string, lines: Array<{ productoId: str
   if (stock) {
     const name = lines.find((l) => l.productoId === stock[1])?.nombre ?? 'un producto';
     return `No hay stock suficiente de ${name}: quedan ${Number(stock[2])}.`;
+  }
+  const over = /^FIADO_SUPERA_DISPONIBLE:([\d.]+)$/.exec(message);
+  if (over) {
+    return Number(over[1]) > 0
+      ? `Ese cliente puede llevar hasta ${formatMoney(over[1])} sin pagar. Que deje algo ahora.`
+      : 'Ese cliente no puede llevar más sin pagar. Que pague una parte de lo que debe primero.';
   }
   return message;
 }

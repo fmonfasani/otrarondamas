@@ -4,7 +4,9 @@ import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
-import { openDebts, sumBalances } from './open-debts';
+import { behaviourOf, creditDebts, creditOf } from './credit-rules';
+import { creditSettings } from './credit-state';
+import { allDebts, dayInArgentina, onlyOpen, openDebts, sumBalances } from './open-debts';
 
 // Phase 3 of the Loyalty roadmap: confirmed purchase thresholds for each
 // level, configurable by env var (same pattern as
@@ -54,6 +56,19 @@ export function toCustomerView<
  * What a customer owes is only read here; collecting it is the current account's
  * (src/cuenta-corriente, OR-B4-081).
  */
+/** Every debt, grouped by its customer. */
+function byId(all: Awaited<ReturnType<typeof allDebts>>) {
+  const groups = new Map<string, typeof all>();
+  const groupOf = (id: string) => {
+    const group = groups.get(id) ?? { ventas: [], anteriores: [] };
+    groups.set(id, group);
+    return group;
+  };
+  for (const sale of all.ventas) if (sale.clienteId) groupOf(sale.clienteId).ventas.push(sale);
+  for (const debt of all.anteriores) groupOf(debt.clienteId).anteriores.push(debt);
+  return groups;
+}
+
 /**
  * Phase 3 of the Loyalty roadmap: the level from the number of confirmed purchases (sales plus
  * orders). The thresholds come from the environment (10 for VIP, 3 for FRECUENTE by default).
@@ -243,28 +258,55 @@ export class CustomersService {
   /** OR-B4-081: everyone who owes something, since when and how much; who owes the longest, first. */
   async debtors(companyId: string) {
     const db = this.prismaFactory.forCompany(companyId);
-    const { ventas, anteriores } = await openDebts(db, { clienteId: { not: null } });
+    const [all, { reglas }] = await Promise.all([
+      allDebts(db, { clienteId: { not: null } }),
+      creditSettings(db, companyId),
+    ]);
+    const { ventas, anteriores } = onlyOpen(all);
     const byCustomer = new Map<string, Array<{ dia: string; saldo: Prisma.Decimal }>>();
     for (const debt of [...ventas, ...anteriores]) {
       if (!debt.clienteId) continue;
       byCustomer.set(debt.clienteId, [...(byCustomer.get(debt.clienteId) ?? []), debt]);
     }
-    const customers = await db.cliente.findMany({
-      where: { id: { in: [...byCustomer.keys()] } },
-      select: { id: true, nombre: true, telefono: true },
-    });
+    const ids = [...byCustomer.keys()];
+    const [customers, marks] = await Promise.all([
+      db.cliente.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, nombre: true, telefono: true },
+      }),
+      db.creditoCliente.findMany({ where: { clienteId: { in: ids } } }),
+    ]);
+    const markOf = new Map(marks.map((mark) => [mark.clienteId, mark]));
+    const history = byId(all);
+    const today = dayInArgentina(new Date());
     const rows = customers.map((customer) => {
       const debts = byCustomer.get(customer.id) ?? [];
       const dias = debts.map((debt) => debt.dia).sort((x, y) => x.localeCompare(y));
+      const deuda = sumBalances(debts);
+      // OR-B4-082: how they pay and how much more they may take.
+      const credits = creditDebts(history.get(customer.id) ?? { ventas: [], anteriores: [] });
+      const behaviour = behaviourOf(credits, today);
+      const mark = markOf.get(customer.id);
+      const credito = creditOf({
+        marca: mark ? { suspendido: mark.suspendidoAt !== null, limite: mark.limite } : null,
+        debts: credits,
+        behaviour,
+        deuda,
+        reglas,
+      });
       return {
         ...customer,
-        deuda: sumBalances(debts).toFixed(2),
+        deuda: deuda.toFixed(2),
         desde: dias[0],
         cantidad: debts.length,
+        grado: behaviour.grado,
+        porcentaje: behaviour.porcentaje,
+        motivo: credito.motivo,
+        disponible: credito.disponible?.toFixed(2) ?? null,
       };
     });
     rows.sort((x, y) => x.desde.localeCompare(y.desde) || x.nombre.localeCompare(y.nombre));
-    return { total: sumBalances([...ventas, ...anteriores]).toFixed(2), clientes: rows };
+    return { total: sumBalances([...ventas, ...anteriores]).toFixed(2), reglas, clientes: rows };
   }
 
   async get(companyId: string, id: string) {

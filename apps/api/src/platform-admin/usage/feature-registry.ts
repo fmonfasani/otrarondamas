@@ -457,6 +457,16 @@ export const MODULES: readonly Modulo[] = [
             nombre: 'Anotar deudas anteriores',
             senales: [audit('DEUDA_ANTERIOR_ANOTADA', 'DEUDA_ANTERIOR_ANULADA')],
           },
+          {
+            clave: 'cuenta-corriente.reglas',
+            nombre: 'Decidir a quién y cuánto fiarle',
+            senales: [audit('FIADO_REGLAS', 'FIADO_CLIENTE', 'FIADO_AUTORIZADO')],
+          },
+          {
+            clave: 'cuenta-corriente.cuotas',
+            nombre: 'Arreglar cuotas',
+            senales: [audit('ACUERDO_PAGO_ANOTADO', 'ACUERDO_PAGO_ANULADO')],
+          },
         ],
       },
     ],

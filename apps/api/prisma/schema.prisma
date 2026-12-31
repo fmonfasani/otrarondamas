@@ -290,6 +290,8 @@ model Cliente {
   TiendaBloqueada  TiendaBloqueada[]
   PersonaBloqueada PersonaBloqueada[]
   DeudaAnterior    DeudaAnterior[]
+  CreditoCliente   CreditoCliente[]
+  AcuerdoPago      AcuerdoPago[]
 
   @@unique([businessId, email])
   @@unique([businessId, compradorId])
@@ -794,6 +796,8 @@ model Empresa {
   /// OR-B4-081: what customers owed before Wapsell, and what was collected of it.
   DeudaAnterior           DeudaAnterior[]
   CobroDeudaAnterior      CobroDeudaAnterior[]
+  CreditoCliente          CreditoCliente[]
+  AcuerdoPago             AcuerdoPago[]
 }
 
 /// OR-B4-074 (Owner 2026-12-30): the Business pays its Wapsell plan every month, debited from its
@@ -1312,6 +1316,52 @@ model CobroDeudaAnterior {
   @@unique([businessId, id])
   @@unique([businessId, idempotencyKey])
   @@index([businessId, deudaAnteriorId])
+}
+
+/// OR-B4-082: what the Owner decided by hand for one customer. Without a row, the rules decide.
+model CreditoCliente {
+  id           String    @id @default(uuid())
+  businessId   String
+  clienteId    String
+  /// Who changed it last.
+  usuarioId    String
+  /// The most this customer may owe; null = none by hand.
+  limite       Decimal?  @db.Decimal(18, 2)
+  /// Not one more sale on credit until someone lifts it.
+  suspendidoAt DateTime?
+  motivo       String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  Empresa      Empresa   @relation(fields: [businessId], references: [id])
+  Cliente      Cliente   @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Usuario      Usuario   @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, clienteId])
+}
+
+/// OR-B4-082: an agreement to pay a debt in installments. It moves no money: what is paid is read
+/// from the account since createdAt. One in force per customer (checked under the customer's lock).
+model AcuerdoPago {
+  id                String    @id @default(uuid())
+  businessId        String
+  clienteId         String
+  usuarioId         String
+  total             Decimal   @db.Decimal(18, 2)
+  cuotas            Int
+  /// SEMANAL, QUINCENAL or MENSUAL.
+  frecuencia        String
+  primerVencimiento DateTime  @db.Date
+  nota              String?
+  anuladoAt         DateTime?
+  anuladoPorId      String?
+  motivoAnulacion   String?
+  createdAt         DateTime  @default(now())
+  Empresa           Empresa   @relation(fields: [businessId], references: [id])
+  Cliente           Cliente   @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Usuario           Usuario   @relation("AcuerdoPago_usuario", fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  AnuladoPor        Usuario?  @relation("AcuerdoPago_anuladoPor", fields: [businessId, anuladoPorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([businessId, clienteId])
 }
 
 model Pago {
@@ -2219,6 +2269,9 @@ model Usuario {
   DeudasAnteriores                                 DeudaAnterior[]          @relation("DeudaAnterior_usuario")
   DeudasAnterioresAnuladas                         DeudaAnterior[]          @relation("DeudaAnterior_anuladaPor")
   CobroDeudaAnterior                               CobroDeudaAnterior[]
+  CreditosCliente                                  CreditoCliente[]
+  AcuerdosPago                                     AcuerdoPago[]            @relation("AcuerdoPago_usuario")
+  AcuerdosPagoAnulados                             AcuerdoPago[]            @relation("AcuerdoPago_anuladoPor")
 
   @@unique([businessId, id])
 }
