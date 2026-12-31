@@ -8,6 +8,7 @@ import { PaymentsProcessService } from './payments-process.service';
 import { PurchasesEvent, purchasesVariants } from './purchases-event-log';
 import { PurchasesProcessService } from './purchases-process.service';
 import { OrderIntegrityService, Violation } from './order-integrity.service';
+import { NEGOCIO_REAL } from '../common/datos-de-prueba';
 
 /**
  * Process Platform (audit addendum 2, A2.5 #1): what the read-only process check reports for
@@ -223,4 +224,18 @@ export function purchasesEventLogCsv(
         ].join(','),
       );
   return lines.join('\n') + '\n';
+}
+
+/**
+ * The Businesses the process check reads, in a stable order. Owner 2026-12-30 («Filtrarlos
+ * ahora»): the test Businesses (configuracion.datosDePrueba) stay out of Process Intelligence.
+ */
+export function businessesToCheck(prisma: {
+  empresa: { findMany(args: object): Promise<Array<{ id: string }>> };
+}) {
+  return prisma.empresa.findMany({
+    where: NEGOCIO_REAL,
+    select: { id: true },
+    orderBy: { id: 'asc' },
+  });
 }

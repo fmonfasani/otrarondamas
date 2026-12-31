@@ -35,6 +35,7 @@ import {
   effectiveValues,
   reportOf,
 } from '../design-system/design-draft';
+import { NEGOCIO_REAL } from '../common/datos-de-prueba';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -185,15 +186,17 @@ export class PlatformAdminService {
     const from30 = new Date(now.getTime() - 30 * DAY_MS);
     const [businesses, newBusinesses, users, customers, orders, recentBusinesses] =
       await Promise.all([
-        this.prisma.empresa.count({ where: { interno: false } }),
-        this.prisma.empresa.count({ where: { interno: false, createdAt: { gte: from30 } } }),
-        this.prisma.membership.count({
-          where: { status: MembershipStatus.ACTIVE, Empresa: { interno: false } },
+        this.prisma.empresa.count({ where: { interno: false, ...NEGOCIO_REAL } }),
+        this.prisma.empresa.count({
+          where: { interno: false, ...NEGOCIO_REAL, createdAt: { gte: from30 } },
         }),
-        this.prisma.cliente.count(),
-        this.prisma.pedido.count(),
+        this.prisma.membership.count({
+          where: { status: MembershipStatus.ACTIVE, Empresa: { interno: false, ...NEGOCIO_REAL } },
+        }),
+        this.prisma.cliente.count({ where: { Empresa: NEGOCIO_REAL } }),
+        this.prisma.pedido.count({ where: { Empresa: NEGOCIO_REAL } }),
         this.prisma.empresa.findMany({
-          where: { interno: false },
+          where: { interno: false, ...NEGOCIO_REAL },
           select: { id: true, nombre: true, slug: true, createdAt: true },
           orderBy: { createdAt: 'desc' },
           take: 8,

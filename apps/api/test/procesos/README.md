@@ -48,7 +48,17 @@ SELECT id, nombre FROM "Empresa" WHERE "configuracion" -> 'datosDePrueba' ->> 'c
 
 Antes de crear datos, un test de integración llama a `exigirBaseDePrueba()`: corta si no es `NODE_ENV=test` o si la base no es local **y** con «test» en el nombre (como la de CI, `localhost/test_db`). Un túnel a producción también es «localhost», por eso no alcanza el host. Ningún test corre contra producción.
 
-Hoy ningún código de producción filtra con esta marca. Que métricas, reportes, el directorio o Process Intelligence dejen afuera los negocios de prueba es una decisión del Owner (y tocaría cada consulta).
+Un negocio es de prueba si su `configuracion` tiene la clave `datosDePrueba`, con cualquier valor. Desde el 2026-12-30 (Owner: «Filtrarlos ahora») quedan afuera de:
+
+| Dónde | Código |
+|---|---|
+| Plataforma › Resumen (negocios, nuevos, personas, clientes, pedidos, recientes) | `PlatformAdminService.overview` |
+| Plataforma › Salud, Actividad por mes y Uso de funciones | `PlatformInsightsService.health`, `.activity`, `.adoption` |
+| Plataforma › Mapa de uso | `PlatformUsageService.businesses` |
+| Directorio: Explorar y su buscador, «Comprá en tu negocio más cercano» | `ExplorerService.build`, `CompradorService.businesses` |
+| Process Intelligence: control de integridad | `businessesToCheck` (`process-report.ts`) |
+
+En código se usa `NEGOCIO_REAL` (Prisma) o `SIN_DATOS_DE_PRUEBA_SQL` (SQL crudo). Siguen viéndolo: su propio panel, su tienda por link y la lista de negocios de Plataforma (para encontrarlo y darlo de baja). Los reportes de cada negocio son de ese negocio solo, así que no mezclan nada. `test/integration/negocios-de-prueba.integration-spec.ts` prueba contra PostgreSQL que el de prueba no aparece y el real sí.
 
 ## 3. Juntar la información de cada corrida
 

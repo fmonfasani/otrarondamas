@@ -14,6 +14,7 @@ import type { BusinessContext } from '../business-context/business-context.types
 import { notificationPreview } from './messaging.service';
 import { PerformanceCollector } from '../performance/performance.collector';
 import { businessWebUrl } from '../common/web-sites';
+import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 
 /**
  * E3 (messaging like WhatsApp) — alerts that reach a team member with Wapsell closed.
@@ -68,6 +69,10 @@ type IsOnline = (
 ) => boolean;
 
 const minutes = (ms: number) => Math.round(ms / 60_000);
+
+/** «$ 3.000,00», as the rest of the notices. */
+const pesos = (n: number) =>
+  `$ ${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** How long a customer's message waits unread before the e-mail. */
 export function alertAfterMs(): number {
@@ -481,6 +486,79 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
       });
     }
 
+    return this.sendAll(subscriptions, (s) => (s.userId ? forStaff : forCustomer));
+  }
+
+  /**
+   * D-PAY-24 + Owner 2026-12-30 — a paid order waiting to be accepted, or a transfer a customer
+   * said they made, reaches the phones of who can answer it (ORDER_CONFIRM), with Wapsell closed
+   * or open: the store has 3 (or 30) minutes. An order the team itself made by confirming a
+   * transfer (it never waits: `aceptarAntes` null) is not news to anyone.
+   */
+  async pushOrderToTeam(event: {
+    businessId: string;
+    orderId: string;
+    transferencia?: boolean;
+  }): Promise<number> {
+    if (!this.pushEnabled()) return 0;
+    const notice = event.transferencia
+      ? await this.transferNotice(event.businessId, event.orderId)
+      : await this.orderNotice(event.businessId, event.orderId);
+    if (!notice) return 0;
+    const members = await this.prisma.membership.findMany({
+      where: { businessId: event.businessId, status: 'ACTIVE' },
+      select: { userId: true, role: true },
+    });
+    const answerers = members
+      .filter((m) => hasCanonicalPermission(m.role, 'ORDER_CONFIRM'))
+      .map((m) => m.userId);
+    if (answerers.length === 0) return 0;
+    const subscriptions = await this.prisma.pushSubscription.findMany({
+      where: { businessId: event.businessId, userId: { in: answerers } },
+    });
+    const payload = JSON.stringify({ ...notice, url: '/panel/pedidos/vivo' });
+    return this.sendAll(subscriptions, () => payload);
+  }
+
+  private async orderNotice(businessId: string, orderId: string) {
+    const order = await this.prisma.pedido.findFirst({
+      where: { id: orderId, businessId },
+      select: { estado: true, aceptarAntes: true, numero: true, total: true, costoEnvio: true },
+    });
+    if (order?.estado !== 'RECIBIDO' || !order.aceptarAntes) return null;
+    const amount = Number(order.total) + Number(order.costoEnvio ?? 0);
+    return {
+      title: order.numero ? `Pedido nuevo N° ${order.numero}` : 'Pedido nuevo',
+      body: `Entró un pedido pagado de ${pesos(amount)}. Aceptalo antes de que pasen los 3 minutos.`,
+      tag: `pedido-${orderId}`,
+    };
+  }
+
+  private async transferNotice(businessId: string, checkoutId: string) {
+    const checkout = await this.prisma.checkoutPedido.findFirst({
+      where: { id: checkoutId, businessId, estado: 'ESPERA_TRANSFERENCIA' },
+      select: { total: true, costoEnvio: true, Cliente: { select: { nombre: true } } },
+    });
+    if (!checkout) return null;
+    const amount = Number(checkout.total) + Number(checkout.costoEnvio ?? 0);
+    return {
+      title: 'Transferencia para confirmar',
+      body: `${checkout.Cliente.nombre || 'Un cliente'} dice que te transfirió ${pesos(amount)}. Revisá tu cuenta y confirmala en 30 minutos.`,
+      tag: `transferencia-${checkoutId}`,
+    };
+  }
+
+  /** Posts one payload to each browser; drops the ones the push service says are gone. */
+  private async sendAll(
+    subscriptions: Array<{
+      id: string;
+      endpoint: string;
+      p256dh: string;
+      auth: string;
+      userId: string | null;
+    }>,
+    payloadFor: (subscription: { userId: string | null }) => string,
+  ): Promise<number> {
     let delivered = 0;
     for (const subscription of subscriptions) {
       // S2: a row saved before the check, or edited by hand, never makes the server call it.
@@ -496,7 +574,7 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
             endpoint: subscription.endpoint,
             keys: { p256dh: subscription.p256dh, auth: subscription.auth },
           },
-          subscription.userId ? forStaff : forCustomer,
+          payloadFor(subscription),
           { TTL: 60 * 60 },
         );
         delivered += 1;
