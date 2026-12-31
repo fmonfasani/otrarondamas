@@ -126,6 +126,10 @@ jobs:
       #   (empty since 2026-11-10: every integration suite is gated)
       - name: Run API integration verification suites
         shell: bash
+        env:
+          # This job's database lives only for this run: exigirBaseDePrueba()
+          # (src/common/datos-de-prueba.ts) lets test data be created in it only by name.
+          TEST_DB_PERMITIDA: otrarondamas
         run: |
           cd apps/api
           mkdir -p test-results

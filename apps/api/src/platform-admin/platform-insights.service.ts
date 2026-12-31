@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { MembershipStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { NEGOCIO_REAL, SIN_DATOS_DE_PRUEBA_SQL } from '../common/datos-de-prueba';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TZ = 'America/Argentina/Buenos_Aires';
@@ -47,7 +48,7 @@ export class PlatformInsightsService {
   /** Businesses that need attention, most urgent first. */
   async health(now = new Date()) {
     const businesses = await this.prisma.empresa.findMany({
-      where: { interno: false },
+      where: { interno: false, ...NEGOCIO_REAL },
       select: { id: true, nombre: true, slug: true, createdAt: true, configuracion: true },
       orderBy: { createdAt: 'desc' },
     });
@@ -223,27 +224,27 @@ export class PlatformInsightsService {
       this.prisma.$queryRaw<
         Row[]
       >`SELECT ${month('createdAt')} AS m, count(*)::int AS n, 0::float AS v
-        FROM "Empresa" WHERE NOT interno AND "createdAt" >= ${from} GROUP BY 1`,
+        FROM "Empresa" WHERE NOT interno AND ${SIN_DATOS_DE_PRUEBA_SQL} AND "createdAt" >= ${from} GROUP BY 1`,
       this.prisma.$queryRaw<
         Row[]
       >`SELECT ${month('createdAt')} AS m, count(*)::int AS n, coalesce(sum(total), 0)::float AS v
         FROM "Venta" WHERE estado::text <> 'ANULADA' AND "createdAt" >= ${from}
-          AND "businessId" IN (SELECT id FROM "Empresa" WHERE NOT interno) GROUP BY 1`,
+          AND "businessId" IN (SELECT id FROM "Empresa" WHERE NOT interno AND ${SIN_DATOS_DE_PRUEBA_SQL}) GROUP BY 1`,
       this.prisma.$queryRaw<Row[]>`SELECT ${month('createdAt')} AS m, count(*)::int AS n,
         coalesce(sum(CASE WHEN p.estado::text NOT IN ('CANCELADO', 'RECHAZADO') AND (p.estado::text = 'ENTREGADO'
           OR EXISTS (SELECT 1 FROM "Pago" g WHERE g."pedidoId" = p.id AND g.estado::text = 'APROBADO')) THEN p.total ELSE 0 END), 0)::float AS v
         FROM "Pedido" p WHERE p."createdAt" >= ${from}
-          AND p."businessId" IN (SELECT id FROM "Empresa" WHERE NOT interno) GROUP BY 1`,
+          AND p."businessId" IN (SELECT id FROM "Empresa" WHERE NOT interno AND ${SIN_DATOS_DE_PRUEBA_SQL}) GROUP BY 1`,
       this.prisma.$queryRaw<
         Row[]
       >`SELECT ${month('createdAt')} AS m, count(*)::int AS n, 0::float AS v
         FROM "Message" WHERE "createdAt" >= ${from}
-          AND "businessId" IN (SELECT id FROM "Empresa" WHERE NOT interno) GROUP BY 1`,
+          AND "businessId" IN (SELECT id FROM "Empresa" WHERE NOT interno AND ${SIN_DATOS_DE_PRUEBA_SQL}) GROUP BY 1`,
       this.prisma.$queryRaw<Row[]>`SELECT m, count(DISTINCT b)::int AS n, 0::float AS v FROM (
           SELECT ${month('createdAt')} AS m, "businessId" AS b FROM "Venta" WHERE "createdAt" >= ${from}
           UNION ALL SELECT ${month('createdAt')}, "businessId" FROM "Pedido" WHERE "createdAt" >= ${from}
           UNION ALL SELECT ${month('createdAt')}, "businessId" FROM "Message" WHERE "createdAt" >= ${from}
-        ) a WHERE b IN (SELECT id FROM "Empresa" WHERE NOT interno) GROUP BY m`,
+        ) a WHERE b IN (SELECT id FROM "Empresa" WHERE NOT interno AND ${SIN_DATOS_DE_PRUEBA_SQL}) GROUP BY m`,
     ]);
     const byMonth = (rows: Row[]) => new Map(rows.map((r) => [r.m, r]));
     const c = byMonth(created);
@@ -271,8 +272,8 @@ export class PlatformInsightsService {
    */
   async adoption(now = new Date()) {
     const since30 = new Date(now.getTime() - 30 * DAY_MS);
-    const total = await this.prisma.empresa.count({ where: { interno: false } });
-    const recent = { createdAt: { gte: since30 }, Empresa: { interno: false } };
+    const total = await this.prisma.empresa.count({ where: { interno: false, ...NEGOCIO_REAL } });
+    const recent = { createdAt: { gte: since30 }, Empresa: { interno: false, ...NEGOCIO_REAL } };
     const [mostrador, tienda, chat, devoluciones, configs] = await Promise.all([
       this.prisma.venta.findMany({
         where: { ...recent, estado: { not: 'ANULADA' } },
@@ -289,7 +290,7 @@ export class PlatformInsightsService {
           createdAt: { gte: since30 },
           authorUserId: { not: null },
           automatic: false,
-          Conversation: { Empresa: { interno: false } },
+          Conversation: { Empresa: { interno: false, ...NEGOCIO_REAL } },
         },
         distinct: ['businessId'],
         select: { businessId: true },
@@ -299,7 +300,10 @@ export class PlatformInsightsService {
         distinct: ['businessId'],
         select: { businessId: true },
       }),
-      this.prisma.empresa.findMany({ where: { interno: false }, select: { configuracion: true } }),
+      this.prisma.empresa.findMany({
+        where: { interno: false, ...NEGOCIO_REAL },
+        select: { configuracion: true },
+      }),
     ]);
     let cobros = 0;
     let respuestas = 0;

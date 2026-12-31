@@ -12,6 +12,7 @@ import {
   type UsageBusiness,
   type UsageSignal,
 } from './feature-registry';
+import { NEGOCIO_REAL } from '../../common/datos-de-prueba';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TZ = 'America/Argentina/Buenos_Aires';
@@ -325,7 +326,7 @@ export class PlatformUsageService {
 
   private async businesses(plan?: PlanWapsell, id?: string): Promise<Business[]> {
     return this.prisma.empresa.findMany({
-      where: { interno: false, ...(plan ? { plan } : {}), ...(id ? { id } : {}) },
+      where: { interno: false, ...NEGOCIO_REAL, ...(plan ? { plan } : {}), ...(id ? { id } : {}) },
       select: {
         id: true,
         nombre: true,

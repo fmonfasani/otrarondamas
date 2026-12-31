@@ -1,3 +1,4 @@
+import { NEGOCIO_REAL } from '../common/datos-de-prueba';
 import { PlatformInsightsService } from './platform-insights.service';
 
 /** PLAN-PLT-USO-001 #1 — the feature-use counts of the platform («Uso de funciones»). */
@@ -22,22 +23,26 @@ describe('PlatformInsightsService.adoption', () => {
   const byKey = (report: { funciones: Array<{ clave: string; negocios: number }> }) =>
     Object.fromEntries(report.funciones.map((f) => [f.clave, f.negocios]));
 
-  it('leaves the internal Wapsell Business out of every activity count', async () => {
+  it('leaves the internal Wapsell Business and the test Businesses (Owner 2026-12-30) out of every activity count', async () => {
     const { insights, prisma } = service([{ configuracion: {} }]);
     await insights.adoption(now);
     for (const model of [prisma.venta, prisma.pedido, prisma.devolucionCliente]) {
       expect(model.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ Empresa: { interno: false } }),
+          where: expect.objectContaining({ Empresa: { interno: false, ...NEGOCIO_REAL } }),
         }),
       );
     }
     expect(prisma.message.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ Conversation: { Empresa: { interno: false } } }),
+        where: expect.objectContaining({
+          Conversation: { Empresa: { interno: false, ...NEGOCIO_REAL } },
+        }),
       }),
     );
-    expect(prisma.empresa.count).toHaveBeenCalledWith({ where: { interno: false } });
+    expect(prisma.empresa.count).toHaveBeenCalledWith({
+      where: { interno: false, ...NEGOCIO_REAL },
+    });
   });
 
   it('counts only messages the team wrote, and no voided counter sales', async () => {
