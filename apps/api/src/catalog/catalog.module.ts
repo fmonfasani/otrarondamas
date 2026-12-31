@@ -23,13 +23,15 @@ import { AiModule } from '../ai/ai.module';
 import { LabelPrintService } from './label-print.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { BusinessContextModule } from '../business-context/business-context.module';
+import { StyledPhotoModule } from './styled-photo.module';
+import { StyledPhotoController } from './styled-photo.controller';
 
 // S-V1-04: imports BusinessContextModule so both controllers can resolve the
 // actor's context at the boundary. BusinessContextModule also brings
 // MembershipModule + PrismaModule transitively; PrismaModule is still
 // imported explicitly because the controllers use it directly.
 @Module({
-  imports: [PrismaModule, BusinessContextModule, AiModule],
+  imports: [PrismaModule, BusinessContextModule, AiModule, StyledPhotoModule],
   controllers: [
     CatalogController,
     CatalogHierarchyController,
@@ -40,6 +42,7 @@ import { BusinessContextModule } from '../business-context/business-context.modu
     BaseCatalogController,
     PhotoGalleryController,
     PhotoAdjustController,
+    StyledPhotoController,
   ],
   providers: [
     CatalogStructureService,

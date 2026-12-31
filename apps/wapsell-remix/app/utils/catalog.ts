@@ -66,7 +66,8 @@ export type ProductPhoto = {
 };
 
 /** SSD-CAT-FOTO-001: which file of a photo; «tienda» is what the store shows. */
-export type PhotoVersion = 'original' | 'sin-fondo' | 'tienda';
+/** SSD-CAT-FOTO-001: «estilo» is the file with the brand's style, for outside the store (PR-FOTO-05). */
+export type PhotoVersion = 'original' | 'sin-fondo' | 'tienda' | 'estilo';
 
 /**
  * Address of a product photo in the panel. Another version adds `version`, and `cambio` (when

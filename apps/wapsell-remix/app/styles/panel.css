@@ -1840,6 +1840,11 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
 .ws-gallery__versions figure { margin: 0; display: grid; gap: 4px; }
 .ws-gallery__versions img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: var(--radius-control); background-color: var(--surface-card); background-image: linear-gradient(45deg, var(--border-default) 25%, transparent 25%), linear-gradient(-45deg, var(--border-default) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--border-default) 75%), linear-gradient(-45deg, transparent 75%, var(--border-default) 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; }
 .ws-gallery__versions figcaption { font-size: 12px; color: var(--text-secondary); }
+/* SSD-CAT-FOTO-001 PR-FOTO-05: the styled file, for outside the store. */
+.ws-gallery__styled { display: grid; gap: var(--space-8); }
+.ws-gallery__styled summary { cursor: pointer; font-weight: 650; }
+.ws-gallery__styled[open] summary { margin-bottom: 4px; }
+.ws-gallery__styled img { width: min(100%, 360px); aspect-ratio: 1; border-radius: var(--radius-control); background: var(--background-subtle); }
 .ws-gallery__cut { position: absolute; bottom: 52px; left: 12px; padding: 2px 6px; border-radius: var(--radius-pill); background: var(--surface-card); font-size: 10px; font-weight: 700; }
 
 /* SSD-CAT-FOTO-001 FOTO-V04: adjusting a photo, before and after. */

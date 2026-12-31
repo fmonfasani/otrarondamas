@@ -1686,6 +1686,11 @@ model ProductoFoto {
   /// file never changes). Null: without adjustment. Chosen by hand or suggested by AI (D-FOTO-01).
   ajuste           Json?
   ajusteOrigen     OrigenAjusteFoto?
+  /// SSD-CAT-FOTO-001 D-FOTO-05: the styled file for outside the store (chat, share), drawn on the
+  /// server when it is asked for, and its fingerprint (estiloHash): a different one means the photo,
+  /// its cutout, its adjustment or the brand's style changed, and it is drawn again (BR-FOTO-008).
+  estiloKey        String?
+  estiloHash       String?
   createdAt        DateTime @default(now())
   /// SSD-CAT-FOTO-001 §30: a change made over an older copy of the photo is refused (409).
   updatedAt        DateTime @default(now()) @updatedAt

@@ -1,5 +1,6 @@
 import { soldAs } from '../catalog/presentations';
 import { ProfilePhotoService, photoVersion } from '../profile-photo/profile-photo.service';
+import { StyledPhotoService } from '../catalog/styled-photo.service';
 import { OrderNoticeService } from '../customer-notices/order-notice.service';
 import { MercadoPagoAccountService } from '../payments/mercadopago/mercadopago-account.service';
 import {
@@ -392,6 +393,8 @@ export class MessagingService {
     @Optional() private readonly mercadoPago?: MercadoPagoAccountService,
     // Profile photos (Owner, 2026-12-11): the stored copies shown in the panel's chats.
     @Optional() private readonly profilePhotos?: ProfilePhotoService,
+    // SSD-CAT-FOTO-001 BR-FOTO-007: outside the store the product goes with the brand's style.
+    @Optional() private readonly styledPhotos?: StyledPhotoService,
   ) {}
 
   /**
@@ -2378,7 +2381,11 @@ export class MessagingService {
     return { path: full, filename: 'producto', mimeType: photo.mimeType };
   }
 
-  /** The product's first photo, copied with the chat files; null when there is none to copy. */
+  /**
+   * The product's first photo, copied with the chat files; null when there is none to copy.
+   * SSD-CAT-FOTO-001 BR-FOTO-007: its styled version (the brand's backdrop, light and shadow, and
+   * the photo's adjustment), drawn now if needed; the original when it cannot be drawn.
+   */
   private async copyProductPhoto(businessId: string, productoId: string) {
     const photosDir = photoStorageDir();
     const chatDir = process.env.MESSAGING_STORAGE_DIR;
@@ -2386,10 +2393,19 @@ export class MessagingService {
     const first = await this.prisma.productoFoto.findFirst({
       where: { businessId, productoId },
       orderBy: { orden: 'asc' },
-      select: { storageKey: true },
+      select: { id: true, storageKey: true },
     });
-    const source = first ? photoPath(photosDir, first.storageKey) : null;
-    if (!source) return null;
+    let source = first ? photoPath(photosDir, first.storageKey) : null;
+    if (!first || !source) return null;
+    if (this.styledPhotos) {
+      try {
+        source = (
+          await this.styledPhotos.file(businessId, productoId, first.id, { publishedOnly: false })
+        ).path;
+      } catch {
+        // The card still goes, with the photo as it was uploaded.
+      }
+    }
     try {
       const bytes = await fs.readFile(source);
       const kind = sniffChatFile(bytes);
