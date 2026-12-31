@@ -1721,7 +1721,7 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
   background: var(--surface-card); color: inherit; font: inherit; font-size: 15px; text-overflow: ellipsis; cursor: pointer;
 }
 .ws-search__order svg { position: absolute; right: 12px; pointer-events: none; }
-.ws-search[aria-busy='true'] ~ .ws-found { opacity: 0.55; }
+.ws-search[aria-busy='true'] ~ .ws-hit { opacity: 0.55; }
 
 .ws-search__sheet { width: 440px; max-width: 100vw; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; background: var(--surface-card); color: var(--text-primary); }
 .ws-search__sheet::backdrop { background: color-mix(in srgb, var(--text-primary) 40%, transparent); }
@@ -1749,17 +1749,17 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
 .ws-catalog__notice span { flex: 1 1 280px; }
 
 /* The rows: what it is and how it stands on the left, the figures on the right. */
-.ws-found { margin: 0; padding: 0; list-style: none; }
-.ws-found__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-12); align-items: center; padding: var(--space-12) var(--space-4); border-bottom: 1px solid var(--border-default); }
-.ws-found__row.has-pick { grid-template-columns: 32px minmax(0, 1fr) auto; }
-.ws-found__row.is-selected, .ws-found__row:has(.ws-search__pick input:checked) { background: color-mix(in srgb, var(--tone-blue-bg) 45%, var(--surface-card)); }
-.ws-found__row .ws-search__pick { margin-left: -8px; }
-.ws-found__row .ws-catalog__name { font-size: 16px; overflow-wrap: anywhere; }
-.ws-found__meta { margin: 2px 0 0; color: var(--text-secondary); font-size: 13px; overflow-wrap: anywhere; }
-.ws-found__marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
-.ws-found__figure { text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ws-found__figure small { display: block; color: var(--text-secondary); font-size: 13px; }
-.ws-found__figure small.is-out { color: var(--badge-danger-fg); font-weight: 600; }
+.ws-hit { margin: 0; padding: 0; list-style: none; }
+.ws-hit__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-12); align-items: center; padding: var(--space-12) var(--space-4); border-bottom: 1px solid var(--border-default); }
+.ws-hit__row.has-pick { grid-template-columns: 32px minmax(0, 1fr) auto; }
+.ws-hit__row.is-selected, .ws-hit__row:has(.ws-search__pick input:checked) { background: color-mix(in srgb, var(--tone-blue-bg) 45%, var(--surface-card)); }
+.ws-hit__row .ws-search__pick { margin-left: -8px; }
+.ws-hit__row .ws-catalog__name { font-size: 16px; overflow-wrap: anywhere; }
+.ws-hit__meta { margin: 2px 0 0; color: var(--text-secondary); font-size: 13px; overflow-wrap: anywhere; }
+.ws-hit__marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.ws-hit__figure { text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ws-hit__figure small { display: block; color: var(--text-secondary); font-size: 13px; }
+.ws-hit__figure small.is-out { color: var(--badge-danger-fg); font-weight: 600; }
 /* A Tag: a feature, square and without a dot, so nobody takes it for a state. Tapping it filters. */
 .ws-tag { position: relative; padding: 3px 8px; border: 1px solid var(--border-default); border-radius: 6px; background: var(--background-subtle); color: var(--text-primary); font-size: 13px; line-height: 1.3; text-decoration: none; }
 .ws-tag::after { content: ''; position: absolute; inset: -8px -3px; }
@@ -1789,10 +1789,10 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
   .ws-search__menu-head button { min-height: 44px; border: 0; background: none; font: inherit; font-size: 15px; cursor: pointer; }
   .ws-search__menu .ws-search__options { max-height: 50dvh; }
   /* The figures go under the name, so a long name has the whole width. */
-  .ws-found__row { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
-  .ws-found__row.has-pick { grid-template-columns: 32px minmax(0, 1fr); }
-  .ws-found__figure { display: flex; align-items: baseline; gap: var(--space-12); text-align: left; }
-  .ws-found__row.has-pick .ws-found__figure { grid-column: 2; }
+  .ws-hit__row { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+  .ws-hit__row.has-pick { grid-template-columns: 32px minmax(0, 1fr); }
+  .ws-hit__figure { display: flex; align-items: baseline; gap: var(--space-12); text-align: left; }
+  .ws-hit__row.has-pick .ws-hit__figure { grid-column: 2; }
   .ws-picked .ws-button { flex: 1 1 auto; justify-content: center; padding-inline: 10px; }
 }
 /* D-PAY-24/27 — Pedidos › Transferencias: each transfer to confirm, with its two answers. */
