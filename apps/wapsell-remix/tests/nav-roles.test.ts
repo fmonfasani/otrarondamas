@@ -34,7 +34,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   it('shows the Vendedor selling screens and the payments list, not purchases, team, prices or the payment account', () => {
     expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarelas de pago', 'Red', 'Reportes']);
     expect(labels('VENDEDOR')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Transferencias', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes', 'Productos', 'Stock', 'Ofertas', 'Mi legajo', 'Cobros', 'Creadores', 'Favoritos', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Transferencias', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes', 'Productos', 'Stock', 'Ofertas', 'Fotos', 'Mi legajo', 'Cobros', 'Creadores', 'Favoritos', 'Auditoría',
     ]);
     expect(labels('ASISTENTE_LOCAL')).toEqual(labels('VENDEDOR'));
   });

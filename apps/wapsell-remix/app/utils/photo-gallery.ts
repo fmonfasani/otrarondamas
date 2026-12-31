@@ -1,0 +1,83 @@
+import type { ListSearchDefinition, SearchOptions, SearchSuggestion } from './list-search';
+import { PRODUCT_SEARCH } from './product-search';
+
+/**
+ * SSD-CAT-FOTO-001 PR-FOTO-01 — the Fotos screen. The same search as Productos (D-FOTO-03: its
+ * filters plus free tags), with the photos' own orders. «orden» is shared with Productos: the API
+ * takes «recientes» as the photos' order and any other value as the products' order.
+ */
+export const PHOTO_SEARCH: ListSearchDefinition = {
+  ...PRODUCT_SEARCH,
+  noun: ['foto', 'fotos'],
+  quick: [
+    { key: 'etiqueta', value: 'sin-etiqueta', label: 'Sin etiqueta' },
+    { key: 'tienda', value: 'publicados', label: 'En la tienda' },
+    { key: 'tienda', value: 'sin-publicar', label: 'Sin publicar' },
+  ],
+  buttons: ['etiqueta', 'categoria', 'marca'],
+  filters: [
+    { key: 'etiqueta', label: 'Etiqueta' },
+    ...PRODUCT_SEARCH.filters.filter((f) => f.key !== 'foto'),
+  ],
+  orders: [
+    { value: 'nombre', label: 'Producto' },
+    { value: 'recientes', label: 'Más recientes' },
+  ],
+};
+
+/** BR-FOTO-011: tags per photo and letters per tag (the API checks them again). */
+export const MAX_TAGS = 10;
+export const TAG_MAX_LENGTH = 30;
+/** BR-FOTO-013. */
+export const MAX_BATCH = 100;
+
+/** A photo as the Fotos screen gets it (GET /catalogo/fotos). */
+export interface GalleryPhoto {
+  id: string;
+  productoId: string;
+  producto: { nombre: string; codigo: string; publicado: boolean };
+  orden: number;
+  principal: boolean;
+  etiquetas: string[];
+  textoAlternativo: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GalleryResults {
+  fotos: GalleryPhoto[];
+  total: number;
+  pagina: number;
+  paginas: number;
+  porPagina: number;
+  opciones: SearchOptions;
+  sugerencias: SearchSuggestion[];
+}
+
+/** «promo, frente» → ['promo', 'frente']: commas separate, empty pieces are dropped. */
+export function tagList(text: string): string[] {
+  return text
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
+/** The filters to come back to after an action, without what only reported the last one. */
+export function backQuery(text: string): string {
+  const params = new URLSearchParams(text.startsWith('?') ? text.slice(1) : text);
+  for (const key of ['guardado', 'f']) params.delete(key);
+  return params.toString();
+}
+
+/** Where the screen goes after an action: the same filters, the same photo open, and a message. */
+export function galleryHref(back: string, message: string, photoId?: string): string {
+  const params = new URLSearchParams(backQuery(back));
+  if (photoId) params.set('f', photoId);
+  params.set('guardado', message);
+  return `/panel/mercaderia/fotos?${params.toString()}`;
+}
+
+/** How many of a product's options would stay, from the search options («con foto» / «sin foto»). */
+export function optionCount(options: SearchOptions, key: string, value: string): number {
+  return options[key]?.find((o) => o.valor === value)?.cantidad ?? 0;
+}

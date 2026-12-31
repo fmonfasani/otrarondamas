@@ -43,3 +43,46 @@ export function reorder(current: string[], wanted: string[]): string[] {
   const first = [...new Set(wanted)].filter((id) => known.has(id));
   return [...first, ...current.filter((id) => !first.includes(id))];
 }
+
+/** SSD-CAT-FOTO-001 BR-FOTO-011: tags per photo and letters per tag. */
+export const MAX_TAGS = 10;
+export const TAG_MAX_LENGTH = 30;
+/** BR-FOTO-013: photos changed in one go. */
+export const MAX_BATCH = 100;
+/** Photos per page in the Fotos screen. */
+export const PHOTOS_PAGE = 48;
+
+/** A tag as it is kept: lowercase, single spaces, no spaces at the ends. Null when it is not valid. */
+export function tagOf(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const tag = value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es-AR');
+  return tag.length >= 1 && tag.length <= TAG_MAX_LENGTH ? tag : null;
+}
+
+/** The tags of a photo, without repeats, in the order given. Null when one is not valid or they are too many. */
+export function tagsOf(values: unknown[]): string[] | null {
+  const tags: string[] = [];
+  for (const value of values) {
+    const tag = tagOf(value);
+    if (tag === null) return null;
+    if (!tags.includes(tag)) tags.push(tag);
+  }
+  return tags.length <= MAX_TAGS ? tags : null;
+}
+
+/**
+ * Tags after adding and taking some away (a batch): what is taken goes first, what is added goes
+ * at the end; null when the photo would end with more than MAX_TAGS.
+ */
+export function retag(current: string[], add: string[], remove: string[]): string[] | null {
+  const kept = current.filter((t) => !remove.includes(t));
+  const next = [...kept, ...add.filter((t) => !kept.includes(t))];
+  return next.length <= MAX_TAGS ? next : null;
+}
+
+/** The photo filter by tags: «sin-etiqueta» keeps the ones with none; several values are «any of». */
+export const UNTAGGED = 'sin-etiqueta';
+export function tagMatch(tags: string[], wanted: string[]): boolean {
+  if (!wanted.length) return true;
+  return wanted.some((w) => (w === UNTAGGED ? tags.length === 0 : tags.includes(w)));
+}

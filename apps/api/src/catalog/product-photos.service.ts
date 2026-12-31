@@ -18,7 +18,9 @@ import {
   photoPath,
   photoStorageDir,
   reorder,
+  retag,
   sniffPhoto,
+  tagsOf,
 } from './product-photos';
 import { PUBLIC_PRODUCT } from '../moderation/suspension';
 import { LAST_PHOTO_OF_PUBLISHED } from './catalog-flags';
@@ -26,6 +28,16 @@ import { LAST_PHOTO_OF_PUBLISHED } from './catalog-flags';
 type ScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
 
 const PHOTO_SELECT = { id: true, orden: true, mimeType: true, sizeBytes: true } as const;
+/** What the Fotos screen shows of a photo (SSD-CAT-FOTO-001). */
+export const GALLERY_SELECT = {
+  id: true,
+  productoId: true,
+  orden: true,
+  etiquetas: true,
+  textoAlternativo: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
 
 /** The folder of the photos; without one, photos are off (like chat files). */
 export function requirePhotoDir(): string {
@@ -210,6 +222,105 @@ export class ProductPhotosService {
       await this.audit(tx, companyId, userId, product, photos.length, photos.length);
     });
     return this.list(companyId, productId);
+  }
+
+  /**
+   * SSD-CAT-FOTO-001 PR-FOTO-02: the tags and the alternative text of one photo. When the screen
+   * sends the updatedAt it read, a photo changed since then refuses the change (409).
+   */
+  async update(
+    companyId: string,
+    userId: string,
+    productId: string,
+    photoId: string,
+    data: { etiquetas?: string[]; textoAlternativo?: string | null; updatedAt?: string },
+  ) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const product = await this.productOf(db, productId);
+    const photo = await db.productoFoto.findFirst({
+      where: { id: photoId, productoId: productId },
+      select: { etiquetas: true, textoAlternativo: true, updatedAt: true },
+    });
+    if (!photo) throw new NotFoundException('No encontramos esa foto.');
+    if (data.updatedAt && new Date(data.updatedAt).getTime() !== photo.updatedAt.getTime()) {
+      throw new ConflictException('Esta foto cambió mientras la editabas. Volvé a abrirla.');
+    }
+    const change: Prisma.ProductoFotoUpdateInput = {};
+    if (data.etiquetas !== undefined) {
+      const tags = tagsOf(data.etiquetas);
+      if (!tags) {
+        throw new BadRequestException(
+          'Cada foto lleva hasta 10 etiquetas, de 1 a 30 letras cada una.',
+        );
+      }
+      change.etiquetas = tags;
+    }
+    if (data.textoAlternativo !== undefined) {
+      change.textoAlternativo = data.textoAlternativo?.trim() || null;
+    }
+    return db.$transaction(async (tx) => {
+      const updated = await tx.productoFoto.update({
+        where: { id: photoId },
+        data: change,
+        select: GALLERY_SELECT,
+      });
+      if (change.etiquetas !== undefined) {
+        await recordAudit(tx, companyId, userId, {
+          accion: 'PRODUCTO_EDITADO',
+          entidad: 'Producto',
+          entidadId: product.id,
+          antes: { nombre: product.nombre, foto: photoId, etiquetas: photo.etiquetas },
+          despues: { nombre: product.nombre, foto: photoId, etiquetas: updated.etiquetas },
+        });
+      }
+      return updated;
+    });
+  }
+
+  /**
+   * BR-FOTO-013: adds and takes away tags in up to 100 photos. A photo of another Business is not
+   * found by the scoped client, so it is simply not counted; a photo that would end with more
+   * than 10 tags is left as it was and counted apart.
+   */
+  async retagMany(
+    companyId: string,
+    userId: string,
+    ids: string[],
+    add: string[],
+    remove: string[],
+  ) {
+    const adding = tagsOf(add);
+    const removing = tagsOf(remove);
+    if (!adding || !removing || adding.length + removing.length === 0) {
+      throw new BadRequestException('Cada etiqueta tiene de 1 a 30 letras.');
+    }
+    const db = this.prismaFactory.forCompany(companyId);
+    const photos = await db.productoFoto.findMany({
+      where: { id: { in: [...new Set(ids)] } },
+      select: { id: true, etiquetas: true, Producto: { select: { id: true, nombre: true } } },
+    });
+    let cambiadas = 0;
+    let sinLugar = 0;
+    await db.$transaction(async (tx) => {
+      for (const photo of photos) {
+        const next = retag(photo.etiquetas, adding, removing);
+        if (!next) {
+          sinLugar += 1;
+          continue;
+        }
+        if (next.join('\n') === photo.etiquetas.join('\n')) continue;
+        await tx.productoFoto.update({ where: { id: photo.id }, data: { etiquetas: next } });
+        await recordAudit(tx, companyId, userId, {
+          accion: 'PRODUCTO_EDITADO',
+          entidad: 'Producto',
+          entidadId: photo.Producto.id,
+          antes: { nombre: photo.Producto.nombre, foto: photo.id, etiquetas: photo.etiquetas },
+          despues: { nombre: photo.Producto.nombre, foto: photo.id, etiquetas: next },
+        });
+        cambiadas += 1;
+      }
+    });
+    return { cambiadas, sinLugar, encontradas: photos.length };
   }
 
   /**

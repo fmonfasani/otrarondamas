@@ -40,6 +40,7 @@ import { ProductIdentificationService } from './product-identification.service';
 import { NEW_PRODUCT_FLAGS, nextCatalogFlags } from './catalog-flags';
 import { gtinProblem, normalizeGtin } from './gtin';
 import { ReorderPhotosDto } from './dto/reorder-photos.dto';
+import { UpdatePhotoDto } from './dto/photo-tags.dto';
 import { PHOTO_MAX_BYTES } from './product-photos';
 import { ProductPhotosService, sendPhoto } from './product-photos.service';
 import { productAuditEntry, recordAudit, recordAuditMany } from '../auditoria/product-audit';
@@ -729,6 +730,24 @@ export class CatalogController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.photos.reorder(await this.resolveCompanyIdFromContext(user), user.id, id, dto.ids);
+  }
+
+  /** SSD-CAT-FOTO-001 PR-FOTO-02: the tags and the alternative text of a photo. */
+  @CanonicalPermission('CATALOG_MANAGE')
+  @Patch(':id/fotos/:fotoId')
+  async updatePhoto(
+    @Param('id') id: string,
+    @Param('fotoId') photoId: string,
+    @Body() dto: UpdatePhotoDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.photos.update(
+      await this.resolveCompanyIdFromContext(user),
+      user.id,
+      id,
+      photoId,
+      dto,
+    );
   }
 
   @CanonicalPermission('CATALOG_MANAGE')
