@@ -17,6 +17,9 @@ import { ProductIdentificationService } from './product-identification.service';
 import { ProductSearchService } from './product-search.service';
 import { PhotoGalleryController } from './photo-gallery.controller';
 import { PhotoGalleryService } from './photo-gallery.service';
+import { PhotoAdjustController } from './photo-adjust.controller';
+import { PhotoAdjustService } from './photo-adjust.service';
+import { AiModule } from '../ai/ai.module';
 import { LabelPrintService } from './label-print.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { BusinessContextModule } from '../business-context/business-context.module';
@@ -26,7 +29,7 @@ import { BusinessContextModule } from '../business-context/business-context.modu
 // MembershipModule + PrismaModule transitively; PrismaModule is still
 // imported explicitly because the controllers use it directly.
 @Module({
-  imports: [PrismaModule, BusinessContextModule],
+  imports: [PrismaModule, BusinessContextModule, AiModule],
   controllers: [
     CatalogController,
     CatalogHierarchyController,
@@ -36,6 +39,7 @@ import { BusinessContextModule } from '../business-context/business-context.modu
     ProductIdentificationController,
     BaseCatalogController,
     PhotoGalleryController,
+    PhotoAdjustController,
   ],
   providers: [
     CatalogStructureService,
@@ -49,6 +53,7 @@ import { BusinessContextModule } from '../business-context/business-context.modu
     LabelPrintService,
     ProductSearchService,
     PhotoGalleryService,
+    PhotoAdjustService,
   ],
   // SSD-INV-QR-001: the store resolves the public QR URL with it.
   exports: [ProductIdentificationService],

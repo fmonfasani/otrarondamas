@@ -1840,3 +1840,16 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
 .ws-gallery__versions img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: var(--radius-control); background-color: var(--surface-card); background-image: linear-gradient(45deg, var(--border-default) 25%, transparent 25%), linear-gradient(-45deg, var(--border-default) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--border-default) 75%), linear-gradient(-45deg, transparent 75%, var(--border-default) 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; }
 .ws-gallery__versions figcaption { font-size: 12px; color: var(--text-secondary); }
 .ws-gallery__cut { position: absolute; bottom: 52px; left: 12px; padding: 2px 6px; border-radius: var(--radius-pill); background: var(--surface-card); font-size: 10px; font-weight: 700; }
+
+/* SSD-CAT-FOTO-001 FOTO-V04: adjusting a photo, before and after. */
+.ws-adjust { display: grid; gap: var(--space-16); }
+@media (min-width: 1024px) { .ws-adjust { grid-template-columns: minmax(0, 7fr) minmax(260px, 3fr); align-items: start; } }
+.ws-adjust__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); margin: 0; }
+.ws-adjust__pair figure { margin: 0; display: grid; gap: 4px; }
+.ws-adjust__pair img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: var(--radius-control); background: var(--surface-card); border: 1px solid var(--border-default); }
+.ws-adjust__pair figcaption { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.ws-adjust__tools, .ws-adjust__form, .ws-adjust__ai { display: grid; gap: var(--space-12); }
+.ws-adjust__form input[type="range"] { width: 100%; }
+.ws-adjust__ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary); }
+.ws-adjust__why { margin: 0; padding: 8px 12px; border-radius: var(--radius-control); background: var(--nav-active-bg); font-weight: 600; }
+.ws-adjust__swatch { display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; border: 1px solid var(--border-default); border-radius: 4px; }

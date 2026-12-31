@@ -1679,6 +1679,10 @@ model ProductoFoto {
   sinFondoAt       DateTime?
   /// BR-FOTO-005: the store shows the version without background when there is one and this is on.
   usarSinFondo     Boolean  @default(true)
+  /// SSD-CAT-FOTO-001 §24.3: brightness, contrast, saturation and warmth, applied when shown (the
+  /// file never changes). Null: without adjustment. Chosen by hand or suggested by AI (D-FOTO-01).
+  ajuste           Json?
+  ajusteOrigen     OrigenAjusteFoto?
   createdAt        DateTime @default(now())
   /// SSD-CAT-FOTO-001 §30: a change made over an older copy of the photo is refused (409).
   updatedAt        DateTime @default(now()) @updatedAt
@@ -4590,6 +4594,15 @@ enum UsoLecturaIA {
   LOGO
   /// OR-B4-070: a cover drawn with AI; it shares the monthly requests of the logos.
   PORTADA
+  /// SSD-CAT-FOTO-001 BR-FOTO-010: an adjustment of a product photo suggested by AI; it counts
+  /// against the plan's ajustesFotoIA, not against cupoLecturasIA.
+  AJUSTE_FOTO
+}
+
+/// SSD-CAT-FOTO-001: who chose a photo's adjustment.
+enum OrigenAjusteFoto {
+  MANUAL
+  IA
 }
 
 enum ResultadoLecturaIA {

@@ -1,4 +1,11 @@
-import { PHOTOS_PAGE, UNTAGGED, showsCutout, tagMatch, tagOf } from './product-photos';
+import {
+  PHOTOS_PAGE,
+  UNTAGGED,
+  photoAdjustOf,
+  showsCutout,
+  tagMatch,
+  tagOf,
+} from './product-photos';
 import type { SearchOption } from './product-search';
 
 /**
@@ -29,6 +36,8 @@ export type GalleryPhoto = {
   sinFondoKey: string | null;
   sinFondoAt: Date | null;
   usarSinFondo: boolean;
+  ajuste: unknown;
+  ajusteOrigen: 'MANUAL' | 'IA' | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -136,6 +145,9 @@ export function galleryPage(
       /** What the store shows now (BR-FOTO-005). */
       enTiendaSinFondo: showsCutout(p),
       sinFondoAt: p.sinFondoAt?.toISOString() ?? null,
+      /** §24.3: the adjustment the store applies, and who chose it. */
+      ajuste: photoAdjustOf(p),
+      ajusteOrigen: p.ajusteOrigen,
       createdAt: p.createdAt.toISOString(),
       updatedAt: p.updatedAt.toISOString(),
     };

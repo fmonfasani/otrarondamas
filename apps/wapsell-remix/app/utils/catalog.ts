@@ -5,6 +5,7 @@
  * Mercadería is every product; the Catálogo is what the Business publishes in its store.
  */
 import { parseArsNumber } from './format';
+import type { Ajuste } from '~/utils/photo-adjust';
 
 export interface Product {
   id: string;
@@ -59,6 +60,9 @@ export type ProductPhoto = {
   /** SSD-CAT-FOTO-001: the background editor sends it back to refuse a change over an older copy. */
   updatedAt?: string;
   sinFondoAt?: string | null;
+  /** SSD-CAT-FOTO-001 §24.3: the saved adjustment and who chose it. */
+  ajuste?: Ajuste | null;
+  ajusteOrigen?: 'MANUAL' | 'IA' | null;
 };
 
 /** SSD-CAT-FOTO-001: which file of a photo; «tienda» is what the store shows. */

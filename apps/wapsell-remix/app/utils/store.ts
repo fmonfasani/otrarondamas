@@ -1,3 +1,5 @@
+import type { Ajuste } from '~/utils/photo-adjust';
+
 /** Pure helpers of the per-Business store (/tienda/:slug). */
 
 export type StoreProduct = {
@@ -12,6 +14,8 @@ export type StoreProduct = {
   destacado?: boolean;
   /** Its first photo (OR-B4-046 rule 12), if it has any. */
   foto?: string | null;
+  /** SSD-CAT-FOTO-001 §24.3: that photo's adjustment, applied when shown; older APIs leave it out. */
+  fotoAjuste?: Ajuste | null;
   /** OR-B4-046 §4.4 (stage C3): the offer that sets today's price, and when it ends. */
   oferta?: { id: string; nombre: string; hasta: string } | null;
   disponible: boolean;

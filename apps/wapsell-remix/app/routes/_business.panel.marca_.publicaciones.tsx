@@ -24,11 +24,12 @@ import {
   type ProductStyle,
 } from '~/utils/publicacion';
 import { isCutoutPhoto, storePhotoSrc } from '~/utils/store-browse';
+import { adjustStyle, type Ajuste } from '~/utils/photo-adjust';
 
 export const meta: MetaFunction = () => [{ title: 'Publicaciones · Wapsell' }];
 export const handle = { pageHeader: true };
 
-type Sample = { nombre: string; precio: string; foto: string | null; sinFondo?: boolean };
+type Sample = { nombre: string; precio: string; foto: string | null; sinFondo?: boolean; ajuste?: Ajuste | null };
 const EXAMPLES: Sample[] = [
   { nombre: 'Yerba 1 kg', precio: '4200', foto: null },
   { nombre: 'Café molido', precio: '6900', foto: null },
@@ -48,7 +49,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // The preview uses what the store already shows; without photos there, examples.
   const listing = business ? await settle(fetchStoreCatalog(business.slug, new URLSearchParams())) : null;
   const productos = (listing?.productos ?? []).flatMap<Sample>((p) =>
-    p.foto && business ? [{ nombre: p.nombre, precio: String(p.precio), foto: storePhotoSrc(business.slug, p.productoId, p.foto), sinFondo: isCutoutPhoto(p.foto) }] : [],
+    p.foto && business ? [{ nombre: p.nombre, precio: String(p.precio), foto: storePhotoSrc(business.slug, p.productoId, p.foto), sinFondo: isCutoutPhoto(p.foto), ajuste: p.fotoAjuste ?? null }] : [],
   );
   return data({ brand, productos: productos.slice(0, 4) });
 }
@@ -87,7 +88,7 @@ function Choice<K extends string>({ label, value, options, onChange, disabled }:
 function Picture({ sample, props }: Readonly<{ sample: Sample; props: ReturnType<typeof pictureProps> }>) {
   return (
     <span {...props}>
-      {sample.foto ? <img className={`product-photo${sample.sinFondo ? ' is-cutout' : ''}`} src={sample.foto} alt="" /> : <span className="product-initial">{sample.nombre.charAt(0)}</span>}
+      {sample.foto ? <img className={`product-photo${sample.sinFondo ? ' is-cutout' : ''}`} style={adjustStyle(sample.ajuste)} src={sample.foto} alt="" /> : <span className="product-initial">{sample.nombre.charAt(0)}</span>}
     </span>
   );
 }

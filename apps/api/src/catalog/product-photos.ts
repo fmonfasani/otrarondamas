@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import { sniffChatFile } from '../messaging/chat-files';
+import { adjustOf, type Ajuste } from './photo-adjust';
 
 /**
  * OR-B4-046 rule 12 — photos of a product for the store. Pure rules: how many, how heavy, which
@@ -123,7 +124,15 @@ export const STORE_PHOTO_SELECT = {
   sinFondoKey: true,
   sinFondoAt: true,
   usarSinFondo: true,
+  ajuste: true,
 } as const;
+
+/**
+ * SSD-CAT-FOTO-001 §24.3: the adjustment the store applies to a photo, read again on the way out
+ * (a stored value that no longer fits the ranges is shown without adjustment).
+ */
+export const photoAdjustOf = (photo: { ajuste: unknown }): Ajuste | null =>
+  photo.ajuste ? adjustOf(photo.ajuste) : null;
 
 /** BR-FOTO-003: the version without background is a PNG of up to 5 MB, read from its bytes. */
 export function isPng(buffer: Buffer): boolean {
