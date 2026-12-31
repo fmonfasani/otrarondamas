@@ -14,6 +14,7 @@ import { checkoutUnits } from '../inventory/reservations';
 import { photoPath } from '../catalog/product-photos';
 import { StoreService } from '../store/store.service';
 import { receiptStorageDir } from '../store/store-transfer.service';
+import { OrderEventsService } from './order-events.service';
 import { OrderNoticeService } from '../customer-notices/order-notice.service';
 import { OrdersService } from './orders.service';
 
@@ -33,6 +34,7 @@ export class TransferConfirmationsService {
     private readonly moduleRef: ModuleRef,
     private readonly orders: OrdersService,
     @Optional() private readonly notices?: OrderNoticeService,
+    @Optional() private readonly orderEvents?: OrderEventsService,
   ) {}
 
   /** Transfers waiting for this business, oldest first, with what each one asks for. */
@@ -125,9 +127,9 @@ export class TransferConfirmationsService {
   }
 
   /** «No me llegó» (BR-PAY-039): the checkout closes without an order and frees its units. */
-  reject(companyId: string, checkoutId: string, userId: string) {
+  async reject(companyId: string, checkoutId: string, userId: string) {
     const db = this.prismaFactory.forCompany(companyId);
-    return db.$transaction(async (tx) => {
+    const done = await db.$transaction(async (tx) => {
       const closed = await tx.checkoutPedido.updateMany({
         where: { id: checkoutId, estado: 'ESPERA_TRANSFERENCIA' },
         data: { estado: 'TRANSFERENCIA_RECHAZADA' },
@@ -145,6 +147,9 @@ export class TransferConfirmationsService {
       });
       return { id: checkoutId, estado: 'TRANSFERENCIA_RECHAZADA' as const };
     });
+    // It leaves the team's live board.
+    this.orderEvents?.transfer(companyId, checkoutId, false);
+    return done;
   }
 
   /** The receipt photo the customer sent with a transfer of this business. */

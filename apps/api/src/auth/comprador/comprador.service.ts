@@ -28,6 +28,7 @@ import { Prisma } from '@prisma/client';
 import { anonymizeNetworkPerson } from '../../network-profiles/network-profiles.service';
 import { forgetPersonInReports } from '../../moderation/forget-person';
 import { assertTakesCustomers, STORE_ON } from '../../moderation/suspension';
+import { NEGOCIO_REAL } from '../../common/datos-de-prueba';
 
 /** A buyer is a customer of at most this many stores in one answer. */
 const MAX_STORES = 100;
@@ -593,7 +594,7 @@ export class CompradorService {
   /** Businesses on Wapsell, for «comprá en tu negocio más cercano». Only public store data. */
   async businesses() {
     const rows = await this.prisma.empresa.findMany({
-      where: { interno: false, ...STORE_ON },
+      where: { interno: false, ...NEGOCIO_REAL, ...STORE_ON },
       select: { nombre: true, slug: true, configuracion: true },
       orderBy: { nombre: 'asc' },
       take: 200,

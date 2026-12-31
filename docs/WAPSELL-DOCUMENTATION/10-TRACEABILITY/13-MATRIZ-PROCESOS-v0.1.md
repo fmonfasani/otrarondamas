@@ -29,7 +29,7 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | M08 | [Ventas](#m08) | P1 | 🟩 | IN_PROGRESS | `sales`, `devoluciones` | 4 | 8 | 13 | 13 | 25 | 0 |
 | M09 | [Pagos](#m09) | P1 | 🟩 | IN_PROGRESS | `payments` | 5 | 8 | 11 | 31 | 15 | 0 |
 | M10 | [Inventario](#m10) | P1 | 🟩 | IN_PROGRESS | `inventory` | 3 | 24 | 24 | 32 | 30 | 0 |
-| M11 | [Catálogo](#m11) | P1 | 🟩 | IN_PROGRESS | `catalog` | 16 | 15 | 12 | 30 | 23 | 0 |
+| M11 | [Catálogo](#m11) | P1 | 🟩 | IN_PROGRESS | `catalog` | 17 | 15 | 12 | 30 | 23 | 0 |
 | M12 | [N4 Atribución](#m12) | P1 | 🟩 | NOT_STARTED | — (sin código) | — | 4 | 9 | 9 | 0 | 0 |
 | M13 | [Captura en pedidos y ventas](#m13) | P1 | ↪ | NOT_STARTED | — (sin código) | — | 1 | 1 | 5 | 0 | 0 |
 | M14 | [N2 Creadores](#m14) | P1 | 🟩 | IN_PROGRESS | `network-profiles` | 3 | 8 | 10 | 30 | 21 | 0 |
@@ -57,7 +57,7 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | M36 | [Event logs de la Red](#m36) | P3 | ↪ | NOT_STARTED | `process-intelligence` | 5 | 1 | 1 | 3 | 0 | 0 |
 | M37 | [Cupones de creador y premios](#m37) | P3 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 4 | 8 | 0 | 0 |
 | M38 | [Smart Inventory Vision (conteo por CCTV y visión clásica)](#m38) | P2 | 🟨 | NOT_STARTED | — (sin código) | — | 2 | 2 | 6 | 0 | 0 |
-| M39 | [Alta rápida de productos (foto, sugerencia, código y QR)](#m39) | P1 | 🟩 | NOT_STARTED | `catalog` | 16 | 6 | 10 | 10 | 6 | 0 |
+| M39 | [Alta rápida de productos (foto, sugerencia, código y QR)](#m39) | P1 | 🟩 | NOT_STARTED | `catalog` | 17 | 6 | 10 | 10 | 6 | 0 |
 | M40 | [Carga desde documentos del proveedor (foto de la factura → compra, control y stock)](#m40) | P1 | 🟩 | IN_PROGRESS | `purchases` | 13 | 6 | 10 | 10 | 0 | 0 |
 | M41 | [Explorar (marketplace AS-IS)](#m41) | P3 | ⬜ | IMPLEMENTED | `explorer` | 5 | 4 | 4 | 11 | 0 | 0 |
 | M42 | [Ofertas y Fidelización](#m42) | P3 | ⬜ | IMPLEMENTED | `offers`, `loyalty` | 3 | 4 | 3 | 16 | 0 | 13 |

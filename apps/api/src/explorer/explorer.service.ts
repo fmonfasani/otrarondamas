@@ -22,6 +22,7 @@ import {
   type Searchable,
 } from './explorer-search';
 import { STORE_ON } from '../moderation/suspension';
+import { NEGOCIO_REAL } from '../common/datos-de-prueba';
 
 /** Orders that count for «Más pedidos» (as in the store's best sellers: confirmed on). */
 const COUNTED: EstadoPedido[] = [
@@ -153,7 +154,7 @@ export class ExplorerService {
 
   private async build(now: Date) {
     const rows = await this.prisma.empresa.findMany({
-      where: { interno: false, ...STORE_ON },
+      where: { interno: false, ...NEGOCIO_REAL, ...STORE_ON },
       select: { id: true, nombre: true, slug: true, configuracion: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
       take: MAX_BUSINESSES,

@@ -1118,6 +1118,7 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-board__assign select { min-height: 42px; padding: 0 10px; border: 1px solid var(--border-default); border-radius: 10px; background: var(--background-default); color: inherit; font: inherit; font-size: 14px; }
 .ws-board__assign .ws-button { justify-content: center; min-height: 42px; }
 .ws-board__payouts { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.ws-board__transfers { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; border-left: 4px solid var(--feedback-warning); }
 .ws-board__table { overflow-x: auto; }
 .ws-board__pay { display: flex; flex-wrap: wrap; gap: 8px; }
 .ws-board__table table { width: 100%; min-width: 440px; border-collapse: collapse; font-size: 14px; }
