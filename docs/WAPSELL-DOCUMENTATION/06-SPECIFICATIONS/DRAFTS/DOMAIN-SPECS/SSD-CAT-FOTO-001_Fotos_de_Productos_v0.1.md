@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-CAT-FOTO-001 |
-| Versión | 0.1 (esqueleto `ssd-modulo`, vistas con `panel-layout`) |
-| Estado | **DRAFT**. D-FOTO-01..04 **APROBADAS** (Owner, 2026-12-30). D-FOTO-05 y D-FOTO-06 **PENDIENTES** (§37.2). Nada implementado |
+| Versión | 0.2 (esqueleto `ssd-modulo`, vistas con `panel-layout`) |
+| Estado | **DRAFT**. D-FOTO-01..04 **APROBADAS** (Owner, 2026-12-30); D-FOTO-05 y D-FOTO-06 **APROBADAS** (Owner, 2026-12-31). Nada implementado |
 | Fecha | 2026-12-30 |
 | Dominio | Catálogo (Mercadería). Extiende SSD-CAT-001 P-CAT-09 y usa la marca (OR-B4-072, Marca › Publicaciones) y la IA (`apps/api/src/ai/`) |
 | Se usa en | **Panel del negocio**: Gestión de Inventario › Fotos; Ajustes › Tu marca › Publicaciones. **App Cliente**: tienda y página de producto. Chat (tarjeta de producto) |
@@ -20,6 +20,7 @@ Pedido del Owner (2026-12-30, textual): «quiero mejorar la solapa foto del inve
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-30 | Primer SSD: AS-IS verificado de fotos, estilo y IA; tres versiones por foto; galería con filtros y etiquetas; quitar fondo sin IA en el navegador; ajuste elegido por IA; 5 vistas; eventos PI; D-FOTO-01..04 aprobadas en la conversación, D-FOTO-05..06 pendientes |
+| 0.2 | 2026-12-31 | D-FOTO-05 aprobada A (versión con estilo en el servidor, al usarla, con `sharp`) y D-FOTO-06 aprobada A (límite propio por plan `ajustesFotoIA`: 30 / 150 / 500 al mes) |
 
 ## 2. Resumen ejecutivo
 
@@ -58,7 +59,7 @@ Dentro:
 - Galería, filtros, búsqueda, etiquetas, selección y acciones en lote (`PROPUESTO`).
 - Versión sin fondo y su editor (`PROPUESTO`).
 - Ajuste (parámetros) manual y sugerido por IA (`PROPUESTO`).
-- Versión con estilo para fuera de la tienda (`PROPUESTO`; dónde se genera: D-FOTO-05).
+- Versión con estilo para fuera de la tienda (`PROPUESTO`; en el servidor, al usarla: D-FOTO-05).
 - Uso de la versión sin fondo en la tienda y en la vista previa de Publicaciones (`PROPUESTO`).
 - Subir, ordenar y quitar fotos (`EXISTENTE`, P-CAT-09), ahora también desde la galería.
 
@@ -110,7 +111,8 @@ Relación con la IA: cliente–proveedor (anticorrupción en `AiProvider`, `ai-p
 |---|---|---|
 | Marca (OR-B4-072) | `ProductStyle` y paleta (`publicacion.ts:17`, `negocio/marca.ts:75`) | EXISTENTE |
 | IA | `AiProvider.extract` con imagen JPG/PNG/WebP y JSON Schema (`ai-provider.ts:1-38`) | EXISTENTE |
-| Cupo de IA | `Empresa.cupoLecturasIA` (`schema.prisma:702`) o límite de plan (`planes.ts`) | PENDIENTE (D-FOTO-06) |
+| Cupo de IA | Límite nuevo `ajustesFotoIA` en `planes.ts` (como `logosIA`), no `cupoLecturasIA` | PROPUESTO (D-FOTO-06) |
+| Librería de imágenes | `sharp` en `apps/api` (dependencia nueva) | PROPUESTO (D-FOTO-05) |
 | Archivos | `photoStorageDir`, `photoPath` (`product-photos.ts`) | EXISTENTE |
 | Búsqueda de productos | `ProductSearchParams`, `LIST_FILTERS` (`product-search.ts:39-70`) | EXISTENTE |
 | Tienda | `store-catalog.service.ts:303,350,384,422` (primera foto y lista de fotos) | EXISTENTE |
@@ -205,9 +207,9 @@ flowchart TD
 | BR-FOTO-005 | La tienda muestra la versión sin fondo si existe y la foto tiene «usar sin fondo» activo; si no, la original. El estilo se aplica con CSS sobre esa imagen | D-FOTO-02 | PROPUESTO |
 | BR-FOTO-006 | Con versión sin fondo, `FUNDIDA` deja de usar `mix-blend-mode` y muestra el PNG tal cual | P3 | PROPUESTO |
 | BR-FOTO-007 | Fuera de la tienda (chat, compartir, vista de producto en otros módulos) se usa la versión con estilo; si no existe o está desactualizada, la que usa la tienda | D-FOTO-02 | PROPUESTO |
-| BR-FOTO-008 | La versión con estilo está desactualizada si cambió la foto, su sin fondo, su ajuste o el estilo de la marca (huella `estiloHash`) | D-FOTO-05 | PENDIENTE |
+| BR-FOTO-008 | La versión con estilo está desactualizada si cambió la foto, su sin fondo, su ajuste o el estilo de la marca (huella `estiloHash`); se rehace la próxima vez que se pide | D-FOTO-05 | PROPUESTO |
 | BR-FOTO-009 | El ajuste con IA solo devuelve parámetros dentro de rangos fijos (§24.3); el programa los aplica; nada se guarda hasta que una persona lo acepta | D-FOTO-01 | PROPUESTO |
-| BR-FOTO-010 | Cada pedido de ajuste con IA cuenta un uso contra el cupo, se acepte o no; uno que falla por tiempo no cuenta (como `TIEMPO_AGOTADO` hoy) | D-FOTO-06 | PENDIENTE |
+| BR-FOTO-010 | Cada pedido de ajuste con IA cuenta un uso contra el cupo, se acepte o no; uno que falla por tiempo no cuenta (como `TIEMPO_AGOTADO` hoy). Límite mensual por plan `ajustesFotoIA`: Inicial 30, Crecimiento 150, Pro 500; sin límite donde `logosIA` no tiene | D-FOTO-06 | PROPUESTO |
 | BR-FOTO-011 | Etiquetas: hasta 10 por foto, 1 a 30 caracteres, en minúsculas y sin espacios en los extremos; se guardan sin repetir | D-FOTO-03 | PROPUESTO |
 | BR-FOTO-012 | VENDEDOR ve la galería y descarga; no cambia nada | §6 | PROPUESTO |
 | BR-FOTO-013 | Acciones en lote: hasta 100 fotos por vez; quitar fondo en lote, hasta 20 (corre en el navegador) | Rendimiento | PROPUESTO |
@@ -269,8 +271,8 @@ Se extiende `ProductoFoto` (sin tablas nuevas):
 | `ajuste` | Json | Sí | Parámetros (§24.3); null = sin ajuste | PROPUESTO |
 | `ajusteOrigen` | Enum `MANUAL \| IA` | Sí | Quién lo eligió | PROPUESTO |
 | `etiquetas` | String[] | No (default `{}`) | Etiquetas libres (BR-FOTO-011); índice GIN `[businessId, etiquetas]` | PROPUESTO |
-| `estiloKey` | String | Sí | Archivo con estilo para fuera de la tienda | PENDIENTE (D-FOTO-05) |
-| `estiloHash` | String | Sí | Huella del estilo, ajuste y versión usados | PENDIENTE (D-FOTO-05) |
+| `estiloKey` | String | Sí | Archivo con estilo para fuera de la tienda | PROPUESTO (D-FOTO-05) |
+| `estiloHash` | String | Sí | Huella del estilo, ajuste y versión usados | PROPUESTO (D-FOTO-05) |
 | `updatedAt` | DateTime | No | Concurrencia optimista (409) | PROPUESTO |
 
 `UsoLecturaIA` suma `AJUSTE_FOTO` (PROPUESTO). Migración aditiva, sin tocar filas existentes.
@@ -295,8 +297,8 @@ erDiagram
     boolean usarSinFondo "PROPUESTO"
     json ajuste "PROPUESTO"
     string_array etiquetas "PROPUESTO"
-    string estiloKey "PENDIENTE"
-    string estiloHash "PENDIENTE"
+    string estiloKey "PROPUESTO"
+    string estiloHash "PROPUESTO"
     datetime updatedAt "PROPUESTO"
   }
   LecturaIA {
@@ -320,7 +322,7 @@ stateDiagram-v2
   ConSinFondo --> [*]: borrar foto (borra versiones)
 ```
 
-La versión con estilo tiene su propio estado derivado: **al día** (`estiloHash` = huella actual) o **desactualizada** (BR-FOTO-008). Actor: el sistema (D-FOTO-05).
+La versión con estilo tiene su propio estado derivado: **al día** (`estiloHash` = huella actual) o **desactualizada** (BR-FOTO-008). Actor: el sistema, al pedir la versión (D-FOTO-05).
 
 ## 22. Arquitectura C4
 
@@ -350,7 +352,7 @@ C4Container
 | `PhotoGalleryService` (`catalog/photo-gallery.service.ts`) | Listado de fotos con filtros de productos + etiquetas + versión | PROPUESTO |
 | `PhotoAdjustAiService` (`catalog/photo-adjust-ai.service.ts`) | Pide parámetros a `AiService`, valida rangos, registra `LecturaIA` | PROPUESTO |
 | `photo-adjust.ts` (puro) | Rangos, normalización y huella (`estiloHash`) | PROPUESTO |
-| Render con estilo | Según D-FOTO-05 | PENDIENTE |
+| `StyledPhotoService` (`catalog/styled-photo.service.ts`) | Arma la versión con estilo con `sharp` cuando se pide y está desactualizada; la guarda con su huella | PROPUESTO (D-FOTO-05) |
 
 La búsqueda reutiliza `ProductSearchParams` (`product-search.ts:58`) para elegir productos y une con sus fotos; filtros propios: `etiqueta[]`, `version` (`original`, `sin-fondo`, `con-ajuste`), `orden` (`recientes`, `producto`).
 
@@ -371,7 +373,7 @@ La búsqueda reutiliza `ProductSearchParams` (`product-search.ts:58`) para elegi
 | `DELETE /catalogo/productos/:id/fotos/:fotoId/sin-fondo` | CATALOG_MANAGE | — | `FotoGaleria` |
 | `GET /catalogo/productos/:id/fotos/:fotoId?version=original\|sin-fondo\|estilo` | CATALOG_VIEW | — | Archivo; `version` por defecto: original |
 | `POST /catalogo/productos/:id/fotos/:fotoId/ajuste-ia` | CATALOG_MANAGE | — | `{ ajuste: Ajuste, explicacion: string }` (no guarda) |
-| `GET /catalogo/fotos/ia` | CATALOG_VIEW | — | `{ disponible, cupo, usados }` |
+| `GET /catalogo/fotos/ia` | CATALOG_VIEW | — | `{ disponible, cupo, usados }` (cupo = `ajustesFotoIA` del plan) |
 
 ```ts
 type FotoGaleria = {
@@ -380,7 +382,7 @@ type FotoGaleria = {
   textoAlternativo: string | null; etiquetas: string[];
   sinFondo: boolean; usarSinFondo: boolean;
   ajuste: Ajuste | null; ajusteOrigen: 'MANUAL' | 'IA' | null;
-  estilo: 'AL_DIA' | 'DESACTUALIZADA' | 'NO'; // D-FOTO-05
+  estilo: 'AL_DIA' | 'DESACTUALIZADA' | 'NO'; // D-FOTO-05: se rehace al pedirla
 };
 ```
 
@@ -560,7 +562,7 @@ sequenceDiagram
 
 ## 32. Observabilidad y métricas
 
-Contadores: pedidos de ajuste con IA (ok / ilegible / tiempo / error), tiempo de respuesta de la IA, tamaño medio del PNG sin fondo, renders con estilo (D-FOTO-05). Logs sin datos del negocio.
+Contadores: pedidos de ajuste con IA (ok / ilegible / tiempo / error), tiempo de respuesta de la IA, tamaño medio del PNG sin fondo, renders con estilo y su duración (D-FOTO-05). Logs sin datos del negocio.
 
 ## 33. Requisitos no funcionales
 
@@ -607,8 +609,8 @@ Migración aditiva (columnas nulas o con default). Las fotos actuales quedan com
 | D-FOTO-02 | Dónde va la versión con estilo | **APROBADA A** (Owner, 2026-12-30): afuera de la tienda; la tienda aplica el estilo con CSS sobre la versión sin fondo |
 | D-FOTO-03 | Etiquetas | **APROBADA A** (Owner, 2026-12-30): etiquetas libres por foto, además de los filtros de Productos |
 | D-FOTO-04 | Quitar fondo | **APROBADA A** (Owner, 2026-12-30): automático en el navegador, con barra y pincel |
-| D-FOTO-05 | Dónde se genera la versión con estilo y cómo se mantiene al día | **PENDIENTE.** A (recomendada): en el servidor, **cuando se usa** (chat, compartir), con una librería de imágenes (`sharp`, hoy no instalada) y guardada con su huella; si el estilo cambia, se rehace la próxima vez que se usa. Costo: una dependencia nueva. B: en el navegador al guardar la foto, y al cambiar el estilo se rehacen en tandas con la pantalla abierta (sin dependencia; lento con muchas fotos). C: en el navegador solo al guardar la foto; con estilo nuevo quedan «desactualizadas» hasta reprocesarlas a mano |
-| D-FOTO-06 | Contra qué cupo cuenta el ajuste con IA | **PENDIENTE.** A (recomendada): un límite nuevo por plan, como los logos (`planes.ts`, `logosIA`): Inicial 30, Crecimiento 150, Pro 500 al mes. B: el cupo de lecturas del negocio (`cupoLecturasIA`, 200/mes), compartido con las lecturas de documentos. C: compartido con los logos y portadas |
+| D-FOTO-05 | Dónde se genera la versión con estilo y cómo se mantiene al día | **APROBADA A** (Owner, 2026-12-31): en el servidor, **cuando se usa** (chat, compartir, `GET ?version=estilo`), con `sharp` (dependencia nueva en `apps/api`), guardada con su huella `estiloHash`; si cambió la foto, su sin fondo, su ajuste o el estilo de la marca, se rehace la próxima vez que se pide. Descartadas: B (rehacer en tandas en el navegador) y C (marcar desactualizadas y reprocesar a mano) |
+| D-FOTO-06 | Contra qué cupo cuenta el ajuste con IA | **APROBADA A** (Owner, 2026-12-31): un límite nuevo por plan, `ajustesFotoIA`, como `logosIA` (`planes.ts`): Inicial 30, Crecimiento 150, Pro 500 al mes; uso `AJUSTE_FOTO` en `LecturaIA`. Descartadas: B (`cupoLecturasIA`) y C (compartido con logos y portadas) |
 
 ## 38. Matriz de trazabilidad
 
@@ -618,7 +620,7 @@ Migración aditiva (columnas nulas o con default). Las fotos actuales quedan com
 | BR-FOTO-003 | PR-FOTO-03 | `sinFondoKey` | `PUT sin-fondo` | V03 | API |
 | BR-FOTO-004 | PR-FOTO-03 | — | — | V03 | Web |
 | BR-FOTO-005/006 | PR-FOTO-06 | `usarSinFondo` | tienda | tienda, V02 | B4 + Web |
-| BR-FOTO-007/008 | PR-FOTO-05 | `estiloKey`, `estiloHash` | `GET ?version=estilo` | V02 | API (D-FOTO-05) |
+| BR-FOTO-007/008 | PR-FOTO-05 | `estiloKey`, `estiloHash` | `GET ?version=estilo` | V02 | API |
 | BR-FOTO-009/010/014 | PR-FOTO-04 | `ajuste`, `LecturaIA` | `POST ajuste-ia` | V04 | API |
 | BR-FOTO-011 | PR-FOTO-02 | `etiquetas` | `PATCH`, `POST etiquetas` | V02, V05 | API |
 | BR-FOTO-012 | PR-FOTO-01 | — | todos | V01 | API + Web |
@@ -635,7 +637,7 @@ sequenceDiagram
   participant D as Base
   U->>P: Que la IA lo ajuste
   P->>A: POST /fotos/:id/ajuste-ia
-  A->>D: cupo del mes (D-FOTO-06)
+  A->>D: usos del mes vs ajustesFotoIA del plan
   alt sin cupo
     A-->>P: 429
   else con cupo
@@ -661,5 +663,5 @@ sequenceDiagram
 | 1 | Esta especificación | — |
 | 2 | Galería (V01, V02 sin edición de versiones), etiquetas (V05 etiquetar), `GET /catalogo/fotos`, migración de `etiquetas` y `updatedAt` | 1 |
 | 3 | Sacar fondo (V03, worker), `PUT/DELETE sin-fondo`, tienda con BR-FOTO-005/006, vista previa de Publicaciones | 2 |
-| 4 | Ajuste manual e IA (V04), `ajuste-ia`, cupo | 2, D-FOTO-06 |
-| 5 | Versión con estilo para fuera de la tienda (chat, compartir) | 3, D-FOTO-05 |
+| 4 | Ajuste manual e IA (V04), `ajuste-ia`, límite `ajustesFotoIA` | 2 |
+| 5 | Versión con estilo para fuera de la tienda con `sharp` (chat, compartir) | 3 |
