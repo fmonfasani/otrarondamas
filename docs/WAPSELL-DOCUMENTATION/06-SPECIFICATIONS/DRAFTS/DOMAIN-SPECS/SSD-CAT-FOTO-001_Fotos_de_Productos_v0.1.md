@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-CAT-FOTO-001 |
-| Versión | 0.3 (esqueleto `ssd-modulo`, vistas con `panel-layout`) |
-| Estado | **DRAFT**. D-FOTO-01..04 **APROBADAS** (Owner, 2026-12-30); D-FOTO-05 y D-FOTO-06 **APROBADAS** (Owner, 2026-12-31). PR 2 (galería y etiquetas) **IMPLEMENTADO**; PR 3–5 pendientes |
+| Versión | 0.4 (esqueleto `ssd-modulo`, vistas con `panel-layout`) |
+| Estado | **DRAFT**. D-FOTO-01..04 **APROBADAS** (Owner, 2026-12-30); D-FOTO-05 y D-FOTO-06 **APROBADAS** (Owner, 2026-12-31). PR 2 (galería y etiquetas) y PR 3 (sacar fondo) **IMPLEMENTADOS**; PR 4–5 pendientes |
 | Fecha | 2026-12-30 |
 | Dominio | Catálogo (Mercadería). Extiende SSD-CAT-001 P-CAT-09 y usa la marca (OR-B4-072, Marca › Publicaciones) y la IA (`apps/api/src/ai/`) |
 | Se usa en | **Panel del negocio**: Gestión de Inventario › Fotos; Ajustes › Tu marca › Publicaciones. **App Cliente**: tienda y página de producto. Chat (tarjeta de producto) |
@@ -22,6 +22,7 @@ Pedido del Owner (2026-12-30, textual): «quiero mejorar la solapa foto del inve
 | 0.1 | 2026-12-30 | Primer SSD: AS-IS verificado de fotos, estilo y IA; tres versiones por foto; galería con filtros y etiquetas; quitar fondo sin IA en el navegador; ajuste elegido por IA; 5 vistas; eventos PI; D-FOTO-01..04 aprobadas en la conversación, D-FOTO-05..06 pendientes |
 | 0.2 | 2026-12-31 | D-FOTO-05 aprobada A (versión con estilo en el servidor, al usarla, con `sharp`) y D-FOTO-06 aprobada A (límite propio por plan `ajustesFotoIA`: 30 / 150 / 500 al mes) |
 | 0.3 | 2026-12-31 | PR 2 implementado: galería (FOTO-V01), detalle con etiquetas y descripción (FOTO-V02), etiquetar en lote (FOTO-V05), `GET /catalogo/fotos`, `PATCH .../fotos/:fotoId`, `POST /catalogo/fotos/etiquetas`, columnas `etiquetas` y `updatedAt`. Ajustes al diseño: el orden usa el mismo parámetro `orden` que Productos (`recientes` es el de las fotos); la auditoría reusa `PRODUCTO_EDITADO`; la solapa también la ve ASISTENTE_LOCAL, que ve lo mismo que VENDEDOR |
+| 0.4 | 2026-12-31 | PR 3 implementado: sacar fondo en el navegador (FOTO-V03), `PUT`/`DELETE .../sin-fondo`, `GET ...?version=`, filtro `fondo`, «Mostrar la sin fondo / la original en la tienda», tienda y vista previa de Publicaciones con BR-FOTO-005/006. Ajustes al diseño: la tienda nombra la foto `<id>.<hora en base 36>` cuando muestra la sin fondo, así el caché inmutable sigue sirviendo y una versión nueva es una dirección nueva; el editor trabaja a 1600 px de lado (la API acepta hasta 2000) con 10 pasos de deshacer; quedan para después: quitar fondo en lote (BR-FOTO-013), llenar agujeros encerrados, «Borrar zona» con rectángulo y los eventos de §25 |
 
 ## 2. Resumen ejecutivo
 
@@ -201,19 +202,19 @@ flowchart TD
 
 | ID | Regla | Origen | Estado |
 |---|---|---|---|
-| BR-FOTO-001 | La original nunca se modifica ni se reemplaza por una versión; borrar la foto borra sus versiones | D-FOTO-02 | PROPUESTO |
+| BR-FOTO-001 | La original nunca se modifica ni se reemplaza por una versión; borrar la foto borra sus versiones | D-FOTO-02 | IMPLEMENTADO (sin fondo; con estilo en PR 5) |
 | BR-FOTO-002 | Cada foto tiene como máximo una versión sin fondo y una con estilo; no cuentan para el límite de 5 fotos (BR-CAT-020) | Diseño | PROPUESTO |
-| BR-FOTO-003 | La versión sin fondo es PNG con transparencia, hasta 2000 px de lado y 5 MB, leída de los bytes | BR-CAT-020 | PROPUESTO |
-| BR-FOTO-004 | Quitar el fondo se hace en el navegador, sin IA y sin enviar la foto a terceros | D-FOTO-04 | PROPUESTO |
-| BR-FOTO-005 | La tienda muestra la versión sin fondo si existe y la foto tiene «usar sin fondo» activo; si no, la original. El estilo se aplica con CSS sobre esa imagen | D-FOTO-02 | PROPUESTO |
-| BR-FOTO-006 | Con versión sin fondo, `FUNDIDA` deja de usar `mix-blend-mode` y muestra el PNG tal cual | P3 | PROPUESTO |
+| BR-FOTO-003 | La versión sin fondo es PNG con transparencia, hasta 2000 px de lado y 5 MB, leída de los bytes | BR-CAT-020 | IMPLEMENTADO (`isCutoutPng`: firma PNG y tamaño del encabezado IHDR) |
+| BR-FOTO-004 | Quitar el fondo se hace en el navegador, sin IA y sin enviar la foto a terceros | D-FOTO-04 | IMPLEMENTADO |
+| BR-FOTO-005 | La tienda muestra la versión sin fondo si existe y la foto tiene «usar sin fondo» activo; si no, la original. El estilo se aplica con CSS sobre esa imagen | D-FOTO-02 | IMPLEMENTADO (`storePhotoRef`: `<id>.<hora>` = sin fondo) |
+| BR-FOTO-006 | Con versión sin fondo, `FUNDIDA` deja de usar `mix-blend-mode` y muestra el PNG tal cual | P3 | IMPLEMENTADO (clase `is-cutout`, tienda y vista previa de Publicaciones) |
 | BR-FOTO-007 | Fuera de la tienda (chat, compartir, vista de producto en otros módulos) se usa la versión con estilo; si no existe o está desactualizada, la que usa la tienda | D-FOTO-02 | PROPUESTO |
 | BR-FOTO-008 | La versión con estilo está desactualizada si cambió la foto, su sin fondo, su ajuste o el estilo de la marca (huella `estiloHash`); se rehace la próxima vez que se pide | D-FOTO-05 | PROPUESTO |
 | BR-FOTO-009 | El ajuste con IA solo devuelve parámetros dentro de rangos fijos (§24.3); el programa los aplica; nada se guarda hasta que una persona lo acepta | D-FOTO-01 | PROPUESTO |
 | BR-FOTO-010 | Cada pedido de ajuste con IA cuenta un uso contra el cupo, se acepte o no; uno que falla por tiempo no cuenta (como `TIEMPO_AGOTADO` hoy). Límite mensual por plan `ajustesFotoIA`: Inicial 30, Crecimiento 150, Pro 500; sin límite donde `logosIA` no tiene | D-FOTO-06 | PROPUESTO |
 | BR-FOTO-011 | Etiquetas: hasta 10 por foto, 1 a 30 caracteres, en minúsculas y sin espacios en los extremos; se guardan sin repetir | D-FOTO-03 | IMPLEMENTADO |
 | BR-FOTO-012 | VENDEDOR ve la galería y descarga; no cambia nada | §6 | IMPLEMENTADO |
-| BR-FOTO-013 | Acciones en lote: hasta 100 fotos por vez; quitar fondo en lote, hasta 20 (corre en el navegador) | Rendimiento | IMPLEMENTADO (etiquetas; quitar fondo en lote en PR 3) |
+| BR-FOTO-013 | Acciones en lote: hasta 100 fotos por vez; quitar fondo en lote, hasta 20 (corre en el navegador) | Rendimiento | IMPLEMENTADO (etiquetas); quitar fondo en lote PENDIENTE (después de PR 5) |
 | BR-FOTO-014 | Al IA se le manda solo la imagen y las instrucciones; nunca nombre del negocio, producto ni precio | `ai-provider.ts` (AiExtractRequest.instructions) | PROPUESTO |
 
 ## 17. Validaciones y excepciones
@@ -265,10 +266,10 @@ Se extiende `ProductoFoto` (sin tablas nuevas):
 
 | Campo | Tipo | Nulo | Descripción | Estado |
 |---|---|---|---|---|
-| `sinFondoKey` | String | Sí | Archivo PNG sin fondo (misma carpeta, `photoPath`) | PROPUESTO |
-| `sinFondoBytes` | Int | Sí | Peso del PNG | PROPUESTO |
-| `sinFondoAt` | DateTime | Sí | Cuándo se guardó | PROPUESTO |
-| `usarSinFondo` | Boolean | No (default `true`) | Si la tienda usa la versión sin fondo cuando existe | PROPUESTO |
+| `sinFondoKey` | String | Sí | Archivo PNG sin fondo (misma carpeta, `photoPath`) | IMPLEMENTADO (`20270113010000_producto_foto_sin_fondo`) |
+| `sinFondoBytes` | Int | Sí | Peso del PNG | IMPLEMENTADO |
+| `sinFondoAt` | DateTime | Sí | Cuándo se guardó; nombra la foto en la tienda (`<id>.<hora>`) | IMPLEMENTADO |
+| `usarSinFondo` | Boolean | No (default `true`) | Si la tienda usa la versión sin fondo cuando existe | IMPLEMENTADO |
 | `ajuste` | Json | Sí | Parámetros (§24.3); null = sin ajuste | PROPUESTO |
 | `ajusteOrigen` | Enum `MANUAL \| IA` | Sí | Quién lo eligió | PROPUESTO |
 | `etiquetas` | String[] | No (default `{}`) | Etiquetas libres (BR-FOTO-011); índice GIN sobre `etiquetas` (RLS ya filtra por negocio) | IMPLEMENTADO (`20270112010000_producto_foto_etiquetas`) |
@@ -370,9 +371,10 @@ La búsqueda reutiliza `ProductSearchParams` (`product-search.ts:58`) para elegi
 | `GET /catalogo/fotos` | CATALOG_VIEW | Filtros de productos (`q`, `categoria[]`, `marca[]`, `proveedor[]`, `atributo[]`, `stock[]`, `estado`, …) + `etiqueta[]`, `version`, `pagina` | `{ fotos, total, pagina, paginas, porPagina, opciones: { …de Productos, etiqueta: SearchOption[] }, sugerencias }` (IMPLEMENTADO) |
 | `PATCH /catalogo/productos/:id/fotos/:fotoId` | CATALOG_MANAGE | `{ etiquetas?, textoAlternativo?, updatedAt? }` (IMPLEMENTADO); `usarSinFondo?`, `ajuste?` en PR 3 y 4 | la foto |
 | `POST /catalogo/fotos/etiquetas` | CATALOG_MANAGE | `{ ids: uuid[≤100], agregar: string[], quitar: string[] }` | `{ cambiadas, sinLugar, encontradas }` (IMPLEMENTADO) |
-| `PUT /catalogo/productos/:id/fotos/:fotoId/sin-fondo` | CATALOG_MANAGE | multipart `archivo` (PNG) + `updatedAt` | `FotoGaleria` |
-| `DELETE /catalogo/productos/:id/fotos/:fotoId/sin-fondo` | CATALOG_MANAGE | — | `FotoGaleria` |
-| `GET /catalogo/productos/:id/fotos/:fotoId?version=original\|sin-fondo\|estilo` | CATALOG_VIEW | — | Archivo; `version` por defecto: original |
+| `PUT /catalogo/productos/:id/fotos/:fotoId/sin-fondo` | CATALOG_MANAGE | multipart `archivo` (PNG ≤5 MB, ≤2000 px) + `updatedAt` (409 si es vieja) | la foto (IMPLEMENTADO) |
+| `DELETE /catalogo/productos/:id/fotos/:fotoId/sin-fondo` | CATALOG_MANAGE | — | la foto; 404 si no tenía (IMPLEMENTADO) |
+| `GET /catalogo/productos/:id/fotos/:fotoId?version=original\|sin-fondo\|tienda` | CATALOG_VIEW | — | Archivo; `version` por defecto: original; `tienda` = lo que muestra la tienda (IMPLEMENTADO; `estilo` en PR 5) |
+| `GET /:slug/tienda/productos/:id/fotos/<id>.<hora>` | Público | — | La sin fondo cuando la tienda la usa; `<id>` solo, la original. Caché inmutable (IMPLEMENTADO) |
 | `POST /catalogo/productos/:id/fotos/:fotoId/ajuste-ia` | CATALOG_MANAGE | — | `{ ajuste: Ajuste, explicacion: string }` (no guarda) |
 | `GET /catalogo/fotos/ia` | CATALOG_VIEW | — | `{ disponible, cupo, usados }` (cupo = `ajustesFotoIA` del plan) |
 
@@ -426,20 +428,22 @@ Sin textos libres ni etiquetas en el registro de procesos (como los otros logs):
 | `_business.panel.mercaderia_.fotos.tsx` | Suma `loader`, pantalla e intents `tags` y `retag` (los de Mercadería siguen igual) | IMPLEMENTADO |
 | Grilla, selección y barra de lote | Dentro de la ruta (`PhotosPage`, `BatchBar`, `PhotoDetail`); estilos `.ws-gallery*` en `panel.css` | IMPLEMENTADO |
 | `utils/photo-gallery.ts` `PHOTO_SEARCH` | Reusa `ListSearch` y los filtros de Productos + etiquetas | IMPLEMENTADO |
-| `components/panel/BackgroundEraser.tsx` | Editor sin fondo (canvas, barra, pincel, deshacer) | PROPUESTO |
-| `workers/background-removal.worker.ts` | Algoritmo sin IA (§26.1), fuera del hilo principal | PROPUESTO |
+| `components/panel/BackgroundEraser.tsx` | Editor sin fondo (canvas, barra, pincel, deshacer, comparar) | IMPLEMENTADO |
+| `_business.panel.mercaderia_.fotos_.$productoId.$fotoId.fondo.tsx` | Ruta de FOTO-V03; guarda con `PUT .../sin-fondo` y vuelve a la galería con los mismos filtros | IMPLEMENTADO |
+| `utils/background-removal.ts` | Algoritmo puro (§26.1), con pruebas sobre fotos sintéticas | IMPLEMENTADO |
+| `workers/background-removal.worker.ts` | Algoritmo sin IA (§26.1), fuera del hilo principal; sin worker corre en la página | IMPLEMENTADO |
 | `utils/photo-adjust.ts` | Ajuste → CSS (`filter`, encuadre) para tienda y panel | PROPUESTO |
 | `utils/publicacion.ts` `pictureProps` | Suma el ajuste y la regla BR-FOTO-006 | EXISTENTE + PROPUESTO |
 
 ### 26.1 Algoritmo para quitar el fondo (sin IA)
 
-1. Leer la imagen a un canvas de hasta 2000 px de lado.
+1. Leer la imagen a un canvas de hasta 1600 px de lado (IMPLEMENTADO: así responde rápido en celulares; la API acepta hasta 2000).
 2. Tomar los píxeles del borde (2% de cada lado) y agruparlos en hasta 3 colores dominantes (k-means en espacio Lab).
 3. Relleno por inundación desde el borde: un píxel es fondo si su distancia Lab al color dominante más cercano es menor que el umbral de la barra («Cuánto fondo sacar», 5..60, por defecto 22) y está conectado al borde.
-4. Limpieza: quitar islas de producto de menos del 0,2% de la imagen y llenar agujeros de fondo encerrados de menos del 0,5% (operaciones morfológicas 3×3).
-5. Borde suave: difuminar la máscara 1–2 px para que no quede serrucho.
-6. Pincel «Borrar» y «Recuperar» (tamaño 5..80 px) sobre la máscara, con deshacer de 20 pasos.
-7. Recortar al contenido con 4% de margen y exportar PNG con transparencia.
+4. Limpieza: quitar islas de producto de menos del 0,2% de la imagen (IMPLEMENTADO). Llenar agujeros de fondo encerrados queda PENDIENTE: el relleno desde el borde ya deja adentro lo encerrado, y el pincel lo resuelve.
+5. Borde suave: difuminar la máscara 1 px (promedio 3×3) para que no quede serrucho.
+6. Pincel «Borrar» y «Recuperar» (tamaño 5..80 px) sobre la máscara, con deshacer de 10 pasos (IMPLEMENTADO).
+7. Recortar al contenido con 4% de margen y exportar PNG con transparencia; si pasa de 5 MB se achica hasta entrar.
 
 Detección de fondo difícil: si los colores del borde tienen mucha dispersión (desvío Lab alto) se avisa «Este fondo es difícil: usá el pincel» (UC-FOTO-03).
 
@@ -484,7 +488,7 @@ flowchart LR
 - **Flujo:** abrir → el worker calcula la máscara (§26.1) → muestra resultado (<3 s para 2000 px) → la persona ajusta → «Guardar» → PNG → `PUT .../sin-fondo` (multipart, `updatedAt`) → BR-FOTO-003 → guarda archivo y campos → respuesta → vuelve a V02 con la pestaña «Sin fondo» → `CatalogPhotoBackgroundRemoved`.
 - **Validaciones:** PNG ≤5 MB (si pasa, se baja la resolución antes de mandar).
 - **Estados:** calculando (barra de progreso del worker); aviso de fondo difícil; error al guardar (no se pierde el trabajo: queda en memoria hasta cerrar).
-- **Accesibilidad:** la barra y el pincel se manejan con teclado; el pincel tiene alternativa «Borrar zona» con rectángulo para quien no puede dibujar.
+- **Accesibilidad:** la barra y los botones se manejan con teclado; «Mantené para comparar» funciona con Enter o espacio. La alternativa «Borrar zona» con rectángulo queda PENDIENTE.
 - **Aceptación:** sin red hacia terceros (BR-FOTO-004); cancelar no cambia nada.
 
 ### FOTO-V04 — Ajustar (manual o IA)

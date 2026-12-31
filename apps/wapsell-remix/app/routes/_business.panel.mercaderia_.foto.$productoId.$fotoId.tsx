@@ -7,5 +7,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const productId = encodeURIComponent(params.productoId ?? '');
   const photoId = encodeURIComponent(params.fotoId ?? '');
-  return proxyFile(token, `/catalogo/productos/${productId}/fotos/${photoId}`);
+  // SSD-CAT-FOTO-001: the version without background, or the one the store shows.
+  const version = new URL(request.url).searchParams.get('version');
+  const query = version === 'sin-fondo' || version === 'tienda' ? `?version=${version}` : '';
+  return proxyFile(token, `/catalogo/productos/${productId}/fotos/${photoId}${query}`);
 }

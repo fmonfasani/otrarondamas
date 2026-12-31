@@ -2,6 +2,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsISO8601,
   IsOptional,
   IsString,
@@ -28,7 +29,19 @@ export class UpdatePhotoDto {
   @MaxLength(200)
   textoAlternativo?: string | null;
 
+  /** BR-FOTO-005: whether the store shows the version without background when there is one. */
+  @IsOptional()
+  @IsBoolean()
+  usarSinFondo?: boolean;
+
   /** The photo's updatedAt as the screen read it; a newer photo refuses the change (409). */
+  @IsOptional()
+  @IsISO8601()
+  updatedAt?: string;
+}
+
+/** PR-FOTO-03: the form fields that come with the PNG without background. */
+export class CutoutDto {
   @IsOptional()
   @IsISO8601()
   updatedAt?: string;

@@ -24,7 +24,7 @@ export class PhotoGalleryService {
           select: GALLERY_SELECT,
         })
       : [];
-    const { etiqueta, ...page } = galleryPage(photos, ids, products, galleryParams(query));
-    return { ...page, opciones: { ...opciones, etiqueta }, sugerencias };
+    const { etiqueta, fondo, ...page } = galleryPage(photos, ids, products, galleryParams(query));
+    return { ...page, opciones: { ...opciones, etiqueta, fondo }, sugerencias };
   }
 }

@@ -51,11 +51,30 @@ export const PHOTO_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
 /** The browser shrinks photos to this longest side before sending them. */
 export const PHOTO_MAX_SIDE = 1600;
 
-export type ProductPhoto = { id: string; orden: number; mimeType: string; sizeBytes: number };
+export type ProductPhoto = {
+  id: string;
+  orden: number;
+  mimeType: string;
+  sizeBytes: number;
+  /** SSD-CAT-FOTO-001: the background editor sends it back to refuse a change over an older copy. */
+  updatedAt?: string;
+  sinFondoAt?: string | null;
+};
 
-/** Address of a product photo in the panel. */
-export const panelPhotoSrc = (productId: string, photoId: string) =>
-  `/panel/mercaderia/foto/${encodeURIComponent(productId)}/${encodeURIComponent(photoId)}`;
+/** SSD-CAT-FOTO-001: which file of a photo; «tienda» is what the store shows. */
+export type PhotoVersion = 'original' | 'sin-fondo' | 'tienda';
+
+/**
+ * Address of a product photo in the panel. Another version adds `version`, and `cambio` (when
+ * that version was made) so a new one is not taken from the browser's cache.
+ */
+export const panelPhotoSrc = (productId: string, photoId: string, version?: PhotoVersion, cambio?: string | null) => {
+  const base = `/panel/mercaderia/foto/${encodeURIComponent(productId)}/${encodeURIComponent(photoId)}`;
+  if (!version || version === 'original') return base;
+  const query = new URLSearchParams({ version });
+  if (cambio) query.set('cambio', cambio);
+  return `${base}?${query.toString()}`;
+};
 
 /** What the photos form says after coming back without JavaScript (`?fotos=`). */
 export const photosNotice = (value: string | null) =>

@@ -159,5 +159,11 @@ export function appendPage(shown: StoreProduct[], next: StoreProduct[]) {
 export const storePhotoSrc = (slug: string, productoId: string, fotoId: string) =>
   `/tienda/${slug}/foto/${encodeURIComponent(productoId)}/${encodeURIComponent(fotoId)}`;
 
+/**
+ * SSD-CAT-FOTO-001 BR-FOTO-006: a store photo named «<id>.<time>» is the version without
+ * background (a PNG with transparency), drawn as it is, never blended with its backdrop.
+ */
+export const isCutoutPhoto = (fotoId: string) => fotoId.includes('.');
+
 /** Address of a product page. */
 export const productHref = (slug: string, productoId: string) => `/tienda/${slug}/producto/${encodeURIComponent(productoId)}`;
