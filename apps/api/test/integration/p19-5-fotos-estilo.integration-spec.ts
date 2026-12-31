@@ -144,7 +144,7 @@ describe('P19-5 — foto con estilo', () => {
       height: 1080,
     });
     const drawn = await row();
-    expect(drawn.estiloKey).toMatch(new RegExp(`^${shop.id}/.+-estilo\\.jpg$`));
+    expect(drawn.estiloKey).toMatch(new RegExp(String.raw`^${shop.id}/.+-estilo\.jpg$`));
     expect(drawn.estiloHash).toMatch(/^[0-9a-f]{24}$/);
     // The internal file names never reach the panel.
     expect(JSON.stringify(gallery.body)).not.toContain(drawn.storageKey);

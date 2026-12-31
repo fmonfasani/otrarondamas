@@ -145,6 +145,52 @@ function lightOf(look: Look) {
   return null;
 }
 
+/** The photo's box (app.css insets, top right bottom left), by frame and by floating. */
+const BOXES = {
+  MARCO: { flat: [0.11, 0.11, 0.11, 0.11], floating: [0.07, 0.11, 0.15, 0.11] },
+  FUNDIDA: { flat: [0.09, 0.09, 0.09, 0.09], floating: [0.05, 0.09, 0.13, 0.09] },
+} as const;
+
+/** The frame's box-shadow of app.css, [x, y, blur, spread, alpha], by depth and strength. */
+const FRAME_SHADOWS = {
+  GIRADO: { SUAVE: [10, 10, 20, 0, 0.18], MARCADA: [14, 14, 26, 0, 0.34] },
+  FLOTANTE: { SUAVE: [0, 18, 22, -8, 0.24], MARCADA: [0, 22, 26, -8, 0.42] },
+  NINGUNO: { SUAVE: [0, 6, 16, 0, 0.16], MARCADA: [0, 12, 26, 0, 0.32] },
+} as const;
+
+type Strength = 'SUAVE' | 'MARCADA';
+type Layer = { def: string; shape: string };
+
+/** The shadow on the floor (`::after`): an ellipse under the product. */
+function floorShadow(side: number, shade: Rgb, floating: boolean, strength: Strength): Layer {
+  const [bottom, width, height] = floating ? [0.04, 0.42, 0.06] : [0.06, 0.58, 0.08];
+  const cy = (side * (1 - bottom - height / 2)).toFixed(1);
+  const ry = ((side * height) / 2).toFixed(1);
+  return {
+    def: `<radialGradient id="floor"><stop offset="0" stop-color="${rgba(shade, 0.5)}"/><stop offset="1" stop-color="${rgba(shade, 0)}"/></radialGradient>`,
+    shape: `<ellipse cx="${side / 2}" cy="${cy}" rx="${(side * width) / 2}" ry="${ry}" fill="url(#floor)" opacity="${strength === 'MARCADA' ? 1 : 0.6}"/>`,
+  };
+}
+
+/** The frame's shadow: a blurred rectangle of the shade under the card. */
+function frameShadow(
+  box: Box,
+  radius: number,
+  shade: Rgb,
+  look: Look,
+  strength: Strength,
+  px: (v: number) => number,
+): Layer {
+  const [x, y, blur, spread, alpha] = FRAME_SHADOWS[look.efecto3d][strength];
+  return {
+    def: `<filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${(px(blur) / 2).toFixed(1)}"/></filter>`,
+    shape: `<rect x="${box.left + px(x) - px(spread)}" y="${box.top + px(y) - px(spread)}" width="${box.width + 2 * px(spread)}" height="${box.height + 2 * px(spread)}" rx="${radius}" fill="${rgba(shade, alpha)}" filter="url(#blur)"/>`,
+  };
+}
+
+const svgOf = (side: number, defs: string[], layers: string[]) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}"><defs>${defs.join('')}</defs>${layers.join('')}</svg>`;
+
 /** The plan of the styled file of a photo with this look; the photo itself goes on top of it. */
 export function styledPlan(
   look: Look,
@@ -153,16 +199,15 @@ export function styledPlan(
 ): StyledPlan {
   const side = options.side ?? STYLED_SIDE;
   const colors = styleColors(look, paleta);
-  const full: Box = { left: 0, top: 0, width: side, height: side };
   if (!colors) {
     return {
       side,
       plain: true,
-      box: full,
+      box: { left: 0, top: 0, width: side, height: side },
       fit: 'cover',
       multiply: false,
       frame: null,
-      backdropSvg: `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}"><rect width="${side}" height="${side}" fill="#ffffff"/></svg>`,
+      backdropSvg: svgOf(side, [], [`<rect width="${side}" height="${side}" fill="#ffffff"/>`]),
     };
   }
   const k = side / CARD_SIDE;
@@ -170,75 +215,50 @@ export function styledPlan(
   const floating = look.efecto3d === 'FLOTANTE';
   const shadow = shadowOf(look);
   const framed = look.foto === 'MARCO';
-  const box = framed
-    ? floating
-      ? inset(side, 0.07, 0.11, 0.15, 0.11)
-      : inset(side, 0.11, 0.11, 0.11, 0.11)
-    : floating
-      ? inset(side, 0.05, 0.09, 0.13, 0.09)
-      : inset(side, 0.09, 0.09, 0.09, 0.09);
+  const [top, right, bottom, left] =
+    BOXES[framed ? 'MARCO' : 'FUNDIDA'][floating ? 'floating' : 'flat'];
+  const box = inset(side, top, right, bottom, left);
   const backdrop = backdropFill(look, colors.color);
   const light = lightOf(look);
   const defs: string[] = [backdrop.def, light ?? ''];
-  const layers: string[] = [
-    `<rect width="${side}" height="${side}" fill="${backdrop.fill}"/>`,
-    light ? `<rect width="${side}" height="${side}" fill="url(#light)"/>` : '',
-  ];
+  const layers: string[] = [`<rect width="${side}" height="${side}" fill="${backdrop.fill}"/>`];
+  if (light) layers.push(`<rect width="${side}" height="${side}" fill="url(#light)"/>`);
   const frame = framed ? { border: px(4), radius: px(12) } : null;
-
-  if (!framed && shadow !== 'NINGUNA') {
-    // The shadow on the floor (`::after`): an ellipse under the product.
-    const [bottom, width, height] = floating ? [0.04, 0.42, 0.06] : [0.06, 0.58, 0.08];
-    defs.push(
-      `<radialGradient id="floor"><stop offset="0" stop-color="${rgba(colors.shade, 0.5)}"/><stop offset="1" stop-color="${rgba(colors.shade, 0)}"/></radialGradient>`,
-    );
-    layers.push(
-      `<ellipse cx="${side / 2}" cy="${(side * (1 - bottom - height / 2)).toFixed(1)}" rx="${(side * width) / 2}" ry="${((side * height) / 2).toFixed(1)}" fill="url(#floor)" opacity="${shadow === 'MARCADA' ? 1 : 0.6}"/>`,
+  const extra: Layer[] = [];
+  if (shadow !== 'NINGUNA') {
+    extra.push(
+      frame
+        ? frameShadow(box, frame.radius, colors.shade, look, shadow, px)
+        : floorShadow(side, colors.shade, floating, shadow),
     );
   }
   if (frame) {
-    if (shadow !== 'NINGUNA') {
-      // The frame's box-shadow: [x, y, blur, spread, alpha] of app.css.
-      const strong = shadow === 'MARCADA';
-      const [x, y, blur, spread, alpha] =
-        look.efecto3d === 'GIRADO'
-          ? strong
-            ? [14, 14, 26, 0, 0.34]
-            : [10, 10, 20, 0, 0.18]
-          : floating
-            ? strong
-              ? [0, 22, 26, -8, 0.42]
-              : [0, 18, 22, -8, 0.24]
-            : strong
-              ? [0, 12, 26, 0, 0.32]
-              : [0, 6, 16, 0, 0.16];
-      defs.push(
-        `<filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${(px(blur) / 2).toFixed(1)}"/></filter>`,
-      );
-      layers.push(
-        `<rect x="${box.left + px(x) - px(spread)}" y="${box.top + px(y) - px(spread)}" width="${box.width + 2 * px(spread)}" height="${box.height + 2 * px(spread)}" rx="${frame.radius}" fill="${rgba(colors.shade, alpha)}" filter="url(#blur)"/>`,
-      );
-    }
-    layers.push(
-      `<rect x="${box.left}" y="${box.top}" width="${box.width}" height="${box.height}" rx="${frame.radius}" fill="${CARD_COLOR}"/>`,
-    );
+    extra.push({
+      def: '',
+      shape: `<rect x="${box.left}" y="${box.top}" width="${box.width}" height="${box.height}" rx="${frame.radius}" fill="${CARD_COLOR}"/>`,
+    });
   }
+  for (const layer of extra) {
+    defs.push(layer.def);
+    layers.push(layer.shape);
+  }
+  const inner = frame
+    ? {
+        left: box.left + frame.border,
+        top: box.top + frame.border,
+        width: box.width - 2 * frame.border,
+        height: box.height - 2 * frame.border,
+      }
+    : box;
   return {
     side,
     plain: false,
-    box: frame
-      ? {
-          left: box.left + frame.border,
-          top: box.top + frame.border,
-          width: box.width - 2 * frame.border,
-          height: box.height - 2 * frame.border,
-        }
-      : box,
+    box: inner,
     fit: framed ? 'cover' : 'contain',
     // `.photo-fundida .product-photo { mix-blend-mode: multiply }`, but not a cutout (BR-FOTO-006).
     multiply: look.foto === 'FUNDIDA' && !options.cutout,
     frame,
-    backdropSvg: `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}"><defs>${defs.join('')}</defs>${layers.join('')}</svg>`,
+    backdropSvg: svgOf(side, defs, layers),
   };
 }
 
@@ -261,7 +281,7 @@ export function placement(box: Box, fit: 'cover' | 'contain', width: number, hei
 export const roundedMask = (width: number, height: number, radius: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="${radius}" fill="#fff"/></svg>`;
 
-const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
+const clamp = (v: number) => Math.min(255, Math.max(0, v));
 
 /**
  * The adjustment on raw pixels, in the order the store's CSS filter applies it: brightness,

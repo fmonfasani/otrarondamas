@@ -147,7 +147,7 @@ export class StyledPhotoService {
     }
     const job = `${photo.id}:${hash}`;
     const running = this.drawing.get(job);
-    if (running) return running;
+    if (running !== undefined) return running;
     const work = this.draw(companyId, photo, dir, { cutout, hash, brand }).finally(() =>
       this.drawing.delete(job),
     );
