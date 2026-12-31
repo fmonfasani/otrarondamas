@@ -151,6 +151,7 @@ describe('Cobro por transferencia en la tienda', () => {
     await deleteMessagingOf(prisma, ids);
     // The confirmed order, its payment and the trail name the Owner: they go before the people.
     await prisma.auditLog.deleteMany(scope);
+    await prisma.reembolsoPedido.deleteMany(scope);
     await prisma.pago.deleteMany(scope);
     await prisma.checkoutPedido.deleteMany(scope);
     await prisma.pedidoItem.deleteMany({ where: { Pedido: { businessId: { in: ids } } } });
@@ -335,5 +336,95 @@ describe('Cobro por transferencia en la tienda', () => {
       .set('Authorization', customerAuth('dani'))
       .expect(200);
     expect(status.body.estado).toBe('VENCIDO');
+  });
+
+  it('cancelled after it was paid, the store gives the transfer back by hand (BR-PAY-040)', async () => {
+    const pedido = await prisma.pedido.findFirstOrThrow({
+      where: { businessId: shops.main.id, clienteId: customers.ana.id },
+    });
+    const pago = await prisma.pago.findFirstOrThrow({ where: { pedidoId: pedido.id } });
+    await team('owner')
+      .post(`/pedidos/${pedido.id}/cancel`, { motivo: 'Se rompió la heladera' })
+      .expect(200);
+
+    // One refund, by hand: Mercado Pago's sweep never takes it.
+    const [refund] = await prisma.reembolsoPedido.findMany({ where: { pedidoId: pedido.id } });
+    expect(refund).toMatchObject({ estado: 'PENDIENTE_MANUAL', pagoId: pago.id, intentos: 0 });
+    expect(Number(refund.monto)).toBe(Number(pago.monto));
+
+    // The customer is told the store gives it back, and how much.
+    const notices = () =>
+      prisma.message.findMany({
+        where: {
+          businessId: shops.main.id,
+          clientMessageId: { startsWith: `pedido-${pedido.id}-` },
+        },
+      });
+    const cancelled = (await notices()).find(
+      (m) => m.clientMessageId === `pedido-${pedido.id}-CANCELADO`,
+    );
+    expect(cancelled?.content).toContain('Motivo: Se rompió la heladera');
+    expect(cancelled?.content).toContain('Te vamos a devolver $');
+    expect(cancelled?.content).toContain('por transferencia');
+    const mine = await request(BASE)
+      .get(`/${shops.main.slug}/tienda/mis-pedidos`)
+      .set('Authorization', customerAuth('ana'))
+      .expect(200);
+    const listed = mine.body.find((o: { id: string }) => o.id === pedido.id) as {
+      reembolsos: Array<{ estado: string; monto: string; medio: string }>;
+    };
+    expect(listed.reembolsos.map((r) => [r.estado, Number(r.monto), r.medio])).toEqual([
+      ['PENDIENTE_MANUAL', Number(refund.monto), 'transferencia'],
+    ]);
+
+    // The tray lists it to give back by hand; it cannot be sent to Mercado Pago.
+    const tray = (await team('owner').get('/cobros/reembolsos').expect(200)).body as Array<
+      Record<string, unknown>
+    >;
+    expect(tray.find((r) => r.id === refund.id)).toMatchObject({
+      origen: 'pedido',
+      medio: 'transferencia',
+      estado: 'PENDIENTE_MANUAL',
+      accion: 'manual',
+      origenId: pedido.id,
+    });
+    await team('owner').post(`/cobros/reembolsos/pedido/${refund.id}/reintentar`).expect(409);
+    // Who only manages stock cannot say it was given back.
+    await team('gestor')
+      .post(`/cobros/reembolsos/pedido/${refund.id}/confirmar`, { referencia: 'DEV-1' })
+      .expect(403);
+    // Another store's Owner does not find it.
+    await team('otherOwner')
+      .post(`/cobros/reembolsos/pedido/${refund.id}/confirmar`, { referencia: 'DEV-1' })
+      .expect(404);
+
+    // The Owner transfers it back and confirms it once, with the operation number.
+    await team('owner')
+      .post(`/cobros/reembolsos/pedido/${refund.id}/confirmar`, { referencia: 'DEV-778899' })
+      .expect(200);
+    await team('owner')
+      .post(`/cobros/reembolsos/pedido/${refund.id}/confirmar`, { referencia: 'DEV-778899' })
+      .expect(409);
+    expect(await prisma.reembolsoPedido.findUnique({ where: { id: refund.id } })).toMatchObject({
+      estado: 'REALIZADO',
+      referenciaMp: 'manual:DEV-778899',
+    });
+    expect((await prisma.pago.findUniqueOrThrow({ where: { id: pago.id } })).estado).toBe(
+      'REEMBOLSADO_TOTAL',
+    );
+    const trail = await prisma.auditLog.findFirstOrThrow({
+      where: { businessId: shops.main.id, accion: 'REEMBOLSO_CONFIRMADO', entidadId: refund.id },
+    });
+    expect(trail.usuarioId).toBe(staff.owner.usuarioId);
+    const back = (await notices()).find(
+      (m) => m.clientMessageId === `pedido-${pedido.id}-reembolso-${refund.id}`,
+    );
+    expect(back?.content).toContain('por transferencia (N.º de operación DEV-778899)');
+    const done = (await team('owner').get('/cobros/reembolsos?vista=hechos').expect(200))
+      .body as Array<Record<string, unknown>>;
+    expect(done.find((r) => r.id === refund.id)).toMatchObject({
+      estado: 'REALIZADO',
+      accion: null,
+    });
   });
 });

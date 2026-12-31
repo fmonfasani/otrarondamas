@@ -149,7 +149,7 @@ export type CustomerOrder = {
   /** OR-B4-055: until then the store may accept it; the customer may cancel it while RECIBIDO. */
   aceptarAntes?: string | null;
   /** Money going back by Mercado Pago (rejected or cancelled). */
-  reembolsos?: Array<{ estado: 'PENDIENTE' | 'REALIZADO' | 'FALLIDO'; monto: string }>;
+  reembolsos?: Array<{ estado: 'PENDIENTE' | 'REALIZADO' | 'FALLIDO' | 'PENDIENTE_MANUAL'; monto: string; medio?: string }>;
 };
 
 /** D-PAY-22..24 — the customer's own checkout: its state and, while they must transfer, the account. */
