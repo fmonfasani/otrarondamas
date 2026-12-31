@@ -2,26 +2,30 @@ import { randomUUID } from 'node:crypto';
 import { useState } from 'react';
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from 'react-router';
-import { CircleDollarSign, Clock, HandCoins, Plus, Users, X } from 'lucide-react';
+import { CircleDollarSign, Clock, HandCoins, Plus, UserX, Users, X } from 'lucide-react';
 import { DebtList } from '~/components/panel/DebtList';
-import { FilterBar, KpiCards, PageHeader, ResultNote } from '~/components/panel/PageParts';
+import { FilterBar, KpiCards, PageHeader, Pagination, ResultNote, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import {
   accountErrorMessage,
   amountFrom,
+  availableText,
   canWritePriorDebts,
   collectionFrom,
+  CREDIT_REASONS,
   formatDay,
   priorDebtFrom,
   searchDebtors,
   sinceText,
   todayBA,
   type Account,
+  type CreditReason,
   type Debtors,
   type PriorDebt,
 } from '~/utils/cuenta-corriente';
 import { formatMoney } from '~/utils/format';
+import { paginate } from '~/utils/panel-list';
 import { changeFor, parseNumber, paymentBody, PAYMENT_METHODS, referenceLabel, saleErrorMessage, type PaymentMethod } from '~/utils/sales';
 import type { loader as businessLoader } from './_business';
 
@@ -36,13 +40,17 @@ interface CustomerOption {
   activo?: boolean;
 }
 
-/** OR-B4-081 — Cuenta corriente: who owes, since when and how much; collect it, or write a prior debt. */
+/**
+ * OR-B4-081 — Cuenta corriente: who owes, since when and how much; collect it, or write a prior debt.
+ * OR-B4-082 — how each one pays, how much more they may take, and whether that stops a sale.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const params = new URL(request.url).searchParams;
   const query = params.get('q')?.trim() ?? '';
   const selectedId = params.get('c');
   const adding = params.get('anotar') === '1';
+  const reason = params.get('paga') ?? '';
   const [debtors, selected, account, customers, cash] = await Promise.all([
     settle(apiRequest<Debtors>(token, '/cuenta-corriente')),
     selectedId ? settle(apiRequest<{ id: string; nombre: string; telefono: string | null }>(token, `/clientes/${encodeURIComponent(selectedId)}`)) : null,
@@ -50,12 +58,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
     adding ? settle(apiRequest<CustomerOption[]>(token, '/clientes')) : null,
     selectedId ? settle(apiRequest<{ aperturaVigente: unknown }>(token, '/caja/estado')) : null,
   ]);
+  const found = searchDebtors(debtors?.clientes ?? [], query);
   return data({
     available: debtors !== null,
     total: debtors?.total ?? '0',
     count: debtors?.clientes.length ?? 0,
     oldest: debtors?.clientes[0]?.desde ?? null,
-    rows: searchDebtors(debtors?.clientes ?? [], query),
+    blocked: (debtors?.clientes ?? []).filter((d) => d.motivo === 'PAGA_POCO' || d.motivo === 'SUSPENDIDO').length,
+    rules: debtors?.reglas ?? false,
+    list: paginate(reason in CREDIT_REASONS ? found.filter((d) => d.motivo === reason) : found, params.get('pagina')),
     selected: selected && account ? { ...selected, account } : null,
     adding,
     customers: (customers ?? []).map(({ id, nombre }) => ({ id, nombre })),
@@ -103,6 +114,11 @@ export async function action({ request }: ActionFunctionArgs) {
       await post(`/cuenta-corriente/${id}/deudas/${encodeURIComponent(String(form.get('deudaId') ?? ''))}/anular`, { motivo });
       return data({ ok: true, message: 'Deuda anulada.' });
     }
+    if (intent === 'rules') {
+      const reglas = form.get('reglas') === 'si';
+      await apiRequest(token, '/cuenta-corriente/configuracion', { method: 'PUT', body: JSON.stringify({ reglas }) });
+      return data({ ok: true, message: reglas ? 'Listo: al vender, Wapsell va a respetar las reglas.' : 'Listo: las reglas quedan solo como consejo.' });
+    }
     return fail('Acción desconocida.');
   } catch (error) {
     if (error instanceof ApiError) return fail(accountErrorMessage(error.message) ?? saleErrorMessage(error.message), error.status);
@@ -117,8 +133,9 @@ export default function CurrentAccountPage() {
   const canWrite = canWritePriorDebts(layout?.user.rol ?? '');
   const [params] = useSearchParams();
   const query = params.get('q') ?? '';
+  const reason = params.get('paga') ?? '';
   const link = (extra: Record<string, string>) => {
-    const next = new URLSearchParams({ ...(query ? { q: query } : {}), ...extra });
+    const next = new URLSearchParams({ ...(query ? { q: query } : {}), ...(reason ? { paga: reason } : {}), ...extra });
     return next.size ? `${BASE}?${next}` : BASE;
   };
 
@@ -152,16 +169,17 @@ export default function CurrentAccountPage() {
           { icon: CircleDollarSign, tone: 'blue', value: formatMoney(page.total), label: 'Te deben' },
           { icon: Users, tone: 'green', value: page.count, label: page.count === 1 ? 'Persona' : 'Personas' },
           { icon: Clock, tone: 'yellow', value: page.oldest ? sinceText(page.oldest, page.today) : '—', label: 'La deuda más vieja' },
+          { icon: UserX, tone: 'red', value: page.blocked, label: 'Pagan poco o suspendidos' },
         ]}
       />
       {result && <ResultNote ok={result.ok} message={result.message} />}
       {!result && params.get('anotada') === '1' && <ResultNote ok message="Deuda anotada." />}
 
-      <div className={`ws-catalog ws-catalog--two${panelOpen ? ' has-editor' : ''}`}>
+      <div className="ws-workspace">
         <section className="ws-card ws-card--table" aria-label="Quién te debe">
-          <FilterBar search={{ placeholder: 'Buscar por nombre o teléfono…', value: query }} selects={[]} />
-          {page.rows.length === 0 ? (
-            <p className="ws-empty">{query ? 'Nadie coincide con la búsqueda.' : 'Nadie te debe nada.'}</p>
+          <FilterBar search={{ placeholder: 'Buscar por nombre o teléfono…', value: query }} selects={[{ name: 'paga', label: 'Cómo paga', icon: HandCoins, options: REASON_OPTIONS, value: reason }]} />
+          {page.list.total === 0 ? (
+            <p className="ws-empty">{query || reason ? 'Nadie coincide con la búsqueda.' : 'Nadie te debe nada.'}</p>
           ) : (
             <div className="ws-table-wrap">
               <table className="ws-table ws-table--list">
@@ -169,23 +187,28 @@ export default function CurrentAccountPage() {
                   <tr>
                     <th>Cliente</th>
                     <th>Desde</th>
+                    <th>Cómo paga</th>
+                    <th className="is-num">Puede llevar</th>
                     <th className="is-num">Debe</th>
                     <th className="is-actions">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {page.rows.map((row) => (
+                  {page.list.rows.map((row) => (
                     <tr key={row.id} className={row.id === page.selected?.id ? 'is-selected' : undefined}>
                       <td>
                         <span className="ws-person__text">
-                          {/* On a phone the actions column is off the screen: the name opens the account too. */}
-                          <Link className="ws-catalog__name" to={`${link({ c: row.id })}#cuenta`}>{row.nombre}</Link>
+                          <Link className="ws-catalog__name" to={`${BASE}/${row.id}`}>{row.nombre}</Link>
                           <small>{row.telefono ?? 'Sin teléfono'}</small>
                         </span>
                       </td>
                       <td>
                         {formatDay(row.desde)} <small>({sinceText(row.desde, page.today)})</small>
                       </td>
+                      <td>
+                        <StatusPill tone={CREDIT_REASONS[row.motivo].tone}>{CREDIT_REASONS[row.motivo].label}</StatusPill>
+                      </td>
+                      <td className="is-num">{availableText(row.disponible)}</td>
                       <td className="is-num ws-table__strong">{formatMoney(row.deuda)}</td>
                       <td className="is-actions">
                         <Link className="ws-icon-link" to={`${link({ c: row.id })}#cuenta`} aria-label={`Cobrarle a ${row.nombre}`} title="Cobrar">
@@ -198,10 +221,12 @@ export default function CurrentAccountPage() {
               </table>
             </div>
           )}
+          <Pagination page={page.list} noun={page.list.total === 1 ? 'persona' : 'personas'} />
         </section>
 
+        {!panelOpen && <RulesCard rules={page.rules} canWrite={canWrite} />}
         {panelOpen && (
-          <aside id="cuenta" className="ws-card ws-catalog__editor" aria-labelledby="account-title">
+          <aside id="cuenta" className="ws-card" aria-labelledby="account-title">
             <div className="ws-card__head">
               <h2 id="account-title" className="ws-card__title">{page.adding ? 'Anotar deuda anterior' : page.selected?.nombre}</h2>
               <Link className="ws-icon-button" to={link({})} aria-label="Cerrar">
@@ -229,6 +254,44 @@ export default function CurrentAccountPage() {
   );
 }
 
+const REASON_OPTIONS = [
+  { value: '', label: 'Todos' },
+  ...(Object.keys(CREDIT_REASONS) as CreditReason[]).map((value) => ({ value, label: CREDIT_REASONS[value].label })),
+];
+
+/** OR-B4-082: the business's rules, and whether a sale follows them. */
+function RulesCard({ rules, canWrite }: Readonly<{ rules: boolean; canWrite: boolean }>) {
+  const busy = useNavigation().state !== 'idle';
+  return (
+    <aside className="ws-card" aria-labelledby="rules-title">
+      <div className="ws-card__head">
+        <h2 id="rules-title" className="ws-card__title">Reglas para fiar</h2>
+        <StatusPill tone={rules ? 'success' : 'muted'}>{rules ? 'Prendidas' : 'Solo consejo'}</StatusPill>
+      </div>
+      <ul className="ws-batches">
+        <li><span><b>Buen pagador</b><small>Paga 70% o más: puede deber lo que suele pagar cada vez.</small></span></li>
+        <li><span><b>Paga una parte</b><small>Paga entre 35% y 70%: para llevar más, primero paga una parte.</small></span></li>
+        <li><span><b>Paga poco</b><small>Paga menos de 35%: que pague en el momento, y lo que debe en cuotas.</small></span></li>
+        <li><span><b>Pocos datos</b><small>Con menos de 5 compras fiadas no hay tope.</small></span></li>
+      </ul>
+      <p className="ws-field__hint">
+        {rules
+          ? 'Al vender con «Lo paga después», Wapsell frena lo que pasa la regla. El dueño o un administrador puede fiar igual.'
+          : 'Al vender solo se muestra el consejo. Lo que decidas a mano para una persona sí se respeta siempre.'}
+      </p>
+      {canWrite && (
+        <Form method="post">
+          <input type="hidden" name="intent" value="rules" />
+          <input type="hidden" name="reglas" value={rules ? 'no' : 'si'} />
+          <button className="ws-button ws-button--outline ws-button--auto" disabled={busy}>
+            {rules ? 'Dejarlas solo como consejo' : 'Usar las reglas al vender'}
+          </button>
+        </Form>
+      )}
+    </aside>
+  );
+}
+
 function AccountDetail({
   clienteId,
   account,
@@ -243,6 +306,7 @@ function AccountDetail({
       <p className="ws-page__lead">
         Debe <strong>{formatMoney(owed)}</strong>.
       </p>
+      <Link className="ws-link" to={`${BASE}/${clienteId}`}>Ver toda su cuenta</Link>
       <CollectForm clienteId={clienteId} owed={owed} cashOpen={cashOpen} idempotencyKey={idempotencyKey} />
       <div className="ws-context__group">
         <span>QUÉ DEBE</span>

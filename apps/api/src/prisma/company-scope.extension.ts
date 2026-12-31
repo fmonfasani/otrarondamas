@@ -178,6 +178,9 @@ export const MODELS_WITH_BUSINESS_ID = [
   // OR-B4-081: what a customer owed before Wapsell, and its collections.
   'DeudaAnterior',
   'CobroDeudaAnterior',
+  // OR-B4-082: what was decided by hand for a customer, and the agreements in installments.
+  'CreditoCliente',
+  'AcuerdoPago',
   'Reembolso',
   'ReembolsoPedido',
   'DevolucionCliente',

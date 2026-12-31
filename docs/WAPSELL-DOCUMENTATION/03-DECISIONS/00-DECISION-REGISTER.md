@@ -1947,3 +1947,21 @@ Engineering choices within that ruling:
 
 Limits: a return does not lower what is owed on the sale (BR-ACC-007, as before this ruling). Collections of prior debts are
 not in the sales reports nor in «Cobros», since there is no sale behind them.
+
+### OR-B4-082 — Rules for selling on credit: how each customer pays decides how much more they take — 2026-12-31
+
+**Status:** APPROVED — OWNER RULING. The need, in the Owner's words: «identificar los comportamientos de los deudores, financiar
+a los que son buenos pagadores». The four rules were proposed as a table; the Owner's answer: «si me parece bien, dame un plan
+para hacer el modulo de cuentas corrientes, que este alineado a ssd module y panel-layout, y ejecutalo».
+
+What was approved:
+
+- **Paid 70% or more:** sold on credit, with a limit of about what they usually pay each time.
+- **Paid 35% to 70%:** their debt does not grow; to take more, they first pay a part.
+- **Paid less than 35%:** they pay at once, and the old debt is agreed in installments.
+- **Suspended:** no credit. Whoever owns the business may authorize a sale anyway; it stays in the audit.
+
+This is the ruling OR-B4-081 left for later about a limit, and amends its «No credit limit for now». Built as SSD-CTA-001. The
+automatic rules start **off** in every business, as advice only; that and three more details are open as D-CTA-01..04. How a
+customer pays is computed from their purchases and payments in that business, never stored nor shared with another business.
+No debt from the notebooks is loaded by this ruling.

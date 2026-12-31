@@ -19,6 +19,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { reservedByProduct } from '../inventory/reservations';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { CustomersService } from '../customers/customers.service';
+import { assertMayOwe } from '../customers/credit-state';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { QuoteSaleDto } from './dto/quote-sale.dto';
 import { lineInBaseUnits, unitListPrice } from '../catalog/presentations';
@@ -95,6 +96,9 @@ export function returnStatusOf(
   if (!anyReturned) return 'SIN_DEVOLUCION';
   return allReturned ? 'DEVUELTA' : 'PARCIALMENTE_DEVUELTA';
 }
+
+/** OR-B4-082: given by POST /ventas only; an exchange pays its sale right after creating it. */
+export type CreditCheck = { puedeAutorizar: boolean };
 
 /** D-SAL-06: the sales settings of a business, kept in Empresa.configuracion.ventas. */
 export type SalesSettings = { topeDescuentoManual: number };
@@ -346,9 +350,15 @@ export class SalesService {
   }
 
   /** POST /ventas. D-SAL-13: a payment refused by a rule counts in today's totals. */
-  async create(dto: CreateSaleDto, companyId: string, userId: string, canAdjust = false) {
+  async create(
+    dto: CreateSaleDto,
+    companyId: string,
+    userId: string,
+    canAdjust = false,
+    credit?: CreditCheck,
+  ) {
     try {
-      return await this.createSale(dto, companyId, userId, canAdjust);
+      return await this.createSale(dto, companyId, userId, canAdjust, credit);
     } catch (error) {
       if (dto.pagos?.length && isPaymentRejection(error)) {
         await bumpDailyCounter(this.prismaFactory, companyId, 'cobrosRechazados');
@@ -362,6 +372,7 @@ export class SalesService {
     companyId: string,
     userId: string,
     canAdjust: boolean,
+    credit?: CreditCheck,
   ) {
     // Inc-1: idempotencia
     if (dto.idempotencyKey) {
@@ -440,6 +451,14 @@ export class SalesService {
     const db = this.prismaFactory.forCompany(companyId);
 
     return db.$transaction(async (tx) => {
+      // OR-B4-082: read under the customer's lock, so two sales at once cannot both use the limit.
+      const onCredit = total.minus(this.paidOf(payments));
+      const overRule =
+        credit && dto.clienteId && onCredit.greaterThan(0)
+          ? await assertMayOwe(tx, companyId, dto.clienteId, onCredit, {
+              autorizado: credit.puedeAutorizar && dto.autorizarFiado === true,
+            })
+          : null;
       const sale = await tx.venta.create({
         data: {
           businessId: companyId,
@@ -500,6 +519,14 @@ export class SalesService {
           ventaId: sale.id,
         },
       });
+      if (overRule) {
+        await recordAudit(tx, companyId, userId, {
+          accion: 'FIADO_AUTORIZADO',
+          entidad: 'Venta',
+          entidadId: sale.id,
+          despues: { clienteId: dto.clienteId, fiado: onCredit.toFixed(2), ...overRule },
+        });
+      }
       if (discountAuthorizer && this.authorizationsService) {
         await this.authorizationsService.record(tx, companyId, discountAuthorizer.id, {
           operacion: 'ventas.descuentoSobreTope',

@@ -9,12 +9,23 @@ import { Prisma } from '@prisma/client';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { lockOpenRegisterForCash } from '../cash-register/cash-lock';
 import { CustomersService } from '../customers/customers.service';
+import { statementOf } from '../customers/credit-rules';
+import {
+  creditSettings,
+  creditSettingsOf,
+  creditStateOf,
+  lockCustomer,
+} from '../customers/credit-state';
 import { dayInArgentina, openDebts, sumBalances } from '../customers/open-debts';
+import { planState, type PlanFrequency } from '../customers/payment-plan';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { assertCardCoupon, SalesService } from '../sales/sales.service';
 import type {
   CollectDebtDto,
+  CreatePlanDto,
   CreatePriorDebtDto,
+  CreditSettingsDto,
+  SetCreditDto,
   VoidPriorDebtDto,
 } from './dto/cuenta-corriente.dto';
 
@@ -26,6 +37,18 @@ type Part = {
   numero: number | null;
   monto: Prisma.Decimal;
 };
+
+const planOf = (row: {
+  total: Prisma.Decimal;
+  cuotas: number;
+  frecuencia: string;
+  primerVencimiento: Date;
+}) => ({
+  total: row.total,
+  cuotas: row.cuotas,
+  frecuencia: row.frecuencia as PlanFrequency,
+  primerVencimiento: row.primerVencimiento.toISOString().slice(0, 10),
+});
 
 /**
  * OR-B4-081 — the customers' current account. There is no balance stored: what is owed is always
@@ -45,6 +68,217 @@ export class CuentaCorrienteService {
     return this.customers.debtors(companyId);
   }
 
+  /** OR-B4-082: the whole account of one customer. */
+  async account(companyId: string, customerId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const cliente = await db.cliente.findFirst({
+      where: { id: customerId },
+      select: { id: true, nombre: true, telefono: true },
+    });
+    if (!cliente) throw new NotFoundException('Cliente no encontrado');
+    const [state, plan] = await Promise.all([
+      creditStateOf(db, companyId, customerId),
+      db.acuerdoPago.findFirst({
+        where: { clienteId: customerId, anuladoAt: null },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+    const { behaviour, credito, marca } = state;
+    const paidSince = plan
+      ? state.debts
+          .flatMap(({ cobros }) => cobros)
+          .filter(({ at }) => at >= plan.createdAt)
+          .reduce((total, { monto }) => total.plus(monto), new Prisma.Decimal(0))
+      : null;
+    return {
+      cliente,
+      deuda: state.deuda.toFixed(2),
+      comportamiento: {
+        grado: behaviour.grado,
+        llevado: behaviour.llevado.toFixed(2),
+        pagado: behaviour.pagado.toFixed(2),
+        porcentaje: behaviour.porcentaje,
+        pagos: behaviour.pagos,
+        promedio: behaviour.promedio.toFixed(2),
+        dias: behaviour.dias,
+      },
+      credito: {
+        motivo: credito.motivo,
+        tope: credito.tope?.toFixed(2) ?? null,
+        disponible: credito.disponible?.toFixed(2) ?? null,
+        aplica: credito.aplica,
+      },
+      marca: {
+        suspendido: Boolean(marca?.suspendidoAt),
+        limite: marca?.limite?.toFixed(2) ?? null,
+        motivo: marca?.motivo ?? null,
+      },
+      acuerdo:
+        plan && paidSince
+          ? {
+              id: plan.id,
+              total: plan.total.toFixed(2),
+              frecuencia: plan.frecuencia,
+              nota: plan.nota,
+              ...planState(planOf(plan), paidSince, dayInArgentina(new Date())),
+            }
+          : null,
+      reglas: state.reglas,
+      movimientos: statementOf(state.debts),
+    };
+  }
+
+  settings(companyId: string) {
+    return creditSettings(this.prismaFactory.forCompany(companyId), companyId);
+  }
+
+  /** Whether the automatic rules stop a sale; kept in configuracion.cuentaCorriente, audited. */
+  updateSettings(companyId: string, dto: CreditSettingsDto, userId: string) {
+    return this.prismaFactory.forCompany(companyId).$transaction(async (tx) => {
+      const business = await tx.empresa.findUnique({
+        where: { id: companyId },
+        select: { configuracion: true },
+      });
+      if (!business) throw new NotFoundException('Negocio no encontrado');
+      const antes = creditSettingsOf(business.configuracion);
+      const despues = { reglas: dto.reglas };
+      const current = (business.configuracion ?? {}) as Record<string, unknown>;
+      await tx.empresa.update({
+        where: { id: companyId },
+        data: { configuracion: { ...current, cuentaCorriente: despues } as Prisma.InputJsonValue },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'FIADO_REGLAS',
+        entidad: 'Empresa',
+        entidadId: companyId,
+        antes,
+        despues,
+      });
+      return despues;
+    });
+  }
+
+  /** What the Owner decides for one customer: suspended, or the most they may owe. */
+  async setCredit(companyId: string, customerId: string, dto: SetCreditDto, userId: string) {
+    const motivo = dto.motivo?.trim() || null;
+    if (dto.suspendido && (motivo?.length ?? 0) < 3) {
+      throw new BadRequestException('MOTIVO_REQUERIDO');
+    }
+    await this.prismaFactory.forCompany(companyId).$transaction(async (tx) => {
+      await lockCustomer(tx, companyId, customerId);
+      const before = await tx.creditoCliente.findFirst({ where: { clienteId: customerId } });
+      const data = {
+        usuarioId: userId,
+        limite: dto.limite === null ? null : new Prisma.Decimal(dto.limite),
+        suspendidoAt: dto.suspendido ? (before?.suspendidoAt ?? new Date()) : null,
+        motivo,
+      };
+      if (before) await tx.creditoCliente.update({ where: { id: before.id }, data });
+      else {
+        await tx.creditoCliente.create({
+          data: { ...data, businessId: companyId, clienteId: customerId },
+        });
+      }
+      const seen = (row: { limite: Prisma.Decimal | null; suspendidoAt: Date | null } | null) => ({
+        limite: row?.limite?.toString() ?? null,
+        suspendido: Boolean(row?.suspendidoAt),
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'FIADO_CLIENTE',
+        entidad: 'Cliente',
+        entidadId: customerId,
+        antes: seen(before),
+        despues: { ...seen(data), motivo },
+      });
+    });
+    return this.account(companyId, customerId);
+  }
+
+  /** Paying what is owed in installments. It moves no money; one in force per customer. */
+  async addPlan(companyId: string, customerId: string, dto: CreatePlanDto, userId: string) {
+    const first = new Date(`${dto.primerVencimiento}T00:00:00.000Z`);
+    if (
+      Number.isNaN(first.getTime()) ||
+      first.toISOString().slice(0, 10) !== dto.primerVencimiento
+    ) {
+      throw new BadRequestException('FECHA_INVALIDA');
+    }
+    if (dto.primerVencimiento < dayInArgentina(new Date())) {
+      throw new BadRequestException('FECHA_PASADA');
+    }
+    await this.prismaFactory.forCompany(companyId).$transaction(async (tx) => {
+      await lockCustomer(tx, companyId, customerId);
+      const state = await creditStateOf(tx, companyId, customerId);
+      const total = new Prisma.Decimal(dto.total);
+      if (total.greaterThan(state.deuda)) throw new BadRequestException('ACUERDO_EXCEDE_DEUDA');
+      const inForce = await tx.acuerdoPago.findFirst({
+        where: { clienteId: customerId, anuladoAt: null },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (inForce) {
+        const paid = state.debts
+          .flatMap(({ cobros }) => cobros)
+          .filter(({ at }) => at >= inForce.createdAt)
+          .reduce((sum, { monto }) => sum.plus(monto), new Prisma.Decimal(0));
+        if (paid.lessThan(inForce.total)) throw new ConflictException('ACUERDO_VIGENTE');
+      }
+      const plan = await tx.acuerdoPago.create({
+        data: {
+          businessId: companyId,
+          clienteId: customerId,
+          usuarioId: userId,
+          total,
+          cuotas: dto.cuotas,
+          frecuencia: dto.frecuencia,
+          primerVencimiento: first,
+          nota: dto.nota?.trim() || null,
+        },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'ACUERDO_PAGO_ANOTADO',
+        entidad: 'AcuerdoPago',
+        entidadId: plan.id,
+        despues: {
+          clienteId: customerId,
+          total: total.toString(),
+          cuotas: dto.cuotas,
+          frecuencia: dto.frecuencia,
+          primerVencimiento: dto.primerVencimiento,
+        },
+      });
+    });
+    return this.account(companyId, customerId);
+  }
+
+  async voidPlan(
+    companyId: string,
+    customerId: string,
+    planId: string,
+    dto: VoidPriorDebtDto,
+    userId: string,
+  ) {
+    const reason = dto.motivo.trim();
+    if (reason.length < 3) throw new BadRequestException('MOTIVO_REQUERIDO');
+    await this.prismaFactory.forCompany(companyId).$transaction(async (tx) => {
+      await lockCustomer(tx, companyId, customerId);
+      const plan = await tx.acuerdoPago.findFirst({ where: { id: planId, clienteId: customerId } });
+      if (!plan) throw new NotFoundException('ACUERDO_NO_ENCONTRADO');
+      if (plan.anuladoAt) throw new ConflictException('ACUERDO_ANULADO');
+      await tx.acuerdoPago.update({
+        where: { id: planId },
+        data: { anuladoAt: new Date(), anuladoPorId: userId, motivoAnulacion: reason },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'ACUERDO_PAGO_ANULADO',
+        entidad: 'AcuerdoPago',
+        entidadId: planId,
+        antes: { clienteId: customerId, total: plan.total.toString() },
+        despues: { motivo: reason },
+      });
+    });
+    return this.account(companyId, customerId);
+  }
+
   async addPriorDebt(
     companyId: string,
     customerId: string,
@@ -60,7 +294,7 @@ export class CuentaCorrienteService {
     if (day > today) throw new BadRequestException('FECHA_FUTURA');
 
     await this.prismaFactory.forCompany(companyId).$transaction(async (tx) => {
-      await this.lockCustomer(tx, companyId, customerId);
+      await lockCustomer(tx, companyId, customerId);
       if (dto.idempotencyKey) {
         const first = await tx.deudaAnterior.findFirst({
           where: { idempotencyKey: dto.idempotencyKey },
@@ -101,7 +335,7 @@ export class CuentaCorrienteService {
     const reason = dto.motivo.trim();
     if (reason.length < 3) throw new BadRequestException('MOTIVO_REQUERIDO');
     await this.prismaFactory.forCompany(companyId).$transaction(async (tx) => {
-      await this.lockCustomer(tx, companyId, customerId);
+      await lockCustomer(tx, companyId, customerId);
       const debt = await tx.deudaAnterior.findFirst({
         where: { id: debtId, clienteId: customerId },
         include: { Cobros: { select: { id: true }, take: 1 } },
@@ -139,7 +373,7 @@ export class CuentaCorrienteService {
     const collected = await this.prismaFactory.forCompany(companyId).$transaction(async (tx) => {
       // One collection at a time per customer; then every sale, as POST /ventas/:id/pagos does, so
       // no payment nor void slips in between the balance read below and the payments written.
-      await this.lockCustomer(tx, companyId, customerId);
+      await lockCustomer(tx, companyId, customerId);
       const replay = await this.replayOf(tx, customerId, prefix);
       if (replay) return replay;
       await tx.$queryRaw`SELECT "id" FROM "Venta" WHERE "businessId" = ${companyId} AND "clienteId" = ${customerId} AND "estado" = 'CONFIRMADA' ORDER BY "id" FOR UPDATE`;
@@ -190,14 +424,6 @@ export class CuentaCorrienteService {
       vuelto: received ? received.minus(collected).toFixed(2) : null,
       cuenta: account,
     };
-  }
-
-  /** FOR NO KEY UPDATE: a sale to this customer (a foreign key to it) does not have to wait. */
-  private async lockCustomer(tx: Tx, companyId: string, customerId: string) {
-    const rows = await tx.$queryRaw<
-      Array<{ id: string }>
-    >`SELECT "id" FROM "Cliente" WHERE "businessId" = ${companyId} AND "id" = ${customerId} FOR NO KEY UPDATE`;
-    if (rows.length === 0) throw new NotFoundException('Cliente no encontrado');
   }
 
   /** What was already collected with this key, or null. */

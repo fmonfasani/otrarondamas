@@ -19,14 +19,23 @@ const minus = (total: Prisma.Decimal, paid: Array<{ monto: { toString(): string 
 export const sumBalances = (debts: Array<{ saldo: Prisma.Decimal }>) =>
   debts.reduce((sum, { saldo }) => sum.plus(saldo), new Prisma.Decimal(0));
 
+type Who = { clienteId: string } | { clienteId: { not: null } };
+
 /**
  * What is still owed, oldest first: confirmed sales with a balance (total + delivery fee − approved
  * payments, BR-ACC-007) and prior debts not voided (amount − collections, OR-B4-081).
  */
-export async function openDebts(
-  db: DebtReader,
-  who: { clienteId: string } | { clienteId: { not: null } },
-) {
+export async function openDebts(db: DebtReader, who: Who) {
+  return onlyOpen(await allDebts(db, who));
+}
+
+export const onlyOpen = ({ ventas, anteriores }: Awaited<ReturnType<typeof allDebts>>) => ({
+  ventas: ventas.filter(({ saldo }) => saldo.greaterThan(0)),
+  anteriores: anteriores.filter(({ saldo }) => saldo.greaterThan(0)),
+});
+
+/** The same debts, also the ones already paid, each with its payments (OR-B4-082 reads them). */
+export async function allDebts(db: DebtReader, who: Who) {
   const [sales, prior] = await Promise.all([
     db.venta.findMany({
       where: { ...who, estado: 'CONFIRMADA' },
@@ -39,7 +48,10 @@ export async function openDebts(
         total: true,
         costoEnvio: true,
         medioPagoDescuento: true,
-        Pago: { where: { estado: 'APROBADO' }, select: { monto: true } },
+        Pago: {
+          where: { estado: 'APROBADO' },
+          select: { monto: true, createdAt: true, medio: true, idempotencyKey: true },
+        },
       },
     }),
     db.deudaAnterior.findMany({
@@ -54,36 +66,34 @@ export async function openDebts(
         fecha: true,
         nota: true,
         monto: true,
-        Cobros: { select: { monto: true } },
+        Cobros: { select: { monto: true, createdAt: true, medio: true, idempotencyKey: true } },
       },
     }),
   ]);
   return {
-    ventas: sales
-      .map((sale) => {
-        const total = decimal(sale.total).plus(decimal(sale.costoEnvio));
-        return {
-          id: sale.id,
-          clienteId: sale.clienteId,
-          numero: sale.numero,
-          fecha: sale.createdAt,
-          dia: dayInArgentina(sale.createdAt),
-          medioPagoDescuento: sale.medioPagoDescuento ?? null,
-          total,
-          saldo: minus(total, sale.Pago),
-        };
-      })
-      .filter(({ saldo }) => saldo.greaterThan(0)),
-    anteriores: prior
-      .map((debt) => ({
-        id: debt.id,
-        clienteId: debt.clienteId,
-        // A DATE column: midnight UTC of that day.
-        dia: debt.fecha.toISOString().slice(0, 10),
-        nota: debt.nota,
-        monto: decimal(debt.monto),
-        saldo: minus(decimal(debt.monto), debt.Cobros),
-      }))
-      .filter(({ saldo }) => saldo.greaterThan(0)),
+    ventas: sales.map((sale) => {
+      const total = decimal(sale.total).plus(decimal(sale.costoEnvio));
+      return {
+        id: sale.id,
+        clienteId: sale.clienteId,
+        numero: sale.numero,
+        fecha: sale.createdAt,
+        dia: dayInArgentina(sale.createdAt),
+        medioPagoDescuento: sale.medioPagoDescuento ?? null,
+        total,
+        saldo: minus(total, sale.Pago),
+        cobros: sale.Pago,
+      };
+    }),
+    anteriores: prior.map((debt) => ({
+      id: debt.id,
+      clienteId: debt.clienteId,
+      // A DATE column: midnight UTC of that day.
+      dia: debt.fecha.toISOString().slice(0, 10),
+      nota: debt.nota,
+      monto: decimal(debt.monto),
+      saldo: minus(decimal(debt.monto), debt.Cobros),
+      cobros: debt.Cobros,
+    })),
   };
 }
