@@ -10,6 +10,7 @@ import { initials } from '~/components/panel/AppShell';
 import {
   INVITABLE_ROLES,
   ROLE_LABELS,
+  invitationRoleLabel,
   STATUS_INFO,
   canChangeStatus,
   canRemove,
@@ -835,7 +836,7 @@ function InvitationsCard({ invitations }: Readonly<{ invitations: Invitation[] }
               <span>
                 <b>{invitation.email}</b>
                 <small>
-                  {ROLE_LABELS[invitation.rol] ?? invitation.rol} · enviada{' '}
+                  {invitationRoleLabel(invitation)} · enviada{' '}
                   {formatDateTime(invitation.createdAt)}
                 </small>
               </span>

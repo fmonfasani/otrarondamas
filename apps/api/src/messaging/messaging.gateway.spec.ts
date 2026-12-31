@@ -303,7 +303,7 @@ describe('MessagingGateway — M4-03 conversation.join authorization', () => {
   });
 
   it('non-owner + same Business + active participant => join allowed', async () => {
-    const seller: AuthenticatedUser = { ...auth, id: 'user-seller', rol: 'ASISTENTE_LOCAL' };
+    const seller: AuthenticatedUser = { ...auth, id: 'user-seller', rol: 'VENDEDOR' };
     (messagingService.getConversation as jest.Mock).mockResolvedValue({
       id: 'conversation-a',
       viewerAccess: PARTICIPANT_ACCESS,
@@ -324,7 +324,7 @@ describe('MessagingGateway — M4-03 conversation.join authorization', () => {
   });
 
   it('non-owner + same Business + inactive/nonparticipant => FORBIDDEN ack, no join, stays connected', async () => {
-    const seller: AuthenticatedUser = { ...auth, id: 'user-seller', rol: 'ASISTENTE_LOCAL' };
+    const seller: AuthenticatedUser = { ...auth, id: 'user-seller', rol: 'VENDEDOR' };
     (messagingService.getConversation as jest.Mock).mockRejectedValue(
       new ForbiddenException('El actor no participa en la conversación'),
     );
@@ -445,7 +445,7 @@ describe('MessagingGateway — M4-04 membership revocation', () => {
     nombre: 'Seller',
     businessId: 'business-a',
     permisos: [],
-    rol: 'ASISTENTE_LOCAL',
+    rol: 'VENDEDOR',
     estadoLegajo: 'APROBADO',
     type: 'usuario',
   };
@@ -455,7 +455,7 @@ describe('MessagingGateway — M4-04 membership revocation', () => {
     customerId: null,
     userId: 'user-a',
     membershipId: 'membership-a',
-    role: 'ASISTENTE_LOCAL',
+    role: 'VENDEDOR',
     permissions: [],
     actorType: 'USER',
   };

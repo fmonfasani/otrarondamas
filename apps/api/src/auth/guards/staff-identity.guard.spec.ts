@@ -26,7 +26,7 @@ describe('StaffIdentityGuard', () => {
         nombre: 'Test Cliente',
         businessId: 'business-1',
         permisos: [],
-        rol: 'ASISTENTE_LOCAL',
+        rol: 'VENDEDOR',
         estadoLegajo: 'APROBADO',
         type: 'cliente',
         esMayorista: false,

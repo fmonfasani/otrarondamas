@@ -997,7 +997,10 @@ model Invitacion {
   id            String     @id @default(uuid())
   businessId    String
   email         String
-  rol           RolUsuario
+  /// The team role it gives; null for a wholesale customer invitation (OR-B4-080).
+  rol           RolUsuario?
+  /// OR-B4-080: a wholesale customer invitation (it creates a Cliente, never a team member).
+  mayorista     Boolean    @default(false)
   token         String     @unique
   invitadoPorId String
   expiraEn      DateTime
@@ -2642,10 +2645,9 @@ enum NivelFidelidad {
 // Canonical Membership Roles: OWNER, ADMIN, VENDEDOR, GESTOR_DE_STOCK (AUTH-01, OR-B4-027).
 // ASISTENTE_LOCAL is a transitional alias of VENDEDOR until 2026-12-31; PROVEEDOR and
 // REPARTIDOR are not Membership Roles (OR-B4-006). Removing values needs an Owner decision.
+/// D-IAM-06 (Owner, 2026-12-21; OR-B4-080): ASISTENTE_LOCAL and PROVEEDOR were removed.
 enum RolUsuario {
   OWNER
-  ASISTENTE_LOCAL
-  PROVEEDOR
   REPARTIDOR
   ADMIN
   VENDEDOR

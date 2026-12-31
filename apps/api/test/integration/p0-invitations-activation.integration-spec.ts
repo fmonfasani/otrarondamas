@@ -31,12 +31,14 @@ describe('Invitation activation (real PostgreSQL)', () => {
     },
   } as unknown as AuthCustomerService;
 
-  const createInvitation = (email: string) =>
+  // OR-B4-080: a wholesale invitation is marked `mayorista` and has no team role.
+  const createInvitation = (email: string, mayorista = false) =>
     prisma.invitacion.create({
       data: {
         businessId: empresaId,
         email,
-        rol: 'ASISTENTE_LOCAL',
+        rol: mayorista ? null : 'VENDEDOR',
+        mayorista,
         token: `inv-${randomUUID()}`,
         invitadoPorId: ownerId,
         expiraEn: new Date(Date.now() + 60 * 60 * 1000),
@@ -99,7 +101,7 @@ describe('Invitation activation (real PostgreSQL)', () => {
     });
     expect(await bcrypt.compare('secreto-123', usuario.passwordHash as string)).toBe(true);
     expect(usuario.estadoLegajo).toBe('PENDIENTE');
-    // OR-B4-027: a pending ASISTENTE_LOCAL invitation activates as VENDEDOR.
+    // A pending Vendedor invitation activates as VENDEDOR (ASISTENTE_LOCAL is gone, OR-B4-080).
     expect(usuario.rol).toBe('VENDEDOR');
     const used = await prisma.invitacion.findUniqueOrThrow({
       where: { id: invitation.id },
@@ -110,7 +112,7 @@ describe('Invitation activation (real PostgreSQL)', () => {
 
   it('activates a wholesale invitation and stores a password hash that verifies', async () => {
     const email = `wholesale-${tag}@example.test`;
-    const invitation = await createInvitation(email);
+    const invitation = await createInvitation(email, true);
 
     await expect(
       service.activateWholesale({
@@ -126,6 +128,32 @@ describe('Invitation activation (real PostgreSQL)', () => {
     });
     expect(await bcrypt.compare('secreto-456', cliente.passwordHash as string)).toBe(true);
     expect(cliente.esMayorista).toBe(true);
+  });
+
+  it('OR-B4-080: a wholesale link never makes a team member, and a team link never a wholesale customer', async () => {
+    const wholesale = await createInvitation(`cross-w-${tag}@example.test`, true);
+    const team = await createInvitation(`cross-t-${tag}@example.test`);
+    await expect(
+      service.activate({ token: wholesale.token, nombre: 'X', password: 'secreto-111' }),
+    ).rejects.toThrow('Invitación no encontrada');
+    await expect(
+      service.activateWholesale({ token: team.token, nombre: 'X', password: 'secreto-222' }),
+    ).rejects.toThrow('Invitación no encontrada');
+    const unused = await prisma.invitacion.findMany({
+      where: { id: { in: [wholesale.id, team.id] } },
+      select: { usadaEn: true },
+    });
+    expect(unused.map((i) => i.usadaEn)).toEqual([null, null]);
+    expect(
+      await prisma.usuario.count({
+        where: { businessId: empresaId, email: `cross-w-${tag}@example.test` },
+      }),
+    ).toBe(0);
+    expect(
+      await prisma.cliente.count({
+        where: { businessId: empresaId, email: `cross-t-${tag}@example.test` },
+      }),
+    ).toBe(0);
   });
 
   it('SSD-IAM-002: a buyer who joins the team keeps their one User (no second User)', async () => {

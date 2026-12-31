@@ -7,6 +7,7 @@ import {
   dossierProgress,
   handOverTargets,
   invitationActions,
+  invitationRoleLabel,
   roleOptionsFor,
   grantableRoles,
   canDelegateRoles,
@@ -270,5 +271,13 @@ describe('removal and rejection (OR-B4-060 stage A-2)', () => {
       ['aMembershipId', ''],
     ]);
     expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({});
+  });
+});
+
+describe('invitationRoleLabel (OR-B4-080)', () => {
+  it('names the team role, or a wholesale customer when the invitation has no role', () => {
+    expect(invitationRoleLabel({ rol: 'GESTOR_DE_STOCK', mayorista: false })).toBe('Gestor de stock');
+    expect(invitationRoleLabel({ rol: null, mayorista: true })).toBe('Cliente mayorista');
+    expect(invitationRoleLabel({ rol: null })).toBe('Cliente mayorista');
   });
 });

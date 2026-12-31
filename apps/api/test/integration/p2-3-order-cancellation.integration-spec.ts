@@ -325,7 +325,7 @@ describe('P2-3 — Cancelación de Pedidos (Order Cancellation)', () => {
       data: {
         userId: userNoPerms.id,
         businessId: companyA.id,
-        role: 'PROVEEDOR',
+        role: 'REPARTIDOR',
         status: 'ACTIVE',
       },
     });

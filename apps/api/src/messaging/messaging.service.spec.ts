@@ -291,7 +291,7 @@ describe('MessagingService — M2/M3 messaging', () => {
   it('lists only the conversations where a non-owner actor is an active participant', async () => {
     businessContext.resolveForAuthenticatedUser.mockResolvedValueOnce({
       ...context,
-      role: 'ASISTENTE_LOCAL',
+      role: 'VENDEDOR',
     });
     prisma.conversation.findMany.mockResolvedValue([]);
 
@@ -415,13 +415,13 @@ describe('MessagingService — M2/M3 messaging', () => {
   it('rejects access for a non-owner actor who is not an active participant', async () => {
     const nonOwnerContext: BusinessContext = {
       ...context,
-      role: 'ASISTENTE_LOCAL',
+      role: 'VENDEDOR',
     };
     const nonOwnerAuth: AuthenticatedUser = {
       ...auth,
       email: 'seller@example.com',
       nombre: 'Seller',
-      rol: 'ASISTENTE_LOCAL',
+      rol: 'VENDEDOR',
     };
 
     businessContext.resolveForAuthenticatedUser.mockResolvedValueOnce(nonOwnerContext);
@@ -879,7 +879,7 @@ describe('MessagingService — M2/M3 messaging', () => {
     const joinedAt = new Date('2026-10-08T10:00:00.000Z');
     const nonOwnerContext: BusinessContext = {
       ...context,
-      role: 'ASISTENTE_LOCAL',
+      role: 'VENDEDOR',
     };
     businessContext.resolveForAuthenticatedUser.mockResolvedValueOnce(nonOwnerContext);
     prisma.conversation.findFirst.mockResolvedValue({

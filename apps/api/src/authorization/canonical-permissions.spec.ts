@@ -1,7 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import {
-  ASISTENTE_LOCAL_ALIAS_DEADLINE,
   HIGH_SENSITIVITY,
   LEGACY_ROLE_MAP,
   PERMISSIONS,
@@ -188,10 +187,9 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
 
     it('maps the canonical roles to themselves (OR-B4-027)', () => {
       for (const role of ROLES) expect(canonicalRoleFor(role)).toBe(role);
-      expect(ASISTENTE_LOCAL_ALIAS_DEADLINE).toBe('2026-12-31');
     });
 
-    it('maps ASISTENTE_LOCAL to VENDEDOR and drops PROVEEDOR as a Membership Role (REPARTIDOR is one again, OR-B4-054)', () => {
+    it('still resolves the removed ASISTENTE_LOCAL and PROVEEDOR of old sessions (OR-B4-080; REPARTIDOR is a role, OR-B4-054)', () => {
       expect(canonicalRoleFor('OWNER')).toBe('OWNER');
       expect(canonicalRoleFor('ASISTENTE_LOCAL')).toBe('VENDEDOR');
       expect(canonicalRoleFor('PROVEEDOR')).toBeNull();
@@ -199,7 +197,7 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
       expect(canonicalRoleFor('UNKNOWN')).toBeUndefined();
     });
 
-    it('covers every value of the AS-IS RolUsuario enum', () => {
+    it('has exactly the canonical roles in RolUsuario (D-IAM-06, OR-B4-080)', () => {
       const schema = fs.readFileSync(path.join(process.cwd(), 'prisma', 'schema.prisma'), 'utf8');
       const enumBody = /enum RolUsuario \{([^}]*)\}/.exec(schema)?.[1] ?? '';
       const values = enumBody
@@ -207,7 +205,8 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
         .map((line) => line.replace(/\/\/.*$/, '').trim())
         .filter(Boolean);
       expect(values.length).toBeGreaterThan(0);
-      expect(sorted(values)).toEqual(sorted(Object.keys(LEGACY_ROLE_MAP)));
+      expect(sorted(values)).toEqual(sorted([...ROLES]));
+      for (const value of values) expect(LEGACY_ROLE_MAP[value]).toBe(value);
     });
   });
 

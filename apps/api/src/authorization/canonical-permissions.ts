@@ -169,26 +169,19 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
 };
 
 /**
- * `RolUsuario` → canonical role (spec §5.2, OR-B4-006, OR-B4-027). The four canonical roles
- * map to themselves; `null` = not a Membership Role. ASISTENTE_LOCAL → VENDEDOR is
- * transitional (#160).
+ * `RolUsuario` → canonical role (spec §5.2). Every value of the enum maps to itself. D-IAM-06 removed
+ * ASISTENTE_LOCAL and PROVEEDOR from the enum (OR-B4-080); they stay here only so that a session issued
+ * before that change resolves as it did (ASISTENTE_LOCAL → VENDEDOR; PROVEEDOR, not a Membership Role).
  */
 export const LEGACY_ROLE_MAP: Readonly<Record<string, Role | null>> = {
   OWNER: 'OWNER',
   ADMIN: 'ADMIN',
   VENDEDOR: 'VENDEDOR',
   GESTOR_DE_STOCK: 'GESTOR_DE_STOCK',
-  ASISTENTE_LOCAL: 'VENDEDOR', // transitional alias until ASISTENTE_LOCAL_ALIAS_DEADLINE
-  PROVEEDOR: null,
+  ASISTENTE_LOCAL: 'VENDEDOR', // old sessions only (OR-B4-080)
+  PROVEEDOR: null, // old sessions only (OR-B4-080)
   REPARTIDOR: 'REPARTIDOR', // Fase 5 (OR-B4-054 decision 1)
 };
-
-/**
- * OR-B4-027: ASISTENTE_LOCAL stays an alias of VENDEDOR until this date. New invitations
- * create VENDEDOR; existing rows are converted by `prisma/convert-asistente-local.ts` (reversible).
- * Removing the value from the enum after the deadline needs a separate Owner decision.
- */
-export const ASISTENTE_LOCAL_ALIAS_DEADLINE = '2026-12-31';
 
 /**
  * Customer-facing policy marker: the endpoint is for customers, who hold no staff
