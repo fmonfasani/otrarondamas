@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Defs_Proc_Foto" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:process id="Proc_Preparar_Foto" name="Catálogo · Preparar la foto de un producto" isExecutable="false">
+    <bpmn:startEvent id="s" name="Abrir Fotos">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="buscar" name="Filtrar, buscar o elegir por etiqueta (PR-FOTO-01)">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_fondo" name="¿Sacar el fondo?">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:scriptTask id="mascara" name="Calcular la máscara en el navegador, sin IA (BR-FOTO-004)">
+      <bpmn:incoming>F_2</bpmn:incoming>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:exclusiveGateway id="g_dificil" name="¿Quedó bien?">
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="pincel" name="Ajustar la barra y retocar con el pincel">
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="guardar_sf" name="Guardar la versión sin fondo (PNG, 409 si cambió)">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:incoming>F_7</bpmn:incoming>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_ajuste" name="¿Ajustar?">
+      <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:incoming>F_8</bpmn:incoming>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+      <bpmn:outgoing>F_10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="ia" name="La IA elige parámetros dentro de rangos (BR-FOTO-009, cupo D-FOTO-06)">
+      <bpmn:incoming>F_9</bpmn:incoming>
+      <bpmn:outgoing>F_11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_acepta" name="¿Acepta el ajuste?">
+      <bpmn:incoming>F_11</bpmn:incoming>
+      <bpmn:outgoing>F_12</bpmn:outgoing>
+      <bpmn:outgoing>F_13</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="guardar_aj" name="Guardar el ajuste">
+      <bpmn:incoming>F_12</bpmn:incoming>
+      <bpmn:outgoing>F_14</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="e" name="La tienda la muestra con el estilo de la marca; afuera, la versión con estilo">
+      <bpmn:incoming>F_10</bpmn:incoming>
+      <bpmn:incoming>F_13</bpmn:incoming>
+      <bpmn:incoming>F_14</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="buscar" />
+    <bpmn:sequenceFlow id="F_1" sourceRef="buscar" targetRef="g_fondo" />
+    <bpmn:sequenceFlow id="F_2" name="Sí" sourceRef="g_fondo" targetRef="mascara" />
+    <bpmn:sequenceFlow id="F_3" name="No" sourceRef="g_fondo" targetRef="g_ajuste" />
+    <bpmn:sequenceFlow id="F_4" sourceRef="mascara" targetRef="g_dificil" />
+    <bpmn:sequenceFlow id="F_5" name="No / fondo difícil" sourceRef="g_dificil" targetRef="pincel" />
+    <bpmn:sequenceFlow id="F_6" name="Sí" sourceRef="g_dificil" targetRef="guardar_sf" />
+    <bpmn:sequenceFlow id="F_7" sourceRef="pincel" targetRef="guardar_sf" />
+    <bpmn:sequenceFlow id="F_8" sourceRef="guardar_sf" targetRef="g_ajuste" />
+    <bpmn:sequenceFlow id="F_9" name="Con IA" sourceRef="g_ajuste" targetRef="ia" />
+    <bpmn:sequenceFlow id="F_10" name="No" sourceRef="g_ajuste" targetRef="e" />
+    <bpmn:sequenceFlow id="F_11" sourceRef="ia" targetRef="g_acepta" />
+    <bpmn:sequenceFlow id="F_12" name="Sí (o lo cambia a mano)" sourceRef="g_acepta" targetRef="guardar_aj" />
+    <bpmn:sequenceFlow id="F_13" name="No: nada cambia" sourceRef="g_acepta" targetRef="e" />
+    <bpmn:sequenceFlow id="F_14" sourceRef="guardar_aj" targetRef="e" />
+  </bpmn:process>
+</bpmn:definitions>
