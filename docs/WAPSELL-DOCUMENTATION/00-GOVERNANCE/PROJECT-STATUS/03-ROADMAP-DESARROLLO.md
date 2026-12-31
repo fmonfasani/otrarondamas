@@ -30,7 +30,7 @@ Método: PRs mergeados en `main` (títulos y commits), referencias `D-XXX-nn` en
 | D-CASH-01, 12, 14, 19 | Dejan el comportamiento actual (una caja, solo efectivo, sin reapertura, solo ARS) | §37.2 del SPEC |
 | D-CASH-18 | Opción C: retiro con nota «depósito», sin código nuevo | §37.2 |
 | Panel | Marco estándar aplicado (#572); falta el listado + detalle 7/5 de la Ola 0 | `_business.panel.caja*.tsx` |
-| **Falta** | D-CASH-09 (espera Cuenta corriente), D-CASH-10 (espera Pedidos tipo Uber), D-CASH-13 (espera D2), D-CASH-16 (renombrar al aprobar) | Sin referencias en `apps/` |
+| **Falta** | D-CASH-10 (espera Pedidos tipo Uber), D-CASH-13 (espera D2), D-CASH-16 (renombrar al aprobar) | Sin referencias en `apps/` |
 
 ### 2.2 Ventas (SPEC-SAL-001, 14 decisiones decididas)
 
@@ -39,7 +39,7 @@ Método: PRs mergeados en `main` (títulos y commits), referencias `D-XXX-nn` en
 | D-SAL-02, 03, 04, 07, 09, 10, 12 | Implementadas | #537–#541, #543, #544 |
 | D-SAL-08, 06, 05 (opción C), 11 (paso 1), 14, 13 | Implementadas, en el orden aprobado de §37.3 | #547, #552, #553, #555, #557, #558, #560 |
 | Panel | `ventas` tiene `PageHeader` y KPIs, sin `FilterBar` ni `Pagination`; **`ventas_.$id` no tiene `PageHeader`** | `_business.panel.ventas*.tsx` |
-| **Falta** | D-SAL-11 paso 2 (espera D2), D-SAL-05 opción A completa (espera Cuenta corriente), D-SAL-01 (renombrar al aprobar), normalizar el panel | — |
+| **Falta** | D-SAL-11 paso 2 (espera D2), D-SAL-01 (renombrar al aprobar), normalizar el panel | — |
 
 Pagos (SPEC-PAY-001) queda con D-PAY-04, D-PAY-10 (migración de enum, consultar) y D-PAY-14, según la fila M09 del backlog. No bloquean a Ventas.
 
@@ -84,7 +84,7 @@ flowchart LR
 | D-PROC-19 (mover la escritura de lotes de Compras a Inventario) | Es la misma pieza que D-INV-01 del lado de Compras; ya está planeada para después del 1/1 | SPEC-PROC-001 §37.3 |
 | Outbox D2 (sin aprobar; D-BPM-01..08 pendientes) | Eventos de Catálogo, Inventario, Ventas y Caja | D-CAT-02, D-INV-07, D-SAL-11, D-CASH-13 |
 | Billing (D-BIL-01..09 pendientes) | Emisión de las ventas que hoy nacen «sin comprobante» | D-SAL-08; D-CAT-01 es su entrada |
-| Cuenta corriente (sin SSD propio; D-ACC-04 pendiente) | Fiado completo y cobro de deuda en efectivo | D-SAL-05 A, D-CASH-09 |
+| Cuenta corriente (OR-B4-081, programada: fiado sin límite, cobro y deudas anteriores) | Límite de crédito, si el Owner lo pide | D-SAL-05 A, D-CASH-09 |
 
 ---
 
@@ -125,7 +125,7 @@ D-CAT-01..09 y D-INV-01..09 quedaron aprobadas el 2026-12-21 con la opción A.
 |---|---|
 | Outbox D2 aprobado y construido | D-CAT-02, D-INV-07, D-SAL-11 paso 2, D-CASH-13 |
 | Billing (ARCA) | Emitir en lote las ventas sin comprobante (D-SAL-08 opción A del roadmap) |
-| SSD de Cuenta corriente | D-SAL-05 opción A y D-CASH-09 |
+| Límite de crédito en Cuenta corriente (OR-B4-081 la dejó sin límite) | Nada: es opcional |
 | Pedidos tipo Uber | D-CASH-10 (el efectivo entra al rendir el repartidor) |
 | Aprobación de los SPEC | Renombrar a `SSD-…` (D-CASH-16, D-SAL-01) |
 

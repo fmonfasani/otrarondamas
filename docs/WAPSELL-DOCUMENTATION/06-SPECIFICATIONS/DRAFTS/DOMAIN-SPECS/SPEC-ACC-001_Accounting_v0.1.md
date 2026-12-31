@@ -317,7 +317,10 @@ Ninguna API contable.
 | Método | Ruta | Permiso | Decisión |
 |---|---|---|---|
 | GET | `/contabilidad/exportar?mes=&libro=` | `ACCOUNTING_VIEW` | D-ACC-01 |
-| GET | `/clientes/:id/deuda` | `RECEIVABLES_VIEW` | D-ACC-04 |
+| GET | `/clientes/:id/deuda` | `RECEIVABLES_VIEW` | D-ACC-04 — EXISTENTE; suma las deudas anteriores (OR-B4-081) |
+| GET | `/cuenta-corriente` | `RECEIVABLES_VIEW` | OR-B4-081 — EXISTENTE |
+| POST | `/cuenta-corriente/:clienteId/cobros` | `PAYMENTS_REGISTER` | OR-B4-081 — EXISTENTE |
+| POST | `/cuenta-corriente/:clienteId/deudas`, `/deudas/:deudaId/anular` | `RECEIVABLES_MANAGE` | OR-B4-081 — EXISTENTE |
 | GET, PUT | `/contabilidad/plan` | `ACCOUNTING_MANAGE` | D-ACC-02 |
 | GET | `/contabilidad/asientos`, `/mayor` | `ACCOUNTING_VIEW` | D-ACC-03 |
 | POST | `/contabilidad/periodos/:mes/cerrar`, `/reabrir` | `ACCOUNTING_CLOSE` | D-ACC-05 |

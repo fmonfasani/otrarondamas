@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
+import { openDebts, sumBalances } from './open-debts';
 
 // Phase 3 of the Loyalty roadmap: confirmed purchase thresholds for each
 // level, configurable by env var (same pattern as
@@ -50,9 +51,8 @@ export function toCustomerView<
  * `clientes.gestionar` permission already existed in the seed since the
  * initial scaffolding, with no real use until this module.
  *
- * Without touching CuentaCorriente/Deuda (RF-10, current account) — that is
- * another separate module, this one only covers the customer's basic data
- * (name, email, phone, address).
+ * What a customer owes is only read here; collecting it is the current account's
+ * (src/cuenta-corriente, OR-B4-081).
  */
 /**
  * Phase 3 of the Loyalty roadmap: the level from the number of confirmed purchases (sales plus
@@ -209,9 +209,9 @@ export class CustomersService {
   }
 
   /**
-   * SPEC-ACC-001 D-ACC-04 A: what a customer owes is the sum of their confirmed sales with a
-   * balance, each balance being total + delivery fee − approved payments (BR-ACC-007, the same rule
-   * as the sale screen). Oldest first.
+   * SPEC-ACC-001 D-ACC-04 A and OR-B4-081: what a customer owes is the sum of their confirmed sales
+   * with a balance (BR-ACC-007, the same rule as the sale screen) plus what is left of their prior
+   * debts, from before Wapsell. Oldest first.
    */
   async debtOf(companyId: string, id: string) {
     const db = this.prismaFactory.forCompany(companyId);
@@ -219,40 +219,52 @@ export class CustomersService {
     if (!customer) {
       throw new NotFoundException('Cliente no encontrado');
     }
-    const sales = await db.venta.findMany({
-      where: { clienteId: id, estado: 'CONFIRMADA' },
-      orderBy: { createdAt: 'asc' },
-      select: {
-        id: true,
-        numero: true,
-        createdAt: true,
-        total: true,
-        costoEnvio: true,
-        Pago: { where: { estado: 'APROBADO' }, select: { monto: true } },
-      },
-    });
-    const owed = sales
-      .map((sale) => {
-        const total = new Prisma.Decimal(sale.total.toString()).plus(sale.costoEnvio.toString());
-        const paid = sale.Pago.reduce(
-          (sum, p) => sum.plus(p.monto.toString()),
-          new Prisma.Decimal(0),
-        );
-        return { sale, total, balance: total.minus(paid).toDecimalPlaces(2) };
-      })
-      .filter(({ balance }) => balance.greaterThan(0));
-    const debt = owed.reduce((sum, { balance }) => sum.plus(balance), new Prisma.Decimal(0));
+    const { ventas, anteriores } = await openDebts(db, { clienteId: id });
     return {
       clienteId: id,
-      deuda: debt.toFixed(2),
-      ventas: owed.map(({ sale, total, balance }) => ({
+      deuda: sumBalances([...ventas, ...anteriores]).toFixed(2),
+      ventas: ventas.map((sale) => ({
         id: sale.id,
         numero: sale.numero,
-        fecha: sale.createdAt,
-        total: total.toFixed(2),
-        saldo: balance.toFixed(2),
+        fecha: sale.fecha,
+        total: sale.total.toFixed(2),
+        saldo: sale.saldo.toFixed(2),
+      })),
+      anteriores: anteriores.map((debt) => ({
+        id: debt.id,
+        fecha: debt.dia,
+        nota: debt.nota,
+        monto: debt.monto.toFixed(2),
+        saldo: debt.saldo.toFixed(2),
       })),
     };
+  }
+
+  /** OR-B4-081: everyone who owes something, since when and how much; who owes the longest, first. */
+  async debtors(companyId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const { ventas, anteriores } = await openDebts(db, { clienteId: { not: null } });
+    const byCustomer = new Map<string, Array<{ dia: string; saldo: Prisma.Decimal }>>();
+    for (const debt of [...ventas, ...anteriores]) {
+      if (!debt.clienteId) continue;
+      byCustomer.set(debt.clienteId, [...(byCustomer.get(debt.clienteId) ?? []), debt]);
+    }
+    const customers = await db.cliente.findMany({
+      where: { id: { in: [...byCustomer.keys()] } },
+      select: { id: true, nombre: true, telefono: true },
+    });
+    const rows = customers.map((customer) => {
+      const debts = byCustomer.get(customer.id) ?? [];
+      const dias = debts.map((debt) => debt.dia).sort((x, y) => x.localeCompare(y));
+      return {
+        ...customer,
+        deuda: sumBalances(debts).toFixed(2),
+        desde: dias[0],
+        cantidad: debts.length,
+      };
+    });
+    rows.sort((x, y) => x.desde.localeCompare(y.desde) || x.nombre.localeCompare(y.nombre));
+    return { total: sumBalances([...ventas, ...anteriores]).toFixed(2), clientes: rows };
   }
 
   async get(companyId: string, id: string) {

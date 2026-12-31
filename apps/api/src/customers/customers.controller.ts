@@ -105,6 +105,13 @@ export class CustomersController {
     );
   }
 
+  /** The cards of the Clientes screen (SSD-CUS-001 D-CUS-09 A). Declared before `:id`. */
+  @CanonicalPermission('CUSTOMERS_VIEW')
+  @Get('resumen')
+  async summary(@CurrentUser() user: AuthenticatedUser) {
+    return this.customersService.summary(await this.contextCompanyId(user));
+  }
+
   /** SPEC-ACC-001 D-ACC-04 A: what the customer owes, from their sales with a balance. */
   @CanonicalPermission('RECEIVABLES_VIEW')
   @Get(':id/deuda')

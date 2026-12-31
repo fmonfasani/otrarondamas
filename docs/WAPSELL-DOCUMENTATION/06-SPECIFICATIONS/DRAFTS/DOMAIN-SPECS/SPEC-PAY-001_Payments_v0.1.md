@@ -720,7 +720,7 @@ TO-BE (PROPUESTO, D-PAY-04):
 | POST | `/cobros/reembolsos/:id/confirmar` | PAYMENTS_REFUND | `{ referencia, nota? }` | reembolso confirmado | PROPUESTO |
 | POST | `/cobros/reembolsos/:id/reintentar` | PAYMENTS_REFUND | — | reembolso PENDIENTE | PROPUESTO |
 | GET | `/cobros/conciliacion` | PAYMENTS_RECONCILE | `fecha` | ítems y diferencias | PENDIENTE |
-| POST | `/clientes/:id/cuenta/cobros` | PAYMENTS_REGISTER + RECEIVABLES_MANAGE | `{ medio, monto, aplicaciones?[] }` | cobro + aplicaciones | PENDIENTE |
+| POST | `/cuenta-corriente/:clienteId/cobros` | PAYMENTS_REGISTER | `{ medio, monto, montoRecibido?, referencia?, idempotencyKey? }` | cobrado, vuelto y cuenta | EXISTENTE (OR-B4-081) |
 
 `CreateSalePaymentDto` (EXISTENTE): `{ medio: 'efectivo'|'transferencia'|'QR', monto: number>0, montoRecibido?: number>0, referencia?: string, idempotencyKey?: string(8..100) }`.
 

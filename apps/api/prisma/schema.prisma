@@ -289,6 +289,7 @@ model Cliente {
   Reportado        Reporte[]          @relation("Reporte_reportado")
   TiendaBloqueada  TiendaBloqueada[]
   PersonaBloqueada PersonaBloqueada[]
+  DeudaAnterior    DeudaAnterior[]
 
   @@unique([businessId, email])
   @@unique([businessId, compradorId])
@@ -790,6 +791,9 @@ model Empresa {
   SuscripcionWapsell      SuscripcionWapsell[]
   GratificacionPlan       GratificacionPlan[]
   PagoSuscripcion         PagoSuscripcion[]
+  /// OR-B4-081: what customers owed before Wapsell, and what was collected of it.
+  DeudaAnterior           DeudaAnterior[]
+  CobroDeudaAnterior      CobroDeudaAnterior[]
 }
 
 /// OR-B4-074 (Owner 2026-12-30): the Business pays its Wapsell plan every month, debited from its
@@ -1259,6 +1263,55 @@ model Notificacion {
   updatedAt    DateTime @updatedAt
   Empresa      Empresa  @relation(fields: [businessId], references: [id])
   Pedido       Pedido?  @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+/// OR-B4-081: what a customer already owed before using Wapsell. No sale behind it: it moves no stock
+/// and no sales total. Its balance is monto minus its collections.
+model DeudaAnterior {
+  id              String               @id @default(uuid())
+  businessId      String
+  clienteId       String
+  usuarioId       String
+  monto           Decimal              @db.Decimal(18, 2)
+  /// Since when it is owed (calendar day in Argentina).
+  fecha           DateTime             @db.Date
+  nota            String?
+  /// Written by mistake: voided with who and why, only while nothing was collected.
+  anuladaAt       DateTime?
+  anuladaPorId    String?
+  motivoAnulacion String?
+  /// The same key again returns the first one (unique per Business).
+  idempotencyKey  String?
+  createdAt       DateTime             @default(now())
+  Empresa         Empresa              @relation(fields: [businessId], references: [id])
+  Cliente         Cliente              @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Usuario         Usuario              @relation("DeudaAnterior_usuario", fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  AnuladaPor      Usuario?             @relation("DeudaAnterior_anuladaPor", fields: [businessId, anuladaPorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Cobros          CobroDeudaAnterior[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, idempotencyKey])
+  @@index([businessId, clienteId])
+}
+
+/// OR-B4-081: money received for a DeudaAnterior. In cash it has its MovimientoCaja «DeudaCobro».
+model CobroDeudaAnterior {
+  id              String        @id @default(uuid())
+  businessId      String
+  deudaAnteriorId String
+  usuarioId       String
+  monto           Decimal       @db.Decimal(18, 2)
+  medio           String
+  referencia      String?
+  idempotencyKey  String?
+  createdAt       DateTime      @default(now())
+  Empresa         Empresa       @relation(fields: [businessId], references: [id])
+  DeudaAnterior   DeudaAnterior @relation(fields: [businessId, deudaAnteriorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario         Usuario       @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, idempotencyKey])
+  @@index([businessId, deudaAnteriorId])
 }
 
 model Pago {
@@ -2162,6 +2215,10 @@ model Usuario {
   CorreoPlataformaFiltro                           CorreoPlataformaFiltro[]   @relation("CorreoPlataformaFiltro_usuario")
   CorreoMasivoLista                                CorreoMasivoLista[]      @relation("CorreoMasivoLista_usuario")
   CorreoMasivoCampana                              CorreoMasivoCampana[]    @relation("CorreoMasivoCampana_usuario")
+  /// OR-B4-081: prior debts this person wrote down or voided, and what they collected of them.
+  DeudasAnteriores                                 DeudaAnterior[]          @relation("DeudaAnterior_usuario")
+  DeudasAnterioresAnuladas                         DeudaAnterior[]          @relation("DeudaAnterior_anuladaPor")
+  CobroDeudaAnterior                               CobroDeudaAnterior[]
 
   @@unique([businessId, id])
 }
