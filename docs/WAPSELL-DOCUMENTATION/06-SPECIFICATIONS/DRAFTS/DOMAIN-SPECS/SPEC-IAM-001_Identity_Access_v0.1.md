@@ -188,8 +188,8 @@ flowchart LR
 | P-IAM-10 | Retirar o mantener la cuenta por tienda | PROPUESTO (D-IAM-03 A, aprobada 2026-12-21) |
 | IAM-002 PR 4 | CHECK `activo = false OR userId IS NOT NULL` en `Comprador` | PROPUESTO (D-IAM-04 A, aprobada 2026-12-21) |
 | Todos | Eventos por outbox | PROPUESTO (D-IAM-05 A, aprobada 2026-12-21) |
-| Roles | Retirar ASISTENTE_LOCAL y PROVEEDOR del enumerado | PROPUESTO (D-IAM-06 A, aprobada 2026-12-21) |
-| Autorización | Retirar `UsuarioPermiso`, `RoleTemplate` y `CapabilityGrant` heredados | PROPUESTO (D-IAM-07 A, aprobada 2026-12-21) |
+| Roles | Retirar ASISTENTE_LOCAL y PROVEEDOR del enumerado | PROPUESTO (D-IAM-06 A, aprobada 2026-12-21). Migración `20270112010000_quitar_roles_viejos` (OR-B4-080), a mergear desde el 2027-01-01 |
+| Autorización | Retirar `UsuarioPermiso`, `RoleTemplate` y `CapabilityGrant` heredados | Sin efecto: OR-B4-080 las deja en la base sin usar (la comparación de D-IAM-07 se quitó con OR-B4-068) |
 | Sesiones | «Cerrar todas mis sesiones» | PROPUESTO |
 
 ## 13. Catálogo de procesos y subprocesos
@@ -896,8 +896,8 @@ UAT-IAM-001..010 de v0.1 se conservan (flujo principal, sin permiso, otro negoci
 |---|---|---|
 | `RateLimit` en login (D-IAM-01) | No | — |
 | IAM-002 PR 4: CHECK en `Comprador` (D-IAM-04) | Sí | Medir antes en producción, solo lectura y con el OK del Owner |
-| Retirar ASISTENTE_LOCAL y PROVEEDOR (D-IAM-06) | Sí | Después del 2026-12-31 y de convertir filas con `prisma/convert-asistente-local.ts` |
-| Retirar autorización heredada (D-IAM-07) | Sí | Cuando el log de comparación dé 0 diferencias |
+| Retirar ASISTENTE_LOCAL y PROVEEDOR (D-IAM-06) | Sí | Desde el 2027-01-01; la migración de OR-B4-080 convierte las filas |
+| Retirar autorización heredada (D-IAM-07) | No | OR-B4-080: las tablas quedan sin usar; borrarlas necesita otra decisión |
 | Login por `User` (D-IAM-02) | Sí, por fases | Grande; requiere su propio SSD técnico |
 
 ## 37. Riesgos y decisiones pendientes
