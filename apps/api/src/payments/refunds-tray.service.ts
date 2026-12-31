@@ -1,5 +1,6 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
+import { OrderNoticeService } from '../customer-notices/order-notice.service';
 
 /** One row of the refunds tray, whatever table it lives in (D-PAY-05 A: one view, two tables). */
 export interface RefundTrayRow {
@@ -22,6 +23,15 @@ export interface RefundTrayRow {
 }
 
 const PENDING_RETURN = ['PENDIENTE_MANUAL', 'FALLIDO'] as const;
+/** BR-PAY-040: a transfer to give back by hand, or a Mercado Pago refund that failed every attempt. */
+const PENDING_ORDER = ['PENDIENTE_MANUAL', 'FALLIDO'] as const;
+
+/** What the team does with an order refund: give it back by hand, or ask Mercado Pago again. */
+function orderAction(estado: string): RefundTrayRow['accion'] {
+  if (estado === 'PENDIENTE_MANUAL') return 'manual';
+  if (estado === 'FALLIDO') return 'reintentar';
+  return null;
+}
 const DONE_RETURN = ['EXITO'] as const;
 
 /**
@@ -31,7 +41,10 @@ const DONE_RETURN = ['EXITO'] as const;
  */
 @Injectable()
 export class RefundsTrayService {
-  constructor(private readonly prismaFactory: CompanyScopedPrismaService) {}
+  constructor(
+    private readonly prismaFactory: CompanyScopedPrismaService,
+    @Optional() private readonly notices?: OrderNoticeService,
+  ) {}
 
   async list(
     companyId: string,
@@ -66,7 +79,10 @@ export class RefundsTrayService {
           take: 100,
         }),
         tx.reembolsoPedido.findMany({
-          where: { businessId: companyId, estado: done ? 'REALIZADO' : 'FALLIDO' },
+          where: {
+            businessId: companyId,
+            estado: done ? 'REALIZADO' : { in: [...PENDING_ORDER] },
+          },
           select: {
             id: true,
             monto: true,
@@ -79,6 +95,7 @@ export class RefundsTrayService {
             realizadoAt: true,
             pedidoId: true,
             Pedido: { select: { numero: true } },
+            Pago: { select: { medio: true } },
           },
           orderBy: { createdAt: 'desc' },
           take: 100,
@@ -105,9 +122,9 @@ export class RefundsTrayService {
         origen: 'pedido' as const,
         id: r.id,
         monto: r.monto.toFixed(2),
-        medio: 'MERCADOPAGO',
+        medio: r.Pago.medio,
         estado: r.estado,
-        accion: r.estado === 'FALLIDO' ? ('reintentar' as const) : null,
+        accion: orderAction(r.estado),
         motivo: r.ultimoError ?? r.motivo,
         intentos: r.intentos,
         referencia: r.referenciaMp,
@@ -162,8 +179,9 @@ export class RefundsTrayService {
   }
 
   /**
-   * A paid order's refund that Mercado Pago could not make, given back by hand: FALLIDO → REALIZADO,
-   * and the payment marked refunded, as the automatic refund does.
+   * A paid order's refund given back by hand: one Mercado Pago could not make (FALLIDO) or, BR-PAY-040,
+   * a transfer (PENDIENTE_MANUAL) → REALIZADO, and the payment marked refunded, as the automatic
+   * refund does. The customer is told in the chat, with the operation number.
    */
   async confirmOrder(
     companyId: string,
@@ -173,7 +191,7 @@ export class RefundsTrayService {
     nota?: string,
   ) {
     const db = this.prismaFactory.forCompany(companyId);
-    return db.$transaction(async (tx) => {
+    const done = await db.$transaction(async (tx) => {
       const refund = await tx.reembolsoPedido.findFirst({
         where: { id, businessId: companyId },
         select: {
@@ -181,13 +199,14 @@ export class RefundsTrayService {
           estado: true,
           monto: true,
           pagoId: true,
-          Pago: { select: { monto: true } },
+          Pago: { select: { monto: true, medio: true } },
+          Pedido: { select: { id: true, clienteId: true, total: true, numero: true } },
         },
       });
       if (!refund) throw new NotFoundException('REEMBOLSO_NO_ENCONTRADO');
       const now = new Date();
       const updated = await tx.reembolsoPedido.updateMany({
-        where: { id, businessId: companyId, estado: 'FALLIDO' },
+        where: { id, businessId: companyId, estado: { in: [...PENDING_ORDER] } },
         data: { estado: 'REALIZADO', referenciaMp: `manual:${referencia}`, realizadoAt: now },
       });
       if (updated.count === 0) throw new ConflictException('REEMBOLSO_YA_RESUELTO');
@@ -212,8 +231,24 @@ export class RefundsTrayService {
           },
         },
       });
-      return { id, origen: 'pedido', estado: 'REALIZADO', referencia, resueltoAt: now };
+      return {
+        result: { id, origen: 'pedido', estado: 'REALIZADO', referencia, resueltoAt: now },
+        order: refund.Pedido,
+        monto: refund.monto.toFixed(2),
+        medio: refund.Pago.medio,
+      };
     });
+    // Best effort, once the money is recorded as given back.
+    if (done.order.clienteId) {
+      await this.notices
+        ?.refunded(companyId, { ...done.order, clienteId: done.order.clienteId }, id, {
+          monto: done.monto,
+          medio: done.medio,
+          referencia,
+        })
+        .catch(() => undefined);
+    }
+    return done.result;
   }
 
   /** One more automatic attempt for a failed order refund: FALLIDO → PENDIENTE, due now. */

@@ -218,7 +218,7 @@ describe('P22 — rechazo automático a los 3 minutos y reembolsos', () => {
       .set('Authorization', auth('beto'))
       .expect(200);
     expect(mine.body.find((o: { id: string }) => o.id === order.id).reembolsos).toEqual([
-      { estado: 'REALIZADO', monto: expect.any(String) },
+      { estado: 'REALIZADO', monto: expect.any(String), medio: 'MERCADOPAGO' },
     ]);
     // Once the store accepted an order, the customer writes to it instead.
     const accepted = await paidOrder('beto');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { afterSignIn } from '../app/routes/_customer.tienda_.$slug_.cuenta';
-import { arrivalOf, arrivalText, isActive, minutesUntil, orderToTrack, trackingHeadline, trackingSteps, trackingStepTimes, type TrackedOrder } from '../app/utils/tracking';
+import { arrivalOf, arrivalText, isActive, minutesUntil, orderToTrack, refundText, trackingHeadline, trackingSteps, trackingStepTimes, type TrackedOrder } from '../app/utils/tracking';
 
 const ORDER_ID = '7d8f2c1e-4b6a-4c3d-9e2f-1a2b3c4d5e6f';
 const order = (extra: Partial<TrackedOrder>): TrackedOrder => ({
@@ -121,5 +121,25 @@ describe('courier arrival', () => {
   it('is null without a position or a destination', () => {
     expect(arrivalOf(null, home, null, now)).toBeNull();
     expect(arrivalOf(home, null, null, now)).toBeNull();
+  });
+});
+
+describe('refundText (OR-B4-055, BR-PAY-040)', () => {
+  it('says Mercado Pago gives it back by itself', () => {
+    expect(refundText([{ estado: 'PENDIENTE', monto: '1000', medio: 'MERCADOPAGO' }])).toBe('Te estamos devolviendo $ 1.000,00 por Mercado Pago.');
+    expect(refundText([{ estado: 'REALIZADO', monto: '1000', medio: 'MERCADOPAGO' }])).toBe('Te devolvimos $ 1.000,00 por Mercado Pago.');
+    // An API that does not say the method yet: Mercado Pago, as before.
+    expect(refundText([{ estado: 'REALIZADO', monto: '1000' }])).toBe('Te devolvimos $ 1.000,00 por Mercado Pago.');
+  });
+
+  it('says the store gives a transfer back by hand, and when it did', () => {
+    expect(refundText([{ estado: 'PENDIENTE_MANUAL', monto: '3000', medio: 'transferencia' }])).toBe(
+      'El negocio te va a devolver $ 3.000,00 por transferencia, a la cuenta desde la que pagaste.',
+    );
+    expect(refundText([{ estado: 'REALIZADO', monto: '3000', medio: 'transferencia' }])).toBe('Te devolvimos $ 3.000,00 por transferencia.');
+  });
+
+  it('asks to write to the store when Mercado Pago could not', () => {
+    expect(refundText([{ estado: 'FALLIDO', monto: '1000', medio: 'MERCADOPAGO' }])).toBe('No pudimos devolverte $ 1.000,00 solos: escribile al negocio.');
   });
 });
