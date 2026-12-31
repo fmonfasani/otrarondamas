@@ -1,5 +1,6 @@
 import type { ListSearchDefinition, SearchOptions, SearchSuggestion } from './list-search';
 import { PRODUCT_SEARCH } from './product-search';
+import type { Ajuste } from '~/utils/photo-adjust';
 
 /**
  * SSD-CAT-FOTO-001 PR-FOTO-01 — the Fotos screen. The same search as Productos (D-FOTO-03: its
@@ -48,6 +49,9 @@ export interface GalleryPhoto {
   usarSinFondo: boolean;
   enTiendaSinFondo: boolean;
   sinFondoAt: string | null;
+  /** PR-FOTO-04: the adjustment the store applies, and who chose it. */
+  ajuste?: Ajuste | null;
+  ajusteOrigen?: 'MANUAL' | 'IA' | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -89,6 +93,12 @@ export function galleryHref(back: string, message: string, photoId?: string): st
 export function backgroundEditorHref(photo: Pick<GalleryPhoto, 'productoId' | 'id'>, back: string): string {
   const query = backQuery(back);
   return `/panel/mercaderia/fotos/${encodeURIComponent(photo.productoId)}/${encodeURIComponent(photo.id)}/fondo${query ? `?${query}` : ''}`;
+}
+
+/** Where the adjustment editor of a photo is, keeping the filters to come back to. */
+export function adjustEditorHref(photo: Pick<GalleryPhoto, 'productoId' | 'id'>, back: string): string {
+  const query = backQuery(back);
+  return `/panel/mercaderia/fotos/${encodeURIComponent(photo.productoId)}/${encodeURIComponent(photo.id)}/ajuste${query ? `?${query}` : ''}`;
 }
 
 /** How many of a product's options would stay, from the search options («con foto» / «sin foto»). */

@@ -42,6 +42,8 @@ const photo = (
     sinFondoKey: cutout ? `b/${id}.png` : null,
     sinFondoAt: cutout,
     usarSinFondo: true,
+    ajuste: null,
+    ajusteOrigen: null,
     createdAt: new Date(Date.UTC(2026, 11, day)),
     updatedAt: new Date(Date.UTC(2026, 11, day)),
   }) satisfies GalleryPhoto;

@@ -8,7 +8,8 @@ import { MAX_PHOTOS, PHOTO_UPLOAD_MAX_BYTES, catalogAbilities, panelPhotoSrc } f
 import { searchQuery } from '~/utils/list-search';
 import { ListSearch, useListParams } from '~/components/panel/ListSearch';
 import { KpiCards, PageHeader, Pagination, ResultNote, type Kpi } from '~/components/panel/PageParts';
-import { MAX_BATCH, MAX_TAGS, PHOTO_SEARCH, TAG_MAX_LENGTH, backQuery, backgroundEditorHref, galleryHref, optionCount, tagList, type GalleryPhoto, type GalleryResults } from '~/utils/photo-gallery';
+import { ADJUST_LEVELS, adjustStyle, signed } from '~/utils/photo-adjust';
+import { MAX_BATCH, MAX_TAGS, PHOTO_SEARCH, TAG_MAX_LENGTH, adjustEditorHref, backQuery, backgroundEditorHref, galleryHref, optionCount, tagList, type GalleryPhoto, type GalleryResults } from '~/utils/photo-gallery';
 import type { loader as businessLoader } from './_business';
 
 export const handle = { pageHeader: true };
@@ -132,6 +133,21 @@ export async function action({ request }: ActionFunctionArgs) {
 const shownSrc = (photo: GalleryPhoto) =>
   photo.enTiendaSinFondo ? panelPhotoSrc(photo.productoId, photo.id, 'tienda', photo.sinFondoAt) : panelPhotoSrc(photo.productoId, photo.id);
 
+/** The marks of a card: «Sin fondo», «Ajustada» or «Ajuste IA» (FOTO-V01). */
+const marks = (photo: GalleryPhoto) =>
+  [
+    photo.sinFondo ? `Sin fondo${photo.enTiendaSinFondo ? '' : ' (apagada)'}` : null,
+    photo.ajuste ? (photo.ajusteOrigen === 'IA' ? 'Ajuste IA' : 'Ajustada') : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+/** «Brillo +10 · Calidez -4» */
+const adjustSummary = (ajuste: NonNullable<GalleryPhoto['ajuste']>) =>
+  ADJUST_LEVELS.filter(({ key }) => ajuste[key] !== 0)
+    .map(({ key, label }) => `${label} ${signed(ajuste[key])}`)
+    .join(' · ');
+
 const shortTags = (tags: string[]) => (tags.length > 3 ? [...tags.slice(0, 3), `+${tags.length - 3}`] : tags);
 
 /** FOTO-V01: the gallery, with the photo open at the side and the batch bar when some are picked. */
@@ -222,11 +238,11 @@ export default function PhotosPage() {
               {photos.map((photo) => (
                 <li key={photo.id} className={`ws-gallery__item${photo.id === openId ? ' is-selected' : ''}`}>
                   <Link to={hrefTo(photo.id)} className="ws-gallery__open" preventScrollReset>
-                    <img src={shownSrc(photo)} alt={photo.textoAlternativo || photo.producto.nombre} loading="lazy" />
+                    <img src={shownSrc(photo)} style={adjustStyle(photo.ajuste)} alt={photo.textoAlternativo || photo.producto.nombre} loading="lazy" />
                     <span className="ws-gallery__name">{photo.producto.nombre}</span>
                   </Link>
                   {photo.principal ? <span className="ws-gallery__main">Principal</span> : null}
-                  {photo.sinFondo ? <span className="ws-gallery__cut">Sin fondo{photo.enTiendaSinFondo ? '' : ' (apagada)'}</span> : null}
+                  {marks(photo) ? <span className="ws-gallery__cut">{marks(photo)}</span> : null}
                   {canManage ? (
                     <label className="ws-gallery__pick">
                       <input type="checkbox" checked={picked.includes(photo.id)} onChange={() => toggle(photo.id)} aria-label={`Elegir la foto de ${photo.producto.nombre}`} />
@@ -309,17 +325,25 @@ function PhotoDetail({ photo, canManage, back, busy, closeHref }: Readonly<{ pho
           </figure>
         </div>
       ) : (
-        <img src={src} alt={photo.textoAlternativo || photo.producto.nombre} className="ws-gallery__big" />
+        <img src={src} style={adjustStyle(photo.ajuste)} alt={photo.textoAlternativo || photo.producto.nombre} className="ws-gallery__big" />
       )}
       <p className="ws-gallery__meta">
         {photo.principal ? 'Foto principal · ' : ''}
         {photo.producto.publicado ? 'En la tienda' : 'Sin publicar'} · <Link to={`/panel/mercaderia?p=${encodeURIComponent(photo.productoId)}`}>Ver el producto</Link>
         {cutSrc ? null : <> · <a href={src} download>Descargar</a></>}
       </p>
+      {photo.ajuste ? (
+        <p className="ws-gallery__meta">
+          {photo.ajusteOrigen === 'IA' ? 'Ajuste elegido por la IA' : 'Ajuste'}: {adjustSummary(photo.ajuste)}. La tienda lo aplica al mostrarla; el archivo no cambia.
+        </p>
+      ) : null}
       {canManage ? (
         <div className="ws-eraser__row">
           <Link to={backgroundEditorHref(photo, back)} className="ws-button ws-button--secondary ws-button--auto">
             {photo.sinFondo ? 'Retocar el fondo' : 'Sacar el fondo'}
+          </Link>
+          <Link to={adjustEditorHref(photo, back)} className="ws-button ws-button--secondary ws-button--auto">
+            {photo.ajuste ? 'Cambiar el ajuste' : 'Ajustar la foto'}
           </Link>
           {photo.sinFondo ? (
             <>

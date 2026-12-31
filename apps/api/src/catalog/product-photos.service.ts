@@ -27,6 +27,7 @@ import {
 } from './product-photos';
 import { PUBLIC_PRODUCT } from '../moderation/suspension';
 import { LAST_PHOTO_OF_PUBLISHED } from './catalog-flags';
+import { adjustOf, isNeutral } from './photo-adjust';
 
 type ScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
 
@@ -38,6 +39,9 @@ const PHOTO_SELECT = {
   sizeBytes: true,
   updatedAt: true,
   sinFondoAt: true,
+  // PR-FOTO-04: the adjustment editor starts from what is saved.
+  ajuste: true,
+  ajusteOrigen: true,
 } as const;
 /** What the Fotos screen shows of a photo (SSD-CAT-FOTO-001). */
 export const GALLERY_SELECT = {
@@ -49,6 +53,8 @@ export const GALLERY_SELECT = {
   sinFondoKey: true,
   sinFondoAt: true,
   usarSinFondo: true,
+  ajuste: true,
+  ajusteOrigen: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -260,6 +266,8 @@ export class ProductPhotosService {
       etiquetas?: string[];
       textoAlternativo?: string | null;
       usarSinFondo?: boolean;
+      ajuste?: unknown;
+      ajusteOrigen?: 'MANUAL' | 'IA';
       updatedAt?: string;
     },
   ) {
@@ -267,7 +275,7 @@ export class ProductPhotosService {
     const product = await this.productOf(db, productId);
     const photo = await db.productoFoto.findFirst({
       where: { id: photoId, productoId: productId },
-      select: { etiquetas: true, textoAlternativo: true, updatedAt: true },
+      select: { etiquetas: true, textoAlternativo: true, ajuste: true, updatedAt: true },
     });
     if (!photo) throw new NotFoundException('No encontramos esa foto.');
     if (data.updatedAt && new Date(data.updatedAt).getTime() !== photo.updatedAt.getTime()) {
@@ -287,6 +295,15 @@ export class ProductPhotosService {
       change.textoAlternativo = data.textoAlternativo?.trim() || null;
     }
     if (data.usarSinFondo !== undefined) change.usarSinFondo = data.usarSinFondo;
+    if (data.ajuste !== undefined) {
+      // §24.3: null (or an adjustment that changes nothing) takes it away.
+      const ajuste = data.ajuste === null ? null : adjustOf(data.ajuste);
+      if (data.ajuste !== null && !ajuste)
+        throw new BadRequestException('Ese ajuste no es válido.');
+      const kept = ajuste && !isNeutral(ajuste) ? ajuste : null;
+      change.ajuste = kept ?? Prisma.DbNull;
+      change.ajusteOrigen = kept ? (data.ajusteOrigen ?? 'MANUAL') : null;
+    }
     return db.$transaction(async (tx) => {
       const updated = await tx.productoFoto.update({
         where: { id: photoId },
@@ -300,6 +317,20 @@ export class ProductPhotosService {
           entidadId: product.id,
           antes: { nombre: product.nombre, foto: photoId, etiquetas: photo.etiquetas },
           despues: { nombre: product.nombre, foto: photoId, etiquetas: updated.etiquetas },
+        });
+      }
+      if (change.ajuste !== undefined) {
+        await recordAudit(tx, companyId, userId, {
+          accion: 'PRODUCTO_EDITADO',
+          entidad: 'Producto',
+          entidadId: product.id,
+          antes: { nombre: product.nombre, foto: photoId, ajuste: photo.ajuste },
+          despues: {
+            nombre: product.nombre,
+            foto: photoId,
+            ajuste: updated.ajuste,
+            ajusteOrigen: updated.ajusteOrigen,
+          },
         });
       }
       return updated;
