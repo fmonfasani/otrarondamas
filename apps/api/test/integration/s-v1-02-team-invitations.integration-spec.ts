@@ -466,7 +466,7 @@ describe('S-V1-02 — team invitations end to end', () => {
     const waiting = await prisma.invitacion.count({
       where: {
         businessId: company.id,
-        rol: { not: 'PROVEEDOR' },
+        mayorista: false,
         usadaEn: null,
         expiraEn: { gt: new Date() },
       },

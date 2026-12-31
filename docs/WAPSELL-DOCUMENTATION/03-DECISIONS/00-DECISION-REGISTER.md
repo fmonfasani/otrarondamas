@@ -1891,3 +1891,31 @@ As implemented at `origin/main` `dc61ca9`:
 Effects on the documents: the Authorization SPEC v0.8 adds both permissions and the `REPARTIDOR` column; the General
 SPEC v0.6 draft §7 lists the role. OR-B2-008 and OR-B4-006 stay as history; where they say Repartidor is not a
 Membership Role, this decision prevails.
+
+### OR-B4-080 — What is left of #161: the old roles leave, the old tables stay, wholesale approval stays with Owner and Admin — 2026-12-30
+
+**Status:** APPROVED — OWNER RULING. The questions are summarized; the answers are verbatim:
+
+| Asked | Answer |
+|---|---|
+| D-IAM-06 removes ASISTENTE_LOCAL and PROVEEDOR after 2026-12-31, converting whoever has them; the migration runs by itself in production on merge. Prepare it now? | «Preparar el PR ya (Recommended)» — to merge from 2027-01-01 |
+| D-IAM-07 dropped the old permission tables after 30 days with 0 differences, but OR-B4-068 removed that comparison, so it cannot be measured; nothing reads them. What to do? | «Dejarlas sin usar (Recommended)» |
+| Approving a wholesale customer's dossier is Owner and Admin by role; should it have its own permission? | «Owner y Admin, como hoy (Recommended)» |
+
+What was approved:
+
+- **D-IAM-06 is carried out** by migration `20270112010000_quitar_roles_viejos`, merged only from 2027-01-01. In one transaction
+  it converts every row and then removes both values from `RolUsuario`:
+  - `ASISTENTE_LOCAL` → `VENDEDOR` (its alias since OR-B4-027: same permissions);
+  - a wholesale customer invitation, which used `PROVEEDOR` as a placeholder, gets the new `Invitacion.mayorista` mark and
+    no team role;
+  - a person or a business role with `PROVEEDOR` (no permission since OR-B4-006) → `VENDEDOR`, removed from the team
+    (`INACTIVE` Membership, inactive account or role), so nobody gains a permission.
+  Engineering choices within that ruling: a wholesale link no longer activates a team member, nor a team link a wholesale
+  customer; a session issued before the change that still carries a removed value resolves as it did.
+- **D-IAM-07's condition is void.** `UsuarioPermiso`, `Permiso`, `RoleTemplate`, `RoleGrant`, `CapabilityGrant` and
+  their peers stay in the schema, unread (as OR-B4-068 left them). Dropping them needs a new ruling.
+- **Wholesale dossier approval** stays with Owner and Admin by role; no dedicated permission. The open item of the
+  Authorization SPEC §6 is closed.
+
+Limits: verified on `07b3af2`; the migration and its code are in their own PR. Closes #161.

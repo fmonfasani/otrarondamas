@@ -52,7 +52,9 @@ export const formatCuil = (cuil: string | null) =>
 export type Invitation = {
   id: string;
   email: string;
-  rol: string;
+  /** null on a wholesale customer invitation (OR-B4-080). */
+  rol: string | null;
+  mayorista?: boolean;
   expiraEn: string;
   usadaEn: string | null;
   createdAt: string;
@@ -127,6 +129,12 @@ export function missingSentence(missing: string[]): string {
   if (words.length === 0) return '';
   const list = words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} y ${words.at(-1)}`;
   return `Todavía no se puede aprobar. Le falta cargar: ${list}.`;
+}
+
+/** What the invitation gives: a team role, or a wholesale customer account (OR-B4-080). */
+export function invitationRoleLabel(invitation: Pick<Invitation, 'rol' | 'mayorista'>) {
+  if (invitation.mayorista || !invitation.rol) return 'Cliente mayorista';
+  return ROLE_LABELS[invitation.rol] ?? invitation.rol;
 }
 
 export function invitationState(invitation: Invitation, now = new Date()) {

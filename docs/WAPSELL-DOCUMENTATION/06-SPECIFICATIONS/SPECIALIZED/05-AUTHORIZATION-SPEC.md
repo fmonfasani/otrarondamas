@@ -1,6 +1,6 @@
 # Wapsell — Authorization Specification
 
-**Version:** 0.8 | **Status:** APPROVED — Owner Rulings OR-B4-024, OR-B4-025, amended by OR-B4-033, OR-B4-035, OR-B4-041, OR-B4-054 (decision 1, recorded from the code), OR-B4-065, OR-B4-068 | **Date:** 2026-12-30
+**Version:** 0.9 | **Status:** APPROVED — Owner Rulings OR-B4-024, OR-B4-025, amended by OR-B4-033, OR-B4-035, OR-B4-041, OR-B4-054 (decision 1, recorded from the code), OR-B4-065, OR-B4-068, OR-B4-080 | **Date:** 2026-12-30
 
 > Specialized spec required by the General SPEC v0.5 §6.1 (`OR-B4-007`). It defines the canonical Permission
 > catalogue, the Role → Permission matrix and the transition from the two AS-IS mechanisms. Backlog: #161.
@@ -219,12 +219,12 @@ Owner decisions on this matrix (`OR-B4-024`, 2026-11-10; the rest follows the pr
 | AS-IS `RolUsuario` | Canonical Membership Role |
 |---|---|
 | `OWNER` | `OWNER` |
-| `ASISTENTE_LOCAL` | `VENDEDOR` (transitional mapping, with deadline) |
-| `PROVEEDOR` | none — becomes a Supplier entity, not a Membership |
+| `ASISTENTE_LOCAL` | `VENDEDOR`; removed from `RolUsuario` by `OR-B4-080` (D-IAM-06), rows converted by its migration |
+| `PROVEEDOR` | none — a Supplier is an entity, not a Membership. Removed from `RolUsuario` by `OR-B4-080`; wholesale invitations use `Invitacion.mayorista` instead |
 | `REPARTIDOR` | `REPARTIDOR` (`OR-B4-054` decision 1, 2026-11-27) |
 
-`ADMIN` and `GESTOR_DE_STOCK` have no AS-IS equivalent; they are new. Since OR-B4-027 the four canonical roles exist in `RolUsuario`; `ASISTENTE_LOCAL` remains a
-VENDEDOR alias until 2026-12-31.
+`ADMIN` and `GESTOR_DE_STOCK` have no AS-IS equivalent; they are new. Since OR-B4-027 the four canonical roles exist in `RolUsuario`. Since OR-B4-080 `RolUsuario` holds only the canonical
+roles (`OWNER`, `ADMIN`, `VENDEDOR`, `GESTOR_DE_STOCK`, `REPARTIDOR`).
 
 ### 5.3 Stages (each one a gated, tested PR; none destructive)
 
@@ -244,7 +244,7 @@ VENDEDOR alias until 2026-12-31.
 | 2 | Shadow mode — `authorization-engine.ts` evaluates every `@RequirePermission` / `@Authorize` request and logs `authz.shadow.divergence` when it disagrees with the legacy decision; **the legacy guards still decide** | `authorization-engine.spec.ts`, `permissions.guard.spec.ts` |
 | 3 | Shadow mode, **every routed endpoint** — the 65 endpoints with `@RequirePermission` / `@Authorize` (#176) and the other 84 non-public routes declare `@CanonicalPermission` (all listed permissions required). The engine evaluates authenticated-only endpoints too (role from the JWT, no extra query) and an endpoint with no declaration is `DENY / UNDECLARED` (`AUTH-10`) | `endpoint-policy-coverage.spec.ts` walks `AppModule` and fails on any non-`@Public` route without a policy; `canonical-permission.decorator.spec.ts`, `permissions.guard.spec.ts` |
 | Cut-over | **Done (2026-11-11, OR-B4-026)**: the engine decides by default (`enforce`); `AUTHZ_ENGINE_MODE=shadow` restored the legacy guards until stage 5 removed it. Plan and evidence: `05a-AUTHORIZATION-CUTOVER-PLAN.md` | B4 runs `api-verification` (shadow) and `api-verification (enforce)` |
-| 4 | **Done (OR-B4-027, #160)**: `RolUsuario` gains `ADMIN`, `VENDEDOR`, `GESTOR_DE_STOCK` (additive); `ASISTENTE_LOCAL` is an alias of `VENDEDOR` until 2026-12-31 with a reversible conversion (`role-conversion.ts`, `prisma/convert-asistente-local.ts`); staff invitations offer the three staff roles; Owner-only service checks follow the matrix (`MESSAGING_MANAGE`, `USERS_MANAGE`; wholesale dossier approval Owner + Admin by role) | `canonical-permissions.spec.ts`, `role-conversion.integration-spec.ts`, `create-invitation.dto.spec.ts`, `p0-invitations-activation.integration-spec.ts` |
+| 4 | **Done (OR-B4-027, #160)**: `RolUsuario` gains `ADMIN`, `VENDEDOR`, `GESTOR_DE_STOCK` (additive); `ASISTENTE_LOCAL` is an alias of `VENDEDOR` until 2026-12-31 (the reversible conversion script was replaced by the OR-B4-080 migration, which removes the alias); staff invitations offer the three staff roles; Owner-only service checks follow the matrix (`MESSAGING_MANAGE`, `USERS_MANAGE`; wholesale dossier approval Owner + Admin by role) | `canonical-permissions.spec.ts`, `create-invitation.dto.spec.ts`, `p0-invitations-activation.integration-spec.ts` |
 | 5 | **Code retired (2026-12-29, OR-B4-068)**: the role matrix is the only decider. `AUTHZ_ENGINE_MODE`, the legacy branch of `PermissionsGuard`, `AuthorizationGuard`, `@RequirePermission`, `@Authorize` and `LEGACY_PERMISSION_MAP` are gone; B4 runs once. The legacy tables (`UsuarioPermiso`, `Permiso`, `RoleTemplate`, `RoleGrant`, `CapabilityGrant`, …) stay in the schema, unread; dropping them needs its own decision and migration | `permissions.guard.ts`, `authorization-engine.ts`, `canonical-permissions.spec.ts` (retired decorators), `.github/workflows/b4-verification.yml` |
 
 **Stage 3 declarations that differ from the coarse §5.1 translation** (shadow only; they become effective only when
@@ -334,8 +334,9 @@ divergences and an activation with immediate rollback — which the Owner approv
 | Who holds platform permissions and how support access is audited (§3) | Security spec |
 | Physical representation of roles, catalogue and matrix | Resolved in stage 1: typed constants in code, pinned by tests (#174) |
 | Making the canonical engine authoritative (end of shadow mode) | Done: plan approved by `OR-B4-026`, activated 2026-11-11 |
-| Dedicated permission for approving wholesale dossiers (today Owner + Admin by role; `CUSTOMERS_MANAGE` also includes the Vendedor) | **Owner** |
-| Removing `ASISTENTE_LOCAL` from `RolUsuario` after 2026-12-31 | **Owner** (`OR-B4-001`) |
+| Dedicated permission for approving wholesale dossiers | Decided by `OR-B4-080`: none; Owner + Admin by role |
+| Removing `ASISTENTE_LOCAL` from `RolUsuario` after 2026-12-31 | Decided by `OR-B4-080` (D-IAM-06), with `PROVEEDOR`; migration `20270112010000_quitar_roles_viejos` |
+| Dropping the legacy permission tables | **Owner** — kept unread by `OR-B4-080` (D-IAM-07's condition is void) |
 | Session/token effect of a role change or suspension | Technical design (ties to #162) |
 
 ## 7. Change history
@@ -349,5 +350,6 @@ divergences and an activation with immediate rollback — which the Owner approv
 | **0.4** | **2026-11-13** | **OR-B4-035 rule 11:** `RETURNS_RECEIVE` added (40 permissions with `PAYMENTS_CONFIGURE` of OR-B4-033): Owner, Admin and Gestor de Stock receive and inspect returns; legacy `orders.process_returns` maps to it. |
 | **0.6** | **2026-12-23** | **OR-B4-065:** `PLATFORM_MODERATE` added to the platform scope (reports: read, suspend, dismiss, lift); endpoints for reporting. |
 | **0.7** | **2026-12-29** | **OR-B4-068:** stage 5 — the legacy authorization code is retired (single engine, no shadow mode); the legacy tables stay, unread. |
+| **0.9** | **2026-12-30** | **OR-B4-080:** `ASISTENTE_LOCAL` and `PROVEEDOR` leave `RolUsuario` (D-IAM-06); wholesale invitations get `Invitacion.mayorista`; the legacy tables stay unread; wholesale approval stays Owner + Admin by role. |
 | **0.8** | **2026-12-30** | **OR-B4-054 decision 1** (recorded from the code): `REPARTIDOR` is a Membership Role with `DELIVERIES_OWN` and `AUDIT_VIEW_OWN`; `DELIVERIES_OWN` (every role) and `COURIER_PAYOUTS` ★ (Owner, Admin) added to the catalogue and the matrix. |
 | **0.7** | **2026-12-24** | **OR-B4-067:** a business reports and blocks a person of a chat (`MESSAGING_USE`); `PLATFORM_MODERATE` also suspends a customer from writing. |

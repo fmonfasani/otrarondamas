@@ -617,7 +617,7 @@ describe('S-V1-10 — Loyalty (HTTP, stack real)', () => {
     await replaceUsuarioPermissions(prisma, legacyUserA.id, ['ventas.crear', 'clientes.gestionar']);
     // The database role decides (#161). ASISTENTE_LOCAL maps to VENDEDOR, which holds
     // SALES_CREATE / CUSTOMERS_MANAGE but not PRICING_CHANGE (loyalty rules).
-    await withUsuarioRole(prisma, legacyUserA.id, 'ASISTENTE_LOCAL', assertLoyaltyForbidden);
+    await withUsuarioRole(prisma, legacyUserA.id, 'VENDEDOR', assertLoyaltyForbidden);
     expect(
       await prisma.reglaFidelizacion.count({ where: { nombre: `S-V1-10 sin permiso ${suffix}` } }),
     ).toBe(0);

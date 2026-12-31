@@ -77,8 +77,8 @@ export async function withRevokedUsuarioPermissions<T>(
   }
 }
 
-/** OR-B4-006: not a Membership role, so it holds no staff permission in the matrix. */
-export const NO_STAFF_ROLE: RolUsuario = 'PROVEEDOR';
+/** The role with the fewest staff permissions (only its own deliveries and audit entries, OR-B4-054). PROVEEDOR played this part until OR-B4-080 removed it. */
+export const NO_STAFF_ROLE: RolUsuario = 'REPARTIDOR';
 
 /** Temporarily set the legacy Usuario's role in the database; always restored. */
 export async function withUsuarioRole<T>(

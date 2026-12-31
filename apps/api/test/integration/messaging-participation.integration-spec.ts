@@ -26,7 +26,7 @@ describe('Messaging participation and delivery (compiled stack + real PostgreSQL
     legacyId: string;
     userId: string;
     businessId: string;
-    role: 'OWNER' | 'ASISTENTE_LOCAL';
+    role: 'OWNER' | 'VENDEDOR';
   };
   let owner1: Actor; // participant and sender (the account that created the data)
   let owner2: Actor; // second Owner who is NOT a participant of customerConversation
@@ -79,7 +79,7 @@ describe('Messaging participation and delivery (compiled stack + real PostgreSQL
   const makeActor = async (
     business: string,
     label: string,
-    role: 'OWNER' | 'ASISTENTE_LOCAL',
+    role: 'OWNER' | 'VENDEDOR',
   ): Promise<Actor> => {
     const legacy = await prisma.usuario.create({
       data: {
@@ -217,7 +217,7 @@ describe('Messaging participation and delivery (compiled stack + real PostgreSQL
     foreignBusinessId = foreign.id;
     owner1 = await makeActor(businessId, 'owner1', 'OWNER');
     owner2 = await makeActor(businessId, 'owner2', 'OWNER');
-    assistant = await makeActor(businessId, 'assistant', 'ASISTENTE_LOCAL');
+    assistant = await makeActor(businessId, 'assistant', 'VENDEDOR');
     foreignOwner = await makeActor(foreignBusinessId, 'foreign', 'OWNER');
     customer = await prisma.cliente.create({
       data: { businessId: businessId, nombre: `Msg participation customer ${suffix}` },
