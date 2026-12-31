@@ -54,6 +54,10 @@ export type AuditAction =
   | 'CLIENTE_MAYORISTA'
   | 'CLIENTE_BAJA'
   | 'CLIENTE_REACTIVADO'
+  // OR-B4-081: current account.
+  | 'DEUDA_ANTERIOR_ANOTADA'
+  | 'DEUDA_ANTERIOR_ANULADA'
+  | 'DEUDA_COBRADA'
   | 'PRODUCTO_EDITADO'
   | 'PRODUCTO_ACTIVADO'
   | 'PRODUCTO_DESACTIVADO'
@@ -177,6 +181,9 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   // SSD-CUS-001 D-CUS-01 A: a customer leaves the sale searches and keeps their history.
   CLIENTE_BAJA: { tema: 'ventas', nombre: 'Dio de baja a un cliente' },
   CLIENTE_REACTIVADO: { tema: 'ventas', nombre: 'Reactivó a un cliente' },
+  DEUDA_ANTERIOR_ANOTADA: { tema: 'ventas', nombre: 'Anotó una deuda anterior de un cliente' },
+  DEUDA_ANTERIOR_ANULADA: { tema: 'ventas', nombre: 'Anuló una deuda anterior de un cliente' },
+  DEUDA_COBRADA: { tema: 'ventas', nombre: 'Cobró lo que debía un cliente' },
   NEGOCIO_DESCUENTOS_MEDIO_PAGO: {
     tema: 'precios',
     nombre: 'Cambió los descuentos por medio de pago',

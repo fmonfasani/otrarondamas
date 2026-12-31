@@ -32,7 +32,7 @@ import { hasCardCoupon, isCardMethod } from '../payments/payment-methods';
  * BR-PAY-029 (D-PAY-16): a card payment is recorded by hand with the terminal's receipt number
  * (cupón). Without it there is nothing to trace the charge to.
  */
-function assertCardCoupon(payment: { medio: string; referencia?: string }) {
+export function assertCardCoupon(payment: { medio: string; referencia?: string }) {
   if (isCardMethod(payment.medio) && !hasCardCoupon(payment.referencia)) {
     throw new BadRequestException('CUPON_REQUERIDO');
   }
@@ -56,7 +56,7 @@ const businessDay = (at: Date) =>
 /** The scoped client or its transaction: both expose the same scoped models. */
 type PaymentReader = Pick<ReturnType<CompanyScopedPrismaService['forCompany']>, 'pago' | 'venta'>;
 /** What writing a payment touches, on the scoped client's transaction. */
-type PaymentWriter = Pick<
+export type PaymentWriter = Pick<
   ReturnType<CompanyScopedPrismaService['forCompany']>,
   'pago' | 'movimientoCaja' | 'auditLog'
 >;
@@ -900,9 +900,10 @@ export class SalesService {
   /**
    * Writes one approved payment of a sale inside the caller's transaction: the Pago, its cash
    * movement (cash only, under the register lock) and its audit entry. Used by POST /ventas/:id/pagos
-   * and, D-SAL-04, by POST /ventas with `pagos[]`.
+   * and, D-SAL-04, by POST /ventas with `pagos[]`; and by the current account (OR-B4-081), which
+   * locks the sales and checks their balance before calling it.
    */
-  private async writePayment(
+  async writePayment(
     tx: PaymentWriter,
     saleNumber: number | null,
     saleId: string,

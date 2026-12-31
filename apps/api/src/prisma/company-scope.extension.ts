@@ -175,6 +175,9 @@ export const MODELS_WITH_BUSINESS_ID = [
   // D-SAL-13: daily totals of quotes and rejected payments.
   'VentaContadorDiario',
   'Pago',
+  // OR-B4-081: what a customer owed before Wapsell, and its collections.
+  'DeudaAnterior',
+  'CobroDeudaAnterior',
   'Reembolso',
   'ReembolsoPedido',
   'DevolucionCliente',

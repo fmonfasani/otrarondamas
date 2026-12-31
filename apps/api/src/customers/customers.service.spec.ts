@@ -260,12 +260,33 @@ describe('CustomersService.debtOf', () => {
           },
         ]),
       },
+      // OR-B4-081: 400 owed from before Wapsell, 150 already collected; the other one is settled.
+      deudaAnterior: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'd-1',
+            clienteId: 'c-1',
+            fecha: new Date('2026-11-20T00:00:00Z'),
+            nota: 'fiambre',
+            monto: '400',
+            Cobros: [{ monto: '150' }],
+          },
+          {
+            id: 'd-2',
+            clienteId: 'c-1',
+            fecha: new Date('2026-11-21T00:00:00Z'),
+            nota: null,
+            monto: '50',
+            Cobros: [{ monto: '50' }],
+          },
+        ]),
+      },
     };
     const service = new CustomersService({ forCompany: () => db } as never);
     const result = await service.debtOf('b', 'c-1');
     expect(result).toEqual({
       clienteId: 'c-1',
-      deuda: '599.99',
+      deuda: '849.99',
       ventas: [
         {
           id: 'v-1',
@@ -281,6 +302,9 @@ describe('CustomersService.debtOf', () => {
           total: '99.99',
           saldo: '99.99',
         },
+      ],
+      anteriores: [
+        { id: 'd-1', fecha: '2026-11-20', nota: 'fiambre', monto: '400.00', saldo: '250.00' },
       ],
     });
     expect(db.venta.findMany).toHaveBeenCalledWith(

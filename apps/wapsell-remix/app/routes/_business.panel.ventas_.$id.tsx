@@ -126,7 +126,8 @@ export default function SalePage() {
 
       {params.get('nueva') === '1' && (
         <output className="ws-notice ws-no-print">
-          Venta {saleNumber(sale)} registrada{lastCash ? `. Vuelto: ${formatMoney(lastCash.vuelto)}` : ''}.{' '}
+          Venta {saleNumber(sale)} registrada{lastCash ? `. Vuelto: ${formatMoney(lastCash.vuelto)}` : ''}
+          {balance > 0 && sale.Cliente ? `. ${sale.Cliente.nombre} queda debiendo ${formatMoney(balance)}` : ''}.{' '}
           <Link className="ws-link" to={`/panel/ventas`}>Nueva venta</Link>
         </output>
       )}

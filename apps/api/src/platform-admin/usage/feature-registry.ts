@@ -442,6 +442,23 @@ export const MODULES: readonly Modulo[] = [
           },
         ],
       },
+      {
+        clave: 'cuenta-corriente',
+        nombre: 'Cuenta corriente',
+        ruta: '/clientes/cuenta-corriente',
+        subfunciones: [
+          {
+            clave: 'cuenta-corriente.cobrar',
+            nombre: 'Cobrar lo que deben los clientes',
+            senales: [audit('DEUDA_COBRADA')],
+          },
+          {
+            clave: 'cuenta-corriente.anterior',
+            nombre: 'Anotar deudas anteriores',
+            senales: [audit('DEUDA_ANTERIOR_ANOTADA', 'DEUDA_ANTERIOR_ANULADA')],
+          },
+        ],
+      },
     ],
   },
   {
