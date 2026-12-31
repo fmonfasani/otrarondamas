@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { galleryPage, galleryParams } from './photo-gallery';
 import { GALLERY_SELECT } from './product-photos.service';
 import { ProductSearchService } from './product-search.service';
+import { StyledPhotoService } from './styled-photo.service';
 
 /**
  * SSD-CAT-FOTO-001 PR-FOTO-01 — the Fotos screen. The products are chosen by the same search as
@@ -10,7 +11,10 @@ import { ProductSearchService } from './product-search.service';
  */
 @Injectable()
 export class PhotoGalleryService {
-  constructor(private readonly productSearch: ProductSearchService) {}
+  constructor(
+    private readonly productSearch: ProductSearchService,
+    private readonly styled: StyledPhotoService,
+  ) {}
 
   async list(companyId: string, role: string, query: Record<string, unknown>) {
     const { db, ids, opciones, sugerencias, products } = await this.productSearch.matching(
@@ -21,10 +25,18 @@ export class PhotoGalleryService {
     const photos = ids.length
       ? await db.productoFoto.findMany({
           where: { productoId: { in: ids } },
-          select: GALLERY_SELECT,
+          // PR-FOTO-05: what the styled file is made from (read here, never sent).
+          select: { ...GALLERY_SELECT, storageKey: true, estiloKey: true, estiloHash: true },
         })
       : [];
-    const { etiqueta, fondo, ...page } = galleryPage(photos, ids, products, galleryParams(query));
+    const styles = await this.styled.states(companyId, photos);
+    const { etiqueta, fondo, ...page } = galleryPage(
+      photos,
+      ids,
+      products,
+      galleryParams(query),
+      styles,
+    );
     return { ...page, opciones: { ...opciones, etiqueta, fondo }, sugerencias };
   }
 }

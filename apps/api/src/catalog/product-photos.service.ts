@@ -86,14 +86,19 @@ async function removeFiles(keys: Array<string | null>) {
 export function sendPhoto(
   res: Response,
   file: { path: string; mimeType: string },
-  audience: 'private' | 'public',
+  audience: 'private' | 'public' | 'revalidate',
 ) {
   res.setHeader('Content-Type', file.mimeType);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Disposition', 'inline');
   res.setHeader(
     'Cache-Control',
-    audience === 'public' ? 'public, max-age=31536000, immutable' : 'private, max-age=86400',
+    audience === 'public'
+      ? 'public, max-age=31536000, immutable'
+      : // PR-FOTO-05: the styled file keeps its URL and is drawn again when the style changes.
+        audience === 'revalidate'
+        ? 'private, no-cache'
+        : 'private, max-age=86400',
   );
   res.sendFile(file.path);
 }
@@ -210,7 +215,7 @@ export class ProductPhotosService {
     const photos = await db.productoFoto.findMany({
       where: { productoId: productId },
       orderBy: { orden: 'asc' },
-      select: { id: true, storageKey: true, sinFondoKey: true },
+      select: { id: true, storageKey: true, sinFondoKey: true, estiloKey: true },
     });
     const gone = photos.find((p) => p.id === photoId);
     if (!gone) throw new NotFoundException('Foto no encontrada');
@@ -227,7 +232,7 @@ export class ProductPhotosService {
       await this.audit(tx, companyId, userId, product, photos.length, rest.length);
     });
     // BR-FOTO-001: removing a photo removes its versions too.
-    await removeFiles([gone.storageKey, gone.sinFondoKey]);
+    await removeFiles([gone.storageKey, gone.sinFondoKey, gone.estiloKey]);
     return this.list(companyId, productId);
   }
 

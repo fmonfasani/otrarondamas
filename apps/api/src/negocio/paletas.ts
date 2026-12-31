@@ -52,15 +52,17 @@ export const PALETTES: readonly Palette[] = [
 export const DEFAULT_PALETTE = 'naranja';
 
 const HEX = /^#[0-9a-f]{6}$/i;
-type Rgb = [number, number, number];
-const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
-const hexOf = (rgb: Rgb) =>
+export type Rgb = [number, number, number];
+export const rgbOf = (hex: string) =>
+  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+export const hexOf = (rgb: Rgb) =>
   `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
 /** `amount` of `b` into `a`: 0 leaves `a`, 1 gives `b`. */
-const mix = (a: Rgb, b: Rgb, amount: number) => a.map((c, i) => c + (b[i] - c) * amount) as Rgb;
+export const mix = (a: Rgb, b: Rgb, amount: number) =>
+  a.map((c, i) => c + (b[i] - c) * amount) as Rgb;
 
 /** WCAG relative luminance. */
-function luminance(rgb: Rgb) {
+export function luminance(rgb: Rgb) {
   const [r, g, b] = rgb.map((c) => {
     const v = c / 255;
     return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;

@@ -42,6 +42,9 @@ export type GalleryPhoto = {
   updatedAt: Date;
 };
 
+/** PR-FOTO-05: whether the styled file is drawn and up to date (BR-FOTO-008). */
+export type StyledState = 'AL_DIA' | 'DESACTUALIZADA' | 'NO';
+
 export type GalleryProduct = {
   nombre: string;
   codigo: string;
@@ -89,6 +92,7 @@ export function galleryPage(
   productOrder: string[],
   products: Map<string, GalleryProduct>,
   params: GalleryParams,
+  styles: Map<string, StyledState> = new Map(),
 ) {
   const place = new Map(productOrder.map((id, i) => [id, i]));
   const first = new Map<string, number>();
@@ -148,6 +152,8 @@ export function galleryPage(
       /** §24.3: the adjustment the store applies, and who chose it. */
       ajuste: photoAdjustOf(p),
       ajusteOrigen: p.ajusteOrigen,
+      /** D-FOTO-05: the styled file for outside the store; drawn again when it is asked for. */
+      estilo: styles.get(p.id) ?? 'NO',
       createdAt: p.createdAt.toISOString(),
       updatedAt: p.updatedAt.toISOString(),
     };

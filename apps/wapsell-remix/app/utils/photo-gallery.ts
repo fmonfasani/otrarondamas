@@ -52,6 +52,8 @@ export interface GalleryPhoto {
   /** PR-FOTO-04: the adjustment the store applies, and who chose it. */
   ajuste?: Ajuste | null;
   ajusteOrigen?: 'MANUAL' | 'IA' | null;
+  /** PR-FOTO-05: the styled file for outside the store (drawn when it is opened). */
+  estilo?: StyledState;
   createdAt: string;
   updatedAt: string;
 }
@@ -105,3 +107,14 @@ export function adjustEditorHref(photo: Pick<GalleryPhoto, 'productoId' | 'id'>,
 export function optionCount(options: SearchOptions, key: string, value: string): number {
   return options[key]?.find((o) => o.valor === value)?.cantidad ?? 0;
 }
+
+/** SSD-CAT-FOTO-001 BR-FOTO-008: whether the styled file is drawn and up to date. */
+export type StyledState = 'AL_DIA' | 'DESACTUALIZADA' | 'NO';
+
+/** What the panel says about the styled file; it is drawn (again) when someone opens it. */
+export const styledStateText = (state: StyledState | undefined) =>
+  state === 'AL_DIA'
+    ? 'Lista, con el estilo de hoy.'
+    : state === 'DESACTUALIZADA'
+      ? 'Cambiaste la foto, su ajuste o el estilo: se rehace al abrirla.'
+      : 'Se arma la primera vez que la abrís.';

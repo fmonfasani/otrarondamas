@@ -9,7 +9,7 @@ import { searchQuery } from '~/utils/list-search';
 import { ListSearch, useListParams } from '~/components/panel/ListSearch';
 import { KpiCards, PageHeader, Pagination, ResultNote, type Kpi } from '~/components/panel/PageParts';
 import { ADJUST_LEVELS, adjustStyle, signed } from '~/utils/photo-adjust';
-import { MAX_BATCH, MAX_TAGS, PHOTO_SEARCH, TAG_MAX_LENGTH, adjustEditorHref, backQuery, backgroundEditorHref, galleryHref, optionCount, tagList, type GalleryPhoto, type GalleryResults } from '~/utils/photo-gallery';
+import { MAX_BATCH, MAX_TAGS, PHOTO_SEARCH, TAG_MAX_LENGTH, adjustEditorHref, backQuery, backgroundEditorHref, galleryHref, optionCount, tagList, type GalleryPhoto, type GalleryResults, styledStateText } from '~/utils/photo-gallery';
 import type { loader as businessLoader } from './_business';
 
 export const handle = { pageHeader: true };
@@ -307,6 +307,7 @@ function BatchBar({ picked, back, busy, onClear }: Readonly<{ picked: string[]; 
 function PhotoDetail({ photo, canManage, back, busy, closeHref }: Readonly<{ photo: GalleryPhoto; canManage: boolean; back: string; busy: boolean; closeHref: string }>) {
   const src = panelPhotoSrc(photo.productoId, photo.id);
   const cutSrc = photo.sinFondo ? panelPhotoSrc(photo.productoId, photo.id, 'sin-fondo', photo.sinFondoAt) : null;
+  const styledSrc = panelPhotoSrc(photo.productoId, photo.id, 'estilo');
   return (
     <div className="ws-gallery__detail">
       <div className="ws-card__head">
@@ -332,6 +333,15 @@ function PhotoDetail({ photo, canManage, back, busy, closeHref }: Readonly<{ pho
         {photo.producto.publicado ? 'En la tienda' : 'Sin publicar'} · <Link to={`/panel/mercaderia?p=${encodeURIComponent(photo.productoId)}`}>Ver el producto</Link>
         {cutSrc ? null : <> · <a href={src} download>Descargar</a></>}
       </p>
+      {/* PR-FOTO-05: inside a closed <details> the image is not asked for, so nothing is drawn until it opens. */}
+      <details className="ws-gallery__styled">
+        <summary>Con el estilo de tu marca, para compartir</summary>
+        <p className="ws-gallery__meta">{styledStateText(photo.estilo)} Es la que va en el chat.</p>
+        <img src={styledSrc} loading="lazy" alt={`${photo.producto.nombre}: con el estilo de la marca`} />
+        <a href={styledSrc} download={`${photo.producto.nombre}.jpg`} className="ws-button ws-button--outline ws-button--auto">
+          Descargar con estilo
+        </a>
+      </details>
       {photo.ajuste ? (
         <p className="ws-gallery__meta">
           {photo.ajusteOrigen === 'IA' ? 'Ajuste elegido por la IA' : 'Ajuste'}: {adjustSummary(photo.ajuste)}. La tienda lo aplica al mostrarla; el archivo no cambia.

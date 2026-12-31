@@ -21,6 +21,7 @@ import { BuyerAlertsController } from './buyer-alerts.controller';
 import { MessagingInboxService } from './inbox.service';
 import { ScheduledMessagesSender } from './scheduled-messages.sender';
 import { MessagingInboxController } from './messaging-inbox.controller';
+import { StyledPhotoModule } from '../catalog/styled-photo.module';
 
 /**
  * Messaging M2 — Conversations.
@@ -54,6 +55,8 @@ import { MessagingInboxController } from './messaging-inbox.controller';
     CustomerNoticesModule,
     // OR-B4-055: the chat's order is paid with Mercado Pago before it exists.
     MercadoPagoModule,
+    // SSD-CAT-FOTO-001 BR-FOTO-007: the product card carries the photo with the brand's style.
+    StyledPhotoModule,
   ],
   controllers: [
     MessagingController,
