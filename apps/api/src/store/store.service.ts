@@ -599,7 +599,10 @@ export class StoreService {
           },
         },
         Pago: { where: { estado: 'APROBADO' }, select: { monto: true } },
-        ReembolsoPedido: { select: { estado: true, monto: true } },
+        // BR-PAY-040: by Mercado Pago, or by transfer by hand.
+        ReembolsoPedido: {
+          select: { estado: true, monto: true, Pago: { select: { medio: true } } },
+        },
       },
     });
     return orders.map((order) => ({
@@ -612,7 +615,11 @@ export class StoreService {
       // OR-B4-054: delivery or pickup, and the courier's fee (apart from the products).
       // OR-B4-055: until the store accepts it the customer may cancel it; and its refunds.
       aceptarAntes: order.aceptarAntes,
-      reembolsos: order.ReembolsoPedido.map((r) => ({ estado: r.estado, monto: r.monto })),
+      reembolsos: order.ReembolsoPedido.map((r) => ({
+        estado: r.estado,
+        monto: r.monto,
+        medio: r.Pago.medio,
+      })),
       tipoEntrega: order.tipoEntrega,
       direccionEntrega: order.direccionEntrega,
       costoEnvio: order.costoEnvio,

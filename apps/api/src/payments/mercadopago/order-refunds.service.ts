@@ -14,6 +14,9 @@ import { MercadoPagoAccountService } from './mercadopago-account.service';
 type CompanyScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
 type CompanyScopedTx = Parameters<Parameters<CompanyScopedClient['$transaction']>[0]>[0];
 
+/** BR-PAY-040: payments refunded by Wapsell (Mercado Pago) or by the store, by hand. */
+const REFUNDABLE_MEDIOS = ['MERCADOPAGO', 'transferencia'];
+
 /** Minutes to wait after each failed attempt; after the last one the refund is FALLIDO. */
 export const REFUND_BACKOFF_MINUTES = [1, 5, 15, 60, 180, 720];
 const SWEEP_MS = 20_000;
@@ -59,7 +62,8 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Every approved Mercado Pago payment of the order becomes a pending refund, once each. Fase 5
+   * Every approved Mercado Pago payment of the order becomes a pending refund, once each; BR-PAY-040:
+   * a transfer becomes one the store gives back by hand (PENDIENTE_MANUAL), which the sweep skips. Fase 5
    * (OR-B4-054): once the courier went out (a failed delivery, then cancelled) the delivery fee
    * stays with the courier, so only the products go back.
    */
@@ -71,9 +75,14 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
   ) {
     const [pagos, order] = await Promise.all([
       tx.pago.findMany({
-        where: { businessId: companyId, pedidoId, estado: 'APROBADO', medio: 'MERCADOPAGO' },
+        where: {
+          businessId: companyId,
+          pedidoId,
+          estado: 'APROBADO',
+          medio: { in: REFUNDABLE_MEDIOS },
+        },
         orderBy: { createdAt: 'asc' },
-        select: { id: true, monto: true },
+        select: { id: true, monto: true, medio: true },
       }),
       tx.pedido.findFirst({
         where: { id: pedidoId, businessId: companyId },
@@ -84,10 +93,11 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
     const paid = pagos.reduce((sum, pago) => sum.add(pago.monto), new Prisma.Decimal(0));
     const kept = order?.salioAt ? order.costoEnvio : new Prisma.Decimal(0);
     let left = Prisma.Decimal.max(paid.sub(kept), 0);
-    const refunds: Array<{ pagoId: string; monto: Prisma.Decimal }> = [];
+    const refunds: Array<{ pagoId: string; monto: Prisma.Decimal; manual: boolean }> = [];
     for (const pago of pagos) {
       const monto = Prisma.Decimal.min(pago.monto, left);
-      if (monto.gt(0)) refunds.push({ pagoId: pago.id, monto });
+      if (monto.gt(0))
+        refunds.push({ pagoId: pago.id, monto, manual: pago.medio !== 'MERCADOPAGO' });
       left = left.sub(monto);
     }
     if (refunds.length === 0) return 0;
@@ -98,6 +108,7 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
         pagoId: refund.pagoId,
         monto: refund.monto,
         motivo,
+        ...(refund.manual ? { estado: 'PENDIENTE_MANUAL' as const } : {}),
       })),
       skipDuplicates: true,
     });
@@ -182,7 +193,10 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
         select: { id: true, clienteId: true, total: true, numero: true },
       });
       if (order)
-        await this.notices?.refunded(refund.businessId, order, refund.id, String(refund.monto));
+        await this.notices?.refunded(refund.businessId, order, refund.id, {
+          monto: Number(refund.monto),
+          medio: 'MERCADOPAGO',
+        });
     } catch (error) {
       const intentos = refund.intentos + 1;
       const wait = REFUND_BACKOFF_MINUTES[intentos - 1];

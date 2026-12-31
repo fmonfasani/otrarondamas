@@ -25,7 +25,7 @@ export interface TrackedOrder {
   listoAt: string | null;
   salioAt: string | null;
   entregadoAt: string | null;
-  reembolsos: Array<{ estado: string; monto: string }>;
+  reembolsos: RefundOfOrder[];
   items: Array<{ producto: string; cantidad: number }>;
   /** Fase 5: who brings it (first name), the code to tell them, and the path they did. */
   repartidor?: string | null;
@@ -200,10 +200,29 @@ function dayClockOf(iso: string | null): string {
 
 function refundLine(order: TrackedOrder): string {
   if (order.reembolsos.length === 0) return 'No se cobró nada.';
-  const total = order.reembolsos.reduce((sum, r) => sum + Number(r.monto), 0);
+  return refundText(order.reembolsos);
+}
+
+/** One refund of a cancelled order, as the customer's order says it (BR-PAY-040: `medio`). */
+export interface RefundOfOrder {
+  estado: string;
+  monto: string;
+  /** MERCADOPAGO (Wapsell gives it back) or transferencia (the store gives it back by hand). */
+  medio?: string;
+}
+
+/**
+ * OR-B4-055 + BR-PAY-040 — where the money of a rejected or cancelled order is: Mercado Pago gives
+ * it back by itself; a transfer, the store gives back by hand.
+ */
+export function refundText(refunds: RefundOfOrder[]): string {
+  const total = refunds.reduce((sum, r) => sum + Number(r.monto), 0);
   const money = `$ ${total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  if (order.reembolsos.every((r) => r.estado === 'REALIZADO')) return `Te devolvimos ${money} por Mercado Pago.`;
-  if (order.reembolsos.some((r) => r.estado === 'FALLIDO')) return `No pudimos devolverte ${money} solos: escribile al negocio.`;
+  const byHand = refunds.some((r) => r.medio && r.medio !== 'MERCADOPAGO');
+  const via = byHand ? 'por transferencia' : 'por Mercado Pago';
+  if (refunds.every((r) => r.estado === 'REALIZADO')) return `Te devolvimos ${money} ${via}.`;
+  if (refunds.some((r) => r.estado === 'FALLIDO')) return `No pudimos devolverte ${money} solos: escribile al negocio.`;
+  if (byHand) return `El negocio te va a devolver ${money} por transferencia, a la cuenta desde la que pagaste.`;
   return `Te estamos devolviendo ${money} por Mercado Pago.`;
 }
 

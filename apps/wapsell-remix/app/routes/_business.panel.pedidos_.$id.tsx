@@ -55,13 +55,30 @@ interface OrderDetail {
   ReembolsoPedido?: OrderRefund[];
 }
 
-type OrderRefund = { id: string; monto: string; motivo: string; estado: 'PENDIENTE' | 'REALIZADO' | 'FALLIDO'; intentos: number; ultimoError: string | null };
+type OrderRefund = {
+  id: string;
+  monto: string;
+  motivo: string;
+  estado: 'PENDIENTE' | 'REALIZADO' | 'FALLIDO' | 'PENDIENTE_MANUAL';
+  intentos: number;
+  ultimoError: string | null;
+  Pago?: { medio: string };
+};
 
-/** OR-B4-055 — where the money of a rejected or cancelled order is. */
+/** OR-B4-055 — where the money of a rejected or cancelled order is; BR-PAY-040: a transfer, by hand. */
 function refundState(refund: OrderRefund) {
-  if (refund.estado === 'REALIZADO') return 'hecha por Mercado Pago.';
+  if (refund.estado === 'PENDIENTE_MANUAL') return 'la devolvés vos por transferencia. Cuando la hagas, confirmala en Cobros › Reembolsos.';
+  if (refund.estado === 'REALIZADO') return refund.Pago?.medio === 'MERCADOPAGO' ? 'hecha por Mercado Pago.' : 'hecha.';
   if (refund.estado === 'FALLIDO') return `no se pudo hacer: ${refund.ultimoError ?? 'Mercado Pago no respondió'}. Devolvelo desde Mercado Pago.`;
   return refund.intentos > 0 ? 'en curso (Mercado Pago no respondió: lo intentamos de nuevo solo).' : 'en curso.';
+}
+
+/** What happens to the money if the order is cancelled: Mercado Pago gives it back; a transfer, the store (BR-PAY-040). */
+function cancelRefundNote(payments: { estado: string; medio: string }[]) {
+  const approved = payments.filter((p) => p.estado === 'APROBADO');
+  if (approved.some((p) => p.medio === 'transferencia')) return ' Si lo cancelás, le tenés que devolver la transferencia al cliente vos: te queda anotada en Cobros › Reembolsos.';
+  if (approved.some((p) => p.medio === 'MERCADOPAGO')) return ' Si lo cancelás, Wapsell le devuelve el dinero al cliente por Mercado Pago.';
+  return '';
 }
 
 /** AS-IS Pago states, as the team reads them. */
@@ -304,7 +321,7 @@ export default function OrderPage() {
             {paid > 0 && (
               <p className="ws-meta">
                 {paid >= Number(order.total) ? 'Pagado completo.' : `Pagado ${formatMoney(paid)} de ${formatMoney(order.total)}.`}
-                {CANCELLABLE_ORDER_STATES.has(order.estado) && ' Si lo cancelás, Wapsell le devuelve el dinero al cliente por Mercado Pago.'}
+                {CANCELLABLE_ORDER_STATES.has(order.estado) && cancelRefundNote(payments)}
               </p>
             )}
             {(order.ReembolsoPedido ?? []).map((refund) => (
