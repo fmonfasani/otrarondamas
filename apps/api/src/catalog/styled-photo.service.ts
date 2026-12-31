@@ -8,7 +8,6 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import sharp from 'sharp';
-import { PrismaService } from '../prisma/prisma.service';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { brandOf } from '../negocio/marca';
 import { PUBLIC_PRODUCT } from '../moderation/suspension';
@@ -59,14 +58,12 @@ export class StyledPhotoService {
   /** One drawing per photo and fingerprint at a time: a second ask waits for the first. */
   private readonly drawing = new Map<string, Promise<string>>();
 
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly prismaFactory: CompanyScopedPrismaService,
-  ) {}
+  constructor(private readonly prismaFactory: CompanyScopedPrismaService) {}
 
   /** The brand's style and palette of a Business (the server's own company id, never the client's). */
   private async brand(companyId: string) {
-    const business = await this.prisma.empresa.findUnique({
+    // ADR-DAT-019: the Business's own row, through its scoped client.
+    const business = await this.prismaFactory.forCompany(companyId).empresa.findUnique({
       where: { id: companyId },
       select: { configuracion: true },
     });
