@@ -42,7 +42,7 @@ import {
   type CartLine,
   type StoreProduct,
 } from '~/utils/store';
-import { EMPTY_LISTING, appendPage, linkWith, listingQuery, productHref, storePhotoSrc, type StoreListing } from '~/utils/store-browse';
+import { EMPTY_LISTING, appendPage, linkWith, listingQuery, isCutoutPhoto, productHref, storePhotoSrc, type StoreListing } from '~/utils/store-browse';
 
 /**
  * Store of one Business — /tienda/:slug (STORE-V1-03).
@@ -505,7 +505,7 @@ function Catalog({
         <article className="product-card" key={product.productoId}>
           <Link {...picture} to={productHref(slug, product.productoId)} aria-label={`Ver ${product.nombre}`}>
             {product.foto ? (
-              <img className="product-photo" src={storePhotoSrc(slug, product.productoId, product.foto)} alt="" loading="lazy" />
+              <img className={`product-photo${isCutoutPhoto(product.foto) ? ' is-cutout' : ''}`} src={storePhotoSrc(slug, product.productoId, product.foto)} alt="" loading="lazy" />
             ) : (
               <span className="product-initial">{product.nombre.trim().charAt(0).toUpperCase()}</span>
             )}

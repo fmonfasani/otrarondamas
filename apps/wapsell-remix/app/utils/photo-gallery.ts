@@ -10,13 +10,16 @@ export const PHOTO_SEARCH: ListSearchDefinition = {
   ...PRODUCT_SEARCH,
   noun: ['foto', 'fotos'],
   quick: [
+    { key: 'fondo', value: 'con-fondo', label: 'Falta sacar el fondo' },
     { key: 'etiqueta', value: 'sin-etiqueta', label: 'Sin etiqueta' },
     { key: 'tienda', value: 'publicados', label: 'En la tienda' },
     { key: 'tienda', value: 'sin-publicar', label: 'Sin publicar' },
   ],
-  buttons: ['etiqueta', 'categoria', 'marca'],
+  buttons: ['etiqueta', 'fondo', 'categoria', 'marca'],
   filters: [
     { key: 'etiqueta', label: 'Etiqueta' },
+    // PR-FOTO-03: «sacado» (it has a version without background) or «con-fondo».
+    { key: 'fondo', label: 'Fondo' },
     ...PRODUCT_SEARCH.filters.filter((f) => f.key !== 'foto'),
   ],
   orders: [
@@ -40,6 +43,11 @@ export interface GalleryPhoto {
   principal: boolean;
   etiquetas: string[];
   textoAlternativo: string | null;
+  /** PR-FOTO-03: it has a version without background; the store uses it when `usarSinFondo`. */
+  sinFondo: boolean;
+  usarSinFondo: boolean;
+  enTiendaSinFondo: boolean;
+  sinFondoAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -75,6 +83,12 @@ export function galleryHref(back: string, message: string, photoId?: string): st
   if (photoId) params.set('f', photoId);
   params.set('guardado', message);
   return `/panel/mercaderia/fotos?${params.toString()}`;
+}
+
+/** Where the background editor of a photo is, keeping the filters to come back to. */
+export function backgroundEditorHref(photo: Pick<GalleryPhoto, 'productoId' | 'id'>, back: string): string {
+  const query = backQuery(back);
+  return `/panel/mercaderia/fotos/${encodeURIComponent(photo.productoId)}/${encodeURIComponent(photo.id)}/fondo${query ? `?${query}` : ''}`;
 }
 
 /** How many of a product's options would stay, from the search options («con foto» / «sin foto»). */

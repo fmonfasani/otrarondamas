@@ -350,6 +350,8 @@ a.cart-trigger, .header-actions > a.cart-trigger { color: var(--background-defau
 .product-visual.light-lateral::before { background: linear-gradient(115deg, rgb(255 255 255 / .9), transparent 58%); }
 .is-styled .product-photo { inset: 9%; width: 82%; height: 82%; }
 .photo-fundida .product-photo { object-fit: contain; object-position: 50% 100%; mix-blend-mode: multiply; }
+/* SSD-CAT-FOTO-001 BR-FOTO-006: a photo without background is drawn as it is, not blended. */
+.photo-fundida .product-photo.is-cutout { mix-blend-mode: normal; }
 .photo-fundida.shadow-suave::after { opacity: .6; }
 .photo-fundida.shadow-marcada::after { opacity: 1; }
 .photo-fundida.depth-flotante .product-photo { inset: 5% 9% 13%; }

@@ -1675,6 +1675,13 @@ model ProductoFoto {
   textoAlternativo String?
   /// SSD-CAT-FOTO-001 BR-FOTO-011: free tags to find the photo (lowercase, 1 to 30 letters, up to 10).
   etiquetas        String[] @default([])
+  /// SSD-CAT-FOTO-001 BR-FOTO-003: the photo without its background (PNG with transparency), made in
+  /// the browser without AI (D-FOTO-04). The original (storageKey) never changes (BR-FOTO-001).
+  sinFondoKey      String?
+  sinFondoBytes    Int?
+  sinFondoAt       DateTime?
+  /// BR-FOTO-005: the store shows the version without background when there is one and this is on.
+  usarSinFondo     Boolean  @default(true)
   createdAt        DateTime @default(now())
   /// SSD-CAT-FOTO-001 §30: a change made over an older copy of the photo is refused (409).
   updatedAt        DateTime @default(now()) @updatedAt

@@ -16,6 +16,7 @@ import { unitListPrice } from '../catalog/presentations';
 import { storedAttributes } from '../catalog/product-attributes';
 import { fitToStock, type CartLineState } from './cart-stock';
 import { PUBLIC_PRODUCT } from '../moderation/suspension';
+import { STORE_PHOTO_SELECT, storePhotoRef } from '../catalog/product-photos';
 
 /** Orders whose units count as sold: from confirmed on, and not cancelled or failed. */
 const SOLD_ORDER_STATES: EstadoPedido[] = [
@@ -125,7 +126,7 @@ export class StoreCatalogService {
       db.productoFoto.findMany({
         where: { Producto: published },
         orderBy: { orden: 'asc' },
-        select: { id: true, productoId: true },
+        select: { ...STORE_PHOTO_SELECT, productoId: true },
       }),
       options.withSales
         ? db.ventaItem.findMany({
@@ -151,7 +152,7 @@ export class StoreCatalogService {
     const offers = await currentOffers(db, products, 'tienda');
     const cover = new Map<string, string>();
     for (const photo of photos)
-      if (!cover.has(photo.productoId)) cover.set(photo.productoId, photo.id);
+      if (!cover.has(photo.productoId)) cover.set(photo.productoId, storePhotoRef(photo));
     const rows = products.map((p) => {
       const price = sellingPrice(p.precioMinorista, p.descuentoPorcentaje, offers.get(p.id) ?? []);
       return {
@@ -300,7 +301,7 @@ export class StoreCatalogService {
         precioMinorista: true,
         precioMayorista: true,
         descuentoPorcentaje: true,
-        ProductoFoto: { orderBy: { orden: 'asc' }, take: 1, select: { id: true } },
+        ProductoFoto: { orderBy: { orden: 'asc' }, take: 1, select: STORE_PHOTO_SELECT },
         Presentacion: {
           where: {
             id: { in: picks.flatMap((p) => p.presentacionId ?? []) },
@@ -347,7 +348,10 @@ export class StoreCatalogService {
         unidadBase: product.unidadBase,
         factor: factor.toNumber(),
         // The photos of an unpublished product are not served.
-        foto: product.publicado ? (product.ProductoFoto[0]?.id ?? null) : null,
+        foto:
+          product.publicado && product.ProductoFoto[0]
+            ? storePhotoRef(product.ProductoFoto[0])
+            : null,
         precio: price.precioEfectivo.times(factor).toFixed(2),
         precioSinDescuento: reduced ? list.times(factor).toFixed(2) : null,
         stock: stock.get(product.id) ?? 0,
@@ -381,7 +385,7 @@ export class StoreCatalogService {
         familiaId: true,
         Familia: { select: { id: true, nombre: true } },
         Subfamilia: { select: { id: true, nombre: true, prefijo: true } },
-        ProductoFoto: { orderBy: { orden: 'asc' }, select: { id: true } },
+        ProductoFoto: { orderBy: { orden: 'asc' }, select: STORE_PHOTO_SELECT },
         // F1d: the other ways it is sold (pack x6…), for the selector on the product page.
         Presentacion: {
           where: { activo: true },
@@ -419,7 +423,8 @@ export class StoreCatalogService {
       atributos: storedAttributes(product.atributos),
       unidadBase: product.unidadBase,
       destacado: product.destacado,
-      fotos: product.ProductoFoto.map((f) => f.id),
+      // SSD-CAT-FOTO-001 BR-FOTO-005: the name of each photo says which file the store shows.
+      fotos: product.ProductoFoto.map(storePhotoRef),
       categoria: product.Familia,
       subcategoria:
         product.Subfamilia.prefijo === 'GEN'

@@ -59,6 +59,7 @@ import { deliveryOf, deliveryQuote, offeredDelivery } from '../negocio/envio';
 import { insideArgentina, locationOf, publicLocation } from '../negocio/ubicacion';
 import { CustomerReturnDto } from '../devoluciones/dto';
 import { STORE_ON, STORE_SUSPENDED } from '../moderation/suspension';
+import { parseStorePhotoRef } from '../catalog/product-photos';
 
 /**
  * STORE-V1-02 — slug-scoped public Store surface.
@@ -244,7 +245,12 @@ export class PublicStoreController {
     @Res() res: Response,
   ) {
     const businessId = await this.companyId(businessSlug);
-    const file = await this.photos.file(businessId, productId, photoId, { publishedOnly: true });
+    // SSD-CAT-FOTO-001: «<id>.<time>» is the file the store shows now (storePhotoRef).
+    const { id, version } = parseStorePhotoRef(photoId);
+    const file = await this.photos.file(businessId, productId, id, {
+      publishedOnly: true,
+      version,
+    });
     sendPhoto(res, file, 'public');
   }
 
