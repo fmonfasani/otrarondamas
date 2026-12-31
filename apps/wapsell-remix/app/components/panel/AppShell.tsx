@@ -22,6 +22,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  NotebookPen,
   Package,
   Palette,
   Percent,
@@ -122,7 +123,16 @@ function allGroups(): NavGroup[] {
         { to: `${base}/caja/cierres`, label: 'Cierres', icon: History, roles: SELLING },
       ],
     },
-    { key: 'clientes', label: 'Clientes', icon: Users, tabs: [{ to: `${base}/clientes`, label: 'Clientes', icon: Users, roles: SELLING }] },
+    {
+      key: 'clientes',
+      label: 'Clientes',
+      icon: Users,
+      tabs: [
+        { to: `${base}/clientes`, label: 'Clientes', icon: Users, roles: SELLING },
+        // OR-B4-081: who owes, since when, and collecting it.
+        { to: `${base}/clientes/cuenta-corriente`, label: 'Cuenta corriente', icon: NotebookPen, roles: SELLING },
+      ],
+    },
     {
       key: 'inventario',
       label: 'Gestión de Inventario',

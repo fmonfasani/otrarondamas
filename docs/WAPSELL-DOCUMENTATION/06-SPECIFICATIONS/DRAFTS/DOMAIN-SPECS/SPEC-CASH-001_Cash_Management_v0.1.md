@@ -111,7 +111,7 @@ Las ampliaciones grandes (varias cajas por negocio, transferencias, cobros de cu
 | Confirmación autenticada de quien recibe el turno | `PROPUESTO` (D-CASH-05) |
 | Configuración del negocio: umbral de diferencia y fondo fijo | `PROPUESTO` (D-CASH-02) |
 | Eventos de dominio y de proceso | `PROPUESTO` |
-| Cobro de cuenta corriente en efectivo | `PENDIENTE` (D-CASH-09; depende de Customer Accounts) |
+| Cobro de cuenta corriente en efectivo | EXISTENTE (D-CASH-09, OR-B4-081): «Venta» lo que cancela ventas, «DeudaCobro» lo que cancela deudas anteriores |
 | Varias cajas por negocio, listado de cajas y transferencias entre cajas | `PENDIENTE` (D-CASH-01) |
 | Desglose del arqueo por billetes y monedas | `PENDIENTE` (D-CASH-11) |
 | Depósitos y retiros hacia el banco con conciliación externa | `PENDIENTE` (D-CASH-18) |

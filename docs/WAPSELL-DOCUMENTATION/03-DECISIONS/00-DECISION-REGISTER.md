@@ -1919,3 +1919,31 @@ What was approved:
   Authorization SPEC §6 is closed.
 
 Limits: verified on `07b3af2`; the migration and its code are in their own PR. Closes #161.
+
+### OR-B4-081 — Cuenta corriente inside Clientes: pay later, who owes, and prior debts — 2026-12-31
+
+**Status:** APPROVED — OWNER RULING. The three parts were proposed to the Owner without a credit limit; the Owner's answer:
+«ahora quiero que crees el modulo de cuenta corriente dentro del modulo (clientes)». The need, in the Owner's words: «gente
+que debe de un dia o dos para el otro, esos datos tenemos que tener en cuenta».
+
+What was approved:
+
+- **«Lo paga después» when selling.** It needs a named customer, who may leave part of the money now. A walk-in customer
+  still pays in full (D-SAL-05 stays).
+- **«Cuenta corriente», a screen inside Clientes:** who owes, how much and since when, with the button to collect.
+- **Prior debts:** what people owed before Wapsell is written down without touching the stock or the day's sales.
+
+**No credit limit for now.** This amends D-SAL-05 A («within their credit limit»): any named customer can owe. A limit, if
+wanted later, needs its own ruling. It also closes D-CASH-09 and D-PAY-08 (B).
+
+Engineering choices within that ruling:
+
+- No balance is stored (D-ACC-04 A stays): the debt is the confirmed sales with a balance plus the prior debts left.
+- A collection takes any amount up to the debt and goes to the oldest debt first. What belongs to a sale is a normal payment
+  of that sale (`Pago`); what belongs to a prior debt is a `CobroDeudaAnterior` and, in cash, a `DeudaCobro` cash movement.
+- Permissions already in the matrix: see `RECEIVABLES_VIEW`, collect `PAYMENTS_REGISTER` (Owner, Admin, Vendedor), write or
+  void a prior debt `RECEIVABLES_MANAGE` (Owner, Admin).
+- A prior debt written by mistake is voided with a reason, only while nothing of it was collected.
+
+Limits: a return does not lower what is owed on the sale (BR-ACC-007, as before this ruling). Collections of prior debts are
+not in the sales reports nor in «Cobros», since there is no sale behind them.

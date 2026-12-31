@@ -26,6 +26,7 @@ import { AuthorizationsModule } from './authorizations/authorizations.module';
 import { StoreModule } from './store/store.module';
 import { OrdersModule } from './orders/orders.module';
 import { CustomersModule } from './customers/customers.module';
+import { CuentaCorrienteModule } from './cuenta-corriente/cuenta-corriente.module';
 import { LoyaltyModule } from './loyalty/loyalty.module';
 import { DossierModule } from './dossier/dossier.module';
 import { InvitationsModule } from './invitations/invitations.module';
@@ -87,6 +88,7 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     StoreModule,
     OrdersModule,
     CustomersModule,
+    CuentaCorrienteModule,
     LoyaltyModule,
     DossierModule,
     InvitationsModule,

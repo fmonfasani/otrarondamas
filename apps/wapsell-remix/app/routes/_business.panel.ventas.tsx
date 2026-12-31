@@ -29,6 +29,8 @@ import {
   parseSaleLines,
   paymentBody,
   paymentFrom,
+  laterPaymentFrom,
+  PAY_LATER,
   previewTotal,
   quotedLine,
   canAddOne,
@@ -144,7 +146,9 @@ export async function action({ request }: ActionFunctionArgs) {
   if (!items) return data<ActionData>({ intent, ok: false, message: 'Agregá al menos un producto.' }, { status: 400 });
   const clienteId = String(form.get('clienteId') ?? '') || undefined;
   // OR-B4-051 rule 1: the method the whole sale is paid with may carry a discount; the API prices it.
-  const medioPago = String(form.get('medio') ?? '') || undefined;
+  // OR-B4-081: a sale paid later has no method yet, so no method's discount either.
+  const later = form.get('medio') === PAY_LATER;
+  const medioPago = later ? undefined : String(form.get('medio') ?? '') || undefined;
   const body = { canal: 'presencial', items, ...(clienteId ? { clienteId } : {}), ...(medioPago ? { medioPago } : {}) };
 
   try {
@@ -166,17 +170,26 @@ export async function action({ request }: ActionFunctionArgs) {
     if (intent !== 'sell') return data<ActionData>({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
 
     const medio = String(form.get('medio') ?? '') as PaymentMethod;
+    const cashNow = later ? form.get('medioAdelanto') === 'efectivo' && String(form.get('adelanto') ?? '').trim() !== '' : medio === 'efectivo';
     // Cash needs an open register; checked before the sale so stock is not taken for a sale
     // that then cannot be charged.
-    if (medio === 'efectivo') {
+    if (cashNow) {
       const cash = await apiRequest<CashStatus>(token, '/caja/estado');
       if (!cash.aperturaVigente) {
         return data<ActionData>({ intent, ok: false, message: saleErrorMessage('CAJA_CERRADA') }, { status: 409 });
       }
     }
     const quoted = await apiRequest<{ total: string }>(token, '/ventas/cotizacion', { method: 'POST', body: JSON.stringify(body) });
-    const payment = paymentFrom(form, Number(quoted.total));
-    if (!payment.ok) return data<ActionData>({ intent, ok: false, message: payment.message }, { status: 400 });
+    let pagos: ReturnType<typeof paymentBody>[];
+    if (later) {
+      const parsed = laterPaymentFrom(form, Number(quoted.total));
+      if (!parsed.ok) return data<ActionData>({ intent, ok: false, message: parsed.message }, { status: 400 });
+      pagos = parsed.payment ? [paymentBody(parsed.payment)] : [];
+    } else {
+      const payment = paymentFrom(form, Number(quoted.total));
+      if (!payment.ok) return data<ActionData>({ intent, ok: false, message: payment.message }, { status: 400 });
+      pagos = [paymentBody(payment)];
+    }
 
     const saleKey = String(form.get('idempotencyKey') ?? '');
     // D-SAL-06: over the cap, someone else (Owner, Admin, Encargado) authorizes with their own login.
@@ -187,7 +200,7 @@ export async function action({ request }: ActionFunctionArgs) {
     // and the seller stays on the cart with the reason.
     const sale = await apiRequest<{ id: string; total: string }>(token, '/ventas', {
       method: 'POST',
-      body: JSON.stringify({ ...body, idempotencyKey: saleKey || undefined, pagos: [paymentBody(payment)], autorizacionDescuento }),
+      body: JSON.stringify({ ...body, idempotencyKey: saleKey || undefined, pagos, autorizacionDescuento }),
     });
     return redirect(`/panel/ventas/${sale.id}?nueva=1`);
   } catch (error) {
@@ -253,7 +266,11 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
   const [query, setQuery] = useState('');
   const [lines, setLines] = useState<SaleLine[]>([]);
   const [clienteId, setClienteId] = useState('');
-  const [medio, setMedio] = useState<PaymentMethod>(cashOpen ? 'efectivo' : 'transferencia');
+  const [medio, setMedio] = useState<PaymentMethod | typeof PAY_LATER>(cashOpen ? 'efectivo' : 'transferencia');
+  const later = medio === PAY_LATER;
+  // OR-B4-081: what the customer leaves now when they pay the rest later.
+  const [advance, setAdvance] = useState('');
+  const [advanceMethod, setAdvanceMethod] = useState<PaymentMethod>(cashOpen ? 'efectivo' : 'transferencia');
   const [received, setReceived] = useState('');
   // D-SAL-06: the lines whose discount fields are open.
   const [discountOpen, setDiscountOpen] = useState<string[]>([]);
@@ -449,11 +466,30 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
               {m.label}
             </label>
           ))}
+          <label className={`ws-chip ${later ? 'ws-chip--secondary' : ''}`}>
+            <input type="radio" name="medio" value={PAY_LATER} checked={later} onChange={() => setMedio(PAY_LATER)} />
+            Lo paga después
+          </label>
         </fieldset>
+        {later && !clienteId && (
+          <p className="ws-notice">
+            Elegí arriba quién se lo lleva. Si no está, <Link className="ws-link" to="/panel/clientes?nuevo=1">agregalo en Clientes</Link>.
+          </p>
+        )}
         {medio === 'efectivo' && !cashOpen && (
           <p className="ws-alert">La caja está cerrada. <Link className="ws-link" to={`/panel/caja`}>Abrila</Link> para cobrar en efectivo.</p>
         )}
-        {medio === 'efectivo' ? (
+        {later && (
+          <PayLater
+            advance={advance}
+            onAdvance={setAdvance}
+            method={advanceMethod}
+            onMethod={setAdvanceMethod}
+            total={total}
+            cashOpen={cashOpen}
+          />
+        )}
+        {later ? null : medio === 'efectivo' ? (
           <label className="ws-field">
             <span className="ws-field__label">Paga con (opcional)</span>
             <span className="ws-field__control">
@@ -496,11 +532,67 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
         </div>
         {sell.state === 'idle' && sell.data && !sell.data.ok && <p className="ws-alert" role="alert">{sell.data.message}</p>}
         {quote.state === 'idle' && quote.data && !quote.data.ok && <p className="ws-alert" role="alert">{quote.data.message}</p>}
-        <button className="ws-button ws-button--primary" type="submit" disabled={busy || lines.length === 0 || (medio === 'efectivo' && !cashOpen)}>
-          {busy ? 'Cobrando…' : `Cobrar ${formatMoney(total)}`}
+        <button className="ws-button ws-button--primary" type="submit" disabled={busy || lines.length === 0 || (medio === 'efectivo' && !cashOpen) || (later && !clienteId)}>
+          {sellLabel(busy, later, total)}
         </button>
       </sell.Form>
     </section>
+  );
+}
+
+function sellLabel(busy: boolean, later: boolean, total: number): string {
+  if (busy) return later ? 'Guardando…' : 'Cobrando…';
+  return later ? 'Vender y anotar en su cuenta' : `Cobrar ${formatMoney(total)}`;
+}
+
+/** OR-B4-081 «Lo paga después»: what the customer leaves now, if anything, and what stays owed. */
+function PayLater({
+  advance,
+  onAdvance,
+  method,
+  onMethod,
+  total,
+  cashOpen,
+}: Readonly<{
+  advance: string;
+  onAdvance: (value: string) => void;
+  method: PaymentMethod;
+  onMethod: (value: PaymentMethod) => void;
+  total: number;
+  cashOpen: boolean;
+}>) {
+  const now = parseNumber(advance) ?? 0;
+  const leavesSomething = now > 0;
+  return (
+    <>
+      <label className="ws-field">
+        <span className="ws-field__label">Deja algo ahora (opcional)</span>
+        <span className="ws-field__control">
+          <input name="adelanto" inputMode="decimal" value={advance} onChange={(event) => onAdvance(event.target.value)} placeholder="0" />
+        </span>
+        <small className="ws-pos__change">Queda debiendo: <b>{formatMoney(Math.max(0, total - now))}</b></small>
+      </label>
+      {leavesSomething && (
+        <label className="ws-field">
+          <span className="ws-field__label">Cómo paga lo que deja</span>
+          <span className="ws-field__control">
+            <select name="medioAdelanto" value={method} onChange={(event) => onMethod(event.target.value as PaymentMethod)}>
+              {PAYMENT_METHODS.map((m) => (
+                <option key={m.value} value={m.value} disabled={m.value === 'efectivo' && !cashOpen}>{m.label}</option>
+              ))}
+            </select>
+          </span>
+        </label>
+      )}
+      {leavesSomething && method !== 'efectivo' && (
+        <label className="ws-field">
+          <span className="ws-field__label">{referenceLabel(method)}</span>
+          <span className="ws-field__control">
+            <input name="referencia" placeholder={referenceLabel(method)} required minLength={3} maxLength={100} />
+          </span>
+        </label>
+      )}
+    </>
   );
 }
 

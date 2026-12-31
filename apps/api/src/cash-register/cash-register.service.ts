@@ -851,11 +851,10 @@ export class CashRegisterService {
       });
       // Expected cash computed from real system movements, not a number
       // declared by the operator: opening float + cash sale collections -
-      // expenses/withdrawals. 'DeudaCobro' is in the schema (RF-10) but there is
-      // no debt collection module yet — efectivoDeudasContado stays at 0, no
-      // value is invented.
+      // expenses/withdrawals. 'DeudaCobro' is the cash collected of prior debts
+      // (OR-B4-081); a debt that comes from a sale is collected as 'Venta'.
       const cashSales = sumByType(movements, ['Venta']);
-      const debtsCash = sumByType(movements, ['DeudaCobro']); // TODO: no debts module yet, always 0
+      const debtsCash = sumByType(movements, ['DeudaCobro']);
       // 'Egreso' is a manual cash-out offered in Caja; 'Devolucion' is a cash refund of a
       // customer return (OR-B4-034); 'PagoProveedor' is a supplier paid in cash (D-CASH-23,
       // BR-CASH-015); 'PagoRepartidor' is a courier paid in cash (D-FUL-04).
