@@ -33,6 +33,9 @@ import { clockOf } from '~/utils/tracking';
 import { MOVABLE_STATES, ORDER_MOVES, orderAbilities } from '~/utils/orders';
 import { COURIER_ONLY_STATES, courierLabel, courierPaidMessage, type Courier, type CourierOwed, type CourierPaid } from '~/utils/deliveries';
 import type { OrderState } from '~/utils/format';
+import { TransferList } from '~/components/panel/TransferList';
+import { answerTransfer, isTransferAnswer } from '~/services/transfers.server';
+import type { PendingTransfer } from '~/utils/transferencia';
 
 export const meta: MetaFunction = () => [{ title: 'Pedidos en vivo · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -53,16 +56,18 @@ const orEmpty = <T,>(call: Promise<T>, empty: T) => call.catch(() => empty);
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   try {
-    const [board, couriers, owed] = await Promise.all([
+    const [board, couriers, owed, transfers] = await Promise.all([
       apiRequest<Board>(token, '/pedidos/tablero', { headers: screenVisit('/pedidos/vivo') }),
       // Fase 5: who can carry an order, and what the store owes each courier (Owner and Admin).
       orEmpty(apiRequest<Courier[]>(token, '/pedidos/repartidores'), [] as Courier[]),
       orEmpty(apiRequest<CourierOwed[]>(token, '/pedidos/repartidores/a-pagar'), null as CourierOwed[] | null),
+      // D-PAY-24: transfers customers said they made, waiting for the team (whoever sees orders).
+      orEmpty(apiRequest<PendingTransfer[]>(token, '/cobros/transferencias'), [] as PendingTransfer[]),
     ]);
-    return data({ board, couriers, owed, error: null as string | null, ahora: Date.now() });
+    return data({ board, couriers, owed, transfers, error: null as string | null, ahora: Date.now() });
   } catch (error) {
     if (error instanceof ApiError) {
-      return data({ board: { pausadoHasta: null, pedidos: [] } as Board, couriers: [] as Courier[], owed: null as CourierOwed[] | null, error: error.message, ahora: Date.now() });
+      return data({ board: { pausadoHasta: null, pedidos: [] } as Board, couriers: [] as Courier[], owed: null as CourierOwed[] | null, transfers: [] as PendingTransfer[], error: error.message, ahora: Date.now() });
     }
     throw error;
   }
@@ -71,6 +76,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
+  // D-PAY-24: «Me llegó» / «No me llegó» from the board, as in Transferencias.
+  if (isTransferAnswer(form)) {
+    const { status, ok, message } = await answerTransfer(token, form);
+    return data<ActionData>({ ok, message }, { status });
+  }
   const intent = String(form.get('intent') ?? '');
   const id = encodeURIComponent(String(form.get('orderId') ?? ''));
   try {
@@ -150,7 +160,7 @@ function useBoardUpdates() {
 
 /** Fase 3 (OR-B4-054) — the team's live board: accept, make and send every paid order. */
 export default function LiveOrdersPage() {
-  const { board, couriers, owed, error, ahora } = useLoaderData<typeof loader>();
+  const { board, couriers, owed, transfers, error, ahora } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
   const can = orderAbilities(layout?.user.rol ?? '');
@@ -162,6 +172,8 @@ export default function LiveOrdersPage() {
   const columns = boardColumns(board.pedidos);
   // Only the ones the store has to answer (not those waiting for the customer: P04-V03).
   const waiting = columns.nuevos.filter((o) => o.estado === 'RECIBIDO').length;
+  // D-PAY-24: a transfer to confirm rings like a new order.
+  const toAnswer = waiting + transfers.length;
 
   // Sound: on unless turned off here; the browser allows it after a click on the page.
   const [wanted, setWanted] = useState(true);
@@ -182,12 +194,12 @@ export default function LiveOrdersPage() {
     setReady(true);
     playChime();
   };
-  // While a new order waits to be accepted, ring again every few seconds.
+  // While a new order or a transfer waits for an answer, ring again every few seconds.
   useEffect(() => {
-    if (waiting === 0 || !wanted) return;
+    if (toAnswer === 0 || !wanted) return;
     const timer = window.setInterval(playChime, RING_EVERY_MS);
     return () => window.clearInterval(timer);
-  }, [waiting, wanted]);
+  }, [toAnswer, wanted]);
 
   const pausedUntil = board.pausadoHasta && Date.parse(board.pausadoHasta) > now ? board.pausadoHasta : null;
   const soundOn = wanted && ready;
@@ -197,7 +209,7 @@ export default function LiveOrdersPage() {
       <PageHeader
         eyebrow="Pedidos"
         title="Pedidos en vivo"
-        lead="Aceptá, prepará y despachá cada pedido que entra. Suena cuando llega uno nuevo."
+        lead="Aceptá, prepará y despachá cada pedido que entra. Suena cuando llega uno nuevo o una transferencia para confirmar."
         action={<div className="ws-board__tools">
           <span className={`ws-board__status ${pausedUntil ? 'ws-board__status--paused' : ''}`} role="status">
             <span aria-hidden="true" className="ws-board__dot" />
@@ -235,6 +247,16 @@ export default function LiveOrdersPage() {
         <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
           {result.message}
         </p>
+      ) : null}
+
+      {transfers.length > 0 ? (
+        <section className="ws-card ws-board__transfers" aria-labelledby="transferencias-titulo">
+          <h2 id="transferencias-titulo" className="ws-board__title">
+            Transferencias para confirmar · {transfers.length}
+          </h2>
+          <p className="ws-board__muted">Revisá tu cuenta del banco antes de confirmar. Cada una tiene 30 minutos.</p>
+          <TransferList transfers={transfers} now={now} busy={busy} />
+        </section>
       ) : null}
 
       <div className="ws-board">

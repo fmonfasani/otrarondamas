@@ -5,7 +5,7 @@
 |---|---|
 | Identificador | `SPEC-PAY-001` (evolución SSD: `SSD-PAY-001`; el renombre del archivo es la decisión pendiente D-PAY-01) |
 | Dominio | Payments (Pagos / Cobros) |
-| Versión | 0.6 — devolución manual de un pedido pagado por transferencia, BR-PAY-040 (sobre 0.5) |
+| Versión | 0.7 — aviso al equipo de transferencias y pedidos nuevos, D-PAY-28 (sobre 0.6) |
 | Estado | **DRAFT** — 14 decisiones `D-PAY-NN` aprobadas por el Owner el 2026-12-17 con la opción sugerida (§37.3), más 6 decisiones de cobro con tarjeta `D-PAY-15..20` aprobadas el mismo día (§37.4); el documento sigue en DRAFT hasta su aprobación (D-PAY-01 B) |
 | Fecha | 2026-12-30 |
 | Fuente normativa | Plan Maestro Wapsell v1.0 + Decision Register TO-BE v0.1 + Owner Rulings R8-PAY-002, R8-PAY-003, OR-B4-016, OR-B4-025, OR-B4-032, OR-B4-033, OR-B4-034, OR-B4-055 + ADR-007, ADR-010, ADR-013 |
@@ -25,6 +25,7 @@
 | 0.4 | 2026-12-17 | El Owner aprueba las 6 decisiones de cobro con tarjeta en mostrador `D-PAY-15..20` (§37.4). Solo especificación: nada implementado. |
 | 0.5 | 2026-12-30 | El Owner aprueba el pago por transferencia en la tienda online `D-PAY-21..27` (§37.5). Solo especificación: nada implementado. |
 | 0.6 | 2026-12-30 | El Owner aprueba cómo se anota la devolución manual (BR-PAY-040): un `ReembolsoPedido` en `PENDIENTE_MANUAL`, no un `Reembolso`, porque `Reembolso` exige una devolución de mercadería (`devolucionClienteId`) y un pedido cancelado no la tiene. |
+| 0.7 | 2026-12-30 | El Owner decide cómo se entera el negocio de un «Ya transferí» y de un pedido pagado nuevo (D-PAY-28, BR-PAY-041). |
 | 0.2 | 2026-12-17 | Evolución a SSD integral: AS-IS verificado en código y schema, procesos AS-IS/TO-BE, frontend vista por vista, Process Intelligence, diagramas Mermaid y BPMN (`SSD-PAY-001-bpmn/`), 14 decisiones `D-PAY-NN`. |
 
 Estado de aprobación: DRAFT. Ninguna decisión `D-PAY-NN` está tomada. Las reglas que citan un Owner Ruling o ADR valen por ese ruling.
@@ -351,6 +352,7 @@ Invariantes de v0.1 conservados como BR-PAY-001..007; reglas verificadas y propu
 | BR-PAY-038 | Mientras el checkout espera la confirmación de la transferencia, sus unidades quedan reservadas como las de un pedido confirmado: nadie más las vende en el mostrador, el chat o la tienda. Al confirmarse, rechazarse o vencer, la reserva del checkout se libera. | D-PAY-25 | PROPUESTO | `reservedByProduct` |
 | BR-PAY-039 | El negocio confirma «Me llegó» o «No me llegó». «Me llegó» convierte el checkout en pedido una sola vez (`closeCheckout`), ya aceptado (CONFIRMADO, sin los 3 minutos de OR-B4-055), y registra un `Pago` `transferencia` APROBADO por el total más el envío, con la referencia que informó el cliente. «No me llegó» o el vencimiento cierran el checkout sin pedido y le avisan al cliente por el chat. | D-PAY-24, D-PAY-27 | PROPUESTO | `closeCheckout`, `Pago` |
 | BR-PAY-040 | Wapsell no devuelve una transferencia: si el negocio cancela un pedido pagado por transferencia, el pago queda como un `ReembolsoPedido` en `PENDIENTE_MANUAL` por lo que corresponde devolver (el envío queda para el repartidor si ya salió, como en OR-B4-055). El barrido de Mercado Pago no lo toma. Aparece en Cobros › Reembolsos como «Para devolver a mano»; el negocio transfiere desde su banco a la cuenta de la que vino el pago (o a la que el cliente le pase por el chat) y lo confirma una vez con el N.º de operación (`PAYMENTS_REFUND`): pasa a `REALIZADO`, el `Pago` a `REEMBOLSADO_TOTAL` o `_PARCIAL`, queda en la auditoría (`REEMBOLSO_CONFIRMADO`) y el cliente recibe el aviso con el número. Al cancelar, el aviso al cliente dice cuánto le van a devolver y por qué medio. | D-PAY-27 | PROPUESTO | `OrderRefundsService`, `RefundsTrayService`, `ReembolsoPedido` |
+| BR-PAY-041 | Cuando un cliente avisa «Ya transferí», la transferencia aparece en Pedidos en vivo con «Me llegó» y «No me llegó», y la pantalla suena mientras haya alguna esperando, como un pedido nuevo. Además, el «Ya transferí» y cada pedido pagado nuevo que espera ser aceptado (con plazo `aceptarAntes`) mandan un aviso al celular de cada miembro activo con `ORDER_CONFIRM` que activó los avisos, tenga o no Wapsell abierto. Un pedido que nace de confirmar una transferencia no avisa (ya está aceptado). Sin las claves VAPID no se manda nada. | D-PAY-28 | PROPUESTO | `OrderEventsService`, `MessagingAlertsService.pushOrderToTeam`, Pedidos en vivo |
 
 ## 17. Validaciones y excepciones
 
@@ -1192,8 +1194,9 @@ El Owner pidió una forma de cobrar en la tienda online sin comisión de pasarel
 | D-PAY-25 | El stock se reserva mientras espera | Los checkouts que esperan confirmación suman a la reserva (BR-PAY-038) |
 | D-PAY-26 | QR con el alias | Además de Copiar; no es un QR de pago (BR-PAY-036) |
 | D-PAY-27 | Confirmado, el pedido entra aceptado; la devolución es manual | Sin los 3 minutos de OR-B4-055, porque el negocio ya lo revisó; un pedido por transferencia cancelado se reintegra a mano (BR-PAY-039, BR-PAY-040) |
+| D-PAY-28 | El negocio se entera por la campana y por el celular | Un «Ya transferí» suena en Pedidos en vivo y llega al celular de quien puede confirmar pedidos; el mismo aviso al celular sale para cada pedido pagado nuevo con Mercado Pago (BR-PAY-041) |
 
-D-PAY-21, D-PAY-22 y D-PAY-27 son parte del diseño que el Owner aceptó al pedir esta especificación. D-PAY-23 a D-PAY-26 son sus respuestas a las preguntas del mismo día.
+D-PAY-21, D-PAY-22 y D-PAY-27 son parte del diseño que el Owner aceptó al pedir esta especificación. D-PAY-23 a D-PAY-26 son sus respuestas a las preguntas del mismo día. D-PAY-28 es la respuesta del Owner del 2026-12-30 («Campana y celular», «Sí, también» para los pedidos de Mercado Pago).
 
 **Modelo propuesto.**
 - `EstadoCheckout` suma `ESPERA_TRANSFERENCIA`. El checkout guarda `medioPago` (`MERCADOPAGO` o `transferencia`), `referenciaTransferencia`, el comprobante opcional y `confirmarAntes`.
