@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AttributionUpkeepService } from '../attribution/attribution-upkeep.service';
 import { CompradorService } from '../auth/comprador/comprador.service';
 import { brandOf, publicBrand } from '../negocio/marca';
 import { OPEN_STATES } from '../orders/order-states';
@@ -27,6 +28,7 @@ export class StoreBlocksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly buyers: CompradorService,
+    private readonly attribution: AttributionUpkeepService,
   ) {}
 
   /** «Tiendas bloqueadas», the newest first. */
@@ -79,6 +81,8 @@ export class StoreBlocksService {
       data: [{ ...who, comercioId: businessId }],
       skipDuplicates: true,
     });
+    // SSD-ATR-001 BR-ATR-017: a creator who blocks a store ends their code in it.
+    if ('compradorId' in who) await this.attribution.runForBuyer(who.compradorId);
     return this.status(who, businessId);
   }
 

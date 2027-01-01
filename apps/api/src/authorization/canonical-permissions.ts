@@ -61,6 +61,9 @@ export const PERMISSIONS = [
   // showcases; save them as favorites (and, later, contact them).
   'CREATORS_VIEW',
   'CREATORS_MANAGE',
+  // SSD-ATR-001 §6: what each creator sells; propose, pause and end their codes. Owner and Admin.
+  'ATTRIBUTION_VIEW',
+  'ATTRIBUTION_MANAGE',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

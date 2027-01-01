@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AttributionUpkeepModule } from '../attribution/attribution-upkeep.module';
 import { AuthModule } from '../auth/auth.module';
 import { BusinessContextModule } from '../business-context/business-context.module';
 import { MessagingModule } from '../messaging/messaging.module';
@@ -18,7 +19,14 @@ import { PublicProfileReader } from './public-profile.reader';
 
 /** SSD-PRF-001 + SSD-CRE-001 (Wapsell Red) — the person's network profile, capabilities and creator showcase. */
 @Module({
-  imports: [PrismaModule, AuthModule, BusinessContextModule, MessagingModule, ProfilePhotoModule],
+  imports: [
+    PrismaModule,
+    AuthModule,
+    BusinessContextModule,
+    MessagingModule,
+    ProfilePhotoModule,
+    AttributionUpkeepModule,
+  ],
   controllers: [
     NetworkProfilesController,
     CreatorsController,
@@ -35,6 +43,7 @@ import { PublicProfileReader } from './public-profile.reader';
     CreatorDiscoveryService,
   ],
   // OR-B4-065: a report copies the profile as anyone sees it.
-  exports: [PublicProfileReader],
+  // SSD-ATR-001: a code is proposed only to a creator the business may see.
+  exports: [PublicProfileReader, CreatorDirectoryReader],
 })
 export class NetworkProfilesModule {}

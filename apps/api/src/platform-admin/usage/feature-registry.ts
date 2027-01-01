@@ -1009,6 +1009,30 @@ export const MODULES: readonly Modulo[] = [
           },
         ],
       },
+      {
+        clave: 'atribucion',
+        nombre: 'Atribución',
+        ruta: '/atribucion',
+        subfunciones: [
+          {
+            clave: 'atribucion.ver',
+            nombre: 'Ver cuánto vende cada creador',
+            senales: [screen('/atribucion')],
+          },
+          {
+            clave: 'atribucion.codigos',
+            nombre: 'Proponer y manejar códigos de creador',
+            senales: [
+              audit(
+                'ATRIBUCION_CODIGO_PROPUESTO',
+                'ATRIBUCION_CODIGO_PAUSADO',
+                'ATRIBUCION_CODIGO_ACTIVADO',
+                'ATRIBUCION_CODIGO_BAJA',
+              ),
+            ],
+          },
+        ],
+      },
     ],
   },
   {
@@ -1198,6 +1222,9 @@ export const NOT_USAGE_ACTIONS: readonly string[] = [
   'PLATFORM_PEDIDO_ATENDIDO',
   'PLATFORM_GUIA_PREPARADA',
   'PLATFORM_PLAN_CAMBIADO',
+  // SSD-ATR-001: the creator answers from the App, not someone of the Business.
+  'ATRIBUCION_CODIGO_ACEPTADO',
+  'ATRIBUCION_CODIGO_RECHAZADO',
   // OR-B4-074: Mercado Pago's notices and the hourly sweep write these, not a person.
   'SUSCRIPCION_ACTIVA',
   'SUSCRIPCION_EN_MORA',
