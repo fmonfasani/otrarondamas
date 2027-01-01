@@ -8,7 +8,7 @@
 |---|---|
 | Documento | SSD-CTA-001 |
 | Versión | 0.1, 2026-12-31 |
-| Estado | **DRAFT**. Las cuatro reglas las aprobó el Owner el 2026-12-31 (OR-B4-082). Los detalles que el Owner no eligió están en §18 |
+| Estado | **DRAFT**. Las cuatro reglas las aprobó el Owner el 2026-12-31 (OR-B4-082). Los cuatro detalles de §18 los confirmó el 2027-01-01, con la opción A |
 | Dominio | Cuentas por Cobrar (SPEC-ACC-001), dentro de la sección Clientes del panel |
 | Se apoya en | OR-B4-081, SPEC-SAL-001 (venta fiada), SPEC-CUS-001 (cliente), SPEC-CASH-001 (cobro en efectivo), SPEC-IAM-001 (permisos), skill `panel-layout` |
 | Código verificado | `origin/main` `423404ea`, 2026-12-31 |
@@ -72,14 +72,14 @@ No se crean permisos nuevos.
 | BR-CTA-002 | **Buen pagador** (pagó 70 % o más): puede deber hasta lo que paga en promedio cada día que viene a pagar, redondeado para arriba a $1.000 | OR-B4-082 | APROBADO |
 | BR-CTA-003 | **Paga una parte** (de 35 % a menos de 70 %): su deuda no crece. Puede llevar lo que pagó desde la última vez que llevó | OR-B4-082 | APROBADO |
 | BR-CTA-004 | **Paga poco** (menos de 35 %): paga en el momento, y la deuda vieja se arregla en cuotas | OR-B4-082 | APROBADO |
-| BR-CTA-005 | **Suspendido**: no se le fía. Lo pone y lo saca el dueño a mano, con motivo; pagar todo no lo saca solo | OR-B4-082 | APROBADO; el modo de sacarlo, D-CTA-04 |
-| BR-CTA-006 | **Pocos datos**: con menos de 5 deudas contadas no hay grupo ni tope | Diseño | D-CTA-02 |
-| BR-CTA-007 | Una deuda sin ningún pago cuenta recién a los 30 días. Una con algún pago, y menos de 30 días, cuenta por lo que ya pagó | Diseño | D-CTA-02 |
+| BR-CTA-005 | **Suspendido**: no se le fía. Lo pone y lo saca el dueño a mano, con motivo; pagar todo no lo saca solo | OR-B4-082 | APROBADO; el modo de sacarlo, D-CTA-04 A |
+| BR-CTA-006 | **Pocos datos**: con menos de 5 deudas contadas no hay grupo ni tope | D-CTA-02 A | APROBADO |
+| BR-CTA-007 | Una deuda sin ningún pago cuenta recién a los 30 días. Una con algún pago, y menos de 30 días, cuenta por lo que ya pagó | D-CTA-02 A | APROBADO |
 | BR-CTA-008 | Lo decidido a mano gana: primero suspendido, después el tope puesto a mano (0 es «nunca») y al final las reglas | OR-B4-082 | PROGRAMADO |
-| BR-CTA-009 | Las reglas automáticas nacen apagadas: se muestran como consejo y no frenan ventas. Lo decidido a mano frena siempre | Diseño | D-CTA-01 |
+| BR-CTA-009 | Las reglas automáticas nacen apagadas: se muestran como consejo y no frenan ventas. Lo decidido a mano frena siempre | D-CTA-01 A | APROBADO |
 | BR-CTA-010 | Una venta que deja más de lo permitido no se guarda, salvo que un Dueño o Administrador la autorice. Queda en la auditoría | OR-B4-082 | APROBADO |
 | BR-CTA-011 | Lo que se paga en el momento no es fiado y no pasa por las reglas. Un cambio por devolución tampoco | Diseño | PROGRAMADO |
-| BR-CTA-012 | Un arreglo en cuotas no supera lo que debe, va de 1 a 60 cuotas, no tiene interés y no mueve plata. Hay uno solo vigente por persona | Diseño | D-CTA-03 |
+| BR-CTA-012 | Un arreglo en cuotas no supera lo que debe, va de 1 a 60 cuotas, no tiene interés y no mueve plata. Hay uno solo vigente por persona | D-CTA-03 A | APROBADO |
 | BR-CTA-013 | Las cuotas se cubren solas con lo que paga desde que se hizo el arreglo, de la primera a la última | Diseño | PROGRAMADO |
 | BR-CTA-014 | Cómo paga una persona se ve solo dentro del negocio, para los roles que ven cuentas. Nunca se comparte con otro negocio ni se le muestra a otro cliente | Privacidad | PROGRAMADO |
 
@@ -307,13 +307,13 @@ Para volver atrás alcanza con apagar las reglas y sacar lo decidido a mano.
 | BR-CTA-012, 013 | `customers/payment-plan.ts`, `cuenta-corriente.service.ts` | RF-05 | V02 |
 | BR-CTA-014 | Filtro por negocio y permisos | RF-06 | Todas |
 
-## 18. Decisiones pendientes
+## 18. Decisiones del Owner
 
-El programa ya funciona con la opción sugerida. El Owner la confirma al publicar o elige otra.
+El programa ya funcionaba con la opción sugerida. El Owner confirmó las cuatro el 2027-01-01 con «Confirmo las 4». No hizo falta cambiar código.
 
 | ID | Pregunta | A (sugerida) | B | C | Estado |
 |---|---|---|---|---|---|
-| D-CTA-01 | ¿Las reglas frenan desde el primer día? | No: consejo hasta que el negocio las prenda | Prendidas para todos | Prendidas solo en Otra Ronda Más | PENDIENTE |
-| D-CTA-02 | ¿Desde cuándo se juzga a alguien? | 5 deudas, y 30 días para las impagas | 3 deudas y 15 días | 10 deudas y 60 días | PENDIENTE |
-| D-CTA-03 | ¿Las cuotas llevan interés? | No | Un recargo si se atrasa | Interés fijo por cuota | PENDIENTE |
-| D-CTA-04 | ¿Cómo se levanta una suspensión? | A mano | Sola, al pagar todo | Sola, al pagar la mitad | PENDIENTE |
+| D-CTA-01 | ¿Las reglas frenan desde el primer día? | No: consejo hasta que el negocio las prenda | Prendidas para todos | Prendidas solo en Otra Ronda Más | APROBADA A, 2027-01-01 |
+| D-CTA-02 | ¿Desde cuándo se juzga a alguien? | 5 deudas, y 30 días para las impagas | 3 deudas y 15 días | 10 deudas y 60 días | APROBADA A, 2027-01-01 |
+| D-CTA-03 | ¿Las cuotas llevan interés? | No | Un recargo si se atrasa | Interés fijo por cuota | APROBADA A, 2027-01-01 |
+| D-CTA-04 | ¿Cómo se levanta una suspensión? | A mano | Sola, al pagar todo | Sola, al pagar la mitad | APROBADA A, 2027-01-01 |

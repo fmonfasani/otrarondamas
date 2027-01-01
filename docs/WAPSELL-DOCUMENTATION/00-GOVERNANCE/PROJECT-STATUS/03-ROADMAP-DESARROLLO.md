@@ -84,7 +84,7 @@ flowchart LR
 | D-PROC-19 (mover la escritura de lotes de Compras a Inventario) | Es la misma pieza que D-INV-01 del lado de Compras; ya está planeada para después del 1/1 | SPEC-PROC-001 §37.3 |
 | Outbox D2 (sin aprobar; D-BPM-01..08 pendientes) | Eventos de Catálogo, Inventario, Ventas y Caja | D-CAT-02, D-INV-07, D-SAL-11, D-CASH-13 |
 | Billing (D-BIL-01..09 pendientes) | Emisión de las ventas que hoy nacen «sin comprobante» | D-SAL-08; D-CAT-01 es su entrada |
-| Cuenta corriente (OR-B4-081 y OR-B4-082, programada: fiado con reglas, cobro, deudas anteriores y cuotas) | Confirmar D-CTA-01..04 y cargar las cuentas de los cuadernos | D-SAL-05 A, D-CASH-09 |
+| Cuenta corriente (OR-B4-081 y OR-B4-082, programada: fiado con reglas, cobro, deudas anteriores y cuotas) | Cargar las cuentas de los cuadernos (D-CTA-01..04 confirmadas 2027-01-01) | D-SAL-05 A, D-CASH-09 |
 
 ---
 

@@ -1965,3 +1965,7 @@ This is the ruling OR-B4-081 left for later about a limit, and amends its «No c
 automatic rules start **off** in every business, as advice only; that and three more details are open as D-CTA-01..04. How a
 customer pays is computed from their purchases and payments in that business, never stored nor shared with another business.
 No debt from the notebooks is loaded by this ruling.
+
+**Update 2027-01-01:** the Owner confirmed D-CTA-01..04 with option A («Confirmo las 4»): the automatic rules start off, as
+advice, until each business turns them on; a customer is judged after 5 counted debts, and an unpaid one counts after 30 days;
+installments carry no interest; a suspension is lifted by hand only. The code already worked this way, so nothing changed in it.
