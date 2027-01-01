@@ -35,6 +35,8 @@ export type AuditAction =
   | 'COMBO_PAUSADO'
   | 'COMBO_REACTIVADO'
   | 'COMBO_TERMINADO'
+  | 'COMBO_PUBLICADO'
+  | 'COMBO_DESPUBLICADO'
   | 'NEGOCIO_DESCUENTOS_MEDIO_PAGO'
   | 'NEGOCIO_UBICACION'
   | 'NEGOCIO_ENVIOS'
@@ -193,6 +195,8 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   COMBO_PAUSADO: { tema: 'precios', nombre: 'Pausó un combo' },
   COMBO_REACTIVADO: { tema: 'precios', nombre: 'Reactivó un combo' },
   COMBO_TERMINADO: { tema: 'precios', nombre: 'Terminó un combo' },
+  COMBO_PUBLICADO: { tema: 'precios', nombre: 'Publicó un combo en la tienda' },
+  COMBO_DESPUBLICADO: { tema: 'precios', nombre: 'Sacó un combo de la tienda' },
   CLIENTE_MAYORISTA: { tema: 'precios', nombre: 'Cambió si un cliente es mayorista' },
   // SSD-CUS-001 D-CUS-01 A: a customer leaves the sale searches and keeps their history.
   CLIENTE_BAJA: { tema: 'ventas', nombre: 'Dio de baja a un cliente' },

@@ -141,6 +141,7 @@ describe('SSD-CAT-COMBO-001 — combos', () => {
     nombre: '3 Speed + vodka',
     tipo: 'PRECIO',
     precio: 10900,
+    publicado: true,
     componentes: [
       { productoId: ids.Speed, cantidad: 3 },
       { productoId: ids.Vodka, cantidad: 1 },
@@ -227,6 +228,40 @@ describe('SSD-CAT-COMBO-001 — combos', () => {
       expect.objectContaining({ productoId: ids.Speed, cantidad: 1, precioUnitario: '2500.00' }),
     ]);
     expect(Number(checkout.total)).toBe(13400);
+  });
+
+  it('an unpublished combo is neither shown nor charged in the store (BR-COMBO-018)', async () => {
+    const off = await request(BASE)
+      .post(`/combos/${comboId}/despublicar`)
+      .set('Authorization', people.owner.auth)
+      .expect(200);
+    expect(off.body.publicado).toBe(false);
+    const listed = await request(BASE).get(`/${shop.slug}/tienda/combos`).expect(200);
+    expect((listed.body as Array<{ id: string }>).map((c) => c.id)).not.toContain(comboId);
+    const checkout = await store.openCheckout(
+      buyer,
+      [
+        { productoId: ids.Speed, cantidad: 3 },
+        { productoId: ids.Vodka, cantidad: 1 },
+      ],
+      shop.id,
+      { channel: 'web' },
+    );
+    expect(linesOf(checkout).some((l) => l.comboId)).toBe(false);
+    await request(BASE)
+      .post(`/combos/${comboId}/publicar`)
+      .set('Authorization', people.seller.auth)
+      .expect(403);
+    await request(BASE)
+      .post(`/combos/${comboId}/publicar`)
+      .set('Authorization', people.owner.auth)
+      .expect(200);
+    const again = await request(BASE).get(`/${shop.slug}/tienda/combos`).expect(200);
+    expect((again.body as Array<{ id: string }>).map((c) => c.id)).toContain(comboId);
+    const audited = await prisma.auditLog.count({
+      where: { entidadId: comboId, accion: { in: ['COMBO_PUBLICADO', 'COMBO_DESPUBLICADO'] } },
+    });
+    expect(audited).toBe(2);
   });
 
   it('a paused combo no longer applies', async () => {

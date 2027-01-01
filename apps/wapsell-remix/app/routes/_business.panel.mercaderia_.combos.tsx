@@ -1,6 +1,6 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from 'react-router';
-import { AlertTriangle, Boxes, CircleSlash, Filter, Minus, PauseCircle, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Boxes, CircleSlash, Filter, Minus, PauseCircle, Plus, Store, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -40,6 +40,11 @@ const STATE_FILTERS = [
   { value: 'terminados', label: 'Terminados' },
   { value: 'todos', label: 'Todos' },
 ];
+const STORE_FILTERS = [
+  { value: '', label: 'En la tienda o no' },
+  { value: 'publicados', label: 'En la tienda' },
+  { value: 'sin-publicar', label: 'Sin publicar' },
+];
 const SITUATION_FILTERS = [
   { value: '', label: 'Cualquier situación' },
   { value: 'sin-stock', label: 'Sin stock para armar' },
@@ -51,12 +56,15 @@ const DONE: Record<string, string> = {
   pausado: 'Combo pausado: la tienda deja de mostrarlo.',
   reactivado: 'Combo reactivado.',
   terminado: 'Combo terminado.',
+  publicado: 'Combo publicado en la tienda.',
+  despublicado: 'Combo sacado de la tienda: ya no se ve ni se cobra ahí.',
 };
 
 /** Which combos the filters leave (state, situation and text), in the loader so the count is right. */
 function filtered(combos: Combo[], params: URLSearchParams): Combo[] {
   const state = params.get('estado') ?? '';
   const situation = params.get('situacion') ?? '';
+  const inStore = params.get('tienda') ?? '';
   const text = (params.get('q') ?? '').trim().toLowerCase();
   return combos.filter((c) => {
     if (state === '' && c.estado === 'TERMINADO') return false;
@@ -65,6 +73,8 @@ function filtered(combos: Combo[], params: URLSearchParams): Combo[] {
     if (state === 'terminados' && c.estado !== 'TERMINADO') return false;
     if (situation === 'sin-stock' && c.alcanzan > 0) return false;
     if (situation === 'a-revisar' && c.aRevisar.length === 0) return false;
+    if (inStore === 'publicados' && !c.publicado) return false;
+    if (inStore === 'sin-publicar' && c.publicado) return false;
     if (!text) return true;
     return `${c.nombre} ${c.componentes.map((p) => p.nombre).join(' ')}`.toLowerCase().includes(text);
   });
@@ -126,6 +136,8 @@ export async function action({ request }: ActionFunctionArgs) {
       pause: ['pausar', 'pausado'],
       reactivate: ['reactivar', 'reactivado'],
       end: ['terminar', 'terminado'],
+      publish: ['publicar', 'publicado'],
+      unpublish: ['despublicar', 'despublicado'],
     };
     const move = moves[intent];
     if (move) {
@@ -191,6 +203,7 @@ export default function CombosPage() {
                 search={{ placeholder: 'Nombre del combo o de un producto', value: params.get('q') ?? '' }}
                 selects={[
                   { name: 'estado', label: 'Estado', icon: Filter, value: params.get('estado') ?? '', options: STATE_FILTERS },
+                  { name: 'tienda', label: 'Tienda', icon: Store, value: params.get('tienda') ?? '', options: STORE_FILTERS },
                   { name: 'situacion', label: 'Situación', icon: AlertTriangle, value: params.get('situacion') ?? '', options: SITUATION_FILTERS },
                 ]}
               />
@@ -229,6 +242,7 @@ function ComboTable({ combos, selectedId, params }: Readonly<{ combos: Combo[]; 
             <th className="is-num">Ahorro</th>
             {seesProfit && <th className="is-num">Ganancia</th>}
             <th className="is-num">Alcanzan</th>
+            <th>Tienda</th>
             <th>Estado</th>
           </tr>
         </thead>
@@ -247,6 +261,7 @@ function ComboTable({ combos, selectedId, params }: Readonly<{ combos: Combo[]; 
                 <td className="is-num">{Number(combo.ahorro) > 0 ? `${formatMoney(combo.ahorro)} (${combo.descuentoPorcentaje} %)` : '—'}</td>
                 {seesProfit && <td className={`is-num${Number(combo.ganancia) < 0 ? ' is-negative' : ''}`}>{formatMoney(combo.ganancia)}</td>}
                 <td className="is-num">{combo.alcanzan}</td>
+                <td>{combo.publicado ? <StatusPill tone="success">En la tienda</StatusPill> : <StatusPill tone="muted">Sin publicar</StatusPill>}</td>
                 <td><StatusPill tone={state.tone}>{state.label}</StatusPill></td>
               </tr>
             );
@@ -264,7 +279,10 @@ function ComboDetail({ combo, canManage, busy }: Readonly<{ combo: Combo; canMan
     <aside className="ws-card" aria-labelledby="combo-detail">
       <div className="ws-card__head">
         <h2 id="combo-detail" className="ws-card__title">{combo.nombre}</h2>
-        <StatusPill tone={state.tone}>{state.label}</StatusPill>
+        <span className="ws-combo__pills">
+          {combo.publicado ? <StatusPill tone="success">En la tienda</StatusPill> : <StatusPill tone="muted">Sin publicar</StatusPill>}
+          <StatusPill tone={state.tone}>{state.label}</StatusPill>
+        </span>
       </div>
       {combo.descripcion ? <p className="ws-combo__note">{combo.descripcion}</p> : null}
       <ul className="ws-combo__parts">
@@ -302,7 +320,13 @@ function ComboDetail({ combo, canManage, busy }: Readonly<{ combo: Combo; canMan
       ))}
       {canManage && combo.estado !== 'TERMINADO' && (
         <div className="ws-combo__actions">
-          <Link className="ws-button ws-button--primary ws-button--auto" to={`${BASE}?editar=${encodeURIComponent(combo.id)}`}>Editar</Link>
+          <Form method="post">
+            <input type="hidden" name="comboId" value={combo.id} />
+            <button className={`ws-button ws-button--auto ${combo.publicado ? 'ws-button--outline' : 'ws-button--primary'}`} name="intent" value={combo.publicado ? 'unpublish' : 'publish'} disabled={busy}>
+              {combo.publicado ? 'Sacar de la tienda' : 'Publicar en la tienda'}
+            </button>
+          </Form>
+          <Link className="ws-button ws-button--outline ws-button--auto" to={`${BASE}?editar=${encodeURIComponent(combo.id)}`}>Editar</Link>
           <Form method="post">
             <input type="hidden" name="comboId" value={combo.id} />
             <button className="ws-button ws-button--outline ws-button--auto" name="intent" value={combo.estado === 'ACTIVO' ? 'pause' : 'reactivate'} disabled={busy}>
@@ -348,6 +372,7 @@ function ComboEditor({ combo, products, busy }: Readonly<{ combo: Combo | null; 
   });
   const [desde, setDesde] = useState(dayOf(combo?.desde ?? null));
   const [hasta, setHasta] = useState(dayOf(combo?.hasta ?? null, true));
+  const [publicado, setPublicado] = useState(combo?.publicado ?? true);
   const [dirty, setDirty] = useState(false);
   const calc = useMemo(() => calculate(parts, tipo, valor), [parts, tipo, valor]);
   const missing = cannotSave(nombre, calc);
@@ -374,6 +399,7 @@ function ComboEditor({ combo, products, busy }: Readonly<{ combo: Combo | null; 
     desde: desde || null,
     hasta: hasta || null,
     componentes: partsPayload(parts),
+    publicado,
     ...(combo ? { leidoEn: combo.updatedAt } : {}),
   });
 
@@ -538,6 +564,14 @@ function ComboEditor({ combo, products, busy }: Readonly<{ combo: Combo | null; 
           <span className="ws-field__label">Descripción para la tienda (opcional)</span>
           <span className="ws-field__control">
             <textarea value={descripcion} onChange={(e) => change(setDescripcion)(e.target.value)} maxLength={300} rows={2} />
+          </span>
+        </label>
+
+        <label className="ws-check">
+          <input type="checkbox" checked={publicado} onChange={(e) => change(setPublicado)(e.target.checked)} />
+          <span>
+            <b>Publicar en la tienda</b>
+            <small>Si no lo marcás, queda guardado pero la tienda no lo muestra ni lo cobra.</small>
           </span>
         </label>
 

@@ -652,6 +652,8 @@ export const MODULES: readonly Modulo[] = [
                 'COMBO_PAUSADO',
                 'COMBO_REACTIVADO',
                 'COMBO_TERMINADO',
+                'COMBO_PUBLICADO',
+                'COMBO_DESPUBLICADO',
               ),
             ],
           },
