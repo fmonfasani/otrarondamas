@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_PINV" targetNamespace="https://wapsell.com/bpmn/ssd-pinv-001">
+  <bpmn:collaboration id="Collab_PINV"><bpmn:participant id="Part_Negocio" name="Negocio: ciclo de la mercadería (SSD-PINV-001, conceptual)" processRef="Proc_PINV"/></bpmn:collaboration>
+  <bpmn:process id="Proc_PINV" name="Ciclo de la mercadería entre Productos e Inventario" isExecutable="false">
+    <bpmn:laneSet id="LS_PINV">
+      <bpmn:lane id="Lane_Productos" name="Sección Productos">
+        <bpmn:flowNodeRef>Start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Alta</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Cat</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_QR</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Inventario" name="Sección Inventario">
+        <bpmn:flowNodeRef>T_Entrada</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Contar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>G_Dif</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Aprobar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Act</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start" name="Producto nuevo">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="T_Alta" name="Dar de alta el producto (CAT-V01, ALTA)">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="T_Cat" name="Asignar categoría y fotos (CAT-V02, FOTO-V01)">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="T_QR" name="Generar QR e imprimir etiqueta (QR-V01..V03)">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="T_Entrada" name="Registrar entrada de stock (INV-V04 o compra)">
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="T_Contar" name="Contar: conteo físico o escaneo (INV-V05, QR-V05)">
+      <bpmn:incoming>F5</bpmn:incoming>
+      <bpmn:outgoing>F6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="G_Dif" name="¿Hay diferencias?">
+      <bpmn:incoming>F6</bpmn:incoming>
+      <bpmn:outgoing>F7</bpmn:outgoing>
+      <bpmn:outgoing>F8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="T_Aprobar" name="Revisar y aprobar el ajuste (QR-V06)">
+      <bpmn:incoming>F7</bpmn:incoming>
+      <bpmn:outgoing>F9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="T_Act" name="Consultar la actividad de stock (INV-V06)">
+      <bpmn:incoming>F8</bpmn:incoming>
+      <bpmn:incoming>F9</bpmn:incoming>
+      <bpmn:outgoing>F10</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="End" name="Stock al día">
+      <bpmn:incoming>F10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="T_Alta"/>
+    <bpmn:sequenceFlow id="F2" sourceRef="T_Alta" targetRef="T_Cat"/>
+    <bpmn:sequenceFlow id="F3" sourceRef="T_Cat" targetRef="T_QR"/>
+    <bpmn:sequenceFlow id="F4" sourceRef="T_QR" targetRef="T_Entrada"/>
+    <bpmn:sequenceFlow id="F5" sourceRef="T_Entrada" targetRef="T_Contar"/>
+    <bpmn:sequenceFlow id="F6" sourceRef="T_Contar" targetRef="G_Dif"/>
+    <bpmn:sequenceFlow id="F7" name="Sí" sourceRef="G_Dif" targetRef="T_Aprobar"/>
+    <bpmn:sequenceFlow id="F8" name="No" sourceRef="G_Dif" targetRef="T_Act"/>
+    <bpmn:sequenceFlow id="F9" sourceRef="T_Aprobar" targetRef="T_Act"/>
+    <bpmn:sequenceFlow id="F10" sourceRef="T_Act" targetRef="End"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diag_PINV"><bpmndi:BPMNPlane id="Plane_PINV" bpmnElement="Collab_PINV">
+    <bpmndi:BPMNShape id="Part_Negocio_di" bpmnElement="Part_Negocio" isHorizontal="true"><dc:Bounds x="130" y="80" width="1550" height="440"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_Productos_di" bpmnElement="Lane_Productos" isHorizontal="true"><dc:Bounds x="160" y="80" width="1520" height="200"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_Inventario_di" bpmnElement="Lane_Inventario" isHorizontal="true"><dc:Bounds x="160" y="280" width="1520" height="240"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Start_di" bpmnElement="Start"><dc:Bounds x="230" y="162" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="T_Alta_di" bpmnElement="T_Alta"><dc:Bounds x="320" y="140" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="T_Cat_di" bpmnElement="T_Cat"><dc:Bounds x="480" y="140" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="T_QR_di" bpmnElement="T_QR"><dc:Bounds x="640" y="140" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="T_Entrada_di" bpmnElement="T_Entrada"><dc:Bounds x="800" y="360" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="T_Contar_di" bpmnElement="T_Contar"><dc:Bounds x="960" y="360" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="G_Dif_di" bpmnElement="G_Dif" isMarkerVisible="true"><dc:Bounds x="1120" y="375" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="T_Aprobar_di" bpmnElement="T_Aprobar"><dc:Bounds x="1220" y="360" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="T_Act_di" bpmnElement="T_Act"><dc:Bounds x="1380" y="360" width="100" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="End_di" bpmnElement="End"><dc:Bounds x="1540" y="382" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1"><di:waypoint x="266" y="180"/><di:waypoint x="320" y="180"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2"><di:waypoint x="420" y="180"/><di:waypoint x="480" y="180"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3"><di:waypoint x="580" y="180"/><di:waypoint x="640" y="180"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4"><di:waypoint x="740" y="180"/><di:waypoint x="770" y="180"/><di:waypoint x="770" y="400"/><di:waypoint x="800" y="400"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5"><di:waypoint x="900" y="400"/><di:waypoint x="960" y="400"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6"><di:waypoint x="1060" y="400"/><di:waypoint x="1120" y="400"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F7_di" bpmnElement="F7"><di:waypoint x="1170" y="400"/><di:waypoint x="1220" y="400"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F8_di" bpmnElement="F8"><di:waypoint x="1145" y="375"/><di:waypoint x="1145" y="335"/><di:waypoint x="1430" y="335"/><di:waypoint x="1430" y="360"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F9_di" bpmnElement="F9"><di:waypoint x="1320" y="400"/><di:waypoint x="1380" y="400"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="F10_di" bpmnElement="F10"><di:waypoint x="1480" y="400"/><di:waypoint x="1540" y="400"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>

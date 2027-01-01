@@ -1,5 +1,5 @@
 /** Pure helpers of the counter sale screen (Ventas / POS), wired to /ventas on the API. */
-import { parseArsNumber } from './format';
+import { formatMoney, parseArsNumber } from './format';
 
 export type SearchProduct = {
   id: string;
@@ -244,6 +244,29 @@ export function paymentFrom(form: FormData, total: number): PaymentInput {
   return { ok: true, medio, monto: total, referencia };
 }
 
+/** OR-B4-081: the «Lo paga después» choice of the sale screen. It is not a payment method. */
+export const PAY_LATER = 'despues';
+
+export type LaterInput = { ok: true; payment: Extract<PaymentInput, { ok: true }> | null } | { ok: false; message: string };
+
+/**
+ * OR-B4-081: a sale the customer pays later. It needs a known customer, and may take part of the
+ * money now (`adelanto`, paid by `medioAdelanto`); the rest stays in their current account.
+ */
+export function laterPaymentFrom(form: FormData, total: number): LaterInput {
+  if (!String(form.get('clienteId') ?? '')) return { ok: false, message: 'Para que lo pague después, elegí el cliente.' };
+  const typed = String(form.get('adelanto') ?? '').trim();
+  const advance = typed ? parseNumber(typed) : 0;
+  if (advance === null || advance < 0) return { ok: false, message: 'Escribí cuánto deja ahora, en números.' };
+  if (advance === 0) return { ok: true, payment: null };
+  if (round2(advance) >= total) return { ok: false, message: 'Si paga todo ahora, elegí cómo paga en lugar de «Lo paga después».' };
+  const now = new FormData();
+  now.set('medio', String(form.get('medioAdelanto') ?? ''));
+  now.set('referencia', String(form.get('referencia') ?? ''));
+  const payment = paymentFrom(now, round2(advance));
+  return payment.ok ? { ok: true, payment } : payment;
+}
+
 /** The JSON body of POST /ventas/:id/pagos for a valid payment. */
 /**
  * POST /ventas/:id/pagos body. `idempotencyKey`: the same key again (double click, retry)
@@ -267,11 +290,13 @@ export function changeFor(total: number, received: number | null): number | null
 
 const CODES: Record<string, string> = {
   CAJA_CERRADA: 'La caja está cerrada. Abrila en Caja para cobrar en efectivo.',
-  // D-SAL-05: until Cuenta corriente, what is left owed needs a known customer.
+  // D-SAL-05: what is left owed needs a known customer.
   VENTA_CON_SALDO_REQUIERE_CLIENTE: 'Para dejar saldo pendiente elegí el cliente; si es consumidor final, cobrá el total.',
   MEDIO_PAGO_DEL_DESCUENTO: 'Esta venta tiene el descuento de un medio de pago: cobrala con ese medio.',
   PAGO_EXCEDE_SALDO: 'El pago supera lo que falta cobrar.',
   MONTO_RECIBIDO_INSUFICIENTE: 'Lo que entrega el cliente no alcanza para el total.',
+  // OR-B4-082: the customer's credit rule.
+  FIADO_SUSPENDIDO: 'Ese cliente tiene la cuenta suspendida: no se le fía hasta que se la habilite de nuevo.',
   CUPON_REQUERIDO: 'Cargá el N.º de cupón del posnet.',
   PRODUCTO_NO_ENCONTRADO: 'Uno de los productos ya no existe.',
   PRODUCTO_INACTIVO: 'Uno de los productos está desactivado.',
@@ -295,6 +320,12 @@ export function saleErrorMessage(message: string, lines: Array<{ productoId: str
   if (stock) {
     const name = lines.find((l) => l.productoId === stock[1])?.nombre ?? 'un producto';
     return `No hay stock suficiente de ${name}: quedan ${Number(stock[2])}.`;
+  }
+  const over = /^FIADO_SUPERA_DISPONIBLE:([\d.]+)$/.exec(message);
+  if (over) {
+    return Number(over[1]) > 0
+      ? `Ese cliente puede llevar hasta ${formatMoney(over[1])} sin pagar. Que deje algo ahora.`
+      : 'Ese cliente no puede llevar más sin pagar. Que pague una parte de lo que debe primero.';
   }
   return message;
 }

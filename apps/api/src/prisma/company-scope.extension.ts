@@ -87,6 +87,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   'Presentacion',
   'Oferta',
   'OfertaProducto',
+  'Combo', // SSD-CAT-COMBO-001
+  'ComboComponente',
   'ImportacionCatalogo',
   'PropuestaCatalogoBase',
   'EquivalenciaCategoria', // D-CATB-02 (Owner 2026-12-23)
@@ -175,6 +177,12 @@ export const MODELS_WITH_BUSINESS_ID = [
   // D-SAL-13: daily totals of quotes and rejected payments.
   'VentaContadorDiario',
   'Pago',
+  // OR-B4-081: what a customer owed before Wapsell, and its collections.
+  'DeudaAnterior',
+  'CobroDeudaAnterior',
+  // OR-B4-082: what was decided by hand for a customer, and the agreements in installments.
+  'CreditoCliente',
+  'AcuerdoPago',
   'Reembolso',
   'ReembolsoPedido',
   'DevolucionCliente',

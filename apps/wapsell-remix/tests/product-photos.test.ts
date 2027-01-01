@@ -118,6 +118,18 @@ describe('product photos', () => {
     expect(missing.status).toBe(404);
   });
 
+  it('asks the API for the styled file (PR-FOTO-05), keeping its no-cache', async () => {
+    api.mockResolvedValueOnce(new Response('jpg', { status: 200, headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-cache' } }));
+    const styled = await (panelPhoto as unknown as Handler)({
+      request: new Request('http://app.test/panel/mercaderia/foto/p-1/f-1?version=estilo', { headers: { Cookie: await sessionCookie() } }),
+      params: { productoId: 'p-1', fotoId: 'f-1' },
+      context: {},
+    });
+    expect(api.mock.calls[0][0]).toBe('http://api.test/catalogo/productos/p-1/fotos/f-1/estilo');
+    expect(styled.headers.get('Cache-Control')).toBe('private, no-cache');
+    expect(panelPhotoSrc('p-1', 'f-1', 'estilo')).toBe('/panel/mercaderia/foto/p-1/f-1?version=estilo');
+  });
+
   it('builds the photo addresses', () => {
     expect(panelPhotoSrc('p 1', 'f1')).toBe('/panel/mercaderia/foto/p%201/f1');
     expect(storePhotoSrc('demo', 'p1', 'f 1')).toBe('/tienda/demo/foto/p1/f%201');

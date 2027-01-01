@@ -20,6 +20,7 @@ import { initials } from '~/components/panel/AppShell';
 import type { Page } from '~/utils/panel-list';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
+import { DebtList } from '~/components/panel/DebtList';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
 import type { Conversation } from '~/utils/messaging';
 import type { loader as businessLoader } from './_business';
@@ -43,6 +44,8 @@ export interface Customer {
 interface CustomerDebt {
   deuda: string;
   ventas: Array<{ id: string; numero: number | null; fecha: string; total: string; saldo: string }>;
+  /** OR-B4-081: what they owed before Wapsell. */
+  anteriores?: Array<{ id: string; fecha: string; saldo: string }>;
 }
 interface Order {
   id: string;
@@ -440,26 +443,17 @@ export default function CustomersPage() {
             {!creating && data.debt && (
               <div className="ws-context__group">
                 <span>SALDO PENDIENTE</span>
-                {data.debt.ventas.length === 0 ? (
+                {Number(data.debt.deuda) <= 0 ? (
                   <p className="ws-page__lead">No debe nada.</p>
                 ) : (
                   <>
                     <p className="ws-page__lead">
-                      Debe <strong>{formatMoney(data.debt.deuda)}</strong> en {data.debt.ventas.length === 1 ? '1 venta' : `${data.debt.ventas.length} ventas`}.
+                      Debe <strong>{formatMoney(data.debt.deuda)}</strong>.
                     </p>
-                    <ul className="ws-batches">
-                      {data.debt.ventas.map((sale) => (
-                        <li key={sale.id}>
-                          <span>
-                            <Link className="ws-catalog__name" to={`/panel/ventas/${sale.id}`}>
-                              {sale.numero ? `Venta N.º ${sale.numero}` : 'Venta'}
-                            </Link>
-                            <small>{formatDateTime(sale.fecha)}</small>
-                          </span>
-                          <span>{formatMoney(sale.saldo)}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <DebtList ventas={data.debt.ventas} anteriores={data.debt.anteriores ?? []} />
+                    <Link className="ws-button ws-button--outline ws-button--auto" to={`/panel/clientes/cuenta-corriente?c=${data.selected?.id ?? ''}`}>
+                      Cobrarle
+                    </Link>
                   </>
                 )}
               </div>

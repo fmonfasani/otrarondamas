@@ -1820,3 +1820,63 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
 .ws-gallery__detail { display: grid; gap: var(--space-12); }
 .ws-gallery__big { display: block; width: 100%; max-height: 420px; object-fit: contain; border-radius: var(--radius-control); background: var(--background-default); }
 .ws-gallery__meta { margin: 0; color: var(--text-secondary); font-size: 13px; }
+
+/* SSD-CAT-FOTO-001 FOTO-V03: taking the background out. The checkerboard shows what is transparent. */
+.ws-eraser { display: grid; gap: var(--space-16); }
+@media (min-width: 1024px) { .ws-eraser { grid-template-columns: minmax(0, 7fr) minmax(260px, 3fr); align-items: start; } }
+.ws-eraser__stage { position: relative; display: grid; place-items: center; min-height: 240px; border-radius: var(--radius-control); background-color: var(--surface-card); background-image: linear-gradient(45deg, var(--border-default) 25%, transparent 25%), linear-gradient(-45deg, var(--border-default) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--border-default) 75%), linear-gradient(-45deg, transparent 75%, var(--border-default) 75%); background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0; }
+.ws-eraser__canvas { display: block; max-width: 100%; max-height: 70vh; touch-action: none; cursor: crosshair; }
+.ws-eraser__status { position: absolute; margin: 0; padding: 6px 12px; border-radius: var(--radius-pill); background: var(--surface-card); font-weight: 600; }
+.ws-eraser__tools { display: grid; gap: var(--space-12); }
+.ws-eraser__tools input[type="range"] { width: 100%; }
+.ws-eraser__modes { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; padding: 0; border: 0; }
+.ws-eraser__modes legend { margin-bottom: 4px; font-weight: 600; }
+.ws-eraser__mode { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); cursor: pointer; }
+.ws-eraser__mode.is-on { border-color: var(--action-primary); background: var(--nav-active-bg); }
+.ws-eraser__mode input { position: absolute; opacity: 0; pointer-events: none; }
+.ws-eraser__mode:focus-within { outline: 2px solid var(--action-primary); outline-offset: 2px; }
+.ws-eraser__row { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.ws-gallery__versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); margin: 0; }
+.ws-gallery__versions figure { margin: 0; display: grid; gap: 4px; }
+.ws-gallery__versions img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: var(--radius-control); background-color: var(--surface-card); background-image: linear-gradient(45deg, var(--border-default) 25%, transparent 25%), linear-gradient(-45deg, var(--border-default) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--border-default) 75%), linear-gradient(-45deg, transparent 75%, var(--border-default) 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; }
+.ws-gallery__versions figcaption { font-size: 12px; color: var(--text-secondary); }
+/* SSD-CAT-FOTO-001 PR-FOTO-05: the styled file, for outside the store. */
+.ws-gallery__styled { display: grid; gap: var(--space-8); }
+.ws-gallery__styled summary { cursor: pointer; font-weight: 650; }
+.ws-gallery__styled[open] summary { margin-bottom: 4px; }
+.ws-gallery__styled img { width: min(100%, 360px); aspect-ratio: 1; border-radius: var(--radius-control); background: var(--background-subtle); }
+.ws-gallery__cut { position: absolute; bottom: 52px; left: 12px; padding: 2px 6px; border-radius: var(--radius-pill); background: var(--surface-card); font-size: 10px; font-weight: 700; }
+
+/* SSD-CAT-FOTO-001 FOTO-V04: adjusting a photo, before and after. */
+.ws-adjust { display: grid; gap: var(--space-16); }
+@media (min-width: 1024px) { .ws-adjust { grid-template-columns: minmax(0, 7fr) minmax(260px, 3fr); align-items: start; } }
+.ws-adjust__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); margin: 0; }
+.ws-adjust__pair figure { margin: 0; display: grid; gap: 4px; }
+.ws-adjust__pair img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: var(--radius-control); background: var(--surface-card); border: 1px solid var(--border-default); }
+.ws-adjust__pair figcaption { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.ws-adjust__tools, .ws-adjust__form, .ws-adjust__ai { display: grid; gap: var(--space-12); }
+.ws-adjust__form input[type="range"] { width: 100%; }
+.ws-adjust__ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary); }
+.ws-adjust__why { margin: 0; padding: 8px 12px; border-radius: var(--radius-control); background: var(--nav-active-bg); font-weight: 600; }
+.ws-adjust__swatch { display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; border: 1px solid var(--border-default); border-radius: 4px; }
+
+/* SSD-CAT-COMBO-001 — Gestión de Inventario › Combos (COMBO-V01/V02). Tokens only. */
+.ws-combo__what { display: block; margin-top: var(--space-4); color: var(--text-secondary); font-size: 13px; }
+.ws-combo__note { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+.ws-combo__parts { display: grid; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
+.ws-combo__part { display: grid; grid-template-columns: var(--space-48) minmax(0, 1fr); gap: var(--space-12); align-items: center; }
+.ws-combo__part small { display: block; color: var(--text-secondary); font-size: 13px; }
+.ws-combo__part--edit { grid-template-columns: minmax(0, 1fr) auto auto auto; padding-bottom: var(--space-8); border-bottom: 1px solid var(--border-default); }
+.ws-combo__photo { width: var(--space-48); height: var(--space-48); border: 1px solid var(--border-default); border-radius: var(--radius-control); background: var(--background-subtle); object-fit: cover; }
+.ws-combo__qty { display: inline-flex; align-items: center; gap: var(--space-4); }
+.ws-combo__qty input { width: var(--space-48); padding: var(--space-4); border: 1px solid var(--border-default); border-radius: var(--radius-control); text-align: center; font: inherit; }
+.ws-combo__sums { display: grid; gap: var(--space-8); margin: 0; }
+.ws-combo__sums > div { display: flex; justify-content: space-between; gap: var(--space-12); }
+.ws-combo__sums dt { color: var(--text-secondary); }
+.ws-combo__sums dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+.ws-combo__form { display: grid; gap: var(--space-16); }
+.ws-combo__mode { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; padding: 0; border: 0; }
+.ws-combo__days { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-12); }
+.ws-combo__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.ws-combo__found { grid-template-columns: minmax(0, 1fr) auto auto; }
+.ws-card .is-negative, .ws-table .is-negative { color: var(--badge-danger-fg); font-weight: 600; }

@@ -13,6 +13,7 @@ import { CatalogModule } from './catalog/catalog.module';
 import { BaseCatalogProposalsModule } from './catalog/base/base-catalog-proposals.module';
 import { PlatformCatalogModule } from './platform-admin/catalogos-base/platform-catalog.module';
 import { OffersModule } from './offers/offers.module';
+import { CombosModule } from './combos/combos.module';
 import { SalesModule } from './sales/sales.module';
 import { PaymentsModule } from './payments/payments.module';
 import { MercadoPagoModule } from './payments/mercadopago/mercadopago.module';
@@ -26,6 +27,7 @@ import { AuthorizationsModule } from './authorizations/authorizations.module';
 import { StoreModule } from './store/store.module';
 import { OrdersModule } from './orders/orders.module';
 import { CustomersModule } from './customers/customers.module';
+import { CuentaCorrienteModule } from './cuenta-corriente/cuenta-corriente.module';
 import { LoyaltyModule } from './loyalty/loyalty.module';
 import { DossierModule } from './dossier/dossier.module';
 import { InvitationsModule } from './invitations/invitations.module';
@@ -73,6 +75,7 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     BaseCatalogProposalsModule,
     PlatformCatalogModule,
     OffersModule,
+    CombosModule,
     SalesModule,
     PaymentsModule,
     MercadoPagoModule,
@@ -87,6 +90,7 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     StoreModule,
     OrdersModule,
     CustomersModule,
+    CuentaCorrienteModule,
     LoyaltyModule,
     DossierModule,
     InvitationsModule,

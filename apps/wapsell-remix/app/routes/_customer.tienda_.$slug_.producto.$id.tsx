@@ -14,7 +14,8 @@ import { addOne, readStoredCart, rememberAdded } from '~/utils/cart-storage';
 import { formatMoney } from '~/utils/format';
 import { pictureProps } from '~/utils/publicacion';
 import { addToCart, cartCount, newLine, offerUntil } from '~/utils/store';
-import { storePhotoSrc } from '~/utils/store-browse';
+import { isCutoutPhoto, storePhotoSrc } from '~/utils/store-browse';
+import { adjustStyle } from '~/utils/photo-adjust';
 
 /**
  * OR-B4-047 — the product page of the store: /tienda/:slug/producto/:id. Its price (with the
@@ -128,7 +129,7 @@ export default function ProductPage() {
           <div className="product-gallery">
             <div className={`${picture.className} product-page__visual`} style={picture.style}>
               {shown ? (
-                <img className="product-photo" src={storePhotoSrc(store.slug, product.productoId, shown)} alt={product.nombre} />
+                <img className={`product-photo${isCutoutPhoto(shown) ? ' is-cutout' : ''}`} style={adjustStyle(product.ajustes?.[product.fotos.indexOf(shown)])} src={storePhotoSrc(store.slug, product.productoId, shown)} alt={product.nombre} />
               ) : (
                 <span className="product-initial">{product.nombre.trim().charAt(0).toUpperCase()}</span>
               )}

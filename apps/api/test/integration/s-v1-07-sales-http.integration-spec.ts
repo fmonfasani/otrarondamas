@@ -1609,7 +1609,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       }
     });
     // ASISTENTE_LOCAL maps to VENDEDOR, which holds SALES_VIEW.
-    await withUsuarioRole(prisma, legacyUserA.id, 'ASISTENTE_LOCAL', async () => {
+    await withUsuarioRole(prisma, legacyUserA.id, 'VENDEDOR', async () => {
       for (const path of reads) {
         await request(BASE).get(path).set('Authorization', auth).expect(200);
       }

@@ -5,6 +5,7 @@
 import { formatMoney, parseArsNumber } from './format';
 import type { Attribute } from './publicacion';
 import type { StorePresentation, StoreProduct } from './store';
+import type { Ajuste } from '~/utils/photo-adjust';
 
 export type CategoryFacet = {
   id: string;
@@ -45,6 +46,8 @@ export type StoreProductDetail = StoreProduct & {
   atributos?: Attribute[];
   /** Its photos, in order (OR-B4-046 rule 12). */
   fotos: string[];
+  /** SSD-CAT-FOTO-001 §24.3: the adjustment of each photo, in the same order; older APIs leave it out. */
+  ajustes?: Array<Ajuste | null>;
   categoria: { id: string; nombre: string };
   subcategoria: { id: string; nombre: string } | null;
   /** F1d: the other ways it is sold (pack x6…); older APIs leave it out. */
@@ -158,6 +161,12 @@ export function appendPage(shown: StoreProduct[], next: StoreProduct[]) {
 /** Address of a product photo in the store. */
 export const storePhotoSrc = (slug: string, productoId: string, fotoId: string) =>
   `/tienda/${slug}/foto/${encodeURIComponent(productoId)}/${encodeURIComponent(fotoId)}`;
+
+/**
+ * SSD-CAT-FOTO-001 BR-FOTO-006: a store photo named «<id>.<time>» is the version without
+ * background (a PNG with transparency), drawn as it is, never blended with its backdrop.
+ */
+export const isCutoutPhoto = (fotoId: string) => fotoId.includes('.');
 
 /** Address of a product page. */
 export const productHref = (slug: string, productoId: string) => `/tienda/${slug}/producto/${encodeURIComponent(productoId)}`;

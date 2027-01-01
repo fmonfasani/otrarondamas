@@ -1,7 +1,7 @@
 # Backlog SSD — hoja de ruta por módulo
 
 **Estado del documento:** DRAFT (hoja de trabajo viva)
-**Creado:** 2026-12-17 · **Actualizado:** 2026-12-30
+**Creado:** 2026-12-17 · **Actualizado:** 2027-01-01
 **Patrón de referencia:** skill `ssd-modulo`, con 40 secciones, frontend vista por vista, Process Intelligence, Mermaid y BPMN. El modelo es SSD-CASH-001.
 **Fuente del orden de la Red:** [Plan maestro Wapsell Red, entregable 6](../../09-TRANSFORMATION/WAPSELL-RED-PLAN-MAESTRO-SSD-v0.1.md).
 
@@ -29,16 +29,16 @@ La «Red» **no es un sistema aparte**. Son módulos que amplían el mismo produ
 
 La columna **Se usa en** dice dónde lo ve la gente.
 
-## Resumen (2026-12-30)
+## Resumen (2027-01-01)
 
 | Nivel SSD | Módulos | Antes (2026-12-21) |
 |---|---|---|
-| 🟩 Completo | 36 | 35 |
+| 🟩 Completo | 37 | 35 |
 | ↪ Absorbido | 3 (M04 IAM-002 en M02, M13 adenda ORD/SAL en M01/M12, M36 adenda PI en M22) | 3 |
 | 🟨 SPEC base | 1 (M38) | 1 |
 | 🟧 Compacto | 2 (M43 Correo de Plataforma, M44 Buscador único) | 0 |
 | ⬜ No escrito | 2 (M41 Explorar, M42 Ofertas y Fidelización: existen sin SPEC) | 0 |
-| **Total** | **44** | **39** |
+| **Total** | **45** | **39** |
 
 Decisiones: todas aprobadas salvo **Facturación** (M28, D-BIL-01..09, espera al contador) y **Workflow / BPM** (M32, D-BPM-01..08, en pausa desde el 2026-12-15).
 
@@ -100,7 +100,7 @@ Qué falta para cerrar el circuito de documentación:
 | M30 | Negocios (tenancy) | SPEC-TEN-001 (SSD v0.2, + BPMN) | Plataforma | Base | 🟩 | APROBADAS 2026-12-28 (D-TEN-01..09: 03 B, resto A) | IMPLEMENTED (AS-IS); sin `BusinessMiddleware` ni `/tenants/my-empresas` (D-TEN-06, D-TEN-07, #751) | P3 | Estado del negocio para suspender y cerrar (D-TEN-01); borrar la columna `handle` (migración con OK y backup del día) | #626, #751 |
 | M31 | Integraciones | SPEC-INT-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | APROBADAS 2026-12-28 (D-INT-01..09, opción A) | IN_PROGRESS (Mercado Pago, ARCA; sin SMS, notificaciones diferidas ni kafka, D-INT-06 y 07, #751; conectar y desconectar Mercado Pago queda en la auditoría, D-INT-09, #753) | P3 | Guardar los avisos de Mercado Pago (D-INT-04, lleva tabla) y el worker común (D-INT-03); sacar `kafkajs` y `twilio` de `package.json` | #628, #751, #753 |
 | M32 | Workflow / BPM | SPEC-BPM-001 | Panel | Base | 🟩 | PENDIENTES (8): D-BPM-01..08 (D1 y D2 sin aprobar) | NOT_STARTED (motor en pausa desde 2026-12-15) | P3 | Aprobar D-BPM-01..08; el motor espera D2, D1 y la fase 2 de `businessId` | #632 |
-| M33 | Contabilidad | SPEC-ACC-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | APROBADAS 2026-12-28 (D-ACC-01..09, opción A; 04 A retira la cuenta corriente sin código) | IN_PROGRESS (cuenta corriente sin código retirada, D-ACC-04, en #763; deuda de cada cliente desde sus ventas con saldo en #768) | P3 | Exportaciones para el contador (D-ACC-01). Cobrar deudas desde la caja (`DeudaCobro`) necesita su propia decisión | #629, #763, #768 |
+| M33 | Contabilidad | SPEC-ACC-001 (SSD v0.2, + BPMN) | Panel | Base | 🟩 | APROBADAS 2026-12-28 (D-ACC-01..09, opción A; 04 A retira la cuenta corriente sin código) | IN_PROGRESS (cuenta corriente sin código retirada, D-ACC-04, en #763; deuda de cada cliente desde sus ventas con saldo en #768) | P3 | Exportaciones para el contador (D-ACC-01). Cuenta corriente dentro de Clientes programada (OR-B4-081): fiado, cobro y deudas anteriores. Reglas para fiar, cuenta de cada cliente y cuotas (OR-B4-082, SSD-CTA-001; D-CTA-01..04 confirmadas 2027-01-01, opción A) | #629, #763, #768 |
 | M34 | N7 Reputación | SSD-REP-001 (SSD v0.1, + BPMN) | Ambos | Red | 🟩 | APROBADAS 2026-12-28 (D-REP-01..07: 01 C, 02 B, resto A) | IN_PROGRESS (la comercial existe: valoraciones de pedidos con promedio y cantidad; la profesional es TO-BE y espera a COL) | P3 | La parte profesional se programa después de COL (opiniones y hechos por separado, D-REP-01 C) | #641 |
 | M35 | N10 Impulsa | SSD-BST-001 (SSD v0.1, + BPMN) | Ambos | Red | 🟩 | APROBADAS 2026-12-28 (D-BST-01..08, opción A; 05 pide consulta legal antes de programar) | NOT_STARTED (sin código AS-IS; depende de ATR y STL, sin construir) | P3 | Consulta legal de las bases (D-BST-05) antes de la Etapa 5; depende de ATR y STL | #642 |
 | M36 | Event logs de la Red | Adenda PI → absorbida en SPEC-PI-001 (§13, P-PI-05, D-PI-09) y en la §28 de cada SSD de la Red, que declara su event log y su bandera | Panel | Red | ↪ | APROBADA 2026-12-28: D-PI-09 A en SPEC-PI-001 (sin adenda aparte) | NOT_STARTED (ningún módulo de la Red emite event log todavía) | P3 | Cerrada por D-PI-09 A | #635 |
@@ -112,6 +112,7 @@ Qué falta para cerrar el circuito de documentación:
 | M42 | Ofertas y Fidelización | Sin SPEC (abierta por D-OFL-07 A, 2026-12-28) | Panel | Base | ⬜ | — | IMPLEMENTED (AS-IS; ofertas, reglas de fidelización y mejor precio D5, sin SPEC) | P3 | Escribir el SPEC de Ofertas y Fidelización | — |
 | M43 | Correo de Plataforma (buzones, envíos masivos y automatizaciones) | [SSD-MAIL-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-MAIL-001_Correo_de_Plataforma_v0.1.md) (SSD v0.11, sin esqueleto `ssd-modulo`) | Plataforma | Base | 🟧 | APROBADAS 2026-12-29 y 2026-12-30 (D-MAIL-01..19) | IMPLEMENTED (fases 1 a 7: bandeja, editor, borradores, adjuntos, plantillas, envíos masivos, bienvenida y serie, Papelera, etiquetas, filtros, aperturas y clics) | P2 | **Pendiente del Owner, sin código:** (1) activar en Resend el seguimiento de aperturas y clics del dominio de envíos masivos y sumar `email.opened` y `email.clicked` al webhook (D-MAIL-19, BR-MAIL-054); hasta entonces no se cuenta nada. (2) Sumar `novedades.wapsell.com` a `PLATFORM_MAIL_DOMAIN` y crear el buzón `hola@novedades.wapsell.com`. (3) Rotar `RESEND_INBOUND_WEBHOOK_SECRET` | #804, #806, #809, #812, #814, #817, #825, #829, #830 |
 | M44 | Buscador único (búsqueda, filtros y piezas iguales en todas las pantallas) | [SSD-SRC-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-SRC-001_Buscador_Unico_v0.1.md) (SSD v0.1, sin esqueleto `ssd-modulo`: transversal) | Ambos | Base | 🟧 | APROBADAS D-SRC-01..07 (2026-12-30) | IN_PROGRESS | P1 | Publicar la etapa 1 (base y Productos), escrita y probada en rama; después, etapa 2: resto de Gestión de Inventario | — |
+| M45 | Finanzas (ingresos y egresos por cuenta, estado de resultados, balance, flujo de fondos y valuación) | [SSD-FIN-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-FIN-001_Finanzas_Ingresos_Egresos_Valuacion_v0.1.md) (SSD v0.2, + 2 BPMN) | Panel | Base | 🟩 | APROBADAS 2027-01-01 (D-FIN-01..16: 07 B costo de reposición, 16 C solo el Owner, resto A) | NOT_STARTED | P2 | Fase 1: categorías en los gastos de caja e importación de las ventas anteriores a Wapsell (177 días del cuaderno de Otra Ronda Más) por pantalla, con backup y OK del Owner para la carga | — |
 
 ## Postergados (fuera del backlog por ahora)
 

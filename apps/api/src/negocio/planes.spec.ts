@@ -18,6 +18,7 @@ describe('D-PLT-03 Wapsell plans', () => {
       productosPublicados: 300,
       gruposChat: 3,
       logosIA: 3,
+      ajustesFotoIA: 30,
     });
     expect(cadena).toEqual({
       locales: 3,
@@ -25,6 +26,7 @@ describe('D-PLT-03 Wapsell plans', () => {
       productosPublicados: 2_000,
       gruposChat: 6,
       logosIA: 10,
+      ajustesFotoIA: 150,
     });
     expect(franquicia).toEqual({
       locales: 10,
@@ -32,6 +34,7 @@ describe('D-PLT-03 Wapsell plans', () => {
       productosPublicados: null,
       gruposChat: 10,
       logosIA: 30,
+      ajustesFotoIA: 500,
     });
     expect(holding).toEqual({
       locales: null,
@@ -39,6 +42,7 @@ describe('D-PLT-03 Wapsell plans', () => {
       productosPublicados: null,
       gruposChat: null,
       logosIA: null,
+      ajustesFotoIA: null,
     });
   });
 

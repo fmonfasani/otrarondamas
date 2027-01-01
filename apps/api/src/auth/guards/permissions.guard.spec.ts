@@ -55,7 +55,7 @@ describe('PermissionsGuard (single canonical engine)', () => {
 
   it('decides by the role read from the database, not by the JWT role or claims', async () => {
     // JWT says OWNER with every claim; the database says Vendedor.
-    findUnique.mockResolvedValue({ activo: true, rol: 'ASISTENTE_LOCAL' });
+    findUnique.mockResolvedValue({ activo: true, rol: 'VENDEDOR' });
     await expect(
       guard.canActivate(
         contextFor('PRICING_CHANGE', user({ rol: 'OWNER', permisos: ['precios.cambiar'] })),
@@ -69,27 +69,25 @@ describe('PermissionsGuard (single canonical engine)', () => {
     // JWT says Vendedor with no claims; the database says OWNER.
     findUnique.mockResolvedValue({ activo: true, rol: 'OWNER' });
     await expect(
-      guard.canActivate(
-        contextFor('PRICING_CHANGE', user({ rol: 'ASISTENTE_LOCAL', permisos: [] })),
-      ),
+      guard.canActivate(contextFor('PRICING_CHANGE', user({ rol: 'VENDEDOR', permisos: [] }))),
     ).resolves.toBe(true);
   });
 
   it('allows a Vendedor what the matrix gives them', async () => {
-    findUnique.mockResolvedValue({ activo: true, rol: 'ASISTENTE_LOCAL' });
+    findUnique.mockResolvedValue({ activo: true, rol: 'VENDEDOR' });
     await expect(guard.canActivate(contextFor('SALES_CREATE', user()))).resolves.toBe(true);
     await expect(guard.canActivate(contextFor('RETURNS_VIEW', user()))).resolves.toBe(true);
   });
 
   it('requires every declared permission', async () => {
-    findUnique.mockResolvedValue({ activo: true, rol: 'ASISTENTE_LOCAL' });
+    findUnique.mockResolvedValue({ activo: true, rol: 'VENDEDOR' });
     await expect(
       guard.canActivate(contextFor(['SALES_CREATE', 'PRICING_CHANGE'], user())),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('evaluates body-dependent declarations (#168: Vendedor confirms but cannot cancel)', async () => {
-    findUnique.mockResolvedValue({ activo: true, rol: 'ASISTENTE_LOCAL' });
+    findUnique.mockResolvedValue({ activo: true, rol: 'VENDEDOR' });
     await expect(
       guard.canActivate(contextFor(ORDER_STATUS_CHANGE, user(), { estado: 'CONFIRMADO' })),
     ).resolves.toBe(true);
@@ -140,7 +138,7 @@ describe('PermissionsGuard (single canonical engine)', () => {
   it('leaves public routes, policy markers and non-HTTP contexts to their own guards, without a query', async () => {
     await expect(guard.canActivate(contextFor(undefined, undefined))).resolves.toBe(true);
     await expect(
-      guard.canActivate(contextFor('AUTHENTICATED', user({ rol: 'PROVEEDOR' }))),
+      guard.canActivate(contextFor('AUTHENTICATED', user({ rol: 'NO_SUCH_ROLE' as never }))),
     ).resolves.toBe(true);
     await expect(
       guard.canActivate(contextFor('CUSTOMER_POLICY', user({ type: 'cliente' }))),

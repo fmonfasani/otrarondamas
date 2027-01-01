@@ -453,7 +453,7 @@ describe.skip('P16-1: Admin Dashboard Integration Tests', () => {
         data: {
           userId: userWithoutCap.id,
           businessId,
-          role: 'ASISTENTE_LOCAL',
+          role: 'VENDEDOR',
           status: 'ACTIVE',
         },
       });

@@ -8,6 +8,7 @@ import interLatin from "./fonts/inter-latin.woff2";
 import styles from "./app.css?url";
 import wapsellStyles from "./styles/wapsell.css?url";
 import chatStyles from "./styles/chat.css?url";
+import { PhotoAdjustFilters } from '~/components/PhotoAdjustFilters';
 
 export const headers = mergeRouteHeaders;
 
@@ -100,6 +101,8 @@ export default function App() {
       </head>
       <body>
         <Outlet />
+        {/* SSD-CAT-FOTO-001: the warmth of the adjusted product photos. */}
+        <PhotoAdjustFilters />
         <ScrollRestoration />
         <Scripts />
       </body>

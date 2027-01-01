@@ -17,17 +17,32 @@ import {
   PHOTO_MAX_BYTES,
   photoPath,
   photoStorageDir,
+  isCutoutPng,
   reorder,
   retag,
+  showsCutout,
   sniffPhoto,
   tagsOf,
+  type PhotoVersion,
 } from './product-photos';
 import { PUBLIC_PRODUCT } from '../moderation/suspension';
 import { LAST_PHOTO_OF_PUBLISHED } from './catalog-flags';
+import { adjustOf, isNeutral } from './photo-adjust';
 
 type ScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
 
-const PHOTO_SELECT = { id: true, orden: true, mimeType: true, sizeBytes: true } as const;
+// updatedAt and sinFondoAt: the editor of the background (SSD-CAT-FOTO-001 FOTO-V03) checks them.
+const PHOTO_SELECT = {
+  id: true,
+  orden: true,
+  mimeType: true,
+  sizeBytes: true,
+  updatedAt: true,
+  sinFondoAt: true,
+  // PR-FOTO-04: the adjustment editor starts from what is saved.
+  ajuste: true,
+  ajusteOrigen: true,
+} as const;
 /** What the Fotos screen shows of a photo (SSD-CAT-FOTO-001). */
 export const GALLERY_SELECT = {
   id: true,
@@ -35,6 +50,11 @@ export const GALLERY_SELECT = {
   orden: true,
   etiquetas: true,
   textoAlternativo: true,
+  sinFondoKey: true,
+  sinFondoAt: true,
+  usarSinFondo: true,
+  ajuste: true,
+  ajusteOrigen: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -48,6 +68,16 @@ export function requirePhotoDir(): string {
   return dir;
 }
 
+/** Removes stored files of photos (missing ones are fine); keys outside the folder are ignored. */
+async function removeFiles(keys: Array<string | null>) {
+  const dir = photoStorageDir();
+  if (!dir) return;
+  for (const key of keys) {
+    const full = key ? photoPath(dir, key) : null;
+    if (full) await fs.rm(full, { force: true });
+  }
+}
+
 /**
  * Sends a product photo: its stored type (checked on upload), no sniffing, shown inline. A photo
  * never changes (a new one gets a new id), so it can be cached for long: privately in the panel,
@@ -56,14 +86,19 @@ export function requirePhotoDir(): string {
 export function sendPhoto(
   res: Response,
   file: { path: string; mimeType: string },
-  audience: 'private' | 'public',
+  audience: 'private' | 'public' | 'revalidate',
 ) {
   res.setHeader('Content-Type', file.mimeType);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Disposition', 'inline');
   res.setHeader(
     'Cache-Control',
-    audience === 'public' ? 'public, max-age=31536000, immutable' : 'private, max-age=86400',
+    audience === 'public'
+      ? 'public, max-age=31536000, immutable'
+      : // PR-FOTO-05: the styled file keeps its URL and is drawn again when the style changes.
+        audience === 'revalidate'
+        ? 'private, no-cache'
+        : 'private, max-age=86400',
   );
   res.sendFile(file.path);
 }
@@ -180,7 +215,7 @@ export class ProductPhotosService {
     const photos = await db.productoFoto.findMany({
       where: { productoId: productId },
       orderBy: { orden: 'asc' },
-      select: { id: true, storageKey: true },
+      select: { id: true, storageKey: true, sinFondoKey: true, estiloKey: true },
     });
     const gone = photos.find((p) => p.id === photoId);
     if (!gone) throw new NotFoundException('Foto no encontrada');
@@ -196,9 +231,8 @@ export class ProductPhotosService {
       }
       await this.audit(tx, companyId, userId, product, photos.length, rest.length);
     });
-    const dir = photoStorageDir();
-    const full = dir ? photoPath(dir, gone.storageKey) : null;
-    if (full) await fs.rm(full, { force: true });
+    // BR-FOTO-001: removing a photo removes its versions too.
+    await removeFiles([gone.storageKey, gone.sinFondoKey, gone.estiloKey]);
     return this.list(companyId, productId);
   }
 
@@ -233,13 +267,20 @@ export class ProductPhotosService {
     userId: string,
     productId: string,
     photoId: string,
-    data: { etiquetas?: string[]; textoAlternativo?: string | null; updatedAt?: string },
+    data: {
+      etiquetas?: string[];
+      textoAlternativo?: string | null;
+      usarSinFondo?: boolean;
+      ajuste?: unknown;
+      ajusteOrigen?: 'MANUAL' | 'IA';
+      updatedAt?: string;
+    },
   ) {
     const db = this.prismaFactory.forCompany(companyId);
     const product = await this.productOf(db, productId);
     const photo = await db.productoFoto.findFirst({
       where: { id: photoId, productoId: productId },
-      select: { etiquetas: true, textoAlternativo: true, updatedAt: true },
+      select: { etiquetas: true, textoAlternativo: true, ajuste: true, updatedAt: true },
     });
     if (!photo) throw new NotFoundException('No encontramos esa foto.');
     if (data.updatedAt && new Date(data.updatedAt).getTime() !== photo.updatedAt.getTime()) {
@@ -258,6 +299,16 @@ export class ProductPhotosService {
     if (data.textoAlternativo !== undefined) {
       change.textoAlternativo = data.textoAlternativo?.trim() || null;
     }
+    if (data.usarSinFondo !== undefined) change.usarSinFondo = data.usarSinFondo;
+    if (data.ajuste !== undefined) {
+      // §24.3: null (or an adjustment that changes nothing) takes it away.
+      const ajuste = data.ajuste === null ? null : adjustOf(data.ajuste);
+      if (data.ajuste !== null && !ajuste)
+        throw new BadRequestException('Ese ajuste no es válido.');
+      const kept = ajuste && !isNeutral(ajuste) ? ajuste : null;
+      change.ajuste = kept ?? Prisma.DbNull;
+      change.ajusteOrigen = kept ? (data.ajusteOrigen ?? 'MANUAL') : null;
+    }
     return db.$transaction(async (tx) => {
       const updated = await tx.productoFoto.update({
         where: { id: photoId },
@@ -271,6 +322,20 @@ export class ProductPhotosService {
           entidadId: product.id,
           antes: { nombre: product.nombre, foto: photoId, etiquetas: photo.etiquetas },
           despues: { nombre: product.nombre, foto: photoId, etiquetas: updated.etiquetas },
+        });
+      }
+      if (change.ajuste !== undefined) {
+        await recordAudit(tx, companyId, userId, {
+          accion: 'PRODUCTO_EDITADO',
+          entidad: 'Producto',
+          entidadId: product.id,
+          antes: { nombre: product.nombre, foto: photoId, ajuste: photo.ajuste },
+          despues: {
+            nombre: product.nombre,
+            foto: photoId,
+            ajuste: updated.ajuste,
+            ajusteOrigen: updated.ajusteOrigen,
+          },
         });
       }
       return updated;
@@ -324,6 +389,115 @@ export class ProductPhotosService {
   }
 
   /**
+   * SSD-CAT-FOTO-001 PR-FOTO-03: keeps the version without background of a photo (a PNG made in
+   * the browser, BR-FOTO-004). The original is never touched (BR-FOTO-001); a previous version is
+   * replaced, and its file removed once the new one is saved. When the screen sends the updatedAt
+   * it read, a photo changed meanwhile refuses it (409) and the new file is removed.
+   */
+  async saveCutout(
+    companyId: string,
+    userId: string,
+    productId: string,
+    photoId: string,
+    file: { buffer: Buffer; size: number } | undefined,
+    updatedAt: string | undefined,
+  ) {
+    if (!file?.buffer?.length) throw new BadRequestException('Falta la foto sin fondo.');
+    if (file.size > PHOTO_MAX_BYTES || !isCutoutPng(file.buffer)) {
+      throw new BadRequestException(
+        'La foto sin fondo tiene que ser PNG de hasta 5 MB y 2000 px de lado.',
+      );
+    }
+    const dir = requirePhotoDir();
+    const db = this.prismaFactory.forCompany(companyId);
+    const product = await this.productOf(db, productId);
+    const photo = await this.photoOf(db, productId, photoId);
+    this.assertFresh(photo.updatedAt, updatedAt);
+
+    const storageKey = `${companyId}/${randomUUID()}.png`;
+    const full = photoPath(dir, storageKey) as string;
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(full, file.buffer);
+    let previous: string | null = null;
+    try {
+      const saved = await db.$transaction(async (tx) => {
+        const current = await tx.productoFoto.findFirst({
+          where: { id: photoId, productoId: productId },
+          select: { sinFondoKey: true, updatedAt: true },
+        });
+        if (!current) throw new NotFoundException('No encontramos esa foto.');
+        this.assertFresh(current.updatedAt, updatedAt);
+        previous = current.sinFondoKey;
+        const updated = await tx.productoFoto.update({
+          where: { id: photoId },
+          data: { sinFondoKey: storageKey, sinFondoBytes: file.size, sinFondoAt: new Date() },
+          select: GALLERY_SELECT,
+        });
+        await this.cutoutAudit(tx, companyId, userId, product, photoId, Boolean(previous), true);
+        return updated;
+      });
+      await removeFiles([previous]);
+      return saved;
+    } catch (error) {
+      await fs.rm(full, { force: true });
+      throw error;
+    }
+  }
+
+  /** PR-FOTO-03: drops the version without background; the store goes back to the original. */
+  async removeCutout(companyId: string, userId: string, productId: string, photoId: string) {
+    const db = this.prismaFactory.forCompany(companyId);
+    const product = await this.productOf(db, productId);
+    const photo = await this.photoOf(db, productId, photoId);
+    if (!photo.sinFondoKey)
+      throw new NotFoundException('Esta foto no tiene una versión sin fondo.');
+    const updated = await db.$transaction(async (tx) => {
+      const done = await tx.productoFoto.update({
+        where: { id: photoId },
+        data: { sinFondoKey: null, sinFondoBytes: null, sinFondoAt: null },
+        select: GALLERY_SELECT,
+      });
+      await this.cutoutAudit(tx, companyId, userId, product, photoId, true, false);
+      return done;
+    });
+    await removeFiles([photo.sinFondoKey]);
+    return updated;
+  }
+
+  private async photoOf(db: ScopedClient, productId: string, photoId: string) {
+    const photo = await db.productoFoto.findFirst({
+      where: { id: photoId, productoId: productId },
+      select: { sinFondoKey: true, updatedAt: true },
+    });
+    if (!photo) throw new NotFoundException('No encontramos esa foto.');
+    return photo;
+  }
+
+  private assertFresh(current: Date, read: string | undefined) {
+    if (read && new Date(read).getTime() !== current.getTime()) {
+      throw new ConflictException('Esta foto cambió mientras la editabas. Volvé a abrirla.');
+    }
+  }
+
+  private cutoutAudit(
+    tx: Parameters<typeof recordAudit>[0],
+    companyId: string,
+    userId: string,
+    product: { id: string; nombre: string },
+    photoId: string,
+    before: boolean,
+    after: boolean,
+  ) {
+    return recordAudit(tx, companyId, userId, {
+      accion: 'PRODUCTO_EDITADO',
+      entidad: 'Producto',
+      entidadId: product.id,
+      antes: { nombre: product.nombre, foto: photoId, sinFondo: before },
+      despues: { nombre: product.nombre, foto: photoId, sinFondo: after },
+    });
+  }
+
+  /**
    * The file of a photo. In the store (`publishedOnly`) only a photo of a published, active
    * product is found; in the panel, any product of the Business.
    */
@@ -331,7 +505,7 @@ export class ProductPhotosService {
     companyId: string,
     productId: string,
     photoId: string,
-    options: { publishedOnly: boolean },
+    options: { publishedOnly: boolean; version?: PhotoVersion },
   ) {
     const db = this.prismaFactory.forCompany(companyId);
     const photo = await db.productoFoto.findFirst({
@@ -340,16 +514,30 @@ export class ProductPhotosService {
         productoId: productId,
         ...(options.publishedOnly ? { Producto: PUBLIC_PRODUCT } : {}),
       },
-      select: { storageKey: true, mimeType: true },
+      select: {
+        storageKey: true,
+        mimeType: true,
+        sinFondoKey: true,
+        sinFondoAt: true,
+        usarSinFondo: true,
+      },
     });
+    if (!photo) throw new NotFoundException('Foto no encontrada');
+    // SSD-CAT-FOTO-001: «sin-fondo» only when there is one; «tienda» is what the store shows.
+    const version = options.version ?? 'original';
+    const cutout =
+      (version === 'sin-fondo' && photo.sinFondoKey) || (version === 'tienda' && showsCutout(photo))
+        ? photo.sinFondoKey
+        : null;
+    if (version === 'sin-fondo' && !cutout) throw new NotFoundException('Foto no encontrada');
     const dir = photoStorageDir();
-    const full = photo && dir ? photoPath(dir, photo.storageKey) : null;
-    if (!photo || !full) throw new NotFoundException('Foto no encontrada');
+    const full = dir ? photoPath(dir, cutout ?? photo.storageKey) : null;
+    if (!full) throw new NotFoundException('Foto no encontrada');
     try {
       await fs.access(full);
     } catch {
       throw new NotFoundException('Foto no encontrada');
     }
-    return { path: full, mimeType: photo.mimeType };
+    return { path: full, mimeType: cutout ? 'image/png' : photo.mimeType };
   }
 }

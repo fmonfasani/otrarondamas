@@ -442,6 +442,33 @@ export const MODULES: readonly Modulo[] = [
           },
         ],
       },
+      {
+        clave: 'cuenta-corriente',
+        nombre: 'Cuenta corriente',
+        ruta: '/clientes/cuenta-corriente',
+        subfunciones: [
+          {
+            clave: 'cuenta-corriente.cobrar',
+            nombre: 'Cobrar lo que deben los clientes',
+            senales: [audit('DEUDA_COBRADA')],
+          },
+          {
+            clave: 'cuenta-corriente.anterior',
+            nombre: 'Anotar deudas anteriores',
+            senales: [audit('DEUDA_ANTERIOR_ANOTADA', 'DEUDA_ANTERIOR_ANULADA')],
+          },
+          {
+            clave: 'cuenta-corriente.reglas',
+            nombre: 'Decidir a quién y cuánto fiarle',
+            senales: [audit('FIADO_REGLAS', 'FIADO_CLIENTE', 'FIADO_AUTORIZADO')],
+          },
+          {
+            clave: 'cuenta-corriente.cuotas',
+            nombre: 'Arreglar cuotas',
+            senales: [audit('ACUERDO_PAGO_ANOTADO', 'ACUERDO_PAGO_ANULADO')],
+          },
+        ],
+      },
     ],
   },
   {
@@ -605,6 +632,28 @@ export const MODULES: readonly Modulo[] = [
             clave: 'ofertas.fidelizacion',
             nombre: 'Reglas de fidelización',
             senales: [table('ReglaFidelizacion')],
+          },
+        ],
+      },
+      {
+        // SSD-CAT-COMBO-001: several products sold together at one price.
+        clave: 'combos',
+        nombre: 'Combos',
+        ruta: '/mercaderia/combos',
+        subfunciones: [
+          {
+            clave: 'combos.armar',
+            nombre: 'Armar, pausar y terminar combos',
+            senales: [
+              table('Combo', { persona: 'usuarioId' }),
+              audit(
+                'COMBO_CREADO',
+                'COMBO_EDITADO',
+                'COMBO_PAUSADO',
+                'COMBO_REACTIVADO',
+                'COMBO_TERMINADO',
+              ),
+            ],
           },
         ],
       },

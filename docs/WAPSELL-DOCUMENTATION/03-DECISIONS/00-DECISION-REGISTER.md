@@ -1891,3 +1891,81 @@ As implemented at `origin/main` `dc61ca9`:
 Effects on the documents: the Authorization SPEC v0.8 adds both permissions and the `REPARTIDOR` column; the General
 SPEC v0.6 draft §7 lists the role. OR-B2-008 and OR-B4-006 stay as history; where they say Repartidor is not a
 Membership Role, this decision prevails.
+
+### OR-B4-080 — What is left of #161: the old roles leave, the old tables stay, wholesale approval stays with Owner and Admin — 2026-12-30
+
+**Status:** APPROVED — OWNER RULING. The questions are summarized; the answers are verbatim:
+
+| Asked | Answer |
+|---|---|
+| D-IAM-06 removes ASISTENTE_LOCAL and PROVEEDOR after 2026-12-31, converting whoever has them; the migration runs by itself in production on merge. Prepare it now? | «Preparar el PR ya (Recommended)» — to merge from 2027-01-01 |
+| D-IAM-07 dropped the old permission tables after 30 days with 0 differences, but OR-B4-068 removed that comparison, so it cannot be measured; nothing reads them. What to do? | «Dejarlas sin usar (Recommended)» |
+| Approving a wholesale customer's dossier is Owner and Admin by role; should it have its own permission? | «Owner y Admin, como hoy (Recommended)» |
+
+What was approved:
+
+- **D-IAM-06 is carried out** by migration `20270112010000_quitar_roles_viejos`, merged only from 2027-01-01. In one transaction
+  it converts every row and then removes both values from `RolUsuario`:
+  - `ASISTENTE_LOCAL` → `VENDEDOR` (its alias since OR-B4-027: same permissions);
+  - a wholesale customer invitation, which used `PROVEEDOR` as a placeholder, gets the new `Invitacion.mayorista` mark and
+    no team role;
+  - a person or a business role with `PROVEEDOR` (no permission since OR-B4-006) → `VENDEDOR`, removed from the team
+    (`INACTIVE` Membership, inactive account or role), so nobody gains a permission.
+  Engineering choices within that ruling: a wholesale link no longer activates a team member, nor a team link a wholesale
+  customer; a session issued before the change that still carries a removed value resolves as it did.
+- **D-IAM-07's condition is void.** `UsuarioPermiso`, `Permiso`, `RoleTemplate`, `RoleGrant`, `CapabilityGrant` and
+  their peers stay in the schema, unread (as OR-B4-068 left them). Dropping them needs a new ruling.
+- **Wholesale dossier approval** stays with Owner and Admin by role; no dedicated permission. The open item of the
+  Authorization SPEC §6 is closed.
+
+Limits: verified on `07b3af2`; the migration and its code are in their own PR. Closes #161.
+
+### OR-B4-081 — Cuenta corriente inside Clientes: pay later, who owes, and prior debts — 2026-12-31
+
+**Status:** APPROVED — OWNER RULING. The three parts were proposed to the Owner without a credit limit; the Owner's answer:
+«ahora quiero que crees el modulo de cuenta corriente dentro del modulo (clientes)». The need, in the Owner's words: «gente
+que debe de un dia o dos para el otro, esos datos tenemos que tener en cuenta».
+
+What was approved:
+
+- **«Lo paga después» when selling.** It needs a named customer, who may leave part of the money now. A walk-in customer
+  still pays in full (D-SAL-05 stays).
+- **«Cuenta corriente», a screen inside Clientes:** who owes, how much and since when, with the button to collect.
+- **Prior debts:** what people owed before Wapsell is written down without touching the stock or the day's sales.
+
+**No credit limit for now.** This amends D-SAL-05 A («within their credit limit»): any named customer can owe. A limit, if
+wanted later, needs its own ruling. It also closes D-CASH-09 and D-PAY-08 (B).
+
+Engineering choices within that ruling:
+
+- No balance is stored (D-ACC-04 A stays): the debt is the confirmed sales with a balance plus the prior debts left.
+- A collection takes any amount up to the debt and goes to the oldest debt first. What belongs to a sale is a normal payment
+  of that sale (`Pago`); what belongs to a prior debt is a `CobroDeudaAnterior` and, in cash, a `DeudaCobro` cash movement.
+- Permissions already in the matrix: see `RECEIVABLES_VIEW`, collect `PAYMENTS_REGISTER` (Owner, Admin, Vendedor), write or
+  void a prior debt `RECEIVABLES_MANAGE` (Owner, Admin).
+- A prior debt written by mistake is voided with a reason, only while nothing of it was collected.
+
+Limits: a return does not lower what is owed on the sale (BR-ACC-007, as before this ruling). Collections of prior debts are
+not in the sales reports nor in «Cobros», since there is no sale behind them.
+
+### OR-B4-082 — Rules for selling on credit: how each customer pays decides how much more they take — 2026-12-31
+
+**Status:** APPROVED — OWNER RULING. The need, in the Owner's words: «identificar los comportamientos de los deudores, financiar
+a los que son buenos pagadores». The four rules were proposed as a table; the Owner's answer: «si me parece bien, dame un plan
+para hacer el modulo de cuentas corrientes, que este alineado a ssd module y panel-layout, y ejecutalo».
+
+What was approved:
+
+- **Paid 70% or more:** sold on credit, with a limit of about what they usually pay each time.
+- **Paid 35% to 70%:** their debt does not grow; to take more, they first pay a part.
+- **Paid less than 35%:** they pay at once, and the old debt is agreed in installments.
+- **Suspended:** no credit. Whoever owns the business may authorize a sale anyway; it stays in the audit.
+
+This is the ruling OR-B4-081 left for later about a limit, and amends its «No credit limit for now». Built as SSD-CTA-001. The
+automatic rules start **off** in every business, as advice only; that and three more details are open as D-CTA-01..04. How a
+customer pays is computed from their purchases and payments in that business, never stored nor shared with another business.
+No debt from the notebooks is loaded by this ruling.
+
+**Update 2027-01-01:** the Owner confirmed D-CTA-01..04 with option A («Confirmo las 4»): the automatic rules start off, as
+advice, until each business turns them on; a customer is judged after 5 counted debts, and an unpaid one counts after 30 days;
+installments carry no interest; a suspension is lifted by hand only. The code already worked this way, so nothing changed in it.

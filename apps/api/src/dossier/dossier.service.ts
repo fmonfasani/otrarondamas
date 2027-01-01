@@ -34,24 +34,16 @@ const onlyDigits = (value: string | null | undefined) => (value ?? '').replaceAl
 // verifyCustomerComplete()).
 const REQUIRED_FIELDS_BY_ROLE: Record<UserRole, (keyof UpdateDossierDto)[]> = {
   OWNER: ['cuit', 'razonSocial', 'condicionIva'],
-  ASISTENTE_LOCAL: ['dni', 'telefono', 'direccion'],
-  // OR-B4-027: the staff roles ask for the same dossier as the Vendedor (ex ASISTENTE_LOCAL).
+  // OR-B4-027: the staff roles ask for the same dossier as the Vendedor.
   VENDEDOR: ['dni', 'telefono', 'direccion'],
   ADMIN: ['dni', 'telefono', 'direccion'],
   GESTOR_DE_STOCK: ['dni', 'telefono', 'direccion'],
-  PROVEEDOR: ['cuit', 'razonSocial', 'tipoFactura'],
   REPARTIDOR: ['dni', 'telefono', 'direccion', 'vehiculoDatos', 'licenciaConducir'],
 };
 
 // Only these roles upload sensitive documents (criminal record, CUIL
-// certificate) — Owner and Proveedor do not. Staff roles per OR-B4-027.
-const ROLES_WITH_DOCUMENTS: UserRole[] = [
-  'ASISTENTE_LOCAL',
-  'VENDEDOR',
-  'ADMIN',
-  'GESTOR_DE_STOCK',
-  'REPARTIDOR',
-];
+// certificate) — the Owner does not. Staff roles per OR-B4-027.
+const ROLES_WITH_DOCUMENTS: UserRole[] = ['VENDEDOR', 'ADMIN', 'GESTOR_DE_STOCK', 'REPARTIDOR'];
 /** Prisma's P2002: the row already exists (another request created it first). */
 const isUniqueViolation = (error: unknown) =>
   typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002';
@@ -109,7 +101,7 @@ export class DossierService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Own dossier of the authenticated user — creates the empty record on the
-   * first access (a Usuario ASISTENTE_LOCAL/PROVEEDOR/REPARTIDOR just
+   * first access (a team member just
    * activated from an invitation has no Legajo yet, see
    * InvitationsService.activate()).
    */

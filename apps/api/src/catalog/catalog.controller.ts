@@ -9,6 +9,7 @@ import {
   NotFoundException,
   Param,
   Patch,
+  Put,
   Post,
   Query,
   Res,
@@ -40,8 +41,8 @@ import { ProductIdentificationService } from './product-identification.service';
 import { NEW_PRODUCT_FLAGS, nextCatalogFlags } from './catalog-flags';
 import { gtinProblem, normalizeGtin } from './gtin';
 import { ReorderPhotosDto } from './dto/reorder-photos.dto';
-import { UpdatePhotoDto } from './dto/photo-tags.dto';
-import { PHOTO_MAX_BYTES } from './product-photos';
+import { CutoutDto, UpdatePhotoDto } from './dto/photo-tags.dto';
+import { PHOTO_MAX_BYTES, photoVersionOf } from './product-photos';
 import { ProductPhotosService, sendPhoto } from './product-photos.service';
 import { productAuditEntry, recordAudit, recordAuditMany } from '../auditoria/product-audit';
 import {
@@ -750,6 +751,35 @@ export class CatalogController {
     );
   }
 
+  /** SSD-CAT-FOTO-001 PR-FOTO-03: the version without background (PNG up to 5 MB). */
+  @CanonicalPermission('CATALOG_MANAGE')
+  @Put(':id/fotos/:fotoId/sin-fondo')
+  @UseInterceptors(
+    FileInterceptor('archivo', { limits: { fileSize: PHOTO_MAX_BYTES + 1024 * 1024 } }),
+  )
+  async saveCutout(
+    @Param('id') id: string,
+    @Param('fotoId') photoId: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Body() dto: CutoutDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    return this.photos.saveCutout(companyId, user.id, id, photoId, file, dto.updatedAt);
+  }
+
+  /** PR-FOTO-03: drops the version without background; the store shows the original again. */
+  @CanonicalPermission('CATALOG_MANAGE')
+  @Delete(':id/fotos/:fotoId/sin-fondo')
+  async removeCutout(
+    @Param('id') id: string,
+    @Param('fotoId') photoId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const companyId = await this.resolveCompanyIdFromContext(user);
+    return this.photos.removeCutout(companyId, user.id, id, photoId);
+  }
+
   @CanonicalPermission('CATALOG_MANAGE')
   @Delete(':id/fotos/:fotoId')
   async removePhoto(
@@ -766,13 +796,17 @@ export class CatalogController {
   async photoFile(
     @Param('id') id: string,
     @Param('fotoId') photoId: string,
+    @Query('version') version: string | undefined,
     @CurrentUser() user: AuthenticatedUser,
     @Res() res: Response,
   ) {
     const companyId = await this.resolveCompanyIdFromContext(user);
     sendPhoto(
       res,
-      await this.photos.file(companyId, id, photoId, { publishedOnly: false }),
+      await this.photos.file(companyId, id, photoId, {
+        publishedOnly: false,
+        version: photoVersionOf(version),
+      }),
       'private',
     );
   }

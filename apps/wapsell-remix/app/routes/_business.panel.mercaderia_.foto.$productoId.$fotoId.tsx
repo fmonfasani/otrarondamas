@@ -7,5 +7,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const productId = encodeURIComponent(params.productoId ?? '');
   const photoId = encodeURIComponent(params.fotoId ?? '');
-  return proxyFile(token, `/catalogo/productos/${productId}/fotos/${photoId}`);
+  // SSD-CAT-FOTO-001: the version without background, or the one the store shows.
+  const version = new URL(request.url).searchParams.get('version');
+  // PR-FOTO-05: the file with the brand's style, drawn by the API when it is missing or out of date.
+  if (version === 'estilo') return proxyFile(token, `/catalogo/productos/${productId}/fotos/${photoId}/estilo`);
+  const query = version === 'sin-fondo' || version === 'tienda' ? `?version=${version}` : '';
+  return proxyFile(token, `/catalogo/productos/${productId}/fotos/${photoId}${query}`);
 }

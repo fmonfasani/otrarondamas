@@ -38,7 +38,7 @@ describe('P2 -- Messaging authorization (compiled stack + real PostgreSQL)', () 
     legacyId: string;
     userId: string;
     businessId: string;
-    role: 'OWNER' | 'ASISTENTE_LOCAL' | 'ADMIN';
+    role: 'OWNER' | 'VENDEDOR' | 'ADMIN';
   };
 
   let owner: Actor; // creator, admin and participant
@@ -95,7 +95,7 @@ describe('P2 -- Messaging authorization (compiled stack + real PostgreSQL)', () 
   const makeActor = async (
     business: string,
     label: string,
-    role: 'OWNER' | 'ASISTENTE_LOCAL' | 'ADMIN',
+    role: 'OWNER' | 'VENDEDOR' | 'ADMIN',
   ): Promise<Actor> => {
     const legacy = await prisma.usuario.create({
       data: {
@@ -192,7 +192,7 @@ describe('P2 -- Messaging authorization (compiled stack + real PostgreSQL)', () 
     leaver = await makeActor(businessId, 'leaver', 'OWNER');
     removed = await makeActor(businessId, 'removed', 'OWNER');
     suspended = await makeActor(businessId, 'suspended', 'OWNER');
-    outsider = await makeActor(businessId, 'outsider', 'ASISTENTE_LOCAL');
+    outsider = await makeActor(businessId, 'outsider', 'VENDEDOR');
     admin = await makeActor(businessId, 'admin', 'ADMIN');
     foreignOwner = await makeActor(foreignBusinessId, 'foreign', 'OWNER');
     customer = await prisma.cliente.create({

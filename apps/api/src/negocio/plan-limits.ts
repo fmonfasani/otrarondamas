@@ -23,6 +23,7 @@ const WHAT: Record<keyof PlanLimits, (n: number) => string> = {
   productosPublicados: (n) => `hasta ${n.toLocaleString('es-AR')} productos publicados`,
   gruposChat: (n) => (n === 1 ? '1 grupo de chat' : `hasta ${n} grupos de chat`),
   logosIA: (n) => `hasta ${n} pedidos de logo o portada con IA por mes`,
+  ajustesFotoIA: (n) => `hasta ${n} ajustes de fotos con IA por mes`,
 };
 
 /** «Tu plan Negocio incluye hasta 3 grupos de chat. …» */

@@ -6,6 +6,7 @@ import {
   BarChart3,
   Bell,
   Bike,
+  Boxes,
   Calculator,
   IdCard,
   Landmark,
@@ -22,6 +23,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  NotebookPen,
   Package,
   Palette,
   Percent,
@@ -122,7 +124,16 @@ function allGroups(): NavGroup[] {
         { to: `${base}/caja/cierres`, label: 'Cierres', icon: History, roles: SELLING },
       ],
     },
-    { key: 'clientes', label: 'Clientes', icon: Users, tabs: [{ to: `${base}/clientes`, label: 'Clientes', icon: Users, roles: SELLING }] },
+    {
+      key: 'clientes',
+      label: 'Clientes',
+      icon: Users,
+      tabs: [
+        { to: `${base}/clientes`, label: 'Clientes', icon: Users, roles: SELLING },
+        // OR-B4-081: who owes, since when, and collecting it.
+        { to: `${base}/clientes/cuenta-corriente`, label: 'Cuenta corriente', icon: NotebookPen, roles: SELLING },
+      ],
+    },
     {
       key: 'inventario',
       label: 'Gestión de Inventario',
@@ -135,6 +146,8 @@ function allGroups(): NavGroup[] {
         { to: `${base}/inventario/sesiones`, label: 'Inventarios', icon: ScanLine, roles: STOCK },
         { to: `${base}/mercaderia/categorias`, label: 'Categorías', icon: FolderTree, roles: STOCK },
         { to: `${base}/mercaderia/ofertas`, label: 'Ofertas', icon: Tag },
+        // SSD-CAT-COMBO-001: several products sold together at one price, apart from Ofertas.
+        { to: `${base}/mercaderia/combos`, label: 'Combos', icon: Boxes },
         { to: `${base}/mercaderia/precios`, label: 'Precios', icon: Percent, roles: MANAGERS },
         { to: `${base}/mercaderia/importar`, label: 'Importar', icon: FileSpreadsheet, roles: MANAGERS },
         { to: `${base}/mercaderia/fotos`, label: 'Fotos', icon: Image, roles: PHOTO_VIEWERS },

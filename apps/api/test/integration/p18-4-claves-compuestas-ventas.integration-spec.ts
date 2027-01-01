@@ -223,7 +223,8 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
     // below holds for them too: they carry the business and restrict both ways. OR-B4-056 adds
     // Venta → the order it was born from: + 1. Mercadería F1a: CartItem, PedidoItem and VentaItem →
     // the presentation chosen: + 3. D-FUL-01 A drops the unused Entrega table and its three: - 3.
-    expect(fks).toHaveLength(28);
+    // SSD-CAT-COMBO-001: PedidoItem and VentaItem → the combo they were sold in: + 2.
+    expect(fks).toHaveLength(30);
     expect(fks.map((fk) => fk.name)).toEqual(
       expect.arrayContaining([
         'VentaItem_businessId_ofertaId_fkey',
@@ -234,6 +235,8 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
         'CartItem_businessId_presentacionId_fkey',
         'PedidoItem_businessId_presentacionId_fkey',
         'VentaItem_businessId_presentacionId_fkey',
+        'PedidoItem_businessId_comboId_fkey',
+        'VentaItem_businessId_comboId_fkey',
       ]),
     );
     const wrong = fks

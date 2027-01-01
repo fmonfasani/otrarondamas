@@ -1,6 +1,6 @@
 import { parseFormData } from '@remix-run/form-data-parser';
 import { data, Form, Link, redirect, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams, type ActionFunctionArgs, type LoaderFunctionArgs } from 'react-router';
-import { Image, ImageOff, Images, Tags } from 'lucide-react';
+import { ImageOff, Images, Scissors, Tags, Wand2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload, settle } from '~/services/api.server';
@@ -8,7 +8,8 @@ import { MAX_PHOTOS, PHOTO_UPLOAD_MAX_BYTES, catalogAbilities, panelPhotoSrc } f
 import { searchQuery } from '~/utils/list-search';
 import { ListSearch, useListParams } from '~/components/panel/ListSearch';
 import { KpiCards, PageHeader, Pagination, ResultNote, type Kpi } from '~/components/panel/PageParts';
-import { MAX_BATCH, MAX_TAGS, PHOTO_SEARCH, TAG_MAX_LENGTH, backQuery, galleryHref, optionCount, tagList, type GalleryPhoto, type GalleryResults } from '~/utils/photo-gallery';
+import { ADJUST_LEVELS, adjustStyle, signed } from '~/utils/photo-adjust';
+import { MAX_BATCH, MAX_TAGS, PHOTO_SEARCH, TAG_MAX_LENGTH, adjustEditorHref, backQuery, backgroundEditorHref, galleryHref, optionCount, tagList, type GalleryPhoto, type GalleryResults, styledStateText } from '~/utils/photo-gallery';
 import type { loader as businessLoader } from './_business';
 
 export const handle = { pageHeader: true };
@@ -44,6 +45,20 @@ async function galleryAction(token: string, form: FormData, intent: string) {
       });
       return redirect(galleryHref(back, 'Foto guardada.', photoId));
     }
+    if (intent === 'store-version' || intent === 'drop-cutout') {
+      const productId = String(form.get('productoId') ?? '');
+      const photoId = String(form.get('fotoId') ?? '');
+      if (!productId || !photoId) return fail('Falta la foto.');
+      const url = `/catalogo/productos/${encodeURIComponent(productId)}/fotos/${encodeURIComponent(photoId)}`;
+      if (intent === 'drop-cutout') {
+        await apiRequest(token, `${url}/sin-fondo`, { method: 'DELETE' });
+        return redirect(galleryHref(back, 'Listo: la tienda vuelve a mostrar la foto original.', photoId));
+      }
+      const use = form.get('usarSinFondo') === 'si';
+      const updatedAt = String(form.get('updatedAt') ?? '');
+      await apiRequest(token, url, { method: 'PATCH', body: JSON.stringify({ usarSinFondo: use, ...(updatedAt ? { updatedAt } : {}) }) });
+      return redirect(galleryHref(back, use ? 'La tienda muestra la foto sin fondo.' : 'La tienda muestra la foto original.', photoId));
+    }
     const ids = form.getAll('ids').map(String).filter(Boolean);
     const agregar = tagList(String(form.get('agregar') ?? ''));
     const quitar = tagList(String(form.get('quitar') ?? ''));
@@ -76,7 +91,7 @@ export async function action({ request }: ActionFunctionArgs) {
     ? await parseFormData(request, { maxFileSize: PHOTO_UPLOAD_MAX_BYTES, maxFiles: MAX_PHOTOS, maxTotalSize: MAX_PHOTOS * PHOTO_UPLOAD_MAX_BYTES + 1024 * 1024 }).catch(() => null)
     : await request.formData();
   const galleryIntent = form ? String(form.get('intent') ?? '') : '';
-  if (galleryIntent === 'tags' || galleryIntent === 'retag') return galleryAction(token, form as FormData, galleryIntent);
+  if (['tags', 'retag', 'store-version', 'drop-cutout'].includes(galleryIntent)) return galleryAction(token, form as FormData, galleryIntent);
   const wantsJson = form ? form.get('respuesta') === 'json' : acceptsJson;
   const productId = String(form?.get('productoId') ?? '');
   const back = `/panel/mercaderia?p=${encodeURIComponent(productId)}`;
@@ -113,6 +128,25 @@ export async function action({ request }: ActionFunctionArgs) {
     throw error;
   }
 }
+
+/** What the store shows of a photo: the version without background when it is on (BR-FOTO-005). */
+const shownSrc = (photo: GalleryPhoto) =>
+  photo.enTiendaSinFondo ? panelPhotoSrc(photo.productoId, photo.id, 'tienda', photo.sinFondoAt) : panelPhotoSrc(photo.productoId, photo.id);
+
+/** The marks of a card: «Sin fondo», «Ajustada» or «Ajuste IA» (FOTO-V01). */
+const marks = (photo: GalleryPhoto) =>
+  [
+    photo.sinFondo ? `Sin fondo${photo.enTiendaSinFondo ? '' : ' (apagada)'}` : null,
+    photo.ajuste ? (photo.ajusteOrigen === 'IA' ? 'Ajuste IA' : 'Ajustada') : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+/** «Brillo +10 · Calidez -4» */
+const adjustSummary = (ajuste: NonNullable<GalleryPhoto['ajuste']>) =>
+  ADJUST_LEVELS.filter(({ key }) => ajuste[key] !== 0)
+    .map(({ key, label }) => `${label} ${signed(ajuste[key])}`)
+    .join(' · ');
 
 const shortTags = (tags: string[]) => (tags.length > 3 ? [...tags.slice(0, 3), `+${tags.length - 3}`] : tags);
 
@@ -161,7 +195,8 @@ export default function PhotosPage() {
   }
   const kpis: Kpi[] = [
     { icon: Images, tone: 'blue', value: results.total, label: results.total === 1 ? 'Foto con estos filtros' : 'Fotos con estos filtros' },
-    { icon: Image, tone: 'green', value: optionCount(results.opciones, 'foto', 'con'), label: 'Productos con foto' },
+    { icon: Wand2, tone: 'green', value: optionCount(results.opciones, 'fondo', 'sacado'), label: 'Con el fondo sacado', to: '?fondo=sacado', active: params.getAll('fondo').includes('sacado') },
+    { icon: Scissors, tone: 'yellow', value: optionCount(results.opciones, 'fondo', 'con-fondo'), label: 'Falta sacar el fondo', to: '?fondo=con-fondo', active: params.getAll('fondo').includes('con-fondo') },
     { icon: ImageOff, tone: 'orange', value: optionCount(results.opciones, 'foto', 'sin'), label: 'Productos sin foto', to: '/panel/mercaderia?foto=sin' },
     { icon: Tags, tone: 'neutral', value: optionCount(results.opciones, 'etiqueta', 'sin-etiqueta'), label: 'Fotos sin etiqueta', to: '?etiqueta=sin-etiqueta', active: params.getAll('etiqueta').includes('sin-etiqueta') },
   ];
@@ -203,10 +238,11 @@ export default function PhotosPage() {
               {photos.map((photo) => (
                 <li key={photo.id} className={`ws-gallery__item${photo.id === openId ? ' is-selected' : ''}`}>
                   <Link to={hrefTo(photo.id)} className="ws-gallery__open" preventScrollReset>
-                    <img src={panelPhotoSrc(photo.productoId, photo.id)} alt={photo.textoAlternativo || photo.producto.nombre} loading="lazy" />
+                    <img src={shownSrc(photo)} style={adjustStyle(photo.ajuste)} alt={photo.textoAlternativo || photo.producto.nombre} loading="lazy" />
                     <span className="ws-gallery__name">{photo.producto.nombre}</span>
                   </Link>
                   {photo.principal ? <span className="ws-gallery__main">Principal</span> : null}
+                  {marks(photo) ? <span className="ws-gallery__cut">{marks(photo)}</span> : null}
                   {canManage ? (
                     <label className="ws-gallery__pick">
                       <input type="checkbox" checked={picked.includes(photo.id)} onChange={() => toggle(photo.id)} aria-label={`Elegir la foto de ${photo.producto.nombre}`} />
@@ -270,17 +306,79 @@ function BatchBar({ picked, back, busy, onClear }: Readonly<{ picked: string[]; 
 /** FOTO-V02: the photo open, with its product, tags and description. */
 function PhotoDetail({ photo, canManage, back, busy, closeHref }: Readonly<{ photo: GalleryPhoto; canManage: boolean; back: string; busy: boolean; closeHref: string }>) {
   const src = panelPhotoSrc(photo.productoId, photo.id);
+  const cutSrc = photo.sinFondo ? panelPhotoSrc(photo.productoId, photo.id, 'sin-fondo', photo.sinFondoAt) : null;
+  const styledSrc = panelPhotoSrc(photo.productoId, photo.id, 'estilo');
   return (
     <div className="ws-gallery__detail">
       <div className="ws-card__head">
         <h2 className="ws-card__title">{photo.producto.nombre}</h2>
         <Link to={closeHref} className="ws-button ws-button--outline ws-button--auto" preventScrollReset>Cerrar</Link>
       </div>
-      <img src={src} alt={photo.textoAlternativo || photo.producto.nombre} className="ws-gallery__big" />
+      {cutSrc ? (
+        <div className="ws-gallery__versions">
+          <figure>
+            <img src={src} alt={`${photo.producto.nombre}: original`} />
+            <figcaption>Original · <a href={src} download>Descargar</a></figcaption>
+          </figure>
+          <figure>
+            <img src={cutSrc} alt={`${photo.producto.nombre}: sin fondo`} />
+            <figcaption>Sin fondo · <a href={cutSrc} download>Descargar</a></figcaption>
+          </figure>
+        </div>
+      ) : (
+        <img src={src} style={adjustStyle(photo.ajuste)} alt={photo.textoAlternativo || photo.producto.nombre} className="ws-gallery__big" />
+      )}
       <p className="ws-gallery__meta">
         {photo.principal ? 'Foto principal · ' : ''}
-        {photo.producto.publicado ? 'En la tienda' : 'Sin publicar'} · <Link to={`/panel/mercaderia?p=${encodeURIComponent(photo.productoId)}`}>Ver el producto</Link> · <a href={src} download>Descargar</a>
+        {photo.producto.publicado ? 'En la tienda' : 'Sin publicar'} · <Link to={`/panel/mercaderia?p=${encodeURIComponent(photo.productoId)}`}>Ver el producto</Link>
+        {cutSrc ? null : <> · <a href={src} download>Descargar</a></>}
       </p>
+      {/* PR-FOTO-05: inside a closed <details> the image is not asked for, so nothing is drawn until it opens. */}
+      <details className="ws-gallery__styled">
+        <summary>Con el estilo de tu marca, para compartir</summary>
+        <p className="ws-gallery__meta">{styledStateText(photo.estilo)} Es la que va en el chat.</p>
+        <img src={styledSrc} loading="lazy" alt={`${photo.producto.nombre}: con el estilo de la marca`} />
+        <a href={styledSrc} download={`${photo.producto.nombre}.jpg`} className="ws-button ws-button--outline ws-button--auto">
+          Descargar con estilo
+        </a>
+      </details>
+      {photo.ajuste ? (
+        <p className="ws-gallery__meta">
+          {photo.ajusteOrigen === 'IA' ? 'Ajuste elegido por la IA' : 'Ajuste'}: {adjustSummary(photo.ajuste)}. La tienda lo aplica al mostrarla; el archivo no cambia.
+        </p>
+      ) : null}
+      {canManage ? (
+        <div className="ws-eraser__row">
+          <Link to={backgroundEditorHref(photo, back)} className="ws-button ws-button--secondary ws-button--auto">
+            {photo.sinFondo ? 'Retocar el fondo' : 'Sacar el fondo'}
+          </Link>
+          <Link to={adjustEditorHref(photo, back)} className="ws-button ws-button--secondary ws-button--auto">
+            {photo.ajuste ? 'Cambiar el ajuste' : 'Ajustar la foto'}
+          </Link>
+          {photo.sinFondo ? (
+            <>
+              <Form method="post">
+                <input type="hidden" name="intent" value="store-version" />
+                <input type="hidden" name="volver" value={back} />
+                <input type="hidden" name="productoId" value={photo.productoId} />
+                <input type="hidden" name="fotoId" value={photo.id} />
+                <input type="hidden" name="updatedAt" value={photo.updatedAt} />
+                <input type="hidden" name="usarSinFondo" value={photo.usarSinFondo ? 'no' : 'si'} />
+                <button type="submit" className="ws-button ws-button--outline ws-button--auto" disabled={busy}>
+                  {photo.usarSinFondo ? 'Mostrar la original en la tienda' : 'Mostrar la sin fondo en la tienda'}
+                </button>
+              </Form>
+              <Form method="post">
+                <input type="hidden" name="intent" value="drop-cutout" />
+                <input type="hidden" name="volver" value={back} />
+                <input type="hidden" name="productoId" value={photo.productoId} />
+                <input type="hidden" name="fotoId" value={photo.id} />
+                <button type="submit" className="ws-button ws-button--outline ws-button--auto" disabled={busy}>Borrar la versión sin fondo</button>
+              </Form>
+            </>
+          ) : null}
+        </div>
+      ) : null}
       {canManage ? (
         <Form method="post" className="ws-settings-fields">
           <input type="hidden" name="intent" value="tags" />

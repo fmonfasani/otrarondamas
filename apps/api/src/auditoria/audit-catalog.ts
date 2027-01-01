@@ -30,6 +30,11 @@ export type AuditAction =
   | 'PRODUCTO_PRECIO_SUGERIDO_DESCARTADO'
   | 'OFERTA_CREADA'
   | 'OFERTA_TERMINADA'
+  | 'COMBO_CREADO'
+  | 'COMBO_EDITADO'
+  | 'COMBO_PAUSADO'
+  | 'COMBO_REACTIVADO'
+  | 'COMBO_TERMINADO'
   | 'NEGOCIO_DESCUENTOS_MEDIO_PAGO'
   | 'NEGOCIO_UBICACION'
   | 'NEGOCIO_ENVIOS'
@@ -54,6 +59,16 @@ export type AuditAction =
   | 'CLIENTE_MAYORISTA'
   | 'CLIENTE_BAJA'
   | 'CLIENTE_REACTIVADO'
+  // OR-B4-081: current account.
+  | 'DEUDA_ANTERIOR_ANOTADA'
+  | 'DEUDA_ANTERIOR_ANULADA'
+  | 'DEUDA_COBRADA'
+  // OR-B4-082: rules for selling on credit.
+  | 'FIADO_REGLAS'
+  | 'FIADO_CLIENTE'
+  | 'FIADO_AUTORIZADO'
+  | 'ACUERDO_PAGO_ANOTADO'
+  | 'ACUERDO_PAGO_ANULADO'
   | 'PRODUCTO_EDITADO'
   | 'PRODUCTO_ACTIVADO'
   | 'PRODUCTO_DESACTIVADO'
@@ -173,10 +188,23 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   PRODUCTO_PRECIO_SUGERIDO_DESCARTADO: { tema: 'precios', nombre: 'Descartó un precio sugerido' },
   OFERTA_CREADA: { tema: 'precios', nombre: 'Creó una oferta' },
   OFERTA_TERMINADA: { tema: 'precios', nombre: 'Terminó una oferta' },
+  COMBO_CREADO: { tema: 'precios', nombre: 'Armó un combo' },
+  COMBO_EDITADO: { tema: 'precios', nombre: 'Cambió un combo' },
+  COMBO_PAUSADO: { tema: 'precios', nombre: 'Pausó un combo' },
+  COMBO_REACTIVADO: { tema: 'precios', nombre: 'Reactivó un combo' },
+  COMBO_TERMINADO: { tema: 'precios', nombre: 'Terminó un combo' },
   CLIENTE_MAYORISTA: { tema: 'precios', nombre: 'Cambió si un cliente es mayorista' },
   // SSD-CUS-001 D-CUS-01 A: a customer leaves the sale searches and keeps their history.
   CLIENTE_BAJA: { tema: 'ventas', nombre: 'Dio de baja a un cliente' },
   CLIENTE_REACTIVADO: { tema: 'ventas', nombre: 'Reactivó a un cliente' },
+  DEUDA_ANTERIOR_ANOTADA: { tema: 'ventas', nombre: 'Anotó una deuda anterior de un cliente' },
+  DEUDA_ANTERIOR_ANULADA: { tema: 'ventas', nombre: 'Anuló una deuda anterior de un cliente' },
+  DEUDA_COBRADA: { tema: 'ventas', nombre: 'Cobró lo que debía un cliente' },
+  FIADO_REGLAS: { tema: 'ventas', nombre: 'Activó o apagó las reglas para fiar' },
+  FIADO_CLIENTE: { tema: 'ventas', nombre: 'Cambió cuánto se le fía a un cliente' },
+  FIADO_AUTORIZADO: { tema: 'ventas', nombre: 'Fió por encima de la regla' },
+  ACUERDO_PAGO_ANOTADO: { tema: 'ventas', nombre: 'Arregló cuotas con un cliente' },
+  ACUERDO_PAGO_ANULADO: { tema: 'ventas', nombre: 'Anuló las cuotas de un cliente' },
   NEGOCIO_DESCUENTOS_MEDIO_PAGO: {
     tema: 'precios',
     nombre: 'Cambió los descuentos por medio de pago',

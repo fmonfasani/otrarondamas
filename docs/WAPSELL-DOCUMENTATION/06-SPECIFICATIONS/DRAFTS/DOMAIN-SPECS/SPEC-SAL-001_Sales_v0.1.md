@@ -337,7 +337,7 @@ Escenarios de excepción clave: producto inactivo (422), stock insuficiente (409
 | BR-SAL-021 | La anulación exige `SALES_CANCEL`, motivo y compensa stock y cobros. | — | PROPUESTO D-SAL-02 | PR-SAL-05 |
 | BR-SAL-022 | Una venta con devoluciones procesadas no se anula. | — | PROPUESTO | PR-SAL-05 |
 | BR-SAL-023 | Toda venta reconocida termina con comprobante fiscal autorizado. | ADR-015 | PENDIENTE D-SAL-08 (Billing no existe) | PR-SAL-08 |
-| BR-SAL-024 | Venta fiada genera deuda dentro del límite de crédito. | OR-B4-021 | PENDIENTE D-SAL-05 | PR-SAL-07 |
+| BR-SAL-024 | Una venta fiada queda en la cuenta corriente de su cliente. Si el cliente está suspendido, tiene un tope o el negocio prendió las reglas para fiar, no puede superar lo que se le permite, salvo autorización del Dueño o un Administrador (SSD-CTA-001). | OR-B4-081, OR-B4-082 | EXISTENTE | PR-SAL-07 |
 | BR-SAL-025 | Toda operación valida negocio, actor, permiso y legajo aprobado en el servidor. | v0.1 §5.2, RF-17 | EXISTENTE | guards |
 | BR-SAL-026 | Los eventos se publican solo tras confirmar la transacción (outbox). | v0.1 §6 | PROPUESTO | §25 |
 | BR-SAL-027 | La auditoría guarda actor, acción, objeto, negocio, motivo y valores. | v0.1 §9 | EXISTENTE parcial | §31 |
@@ -707,7 +707,7 @@ Los eventos de Payments/Cash no se duplican: Ventas emite lo que ocurre en su co
 | SAL-V03 | Cobrar saldo (sección del detalle) | `/panel/ventas/:id` | EXISTENTE | Necesaria |
 | SAL-V04 | Historial de ventas | `/panel/ventas/historial` | EXISTENTE | Necesaria |
 | SAL-V05 | Anular venta (modal) | `/panel/ventas/:id` | PROPUESTO | Necesaria (D-SAL-02) |
-| SAL-V06 | Ventas por cobrar | `/panel/ventas/por-cobrar` | PROPUESTO | Opcional (depende de D-SAL-05) |
+| SAL-V06 | Cuenta corriente | `/panel/clientes/cuenta-corriente` | EXISTENTE | Dentro de Clientes (OR-B4-081) |
 | SAL-V07 | Resumen e indicadores | `/panel/ventas/resumen` | PROPUESTO | Opcional |
 | SAL-V08 | Línea de tiempo de la venta (auditoría) | sección del detalle | PROPUESTO | Opcional |
 

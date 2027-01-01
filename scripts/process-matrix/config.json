@@ -12,65 +12,178 @@
       "specs": ["SPEC-IAM-001_Identity_Access_v0.1.md"],
       "api": ["auth", "authorization", "authorizations", "membership", "invitations", "users"]
     },
-    "M03": { "specs": ["SSD-RED-000_Arquitectura_Red_v0.1.md"], "api": ["network-profiles"] },
-    "M04": { "specs": ["SSD-IAM-002_Identidad_Unica_v0.1.md"], "api": ["auth"] },
+    "M03": {
+      "specs": ["SSD-RED-000_Arquitectura_Red_v0.1.md"],
+      "api": ["network-profiles"]
+    },
+    "M04": {
+      "specs": ["SSD-IAM-002_Identidad_Unica_v0.1.md"],
+      "api": ["auth"]
+    },
     "M05": {
       "specs": ["SSD-PRF-001_Perfiles_Red_v0.1.md"],
       "api": ["network-profiles", "profile-photo"]
     },
-    "M06": { "specs": ["SSD-COL-001_Colaboraciones_v0.1.md"], "api": [] },
-    "M07": { "specs": ["SPEC-CASH-001_Cash_Management_v0.1.md"], "api": ["cash-register"] },
-    "M08": { "specs": ["SPEC-SAL-001_Sales_v0.1.md"], "api": ["sales", "devoluciones"] },
-    "M09": { "specs": ["SPEC-PAY-001_Payments_v0.1.md"], "api": ["payments"] },
+    "M06": {
+      "specs": ["SSD-COL-001_Colaboraciones_v0.1.md"],
+      "api": []
+    },
+    "M07": {
+      "specs": ["SPEC-CASH-001_Cash_Management_v0.1.md"],
+      "api": ["cash-register"]
+    },
+    "M08": {
+      "specs": ["SPEC-SAL-001_Sales_v0.1.md"],
+      "api": ["sales", "devoluciones"]
+    },
+    "M09": {
+      "specs": ["SPEC-PAY-001_Payments_v0.1.md"],
+      "api": ["payments"]
+    },
     "M10": {
       "specs": [
         "SPEC-INV-001_Inventory_v0.1.md",
-        "SSD-INV-QR-001_Identificacion_QR_Inventario_v0.1.md"
+        "SSD-INV-QR-001_Identificacion_QR_Inventario_v0.1.md",
+        "SSD-PINV-001_Separacion_Productos_Inventario_v0.1.md"
       ],
       "api": ["inventory"]
     },
-    "M11": { "specs": ["SPEC-CAT-001_Catalog_v0.1.md"], "api": ["catalog"] },
-    "M12": { "specs": ["SSD-ATR-001_Atribucion_v0.1.md"], "api": [] },
-    "M13": { "specs": [], "api": [] },
-    "M14": { "specs": ["SSD-CRE-001_Creadores_v0.1.md"], "api": ["network-profiles"] },
-    "M15": { "specs": ["SSD-SCM-001_Comisiones_Vendedores_v0.1.md"], "api": [] },
-    "M16": { "specs": ["SSD-JOB-001_Trabajo_v0.1.md"], "api": [] },
-    "M17": { "specs": ["SPEC-PROC-001_Procurement_v0.1.md"], "api": ["purchases"] },
-    "M18": { "specs": ["SPEC-MSG-001_Messaging_v0.1.md"], "api": ["messaging"] },
-    "M19": { "specs": ["SPEC-CUS-001_Customers_v0.1.md"], "api": ["customers"] },
-    "M20": { "specs": ["SPEC-CHK-001_Cart_Checkout_v0.1.md"], "api": ["cart"] },
-    "M21": { "specs": ["SPEC-FUL-001_Fulfillment_v0.1.md"], "api": ["orders"] },
+    "M11": {
+      "specs": ["SPEC-CAT-001_Catalog_v0.1.md", "SSD-CAT-FOTO-001_Fotos_de_Productos_v0.1.md"],
+      "api": ["catalog"]
+    },
+    "M12": {
+      "specs": ["SSD-ATR-001_Atribucion_v0.1.md"],
+      "api": []
+    },
+    "M13": {
+      "specs": [],
+      "api": []
+    },
+    "M14": {
+      "specs": ["SSD-CRE-001_Creadores_v0.1.md"],
+      "api": ["network-profiles"]
+    },
+    "M15": {
+      "specs": ["SSD-SCM-001_Comisiones_Vendedores_v0.1.md"],
+      "api": []
+    },
+    "M16": {
+      "specs": ["SSD-JOB-001_Trabajo_v0.1.md"],
+      "api": []
+    },
+    "M17": {
+      "specs": ["SPEC-PROC-001_Procurement_v0.1.md"],
+      "api": ["purchases"]
+    },
+    "M18": {
+      "specs": ["SPEC-MSG-001_Messaging_v0.1.md"],
+      "api": ["messaging"]
+    },
+    "M19": {
+      "specs": ["SPEC-CUS-001_Customers_v0.1.md"],
+      "api": ["customers"]
+    },
+    "M20": {
+      "specs": ["SPEC-CHK-001_Cart_Checkout_v0.1.md"],
+      "api": ["cart"]
+    },
+    "M21": {
+      "specs": ["SPEC-FUL-001_Fulfillment_v0.1.md"],
+      "api": ["orders"]
+    },
     "M22": {
       "specs": ["SPEC-PI-001_Process_Intelligence_v0.1.md"],
       "api": ["process-intelligence"]
     },
-    "M23": { "specs": ["SPEC-ORG-001_Organization_v0.1.md"], "api": ["dossier", "membership"] },
-    "M24": { "specs": ["SSD-STL-001_Liquidaciones_Red_v0.1.md"], "api": [] },
-    "M25": { "specs": ["SSD-SOC-001_Social_v0.1.md"], "api": [] },
-    "M26": { "specs": ["SSD-EXP-RED-001_Descubrimiento_Red_v0.1.md"], "api": ["explorer"] },
+    "M23": {
+      "specs": ["SPEC-ORG-001_Organization_v0.1.md"],
+      "api": ["dossier", "membership"]
+    },
+    "M24": {
+      "specs": ["SSD-STL-001_Liquidaciones_Red_v0.1.md"],
+      "api": []
+    },
+    "M25": {
+      "specs": ["SSD-SOC-001_Social_v0.1.md"],
+      "api": []
+    },
+    "M26": {
+      "specs": ["SSD-EXP-RED-001_Descubrimiento_Red_v0.1.md"],
+      "api": ["explorer"]
+    },
     "M27": {
       "specs": ["SPEC-RPT-001_Reporting_Analytics_v0.1.md"],
       "api": ["reports", "analytics", "audit", "auditoria"]
     },
-    "M28": { "specs": ["SPEC-BIL-001_Billing_Fiscal_Documents_v0.1.md"], "api": ["arca"] },
-    "M29": { "specs": ["SPEC-PLT-001_Platform_Administration_v0.1.md"], "api": ["platform-admin"] },
+    "M28": {
+      "specs": ["SPEC-BIL-001_Billing_Fiscal_Documents_v0.1.md"],
+      "api": ["arca"]
+    },
+    "M29": {
+      "specs": ["SPEC-PLT-001_Platform_Administration_v0.1.md"],
+      "api": ["platform-admin"]
+    },
     "M30": {
       "specs": ["SPEC-TEN-001_Business_Tenancy_v0.1.md"],
       "api": ["negocio", "business-context"]
     },
-    "M31": { "specs": ["SPEC-INT-001_Integrations_v0.1.md"], "api": ["payments", "arca"] },
-    "M32": { "specs": ["SPEC-BPM-001_Workflow_BPM_v0.1.md"], "api": [] },
-    "M33": { "specs": ["SPEC-ACC-001_Accounting_v0.1.md"], "api": ["customers"] },
-    "M34": { "specs": ["SSD-REP-001_Reputacion_v0.1.md"], "api": ["orders"] },
-    "M35": { "specs": ["SSD-BST-001_Impulsa_v0.1.md"], "api": [] },
-    "M36": { "specs": [], "api": ["process-intelligence"] },
-    "M37": { "specs": ["SSD-OFF-LOY-RED-001_Cupones_y_Premios_v0.1.md"], "api": [] },
-    "M38": { "specs": [], "api": [] },
-    "M39": { "specs": ["SSD-CAT-ALTA-001_Alta_Rapida_Productos_v0.1.md"], "api": ["catalog"] },
-    "M40": { "specs": ["SSD-PROC-DOC-001_Carga_Desde_Documentos_v0.1.md"], "api": ["purchases"] },
-    "M41": { "specs": [], "api": ["explorer"] },
-    "M42": { "specs": [], "api": ["offers", "loyalty"] },
-    "M43": { "specs": [], "api": ["platform-mail", "mass-mail"] }
+    "M31": {
+      "specs": ["SPEC-INT-001_Integrations_v0.1.md"],
+      "api": ["payments", "arca"]
+    },
+    "M32": {
+      "specs": ["SPEC-BPM-001_Workflow_BPM_v0.1.md"],
+      "api": []
+    },
+    "M33": {
+      "specs": ["SPEC-ACC-001_Accounting_v0.1.md"],
+      "api": ["customers", "cuenta-corriente"]
+    },
+    "M34": {
+      "specs": ["SSD-REP-001_Reputacion_v0.1.md"],
+      "api": ["orders"]
+    },
+    "M35": {
+      "specs": ["SSD-BST-001_Impulsa_v0.1.md"],
+      "api": []
+    },
+    "M36": {
+      "specs": [],
+      "api": ["process-intelligence"]
+    },
+    "M37": {
+      "specs": ["SSD-OFF-LOY-RED-001_Cupones_y_Premios_v0.1.md"],
+      "api": []
+    },
+    "M38": {
+      "specs": [],
+      "api": []
+    },
+    "M39": {
+      "specs": ["SSD-CAT-ALTA-001_Alta_Rapida_Productos_v0.1.md"],
+      "api": ["catalog"]
+    },
+    "M40": {
+      "specs": ["SSD-PROC-DOC-001_Carga_Desde_Documentos_v0.1.md"],
+      "api": ["purchases"]
+    },
+    "M41": {
+      "specs": [],
+      "api": ["explorer"]
+    },
+    "M42": {
+      "specs": [],
+      "api": ["offers", "loyalty"]
+    },
+    "M43": {
+      "specs": [],
+      "api": ["platform-mail", "mass-mail"]
+    },
+    "M44": {
+      "specs": [],
+      "api": ["catalog", "search"]
+    }
   },
   "manual": {
     "M13": {
@@ -359,6 +472,152 @@
           "alternatives": [
             "Baja de un clic → no recibe más de esa lista",
             "Campaña que se repite → vuelve a salir en su fecha"
+          ]
+        }
+      ]
+    },
+    "M33": {
+      "source": "SSD-CTA-001 §7, §8, §10 y §11 (cuenta corriente: reglas para fiar, OR-B4-082; sin catálogo §13)",
+      "processes": [
+        {
+          "id": "PR-CTA-01",
+          "name": "Saber cómo paga y cuánto puede llevar",
+          "detail": "GET /cuenta-corriente y /cuenta-corriente/:clienteId; se calcula, no se guarda (BR-CTA-001)",
+          "status": "PROGRAMADO"
+        },
+        {
+          "id": "PR-CTA-02",
+          "name": "Vender fiado con reglas",
+          "detail": "POST /ventas con «Lo paga después» y autorizarFiado",
+          "status": "PROGRAMADO (reglas apagadas por defecto, D-CTA-01 A)",
+          "bpmn": "`CTA-vender-fiado.bpmn`"
+        },
+        {
+          "id": "PR-CTA-03",
+          "name": "Decidir a mano por una persona",
+          "detail": "PUT /cuenta-corriente/:clienteId/credito: suspender o tope a mano, con motivo",
+          "status": "PROGRAMADO"
+        },
+        {
+          "id": "PR-CTA-04",
+          "name": "Arreglar en cuotas",
+          "detail": "POST /cuenta-corriente/:clienteId/acuerdos y …/anular",
+          "status": "PROGRAMADO",
+          "bpmn": "`CTA-arreglo-en-cuotas.bpmn`"
+        }
+      ],
+      "cases": [
+        {
+          "id": "UC-CTA-01",
+          "name": "Calcular cuánto puede llevar",
+          "process": "PR-CTA-01",
+          "main": "Buen pagador (70 % o más): tope igual a lo que paga cada vez, menos lo que debe (BR-CTA-002)",
+          "alternatives": [
+            "Paga una parte (35 % a 70 %): puede llevar lo que pagó desde la última vez (BR-CTA-003)",
+            "Paga poco (menos de 35 %): paga en el momento (BR-CTA-004)",
+            "Pocos datos (menos de 5 deudas contadas): sin grupo ni tope (BR-CTA-006)",
+            "Deuda sin pagos de menos de 30 días: todavía no cuenta (BR-CTA-007)",
+            "Suspendido o tope a mano: gana lo decidido a mano (BR-CTA-008)"
+          ]
+        },
+        {
+          "id": "UC-CTA-02",
+          "name": "Vender fiado",
+          "process": "PR-CTA-02",
+          "main": "La regla lo permite: la venta se guarda",
+          "alternatives": [
+            "Cliente suspendido → 422 FIADO_SUSPENDIDO",
+            "Se pasa del disponible → 422 FIADO_SUPERA_DISPONIBLE",
+            "Dueño o Administrador marca «Fiarle igual» → se guarda y queda en la auditoría (BR-CTA-010)",
+            "Reglas apagadas: se muestra el consejo y no frena (BR-CTA-009)",
+            "Paga en el momento o es un cambio por devolución: no pasa por las reglas (BR-CTA-011)",
+            "La cuenta no carga en pantalla: la venta sigue y la API controla igual",
+            "Sin permiso para autorizar → 403"
+          ]
+        },
+        {
+          "id": "UC-CTA-03",
+          "name": "Suspender o poner un tope a mano",
+          "process": "PR-CTA-03",
+          "main": "Queda guardado con motivo y manda sobre las reglas",
+          "alternatives": [
+            "Sin motivo → MOTIVO_REQUERIDO",
+            "Tope 0: nunca se le fía",
+            "Pagar todo no saca la suspensión (BR-CTA-005)"
+          ]
+        },
+        {
+          "id": "UC-CTA-04",
+          "name": "Arreglar en cuotas",
+          "process": "PR-CTA-04",
+          "main": "Arreglo de 1 a 60 cuotas sin interés; las cuotas se cubren solas con los pagos (BR-CTA-012, BR-CTA-013)",
+          "alternatives": [
+            "Supera lo que debe → ACUERDO_EXCEDE_DEUDA",
+            "Ya tiene uno vigente → ACUERDO_VIGENTE",
+            "Fecha pasada o inválida → FECHA_PASADA / FECHA_INVALIDA",
+            "Anular uno inexistente → ACUERDO_NO_ENCONTRADO; uno ya anulado → ACUERDO_ANULADO"
+          ]
+        }
+      ]
+    },
+    "M44": {
+      "source": "SSD-SRC-001 §6, §8 y §10 (buscador único, transversal; sin catálogo §13)",
+      "processes": [
+        {
+          "id": "P-SRC-01",
+          "name": "Buscar y filtrar una lista de productos",
+          "detail": "Texto o escaneo, filtros comunes y propios de cada solapa, total y cantidades",
+          "status": "Etapa 1 (base y Productos) IN_PROGRESS"
+        },
+        {
+          "id": "P-SRC-02",
+          "name": "Actuar sobre varios resultados",
+          "detail": "«Elegir todos» y acciones masivas recalculadas en el servidor",
+          "status": "Etapa 1 IN_PROGRESS"
+        },
+        {
+          "id": "P-SRC-03",
+          "name": "Guardar y compartir vistas",
+          "detail": "Vistas personales; el Owner comparte las suyas (D-SRC-03)",
+          "status": "PROPUESTO"
+        }
+      ],
+      "cases": [
+        {
+          "id": "UC-SRC-01",
+          "name": "Buscar y filtrar",
+          "process": "P-SRC-01",
+          "main": "Lista, total y cantidades del mismo conjunto, con los filtros antes de paginar (BR-SRC-001)",
+          "alternatives": [
+            "Búsqueda con acentos, mayúsculas o uno o dos errores en palabras largas: encuentra igual (BR-SRC-005)",
+            "Código exacto: va primero; los números no admiten errores (BR-SRC-006)",
+            "Varios valores de un filtro suman; filtros distintos se combinan (BR-SRC-002)",
+            "Opción con cantidad cero: se ve apagada, no desaparece (BR-SRC-004)",
+            "Cambiar un filtro vuelve a la página 1 (BR-SRC-009)",
+            "Recargar, volver atrás o compartir el enlace da el mismo resultado (BR-SRC-007)",
+            "Cambiar de solapa conserva los filtros comunes, no los propios (BR-SRC-008)",
+            "Sin resultados: lo dice y ofrece «Limpiar todo» (BR-SRC-012)",
+            "Enlace con nombres viejos: sigue funcionando (BR-SRC-015)"
+          ]
+        },
+        {
+          "id": "UC-SRC-02",
+          "name": "Aplicar una acción a varios",
+          "process": "P-SRC-02",
+          "main": "«Elegir todos» abarca todos los resultados y muestra cuántos son antes de aplicar (BR-SRC-010)",
+          "alternatives": [
+            "El servidor recalcula el conjunto y controla permisos; tope de 500 al publicar (BR-SRC-011)",
+            "Sin permiso → 403"
+          ]
+        },
+        {
+          "id": "UC-SRC-03",
+          "name": "Guardar una vista",
+          "process": "P-SRC-03",
+          "main": "La vista queda personal",
+          "alternatives": [
+            "El Owner la comparte con el equipo (BR-SRC-013)",
+            "Una vista compartida no muestra datos que quien la abre no puede ver (BR-SRC-014)"
           ]
         }
       ]

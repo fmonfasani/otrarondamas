@@ -60,6 +60,7 @@ export class InvitationsController {
         id: true,
         email: true,
         rol: true,
+        mayorista: true,
         expiraEn: true,
         usadaEn: true,
         createdAt: true,

@@ -164,7 +164,7 @@ async function main() {
       // 'Vendedor') — without this, the field default (OWNER) would leave it
       // misclassified. ownerUser above does not need an explicit `rol`
       // because OWNER is already the schema default.
-      rol: 'ASISTENTE_LOCAL',
+      rol: 'VENDEDOR',
       UsuarioPermiso: {
         create: [
           { Permiso: { connect: { nombre: 'ventas.crear' } } },

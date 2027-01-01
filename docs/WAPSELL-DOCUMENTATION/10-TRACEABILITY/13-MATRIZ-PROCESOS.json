@@ -3944,7 +3944,7 @@
         {
           "folder": "apps/api/src/payments",
           "exists": true,
-          "unitSpecs": 5
+          "unitSpecs": 6
         }
       ],
       "processes": [
@@ -4498,7 +4498,8 @@
       "priority": "P1",
       "sources": [
         "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-INV-001_Inventory_v0.1.md",
-        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-INV-QR-001_Identificacion_QR_Inventario_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-INV-QR-001_Identificacion_QR_Inventario_v0.1.md",
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-PINV-001_Separacion_Productos_Inventario_v0.1.md"
       ],
       "api": [
         {
@@ -4697,6 +4698,118 @@
           "name": "Abrir el QR desde un celular",
           "detail": "",
           "actor": "Cliente",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-PINV-01",
+          "name": "Navegar a una pestaña de Productos",
+          "detail": "",
+          "actor": "Todos según rol",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-PINV-02",
+          "name": "Navegar a una pestaña de Inventario",
+          "detail": "",
+          "actor": "Todos según rol",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-PINV-03",
+          "name": "Abrir una URL vieja y llegar a la nueva",
+          "detail": "",
+          "actor": "Cualquier usuario del panel",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-PINV-04",
+          "name": "Consultar la actividad de stock",
+          "detail": "",
+          "actor": "Owner, Admin, Gestor",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-PINV-05",
+          "name": "Exportar el stock a Excel",
+          "detail": "",
+          "actor": "Owner, Admin, Gestor",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-PINV-06",
+          "name": "Importar stock desde Excel (carga inicial en lote)",
+          "detail": "",
+          "actor": "Owner, Admin, Gestor",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-PINV-07",
+          "name": "Arqueo de stock en cada cambio de turno",
+          "detail": "",
+          "actor": "Saliente y entrante; autoriza Owner, Admin o Gestor",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-CAT-01 crear y editar producto; P-CAT-02 publicar; P-CAT-04 presentaciones",
+          "name": "",
+          "detail": "",
+          "actor": "",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-CAT-05 aplicar o descartar precio sugerido",
+          "name": "",
+          "detail": "",
+          "actor": "",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-CAT-06 actualización masiva de precios",
+          "name": "",
+          "detail": "",
+          "actor": "",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-CAT-07, 08 crear y terminar ofertas",
+          "name": "",
+          "detail": "",
+          "actor": "",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-QR-01, 02 identificar e imprimir",
+          "name": "",
+          "detail": "",
+          "actor": "",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-QR-03, 04 inventario por escaneo y aprobación",
+          "name": "",
+          "detail": "",
+          "actor": "",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "P-INV-05, 06, 07 ajuste, carga inicial, conteo",
+          "name": "",
+          "detail": "",
+          "actor": "",
           "status": "",
           "bpmn": ""
         }
@@ -5194,6 +5307,195 @@
           ],
           "extraTests": [],
           "crossTests": {}
+        },
+        {
+          "id": "UC-PINV-01",
+          "name": "El Gestor cuenta el depósito",
+          "process": "",
+          "status": "",
+          "main": "Entra a Inventario › Conteo, filtra por categoría, carga lo contado, confirma",
+          "alternatives": [
+            "Sin `INVENTORY_ADJUST`: la pestaña no aparece"
+          ],
+          "variants": [
+            {
+              "id": "UC-PINV-01.V0",
+              "kind": "principal",
+              "text": "Entra a Inventario › Conteo, filtra por categoría, carga lo contado, confirma",
+              "tests": []
+            },
+            {
+              "id": "UC-PINV-01.V1",
+              "kind": "alternativa",
+              "text": "Sin `INVENTORY_ADJUST`: la pestaña no aparece",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "id": "UC-PINV-02",
+          "name": "El Gestor etiqueta productos nuevos",
+          "process": "",
+          "status": "",
+          "main": "Productos › Etiquetas y QR, elige productos, imprime",
+          "alternatives": [
+            "Producto inactivo: no se lista (BR-QR de SSD-INV-QR-001)"
+          ],
+          "variants": [
+            {
+              "id": "UC-PINV-02.V0",
+              "kind": "principal",
+              "text": "Productos › Etiquetas y QR, elige productos, imprime",
+              "tests": []
+            },
+            {
+              "id": "UC-PINV-02.V1",
+              "kind": "alternativa",
+              "text": "Producto inactivo: no se lista (BR-QR de SSD-INV-QR-001)",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "id": "UC-PINV-03",
+          "name": "El Vendedor busca si un producto está en oferta",
+          "process": "",
+          "status": "",
+          "main": "Productos › Ofertas, lee la oferta vigente",
+          "alternatives": [
+            "No puede crearla: no ve el formulario"
+          ],
+          "variants": [
+            {
+              "id": "UC-PINV-03.V0",
+              "kind": "principal",
+              "text": "Productos › Ofertas, lee la oferta vigente",
+              "tests": []
+            },
+            {
+              "id": "UC-PINV-03.V1",
+              "kind": "alternativa",
+              "text": "No puede crearla: no ve el formulario",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "id": "UC-PINV-04",
+          "name": "El Gestor abre un enlace guardado a `/panel/inventario/etiquetas?q=yerba` después de la fase 2",
+          "process": "",
+          "status": "",
+          "main": "Recibe 301 a `/panel/mercaderia/etiquetas?q=yerba`",
+          "alternatives": [
+            "Rol sin `CATALOG_VIEW`: la pantalla responde lo mismo que hoy"
+          ],
+          "variants": [
+            {
+              "id": "UC-PINV-04.V0",
+              "kind": "principal",
+              "text": "Recibe 301 a `/panel/mercaderia/etiquetas?q=yerba`",
+              "tests": []
+            },
+            {
+              "id": "UC-PINV-04.V1",
+              "kind": "alternativa",
+              "text": "Rol sin `CATALOG_VIEW`: la pantalla responde lo mismo que hoy",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "id": "UC-PINV-05",
+          "name": "El Owner revisa quién ajustó stock ayer",
+          "process": "",
+          "status": "",
+          "main": "Inventario › Actividad, ve las acciones de tema `stock`",
+          "alternatives": [
+            "Admin: ve solo las suyas (OR-B4-041)"
+          ],
+          "variants": [
+            {
+              "id": "UC-PINV-05.V0",
+              "kind": "principal",
+              "text": "Inventario › Actividad, ve las acciones de tema `stock`",
+              "tests": []
+            },
+            {
+              "id": "UC-PINV-05.V1",
+              "kind": "alternativa",
+              "text": "Admin: ve solo las suyas (OR-B4-041)",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "id": "UC-PINV-06",
+          "name": "El Admin baja el stock para revisarlo en Excel",
+          "process": "",
+          "status": "",
+          "main": "Inventario › Exportar, elige filtros, descarga",
+          "alternatives": [
+            "Vendedor: no ve la pestaña",
+            "sin costo para quien no tiene `PURCHASES_VIEW`"
+          ],
+          "variants": [
+            {
+              "id": "UC-PINV-06.V0",
+              "kind": "principal",
+              "text": "Inventario › Exportar, elige filtros, descarga",
+              "tests": []
+            },
+            {
+              "id": "UC-PINV-06.V1",
+              "kind": "alternativa",
+              "text": "Vendedor: no ve la pestaña",
+              "tests": []
+            },
+            {
+              "id": "UC-PINV-06.V2",
+              "kind": "alternativa",
+              "text": "sin costo para quien no tiene `PURCHASES_VIEW`",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "id": "UC-PINV-07",
+          "name": "Cambio de turno de la tarde",
+          "process": "",
+          "status": "",
+          "main": "La vendedora de la mañana y el de la tarde hacen el arqueo de caja; el panel los lleva a INV-V09; cuentan la lista; no hay diferencias; el turno queda recibido",
+          "alternatives": [
+            "Diferencia sobre el umbral: el arqueo queda «por autorizar» y el Owner lo ve en INV-V09 y en Inventario › Actividad"
+          ],
+          "variants": [
+            {
+              "id": "UC-PINV-07.V0",
+              "kind": "principal",
+              "text": "La vendedora de la mañana y el de la tarde hacen el arqueo de caja; el panel los lleva a INV-V09; cuentan la lista; no hay diferencias; el turno queda recibido",
+              "tests": []
+            },
+            {
+              "id": "UC-PINV-07.V1",
+              "kind": "alternativa",
+              "text": "Diferencia sobre el umbral: el arqueo queda «por autorizar» y el Owner lo ve en INV-V09 y en Inventario › Actividad",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
         }
       ],
       "errors": [
@@ -5436,6 +5738,54 @@
           "when": "Asociación hecha pero lectura rechazada (v0.3)",
           "message": "«El código quedó asociado, pero no se contó: … Escanealo de nuevo.»",
           "recovery": ""
+        },
+        {
+          "id": "ERR-PINV-01",
+          "kind": "validación",
+          "http": "",
+          "when": "Rol abre por URL una pestaña que el menú no le ofrece",
+          "message": "La misma respuesta de hoy (la pantalla muestra el error de permiso)",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-PINV-02",
+          "kind": "validación",
+          "http": "",
+          "when": "URL vieja con query (`/panel/inventario/etiquetas?q=yerba&pagina=2`)",
+          "message": "301 a la nueva con `?q=yerba&pagina=2`",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-PINV-03",
+          "kind": "validación",
+          "http": "",
+          "when": "URL vieja con parámetro de ruta (`/panel/inventario/etiquetas/:productoId`)",
+          "message": "301 a `/panel/mercaderia/etiquetas/:productoId`",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-PINV-04",
+          "kind": "validación",
+          "http": "",
+          "when": "Exportar con más de N filas",
+          "message": "Error con texto claro, sin archivo parcial",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-PINV-05",
+          "kind": "validación",
+          "http": "",
+          "when": "Exportar sin productos",
+          "message": "Archivo con encabezados y aviso «No hay productos que coincidan» en la pantalla",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-PINV-06",
+          "kind": "validación",
+          "http": "",
+          "when": "Importar stock con un código inexistente (INV-V08)",
+          "message": "Fila marcada, nada se aplica hasta confirmar",
+          "recovery": ""
         }
       ]
     },
@@ -5449,13 +5799,14 @@
       "implementation": "IN_PROGRESS (historial de precios, D-CAT-04, en #648; pantallas de Mercadería con la plantilla del panel, D-CAT-07, en #735 a #738)",
       "priority": "P1",
       "sources": [
-        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-CAT-001_Catalog_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-CAT-001_Catalog_v0.1.md",
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-CAT-FOTO-001_Fotos_de_Productos_v0.1.md"
       ],
       "api": [
         {
           "folder": "apps/api/src/catalog",
           "exists": true,
-          "unitSpecs": 17
+          "unitSpecs": 20
         }
       ],
       "processes": [
@@ -5578,6 +5929,54 @@
           "actor": "CATALOG_VIEW",
           "status": "",
           "bpmn": "—"
+        },
+        {
+          "id": "PR-FOTO-01",
+          "name": "Buscar y seleccionar",
+          "detail": "Abrir Fotos",
+          "actor": "",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "PR-FOTO-02",
+          "name": "Etiquetar",
+          "detail": "Escribir etiqueta",
+          "actor": "",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "PR-FOTO-03",
+          "name": "Quitar fondo",
+          "detail": "«Sacar fondo»",
+          "actor": "",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "PR-FOTO-04",
+          "name": "Ajustar (manual / IA)",
+          "detail": "«Ajustar» / «Que la IA lo ajuste»",
+          "actor": "",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "PR-FOTO-05",
+          "name": "Versión con estilo",
+          "detail": "Foto cambiada, estilo cambiado o pedido de uso",
+          "actor": "",
+          "status": "",
+          "bpmn": ""
+        },
+        {
+          "id": "PR-FOTO-06",
+          "name": "Mostrar",
+          "detail": "Tienda, chat, compartir",
+          "actor": "",
+          "status": "",
+          "bpmn": ""
         }
       ],
       "cases": [
@@ -5934,6 +6333,180 @@
           ],
           "extraTests": [],
           "crossTests": {}
+        },
+        {
+          "id": "UC-FOTO-01",
+          "name": "Encontrar las fotos sin fondo de bebidas",
+          "process": "",
+          "status": "",
+          "main": "Filtro categoría «Bebidas» + «Versión: sin fondo»",
+          "alternatives": [
+            "Ninguna → estado vacío con «Quitar filtros»"
+          ],
+          "variants": [
+            {
+              "id": "UC-FOTO-01.V0",
+              "kind": "principal",
+              "text": "Filtro categoría «Bebidas» + «Versión: sin fondo»",
+              "tests": []
+            },
+            {
+              "id": "UC-FOTO-01.V1",
+              "kind": "alternativa",
+              "text": "Ninguna → estado vacío con «Quitar filtros»",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "id": "UC-FOTO-02",
+          "name": "Etiquetar 30 fotos como «verano»",
+          "process": "",
+          "status": "",
+          "main": "Seleccionar, «Etiquetar», escribir, confirmar",
+          "alternatives": [
+            "Etiqueta de más de 30 letras → 400"
+          ],
+          "variants": [
+            {
+              "id": "UC-FOTO-02.V0",
+              "kind": "principal",
+              "text": "Seleccionar, «Etiquetar», escribir, confirmar",
+              "tests": []
+            },
+            {
+              "id": "UC-FOTO-02.V1",
+              "kind": "error",
+              "text": "Etiqueta de más de 30 letras → 400",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "id": "UC-FOTO-03",
+          "name": "Sacar el fondo de una foto sobre la mesa",
+          "process": "",
+          "status": "",
+          "main": "Abrir, «Sacar fondo», ajustar barra, retocar con pincel, guardar",
+          "alternatives": [
+            "Fondo con muchas cosas → aviso «Este fondo es difícil: usá el pincel»"
+          ],
+          "variants": [
+            {
+              "id": "UC-FOTO-03.V0",
+              "kind": "principal",
+              "text": "Abrir, «Sacar fondo», ajustar barra, retocar con pincel, guardar",
+              "tests": []
+            },
+            {
+              "id": "UC-FOTO-03.V1",
+              "kind": "alternativa",
+              "text": "Fondo con muchas cosas → aviso «Este fondo es difícil: usá el pincel»",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "id": "UC-FOTO-04",
+          "name": "Sacar el fondo de 20 fotos de estudio",
+          "process": "",
+          "status": "",
+          "main": "Seleccionar, «Sacar fondo» en lote (automático), revisar",
+          "alternatives": [
+            "Una queda mal → se abre sola para retocar"
+          ],
+          "variants": [
+            {
+              "id": "UC-FOTO-04.V0",
+              "kind": "principal",
+              "text": "Seleccionar, «Sacar fondo» en lote (automático), revisar",
+              "tests": []
+            },
+            {
+              "id": "UC-FOTO-04.V1",
+              "kind": "alternativa",
+              "text": "Una queda mal → se abre sola para retocar",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "id": "UC-FOTO-05",
+          "name": "Mejorar una foto oscura con IA",
+          "process": "",
+          "status": "",
+          "main": "«Que la IA lo ajuste», ver antes/después, aceptar",
+          "alternatives": [
+            "Sin cupo → «Usaste los ajustes con IA del mes»"
+          ],
+          "variants": [
+            {
+              "id": "UC-FOTO-05.V0",
+              "kind": "principal",
+              "text": "«Que la IA lo ajuste», ver antes/después, aceptar",
+              "tests": []
+            },
+            {
+              "id": "UC-FOTO-05.V1",
+              "kind": "alternativa",
+              "text": "Sin cupo → «Usaste los ajustes con IA del mes»",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "id": "UC-FOTO-06",
+          "name": "Mandar un producto por chat con el estilo",
+          "process": "",
+          "status": "",
+          "main": "El chat usa la versión con estilo",
+          "alternatives": [
+            "Sin versión con estilo → original"
+          ],
+          "variants": [
+            {
+              "id": "UC-FOTO-06.V0",
+              "kind": "principal",
+              "text": "El chat usa la versión con estilo",
+              "tests": []
+            },
+            {
+              "id": "UC-FOTO-06.V1",
+              "kind": "alternativa",
+              "text": "Sin versión con estilo → original",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "id": "UC-FOTO-07",
+          "name": "Volver a la original",
+          "process": "",
+          "status": "",
+          "main": "«Usar la original en la tienda»",
+          "alternatives": [],
+          "variants": [
+            {
+              "id": "UC-FOTO-07.V0",
+              "kind": "principal",
+              "text": "«Usar la original en la tienda»",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
         }
       ],
       "errors": [
@@ -6119,6 +6692,86 @@
           "http": "400",
           "when": "Planilla de catálogo base con más de 20.000 filas o 10 MB",
           "message": "«Hasta 20000 productos por archivo.» · «El archivo supera los 10 MB…»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-CAT-FOTO-01",
+          "kind": "error",
+          "http": "400",
+          "when": "Etiqueta vacía o de más de 30 caracteres",
+          "message": "«Cada etiqueta tiene de 1 a 30 letras.»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-CAT-FOTO-02",
+          "kind": "error",
+          "http": "400",
+          "when": "Más de 10 etiquetas",
+          "message": "«Cada foto lleva hasta 10 etiquetas.»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-CAT-FOTO-03",
+          "kind": "error",
+          "http": "400",
+          "when": "Sin fondo que no es PNG o pesa más de 5 MB",
+          "message": "«La foto sin fondo tiene que ser PNG de hasta 5 MB.»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-CAT-FOTO-04",
+          "kind": "error",
+          "http": "400",
+          "when": "Ajuste fuera de rango",
+          "message": "«Ese ajuste no es válido.»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-CAT-FOTO-05",
+          "kind": "error",
+          "http": "400",
+          "when": "Lote de más de 100",
+          "message": "«Elegí hasta 100 fotos por vez.»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-CAT-FOTO-06",
+          "kind": "error",
+          "http": "403",
+          "when": "Sin `CATALOG_MANAGE`",
+          "message": "Mensaje estándar de permisos",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-CAT-FOTO-07",
+          "kind": "error",
+          "http": "404",
+          "when": "Foto de otro negocio o borrada",
+          "message": "«No encontramos esa foto.»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-CAT-FOTO-08",
+          "kind": "error",
+          "http": "409",
+          "when": "La foto cambió mientras se editaba (`versionSinFondo` distinta)",
+          "message": "«Esta foto cambió mientras la editabas. Volvé a abrirla.»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-CAT-FOTO-09",
+          "kind": "error",
+          "http": "429",
+          "when": "Sin cupo de IA",
+          "message": "«Usaste los ajustes con IA del mes.»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-CAT-FOTO-10",
+          "kind": "error",
+          "http": "503",
+          "when": "IA no disponible",
+          "message": "«La IA no está disponible ahora. Probá más tarde.»",
           "recovery": ""
         }
       ]
@@ -8152,7 +8805,7 @@
         {
           "folder": "apps/api/src/messaging",
           "exists": true,
-          "unitSpecs": 13
+          "unitSpecs": 14
         }
       ],
       "processes": [
@@ -8662,7 +9315,7 @@
         {
           "folder": "apps/api/src/customers",
           "exists": true,
-          "unitSpecs": 1
+          "unitSpecs": 2
         }
       ],
       "processes": [
@@ -11830,7 +12483,7 @@
         {
           "folder": "apps/api/src/payments",
           "exists": true,
-          "unitSpecs": 5
+          "unitSpecs": 6
         },
         {
           "folder": "apps/api/src/arca",
@@ -12187,13 +12840,19 @@
       "implementation": "IN_PROGRESS (cuenta corriente sin código retirada, D-ACC-04, en #763; deuda de cada cliente desde sus ventas con saldo en #768)",
       "priority": "P3",
       "sources": [
-        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-ACC-001_Accounting_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-ACC-001_Accounting_v0.1.md",
+        "SSD-CTA-001 §7, §8, §10 y §11 (cuenta corriente: reglas para fiar, OR-B4-082; sin catálogo §13)"
       ],
       "api": [
         {
           "folder": "apps/api/src/customers",
           "exists": true,
-          "unitSpecs": 1
+          "unitSpecs": 2
+        },
+        {
+          "folder": "apps/api/src/cuenta-corriente",
+          "exists": true,
+          "unitSpecs": 0
         }
       ],
       "processes": [
@@ -12236,6 +12895,32 @@
           "actor": "",
           "status": "PROPUESTO",
           "bpmn": ""
+        },
+        {
+          "id": "PR-CTA-01",
+          "name": "Saber cómo paga y cuánto puede llevar",
+          "detail": "GET /cuenta-corriente y /cuenta-corriente/:clienteId; se calcula, no se guarda (BR-CTA-001)",
+          "status": "PROGRAMADO"
+        },
+        {
+          "id": "PR-CTA-02",
+          "name": "Vender fiado con reglas",
+          "detail": "POST /ventas con «Lo paga después» y autorizarFiado",
+          "status": "PROGRAMADO (reglas apagadas por defecto, D-CTA-01 A)",
+          "bpmn": "`CTA-vender-fiado.bpmn`"
+        },
+        {
+          "id": "PR-CTA-03",
+          "name": "Decidir a mano por una persona",
+          "detail": "PUT /cuenta-corriente/:clienteId/credito: suspender o tope a mano, con motivo",
+          "status": "PROGRAMADO"
+        },
+        {
+          "id": "PR-CTA-04",
+          "name": "Arreglar en cuotas",
+          "detail": "POST /cuenta-corriente/:clienteId/acuerdos y …/anular",
+          "status": "PROGRAMADO",
+          "bpmn": "`CTA-arreglo-en-cuotas.bpmn`"
         }
       ],
       "cases": [
@@ -12337,6 +13022,215 @@
               "id": "CU-ACC-04.V1",
               "kind": "alternativa",
               "text": "Período cerrado: va al período abierto",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "status": "",
+          "id": "UC-CTA-01",
+          "name": "Calcular cuánto puede llevar",
+          "process": "PR-CTA-01",
+          "main": "Buen pagador (70 % o más): tope igual a lo que paga cada vez, menos lo que debe (BR-CTA-002)",
+          "alternatives": [
+            "Paga una parte (35 % a 70 %): puede llevar lo que pagó desde la última vez (BR-CTA-003)",
+            "Paga poco (menos de 35 %): paga en el momento (BR-CTA-004)",
+            "Pocos datos (menos de 5 deudas contadas): sin grupo ni tope (BR-CTA-006)",
+            "Deuda sin pagos de menos de 30 días: todavía no cuenta (BR-CTA-007)",
+            "Suspendido o tope a mano: gana lo decidido a mano (BR-CTA-008)"
+          ],
+          "variants": [
+            {
+              "id": "UC-CTA-01.V0",
+              "kind": "principal",
+              "text": "Buen pagador (70 % o más): tope igual a lo que paga cada vez, menos lo que debe (BR-CTA-002)",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-01.V1",
+              "kind": "alternativa",
+              "text": "Paga una parte (35 % a 70 %): puede llevar lo que pagó desde la última vez (BR-CTA-003)",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-01.V2",
+              "kind": "alternativa",
+              "text": "Paga poco (menos de 35 %): paga en el momento (BR-CTA-004)",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-01.V3",
+              "kind": "alternativa",
+              "text": "Pocos datos (menos de 5 deudas contadas): sin grupo ni tope (BR-CTA-006)",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-01.V4",
+              "kind": "alternativa",
+              "text": "Deuda sin pagos de menos de 30 días: todavía no cuenta (BR-CTA-007)",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-01.V5",
+              "kind": "alternativa",
+              "text": "Suspendido o tope a mano: gana lo decidido a mano (BR-CTA-008)",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "status": "",
+          "id": "UC-CTA-02",
+          "name": "Vender fiado",
+          "process": "PR-CTA-02",
+          "main": "La regla lo permite: la venta se guarda",
+          "alternatives": [
+            "Cliente suspendido → 422 FIADO_SUSPENDIDO",
+            "Se pasa del disponible → 422 FIADO_SUPERA_DISPONIBLE",
+            "Dueño o Administrador marca «Fiarle igual» → se guarda y queda en la auditoría (BR-CTA-010)",
+            "Reglas apagadas: se muestra el consejo y no frena (BR-CTA-009)",
+            "Paga en el momento o es un cambio por devolución: no pasa por las reglas (BR-CTA-011)",
+            "La cuenta no carga en pantalla: la venta sigue y la API controla igual",
+            "Sin permiso para autorizar → 403"
+          ],
+          "variants": [
+            {
+              "id": "UC-CTA-02.V0",
+              "kind": "principal",
+              "text": "La regla lo permite: la venta se guarda",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-02.V1",
+              "kind": "error",
+              "text": "Cliente suspendido → 422 FIADO_SUSPENDIDO",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-02.V2",
+              "kind": "error",
+              "text": "Se pasa del disponible → 422 FIADO_SUPERA_DISPONIBLE",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-02.V3",
+              "kind": "alternativa",
+              "text": "Dueño o Administrador marca «Fiarle igual» → se guarda y queda en la auditoría (BR-CTA-010)",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-02.V4",
+              "kind": "alternativa",
+              "text": "Reglas apagadas: se muestra el consejo y no frena (BR-CTA-009)",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-02.V5",
+              "kind": "alternativa",
+              "text": "Paga en el momento o es un cambio por devolución: no pasa por las reglas (BR-CTA-011)",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-02.V6",
+              "kind": "alternativa",
+              "text": "La cuenta no carga en pantalla: la venta sigue y la API controla igual",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-02.V7",
+              "kind": "permiso",
+              "text": "Sin permiso para autorizar → 403",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "status": "",
+          "id": "UC-CTA-03",
+          "name": "Suspender o poner un tope a mano",
+          "process": "PR-CTA-03",
+          "main": "Queda guardado con motivo y manda sobre las reglas",
+          "alternatives": [
+            "Sin motivo → MOTIVO_REQUERIDO",
+            "Tope 0: nunca se le fía",
+            "Pagar todo no saca la suspensión (BR-CTA-005)"
+          ],
+          "variants": [
+            {
+              "id": "UC-CTA-03.V0",
+              "kind": "principal",
+              "text": "Queda guardado con motivo y manda sobre las reglas",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-03.V1",
+              "kind": "alternativa",
+              "text": "Sin motivo → MOTIVO_REQUERIDO",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-03.V2",
+              "kind": "alternativa",
+              "text": "Tope 0: nunca se le fía",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-03.V3",
+              "kind": "alternativa",
+              "text": "Pagar todo no saca la suspensión (BR-CTA-005)",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "status": "",
+          "id": "UC-CTA-04",
+          "name": "Arreglar en cuotas",
+          "process": "PR-CTA-04",
+          "main": "Arreglo de 1 a 60 cuotas sin interés; las cuotas se cubren solas con los pagos (BR-CTA-012, BR-CTA-013)",
+          "alternatives": [
+            "Supera lo que debe → ACUERDO_EXCEDE_DEUDA",
+            "Ya tiene uno vigente → ACUERDO_VIGENTE",
+            "Fecha pasada o inválida → FECHA_PASADA / FECHA_INVALIDA",
+            "Anular uno inexistente → ACUERDO_NO_ENCONTRADO; uno ya anulado → ACUERDO_ANULADO"
+          ],
+          "variants": [
+            {
+              "id": "UC-CTA-04.V0",
+              "kind": "principal",
+              "text": "Arreglo de 1 a 60 cuotas sin interés; las cuotas se cubren solas con los pagos (BR-CTA-012, BR-CTA-013)",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-04.V1",
+              "kind": "alternativa",
+              "text": "Supera lo que debe → ACUERDO_EXCEDE_DEUDA",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-04.V2",
+              "kind": "alternativa",
+              "text": "Ya tiene uno vigente → ACUERDO_VIGENTE",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-04.V3",
+              "kind": "error",
+              "text": "Fecha pasada o inválida → FECHA_PASADA / FECHA_INVALIDA",
+              "tests": []
+            },
+            {
+              "id": "UC-CTA-04.V4",
+              "kind": "alternativa",
+              "text": "Anular uno inexistente → ACUERDO_NO_ENCONTRADO; uno ya anulado → ACUERDO_ANULADO",
               "tests": []
             }
           ],
@@ -12992,7 +13886,7 @@
         {
           "folder": "apps/api/src/catalog",
           "exists": true,
-          "unitSpecs": 17
+          "unitSpecs": 20
         }
       ],
       "processes": [
@@ -13529,7 +14423,56 @@
           "crossTests": {}
         }
       ],
-      "errors": []
+      "errors": [
+        {
+          "id": "ERR-PROC-DOC-01",
+          "kind": "error",
+          "http": "`DOC_REPETIDO`",
+          "when": "BR-DOC-002",
+          "message": "«Ya cargaste esta factura el <fecha>.»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-PROC-DOC-02",
+          "kind": "error",
+          "http": "`DOC_TOTAL_NO_CIERRA`",
+          "when": "BR-DOC-005",
+          "message": "«Los renglones suman $X y la factura dice $Y. Revisá los marcados.»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-PROC-DOC-03",
+          "kind": "error",
+          "http": "`DOC_CUIT_ES_DEL_NEGOCIO`",
+          "when": "BR-DOC-001",
+          "message": "«Ese CUIT es el tuyo. Elegí el proveedor.»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-PROC-DOC-04",
+          "kind": "error",
+          "http": "`DOC_SIN_AUTORIZACION`",
+          "when": "BR-DOC-010",
+          "message": "«La factura no tiene CAE. Pedile al proveedor una autorizada.»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-PROC-DOC-05",
+          "kind": "error",
+          "http": "`DOC_IA_DESACTIVADA`",
+          "when": "BR-DOC-011",
+          "message": "«Activá Sugerencias con IA para leer la foto, o cargá los renglones a mano.»",
+          "recovery": ""
+        },
+        {
+          "id": "ERR-PROC-DOC-06",
+          "kind": "error",
+          "http": "`DOC_LECTURA_ILEGIBLE`",
+          "when": "IA sin confianza",
+          "message": "«No se lee bien. Sacá otra foto con más luz y el papel derecho.»",
+          "recovery": ""
+        }
+      ]
     },
     {
       "id": "M41",
@@ -14099,6 +15042,202 @@
               "id": "UC-MAIL-03.V2",
               "kind": "alternativa",
               "text": "Campaña que se repite → vuelve a salir en su fecha",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "M44",
+      "name": "Buscador único (búsqueda, filtros y piezas iguales en todas las pantallas)",
+      "document": "[SSD-SRC-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-SRC-001_Buscador_Unico_v0.1.md) (SSD v0.1, sin esqueleto `ssd-modulo`: transversal)",
+      "surface": "Ambos",
+      "level": "🟧",
+      "decisions": "APROBADAS D-SRC-01..07 (2026-12-30)",
+      "implementation": "IN_PROGRESS",
+      "priority": "P1",
+      "sources": [
+        "SSD-SRC-001 §6, §8 y §10 (buscador único, transversal; sin catálogo §13)"
+      ],
+      "api": [
+        {
+          "folder": "apps/api/src/catalog",
+          "exists": true,
+          "unitSpecs": 20
+        },
+        {
+          "folder": "apps/api/src/search",
+          "exists": true,
+          "unitSpecs": 0
+        }
+      ],
+      "processes": [
+        {
+          "id": "P-SRC-01",
+          "name": "Buscar y filtrar una lista de productos",
+          "detail": "Texto o escaneo, filtros comunes y propios de cada solapa, total y cantidades",
+          "status": "Etapa 1 (base y Productos) IN_PROGRESS"
+        },
+        {
+          "id": "P-SRC-02",
+          "name": "Actuar sobre varios resultados",
+          "detail": "«Elegir todos» y acciones masivas recalculadas en el servidor",
+          "status": "Etapa 1 IN_PROGRESS"
+        },
+        {
+          "id": "P-SRC-03",
+          "name": "Guardar y compartir vistas",
+          "detail": "Vistas personales; el Owner comparte las suyas (D-SRC-03)",
+          "status": "PROPUESTO"
+        }
+      ],
+      "cases": [
+        {
+          "status": "",
+          "id": "UC-SRC-01",
+          "name": "Buscar y filtrar",
+          "process": "P-SRC-01",
+          "main": "Lista, total y cantidades del mismo conjunto, con los filtros antes de paginar (BR-SRC-001)",
+          "alternatives": [
+            "Búsqueda con acentos, mayúsculas o uno o dos errores en palabras largas: encuentra igual (BR-SRC-005)",
+            "Código exacto: va primero; los números no admiten errores (BR-SRC-006)",
+            "Varios valores de un filtro suman; filtros distintos se combinan (BR-SRC-002)",
+            "Opción con cantidad cero: se ve apagada, no desaparece (BR-SRC-004)",
+            "Cambiar un filtro vuelve a la página 1 (BR-SRC-009)",
+            "Recargar, volver atrás o compartir el enlace da el mismo resultado (BR-SRC-007)",
+            "Cambiar de solapa conserva los filtros comunes, no los propios (BR-SRC-008)",
+            "Sin resultados: lo dice y ofrece «Limpiar todo» (BR-SRC-012)",
+            "Enlace con nombres viejos: sigue funcionando (BR-SRC-015)"
+          ],
+          "variants": [
+            {
+              "id": "UC-SRC-01.V0",
+              "kind": "principal",
+              "text": "Lista, total y cantidades del mismo conjunto, con los filtros antes de paginar (BR-SRC-001)",
+              "tests": []
+            },
+            {
+              "id": "UC-SRC-01.V1",
+              "kind": "error",
+              "text": "Búsqueda con acentos, mayúsculas o uno o dos errores en palabras largas: encuentra igual (BR-SRC-005)",
+              "tests": []
+            },
+            {
+              "id": "UC-SRC-01.V2",
+              "kind": "error",
+              "text": "Código exacto: va primero; los números no admiten errores (BR-SRC-006)",
+              "tests": []
+            },
+            {
+              "id": "UC-SRC-01.V3",
+              "kind": "alternativa",
+              "text": "Varios valores de un filtro suman; filtros distintos se combinan (BR-SRC-002)",
+              "tests": []
+            },
+            {
+              "id": "UC-SRC-01.V4",
+              "kind": "alternativa",
+              "text": "Opción con cantidad cero: se ve apagada, no desaparece (BR-SRC-004)",
+              "tests": []
+            },
+            {
+              "id": "UC-SRC-01.V5",
+              "kind": "alternativa",
+              "text": "Cambiar un filtro vuelve a la página 1 (BR-SRC-009)",
+              "tests": []
+            },
+            {
+              "id": "UC-SRC-01.V6",
+              "kind": "alternativa",
+              "text": "Recargar, volver atrás o compartir el enlace da el mismo resultado (BR-SRC-007)",
+              "tests": []
+            },
+            {
+              "id": "UC-SRC-01.V7",
+              "kind": "alternativa",
+              "text": "Cambiar de solapa conserva los filtros comunes, no los propios (BR-SRC-008)",
+              "tests": []
+            },
+            {
+              "id": "UC-SRC-01.V8",
+              "kind": "alternativa",
+              "text": "Sin resultados: lo dice y ofrece «Limpiar todo» (BR-SRC-012)",
+              "tests": []
+            },
+            {
+              "id": "UC-SRC-01.V9",
+              "kind": "alternativa",
+              "text": "Enlace con nombres viejos: sigue funcionando (BR-SRC-015)",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "status": "",
+          "id": "UC-SRC-02",
+          "name": "Aplicar una acción a varios",
+          "process": "P-SRC-02",
+          "main": "«Elegir todos» abarca todos los resultados y muestra cuántos son antes de aplicar (BR-SRC-010)",
+          "alternatives": [
+            "El servidor recalcula el conjunto y controla permisos; tope de 500 al publicar (BR-SRC-011)",
+            "Sin permiso → 403"
+          ],
+          "variants": [
+            {
+              "id": "UC-SRC-02.V0",
+              "kind": "principal",
+              "text": "«Elegir todos» abarca todos los resultados y muestra cuántos son antes de aplicar (BR-SRC-010)",
+              "tests": []
+            },
+            {
+              "id": "UC-SRC-02.V1",
+              "kind": "error",
+              "text": "El servidor recalcula el conjunto y controla permisos; tope de 500 al publicar (BR-SRC-011)",
+              "tests": []
+            },
+            {
+              "id": "UC-SRC-02.V2",
+              "kind": "permiso",
+              "text": "Sin permiso → 403",
+              "tests": []
+            }
+          ],
+          "extraTests": [],
+          "crossTests": {}
+        },
+        {
+          "status": "",
+          "id": "UC-SRC-03",
+          "name": "Guardar una vista",
+          "process": "P-SRC-03",
+          "main": "La vista queda personal",
+          "alternatives": [
+            "El Owner la comparte con el equipo (BR-SRC-013)",
+            "Una vista compartida no muestra datos que quien la abre no puede ver (BR-SRC-014)"
+          ],
+          "variants": [
+            {
+              "id": "UC-SRC-03.V0",
+              "kind": "principal",
+              "text": "La vista queda personal",
+              "tests": []
+            },
+            {
+              "id": "UC-SRC-03.V1",
+              "kind": "alternativa",
+              "text": "El Owner la comparte con el equipo (BR-SRC-013)",
+              "tests": []
+            },
+            {
+              "id": "UC-SRC-03.V2",
+              "kind": "alternativa",
+              "text": "Una vista compartida no muestra datos que quien la abre no puede ver (BR-SRC-014)",
               "tests": []
             }
           ],

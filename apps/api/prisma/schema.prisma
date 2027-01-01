@@ -289,6 +289,9 @@ model Cliente {
   Reportado        Reporte[]          @relation("Reporte_reportado")
   TiendaBloqueada  TiendaBloqueada[]
   PersonaBloqueada PersonaBloqueada[]
+  DeudaAnterior    DeudaAnterior[]
+  CreditoCliente   CreditoCliente[]
+  AcuerdoPago      AcuerdoPago[]
 
   @@unique([businessId, email])
   @@unique([businessId, compradorId])
@@ -751,6 +754,9 @@ model Empresa {
   Ubicacion               Ubicacion[]
   Oferta                  Oferta[]
   OfertaProducto          OfertaProducto[]
+  /// SSD-CAT-COMBO-001: the combos it sells.
+  Combo                   Combo[]
+  ComboComponente         ComboComponente[]
   Usuario                 Usuario[]
   UserEmpresa             UserEmpresa[]
   Venta                   Venta[]
@@ -790,6 +796,11 @@ model Empresa {
   SuscripcionWapsell      SuscripcionWapsell[]
   GratificacionPlan       GratificacionPlan[]
   PagoSuscripcion         PagoSuscripcion[]
+  /// OR-B4-081: what customers owed before Wapsell, and what was collected of it.
+  DeudaAnterior           DeudaAnterior[]
+  CobroDeudaAnterior      CobroDeudaAnterior[]
+  CreditoCliente          CreditoCliente[]
+  AcuerdoPago             AcuerdoPago[]
 }
 
 /// OR-B4-074 (Owner 2026-12-30): the Business pays its Wapsell plan every month, debited from its
@@ -997,7 +1008,10 @@ model Invitacion {
   id            String     @id @default(uuid())
   businessId    String
   email         String
-  rol           RolUsuario
+  /// The team role it gives; null for a wholesale customer invitation (OR-B4-080).
+  rol           RolUsuario?
+  /// OR-B4-080: a wholesale customer invitation (it creates a Cliente, never a team member).
+  mayorista     Boolean    @default(false)
   token         String     @unique
   invitadoPorId String
   expiraEn      DateTime
@@ -1258,6 +1272,101 @@ model Notificacion {
   Pedido       Pedido?  @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 }
 
+/// OR-B4-081: what a customer already owed before using Wapsell. No sale behind it: it moves no stock
+/// and no sales total. Its balance is monto minus its collections.
+model DeudaAnterior {
+  id              String               @id @default(uuid())
+  businessId      String
+  clienteId       String
+  usuarioId       String
+  monto           Decimal              @db.Decimal(18, 2)
+  /// Since when it is owed (calendar day in Argentina).
+  fecha           DateTime             @db.Date
+  nota            String?
+  /// Written by mistake: voided with who and why, only while nothing was collected.
+  anuladaAt       DateTime?
+  anuladaPorId    String?
+  motivoAnulacion String?
+  /// The same key again returns the first one (unique per Business).
+  idempotencyKey  String?
+  createdAt       DateTime             @default(now())
+  Empresa         Empresa              @relation(fields: [businessId], references: [id])
+  Cliente         Cliente              @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Usuario         Usuario              @relation("DeudaAnterior_usuario", fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  AnuladaPor      Usuario?             @relation("DeudaAnterior_anuladaPor", fields: [businessId, anuladaPorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Cobros          CobroDeudaAnterior[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, idempotencyKey])
+  @@index([businessId, clienteId])
+}
+
+/// OR-B4-081: money received for a DeudaAnterior. In cash it has its MovimientoCaja «DeudaCobro».
+model CobroDeudaAnterior {
+  id              String        @id @default(uuid())
+  businessId      String
+  deudaAnteriorId String
+  usuarioId       String
+  monto           Decimal       @db.Decimal(18, 2)
+  medio           String
+  referencia      String?
+  idempotencyKey  String?
+  createdAt       DateTime      @default(now())
+  Empresa         Empresa       @relation(fields: [businessId], references: [id])
+  DeudaAnterior   DeudaAnterior @relation(fields: [businessId, deudaAnteriorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario         Usuario       @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, idempotencyKey])
+  @@index([businessId, deudaAnteriorId])
+}
+
+/// OR-B4-082: what the Owner decided by hand for one customer. Without a row, the rules decide.
+model CreditoCliente {
+  id           String    @id @default(uuid())
+  businessId   String
+  clienteId    String
+  /// Who changed it last.
+  usuarioId    String
+  /// The most this customer may owe; null = none by hand.
+  limite       Decimal?  @db.Decimal(18, 2)
+  /// Not one more sale on credit until someone lifts it.
+  suspendidoAt DateTime?
+  motivo       String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  Empresa      Empresa   @relation(fields: [businessId], references: [id])
+  Cliente      Cliente   @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Usuario      Usuario   @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, clienteId])
+}
+
+/// OR-B4-082: an agreement to pay a debt in installments. It moves no money: what is paid is read
+/// from the account since createdAt. One in force per customer (checked under the customer's lock).
+model AcuerdoPago {
+  id                String    @id @default(uuid())
+  businessId        String
+  clienteId         String
+  usuarioId         String
+  total             Decimal   @db.Decimal(18, 2)
+  cuotas            Int
+  /// SEMANAL, QUINCENAL or MENSUAL.
+  frecuencia        String
+  primerVencimiento DateTime  @db.Date
+  nota              String?
+  anuladoAt         DateTime?
+  anuladoPorId      String?
+  motivoAnulacion   String?
+  createdAt         DateTime  @default(now())
+  Empresa           Empresa   @relation(fields: [businessId], references: [id])
+  Cliente           Cliente   @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Usuario           Usuario   @relation("AcuerdoPago_usuario", fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  AnuladoPor        Usuario?  @relation("AcuerdoPago_anuladoPor", fields: [businessId, anuladoPorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([businessId, clienteId])
+}
+
 model Pago {
   id              String            @id @default(uuid())
   businessId      String
@@ -1436,7 +1545,10 @@ model PedidoItem {
   ofertaId                        String?
   /// OR-B4-051 (stage C4): which discount won (D5: they never add up); null on older lines.
   origenPrecio                    OrigenPrecio?
+  /// SSD-CAT-COMBO-001 (BR-COMBO-013): the combo this line was sold in (origenPrecio COMBO).
+  comboId                         String?
   Oferta                          Oferta?            @relation(fields: [businessId, ofertaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Combo                           Combo?             @relation(fields: [businessId, comboId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Pedido                          Pedido             @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Producto                        Producto           @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Presentacion                    Presentacion?      @relation(fields: [businessId, presentacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -1552,6 +1664,8 @@ model Producto {
   VentaItem               VentaItem[]
   ProductoFoto            ProductoFoto[]
   OfertaProducto          OfertaProducto[]
+  /// SSD-CAT-COMBO-001: the combos it is part of.
+  ComboComponente         ComboComponente[]
 
   Favoritos             CompradorFavorito[]
   Reporte               Reporte[]
@@ -1618,6 +1732,59 @@ model OfertaProducto {
   @@index([productoId])
 }
 
+/// SSD-CAT-COMBO-001 — a combo: several products sold together at one price (D-COMBO-02 A). It has
+/// no stock of its own: when it is sold, each product leaves as its own line with its share of the
+/// price (BR-COMBO-012) and its own stock. It keeps what the person set: a total price (PRECIO) or a
+/// percent off the list prices (PORCENTAJE); the other is worked out with today's prices (D-COMBO-05).
+model Combo {
+  id                  String            @id @default(uuid())
+  businessId          String
+  nombre              String
+  descripcion         String?
+  tipo                TipoOferta
+  /// PRECIO: what the whole combo costs the customer.
+  precio              Decimal?          @db.Decimal(18, 2)
+  /// PORCENTAJE: the percent off the sum of the list prices.
+  descuentoPorcentaje Decimal?          @db.Decimal(5, 2)
+  estado              EstadoCombo       @default(ACTIVO)
+  /// Optional days (D-COMBO-07): from the start of `desde`; `hasta` is stored exclusive.
+  desde               DateTime?
+  hasta               DateTime?
+  terminadoEn         DateTime?
+  usuarioId           String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  Empresa             Empresa           @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ComboComponente     ComboComponente[]
+  PedidoItem          PedidoItem[]
+  VentaItem           VentaItem[]
+
+  @@unique([businessId, id])
+  @@index([businessId, estado])
+}
+
+/// SSD-CAT-COMBO-001: one product of a combo and how many of its base units one combo brings.
+model ComboComponente {
+  id         String   @id @default(uuid())
+  businessId String
+  comboId    String
+  productoId String
+  cantidad   Decimal  @db.Decimal(18, 4)
+  Empresa    Empresa  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  Combo      Combo    @relation(fields: [businessId, comboId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto   Producto @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([comboId, productoId])
+  @@unique([businessId, id])
+  @@index([productoId])
+}
+
+enum EstadoCombo {
+  ACTIVO
+  PAUSADO
+  TERMINADO
+}
+
 /// OR-B4-046 rule 12: up to 5 photos per product, for the store. The file lives on the server's
 /// volume, outside any web root (like chat files, OR-B4-037); this row says which file and in what
 /// order. The first one (lowest orden) is the photo of the product in the store's list.
@@ -1672,6 +1839,22 @@ model ProductoFoto {
   textoAlternativo String?
   /// SSD-CAT-FOTO-001 BR-FOTO-011: free tags to find the photo (lowercase, 1 to 30 letters, up to 10).
   etiquetas        String[] @default([])
+  /// SSD-CAT-FOTO-001 BR-FOTO-003: the photo without its background (PNG with transparency), made in
+  /// the browser without AI (D-FOTO-04). The original (storageKey) never changes (BR-FOTO-001).
+  sinFondoKey      String?
+  sinFondoBytes    Int?
+  sinFondoAt       DateTime?
+  /// BR-FOTO-005: the store shows the version without background when there is one and this is on.
+  usarSinFondo     Boolean  @default(true)
+  /// SSD-CAT-FOTO-001 §24.3: brightness, contrast, saturation and warmth, applied when shown (the
+  /// file never changes). Null: without adjustment. Chosen by hand or suggested by AI (D-FOTO-01).
+  ajuste           Json?
+  ajusteOrigen     OrigenAjusteFoto?
+  /// SSD-CAT-FOTO-001 D-FOTO-05: the styled file for outside the store (chat, share), drawn on the
+  /// server when it is asked for, and its fingerprint (estiloHash): a different one means the photo,
+  /// its cutout, its adjustment or the brand's style changed, and it is drawn again (BR-FOTO-008).
+  estiloKey        String?
+  estiloHash       String?
   createdAt        DateTime @default(now())
   /// SSD-CAT-FOTO-001 §30: a change made over an older copy of the photo is refused (409).
   updatedAt        DateTime @default(now()) @updatedAt
@@ -2143,6 +2326,13 @@ model Usuario {
   CorreoPlataformaFiltro                           CorreoPlataformaFiltro[]   @relation("CorreoPlataformaFiltro_usuario")
   CorreoMasivoLista                                CorreoMasivoLista[]      @relation("CorreoMasivoLista_usuario")
   CorreoMasivoCampana                              CorreoMasivoCampana[]    @relation("CorreoMasivoCampana_usuario")
+  /// OR-B4-081: prior debts this person wrote down or voided, and what they collected of them.
+  DeudasAnteriores                                 DeudaAnterior[]          @relation("DeudaAnterior_usuario")
+  DeudasAnterioresAnuladas                         DeudaAnterior[]          @relation("DeudaAnterior_anuladaPor")
+  CobroDeudaAnterior                               CobroDeudaAnterior[]
+  CreditosCliente                                  CreditoCliente[]
+  AcuerdosPago                                     AcuerdoPago[]            @relation("AcuerdoPago_usuario")
+  AcuerdosPagoAnulados                             AcuerdoPago[]            @relation("AcuerdoPago_anuladoPor")
 
   @@unique([businessId, id])
 }
@@ -2314,7 +2504,10 @@ model VentaItem {
   ofertaId                        String?
   /// OR-B4-051 (stage C4): which discount won (D5: they never add up); null on older lines.
   origenPrecio                    OrigenPrecio?
+  /// SSD-CAT-COMBO-001 (BR-COMBO-013): the combo this line was sold in (origenPrecio COMBO).
+  comboId                         String?
   Oferta                          Oferta?                 @relation(fields: [businessId, ofertaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Combo                           Combo?                  @relation(fields: [businessId, comboId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   DevolucionClienteItem           DevolucionClienteItem[]
   Producto                        Producto                @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Presentacion                    Presentacion?           @relation(fields: [businessId, presentacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -2647,10 +2840,9 @@ enum NivelFidelidad {
 // Canonical Membership Roles: OWNER, ADMIN, VENDEDOR, GESTOR_DE_STOCK (AUTH-01, OR-B4-027).
 // ASISTENTE_LOCAL is a transitional alias of VENDEDOR until 2026-12-31; PROVEEDOR and
 // REPARTIDOR are not Membership Roles (OR-B4-006). Removing values needs an Owner decision.
+/// D-IAM-06 (Owner, 2026-12-21; OR-B4-080): ASISTENTE_LOCAL and PROVEEDOR were removed.
 enum RolUsuario {
   OWNER
-  ASISTENTE_LOCAL
-  PROVEEDOR
   REPARTIDOR
   ADMIN
   VENDEDOR
@@ -2704,6 +2896,8 @@ enum OrigenPrecio {
   MAYORISTA
   MEDIO_PAGO
   FIDELIZACION
+  /// SSD-CAT-COMBO-001: the line is part of a combo; its price is its share of the combo's.
+  COMBO
 }
 
 /// OR-B4-046 §4.4: a percent off, or a fixed offer price.
@@ -4583,6 +4777,15 @@ enum UsoLecturaIA {
   LOGO
   /// OR-B4-070: a cover drawn with AI; it shares the monthly requests of the logos.
   PORTADA
+  /// SSD-CAT-FOTO-001 BR-FOTO-010: an adjustment of a product photo suggested by AI; it counts
+  /// against the plan's ajustesFotoIA, not against cupoLecturasIA.
+  AJUSTE_FOTO
+}
+
+/// SSD-CAT-FOTO-001: who chose a photo's adjustment.
+enum OrigenAjusteFoto {
+  MANUAL
+  IA
 }
 
 enum ResultadoLecturaIA {

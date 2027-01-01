@@ -37,6 +37,16 @@ describe('P19-3 — fotos de productos', () => {
   const jpg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(64)]);
   const png = () =>
     Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), randomBytes(64)]);
+  // A PNG with its header (IHDR): the version without background is checked for its size.
+  const cutoutPng = (side = 400) => {
+    const head = Buffer.alloc(24);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head, 0);
+    head.writeUInt32BE(13, 8);
+    head.write('IHDR', 12, 'latin1');
+    head.writeUInt32BE(side, 16);
+    head.writeUInt32BE(side, 20);
+    return Buffer.concat([head, randomBytes(64)]);
+  };
   const webp = () => Buffer.concat([Buffer.from('RIFF0000WEBPVP8 '), randomBytes(64)]);
 
   async function person(
@@ -77,7 +87,7 @@ describe('P19-3 — fotos de productos', () => {
       .post(`/catalogo/productos/${productId}/fotos`)
       .set('Authorization', people[who])
       .attach('archivo', file, name);
-  const panel = (who: string, method: 'get' | 'patch' | 'post' | 'delete', url: string) =>
+  const panel = (who: string, method: 'get' | 'patch' | 'post' | 'put' | 'delete', url: string) =>
     request(BASE)[method](url).set('Authorization', people[who]);
   const ids = async (productId: string) =>
     (await panel('owner', 'get', `/catalogo/productos/${productId}/fotos`).expect(200)).body.map(
@@ -329,5 +339,82 @@ describe('P19-3 — fotos de productos', () => {
     await panel('seller', 'post', '/catalogo/fotos/etiquetas')
       .send({ ids: order, agregar: ['x'], quitar: [] })
       .expect(403);
+  });
+
+  // SSD-CAT-FOTO-001 PR-FOTO-03: the version without background, and what the store shows.
+  const binary = (r: request.Test) =>
+    r.buffer(true).parse((res, done) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c: Buffer) => chunks.push(c));
+      res.on('end', () => done(null, Buffer.concat(chunks)));
+    });
+
+  it('keeps a version without background next to the original, and the store shows it', async () => {
+    const [first] = await ids(published);
+    const url = `/catalogo/productos/${published}/fotos/${first}`;
+    const before = filesOf(shop.id).length;
+    const cutout = cutoutPng();
+    // Only a PNG of up to 2000 px a side.
+    await panel('owner', 'put', `${url}/sin-fondo`)
+      .attach('archivo', cutoutPng(2400), 'x.png')
+      .expect(400);
+    // Only a PNG, never over an older copy, never by a seller or another Business.
+    await panel('owner', 'put', `${url}/sin-fondo`).attach('archivo', jpg(), 'x.png').expect(400);
+    await panel('owner', 'put', `${url}/sin-fondo`)
+      .field('updatedAt', '2020-01-01T00:00:00.000Z')
+      .attach('archivo', cutout, 'x.png')
+      .expect(409);
+    await panel('seller', 'put', `${url}/sin-fondo`).attach('archivo', cutout, 'x.png').expect(403);
+    await panel('otherOwner', 'put', `${url}/sin-fondo`)
+      .attach('archivo', cutout, 'x.png')
+      .expect(404);
+    expect(filesOf(shop.id)).toHaveLength(before);
+
+    const saved = await panel('owner', 'put', `${url}/sin-fondo`)
+      .attach('archivo', cutout, 'x.png')
+      .expect(200);
+    expect(saved.body).toMatchObject({ id: first, usarSinFondo: true });
+    expect(saved.body.sinFondoAt).toEqual(expect.any(String));
+    expect(filesOf(shop.id)).toHaveLength(before + 1);
+    const original = await binary(panel('owner', 'get', url)).expect(200);
+    expect(original.headers['content-type']).not.toBe('image/png');
+    const clean = await binary(panel('owner', 'get', `${url}?version=sin-fondo`)).expect(200);
+    expect(clean.headers['content-type']).toBe('image/png');
+    expect(clean.body).toEqual(cutout);
+
+    // The store names the photo by the file it shows, and serves that file.
+    const page = await request(BASE).get(`/${shop.slug}/tienda/productos/${published}`).expect(200);
+    const ref: string = page.body.fotos[0];
+    expect(ref.startsWith(`${first}.`)).toBe(true);
+    const shown = await binary(
+      request(BASE).get(`/${shop.slug}/tienda/productos/${published}/fotos/${ref}`),
+    ).expect(200);
+    expect(shown.body).toEqual(cutout);
+    const plain = await binary(
+      request(BASE).get(`/${shop.slug}/tienda/productos/${published}/fotos/${first}`),
+    ).expect(200);
+    expect(plain.headers['content-type']).not.toBe('image/png');
+
+    // Turned off, the store shows the original again under its plain name.
+    await panel('owner', 'patch', url).send({ usarSinFondo: false }).expect(200);
+    const off = await request(BASE).get(`/${shop.slug}/tienda/productos/${published}`).expect(200);
+    expect(off.body.fotos[0]).toBe(first);
+    await panel('owner', 'patch', url).send({ usarSinFondo: true }).expect(200);
+
+    // A new version replaces the old file; removing it leaves only the original.
+    await panel('owner', 'put', `${url}/sin-fondo`)
+      .attach('archivo', cutoutPng(300), 'y.png')
+      .expect(200);
+    expect(filesOf(shop.id)).toHaveLength(before + 1);
+    const filtered = await panel(
+      'owner',
+      'get',
+      '/catalogo/fotos?estado=todos&fondo=sacado',
+    ).expect(200);
+    expect(filtered.body.fotos.map((f: { id: string }) => f.id)).toEqual([first]);
+    await panel('owner', 'delete', `${url}/sin-fondo`).expect(200);
+    expect(filesOf(shop.id)).toHaveLength(before);
+    await panel('owner', 'get', `${url}?version=sin-fondo`).expect(404);
+    await panel('owner', 'delete', `${url}/sin-fondo`).expect(404);
   });
 });

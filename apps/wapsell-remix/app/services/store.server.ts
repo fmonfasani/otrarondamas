@@ -57,6 +57,12 @@ export const fetchStore = (slug: string) =>
     marca?: Brand;
   }>(storePath(slug));
 
+/** SSD-CAT-COMBO-001 COMBO-V03 — the combos the store shows; none when the read fails. */
+export const fetchStoreCombos = (slug: string) =>
+  publicGet<import('~/utils/combos').StoreCombo[]>(storePath(slug, '/combos'))
+    .then((combos) => combos ?? [])
+    .catch(() => []);
+
 /** OR-B4-054 — what a delivery to that point costs in this store, or why there is none. */
 export const fetchDeliveryQuote = (slug: string, lat: number, lng: number) =>
   publicGet<DeliveryQuoteAnswer>(storePath(slug, `/envio?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`));

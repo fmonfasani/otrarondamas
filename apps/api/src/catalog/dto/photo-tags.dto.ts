@@ -2,7 +2,10 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
+  IsIn,
   IsISO8601,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -28,7 +31,30 @@ export class UpdatePhotoDto {
   @MaxLength(200)
   textoAlternativo?: string | null;
 
+  /** BR-FOTO-005: whether the store shows the version without background when there is one. */
+  @IsOptional()
+  @IsBoolean()
+  usarSinFondo?: boolean;
+
+  /** §24.3: brightness, contrast, saturation, warmth; null takes it away. Checked in the service. */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsObject()
+  ajuste?: Record<string, unknown> | null;
+
+  /** Who chose it: IA when it is the AI's suggestion untouched. */
+  @IsOptional()
+  @IsIn(['MANUAL', 'IA'])
+  ajusteOrigen?: 'MANUAL' | 'IA';
+
   /** The photo's updatedAt as the screen read it; a newer photo refuses the change (409). */
+  @IsOptional()
+  @IsISO8601()
+  updatedAt?: string;
+}
+
+/** PR-FOTO-03: the form fields that come with the PNG without background. */
+export class CutoutDto {
   @IsOptional()
   @IsISO8601()
   updatedAt?: string;

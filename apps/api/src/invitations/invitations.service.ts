@@ -148,7 +148,7 @@ export class InvitationsService {
   /** A team invitation of this Business that was not used yet (never a wholesale one). */
   private async openInvitation(companyId: string, invitationId: string) {
     const invitation = await this.prisma.invitacion.findFirst({
-      where: { id: invitationId, businessId: companyId, rol: { not: 'PROVEEDOR' } },
+      where: { id: invitationId, businessId: companyId, mayorista: false },
     });
     if (!invitation) throw new NotFoundException('Invitación no encontrada');
     if (invitation.usadaEn) {
@@ -174,7 +174,7 @@ export class InvitationsService {
     const pending = await db.invitacion.count({
       where: {
         businessId: companyId,
-        rol: { not: 'PROVEEDOR' },
+        mayorista: false,
         usadaEn: null,
         expiraEn: { gt: new Date() },
         ...(exceptInvitationId ? { id: { not: exceptInvitationId } } : {}),
@@ -258,7 +258,8 @@ export class InvitationsService {
    */
   async activate(dto: ActivateInvitationDto) {
     const invitation = await this.prisma.invitacion.findUnique({ where: { token: dto.token } });
-    if (!invitation) {
+    // OR-B4-080: a wholesale customer's link never makes a team member.
+    if (!invitation || invitation.mayorista || !invitation.rol) {
       throw new NotFoundException('Invitación no encontrada');
     }
     if (invitation.usadaEn) {
@@ -280,7 +281,7 @@ export class InvitationsService {
     }
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
-    const role = invitation.rol === 'ASISTENTE_LOCAL' ? 'VENDEDOR' : invitation.rol;
+    const role = invitation.rol;
 
     // The account and its Membership are born together: the panel resolves every request
     // through the canonical User + Membership (BusinessContext). Activating used to create
@@ -353,16 +354,9 @@ export class InvitationsService {
   }
 
   /**
-   * Creates an invitation for a wholesale Cliente (B2B). Uses the same
-   * `Invitacion` model but with `rol: 'PROVEEDOR'` as a placeholder
-   * (the only role field the schema accepts; the real account type is
-   * determined by the activation endpoint used, not by this field). The
-   * token can be used ONLY at the wholesale activation endpoint, not at the
-   * Usuario activation endpoint (which creates a Usuario, not a Cliente).
-   *
-   * Cleaner alternative in the future: add `esMayoristaInvitacion` to the
-   * Invitacion schema — pending if the flow grows. For now the context of
-   * the activation endpoint is a sufficient discriminator.
+   * Creates an invitation for a wholesale Cliente (B2B): an `Invitacion` marked `mayorista`, with
+   * no team role (OR-B4-080). Its token works ONLY at the wholesale activation endpoint, and a
+   * team invitation's token never works there.
    */
   async createWholesale(companyId: string, invitedById: string, dto: CreateWholesaleInvitationDto) {
     // Verify that no Cliente or Usuario already exists with that email
@@ -375,13 +369,11 @@ export class InvitationsService {
 
     const expiresIn = await this.newInvitationExpiry(companyId, dto.email);
 
-    // 'PROVEEDOR' as a role placeholder — the schema requires a UserRole but
-    // for the wholesaler the real discriminator is the activation endpoint.
     const invitation = await this.prisma.invitacion.create({
       data: {
         businessId: companyId,
         email: dto.email,
-        rol: 'PROVEEDOR',
+        mayorista: true,
         token: crypto.randomBytes(32).toString('hex'),
         invitadoPorId: invitedById,
         expiraEn: expiresIn,
@@ -418,7 +410,8 @@ export class InvitationsService {
    */
   async activateWholesale(dto: ActivateWholesaleInvitationDto) {
     const invitation = await this.prisma.invitacion.findUnique({ where: { token: dto.token } });
-    if (!invitation) {
+    // OR-B4-080: only a wholesale invitation makes a wholesale customer.
+    if (!invitation || !invitation.mayorista) {
       throw new NotFoundException('Invitación no encontrada');
     }
     if (invitation.usadaEn) {
