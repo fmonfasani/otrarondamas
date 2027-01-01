@@ -39,7 +39,7 @@ export default function Rentabilidad() {
       <PageHeader
         eyebrow="REPORTES"
         title="Rentabilidad"
-        lead="Cuánto te deja lo que vendés, antes de los gastos del negocio. De gestión, sin asientos contables y sin ajuste por inflación."
+        lead="Cuánto te deja lo que vendés, antes de los gastos del negocio. De gestión, sin asientos contables y sin ajuste por inflación. Compara el precio y el costo como los cargaste: si uno lleva IVA y el otro no, el margen no es el real."
       />
 
       <div className="ws-report-filters">

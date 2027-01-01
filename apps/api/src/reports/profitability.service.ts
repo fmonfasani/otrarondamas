@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { valuationCost } from '../catalog/product-cost';
-import { PrismaService } from '../prisma/prisma.service';
+import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { assertNoPersonDimension } from './process-indicators';
 import { profitability } from './profitability';
 import { lineAmount, ReportsService } from './reports.service';
@@ -16,7 +16,7 @@ const CHUNK = 5000;
 @Injectable()
 export class ProfitabilityService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly prismaFactory: CompanyScopedPrismaService,
     private readonly reports: ReportsService,
   ) {}
 
@@ -24,7 +24,7 @@ export class ProfitabilityService {
   private async exitsOf(companyId: string, operationIds: string[]) {
     const exits: Array<{ productoId: string; cantidad: number; costoUnitario: number | null }> = [];
     for (let i = 0; i < operationIds.length; i += CHUNK) {
-      const rows = await this.prisma.movimientoStock.findMany({
+      const rows = await this.prismaFactory.forCompany(companyId).movimientoStock.findMany({
         where: {
           businessId: companyId,
           referenciaId: { in: operationIds.slice(i, i + CHUNK) },
@@ -44,9 +44,10 @@ export class ProfitabilityService {
 
   async report(companyId: string, desde: string, hasta: string) {
     const { from, to } = this.reports.range(desde, hasta);
+    const db = this.prismaFactory.forCompany(companyId);
     const [sold, products, lots, returned] = await Promise.all([
       this.reports.totals(companyId, from, to),
-      this.prisma.producto.findMany({
+      db.producto.findMany({
         where: { businessId: companyId },
         select: {
           id: true,
@@ -56,13 +57,12 @@ export class ProfitabilityService {
           Familia: { select: { nombre: true } },
         },
       }),
-      this.prisma.lote.groupBy({
-        by: ['productoId'],
+      db.lote.findMany({
         where: { businessId: companyId, cantidad: { gt: 0 } },
-        _sum: { cantidad: true },
+        select: { productoId: true, cantidad: true },
       }),
       // What customers brought back and went to the stock again (devoluciones.service.ts).
-      this.prisma.movimientoStock.findMany({
+      db.movimientoStock.findMany({
         where: {
           businessId: companyId,
           tipoMovimiento: 'Entrada',
@@ -72,7 +72,10 @@ export class ProfitabilityService {
         select: { cantidad: true, costoUnitario: true },
       }),
     ]);
-    const stock = new Map(lots.map((l) => [l.productoId, Number(l._sum.cantidad ?? 0)]));
+    const stock = new Map<string, number>();
+    for (const lot of lots) {
+      stock.set(lot.productoId, (stock.get(lot.productoId) ?? 0) + Number(lot.cantidad));
+    }
     const result = profitability({
       operaciones: sold.tx.map((t) => ({
         id: t.id,
