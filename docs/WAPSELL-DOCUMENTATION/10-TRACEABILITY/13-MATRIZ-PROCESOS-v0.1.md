@@ -6,16 +6,16 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 
 ## 1. Cómo se lee
 
-- **Proceso**: fila del catálogo §13 del SPEC/SSD del módulo. Los módulos sin catálogo (M13, M36, M38, M41, M42, M43) se cargan a mano en `config.json`, citando su fuente; M41 y M42 salen del código porque no tienen SPEC.
+- **Proceso**: fila del catálogo §13 del SPEC/SSD del módulo. Los módulos o documentos sin catálogo (M13, M36, M38, M41, M42, M43, M44 y la cuenta corriente de M33, SSD-CTA-001) se cargan a mano en `config.json`, citando su fuente; M41 y M42 salen del código porque no tienen SPEC. Un módulo puede sumar varios documentos (M10 suma SSD-INV-QR-001 y SSD-PINV-001; M11 suma SSD-CAT-FOTO-001).
 - **Caso**: fila de §14. Cada caso se abre en **variantes**: `.V0` es el escenario principal (camino feliz) y `.V1…Vn` son los alternativos y las excepciones del mismo caso, en el orden del SPEC.
 - **Tipo de variante**: `principal`, `alternativa`, `error`, `permiso`, `aislamiento`, `idempotencia`, `concurrencia`. Se infiere del texto: es una ayuda para elegir tests, no una clasificación aprobada.
-- **Errores y validaciones**: filas de §17 con código HTTP o `VAL-` (y el párrafo de excepciones de §14 de Ventas, como `EXC14-SAL-NN`). Son variantes de error que el SPEC no ata a un caso: un test las etiqueta con el caso más cercano y las nombra en el título.
+- **Errores y validaciones**: filas de §17 con código HTTP o de error, `VAL-` o tablas de validación y respuesta (y el párrafo de excepciones de §14 de Ventas, como `EXC14-SAL-NN`). Son variantes de error que el SPEC no ata a un caso: un test las etiqueta con el caso más cercano y las nombra en el título.
 - **Test**: archivo `*.spec.ts` que tiene la etiqueta de esa variante en el título (ver §4).
 - **Estado** de procesos y casos: el que pone el SPEC (`EXISTENTE`, `PROPUESTO`, `PENDIENTE`…). Los SPEC lo verificaron contra el código cuando se escribieron; esta matriz no lo vuelve a verificar fila por fila. Las diferencias encontradas al escribir los tests están en §5.
 
 ## 2. Resumen
 
-**43 módulos · 289 procesos · 318 casos · 664 variantes de caso · 277 errores y validaciones de §17 · 37 variantes con test etiquetado.**
+**44 módulos · 316 procesos · 339 casos · 731 variantes de caso · 299 errores y validaciones de §17 · 37 variantes con test etiquetado.**
 
 | # | Módulo | Prioridad | Nivel SSD | Implementación (backlog) | Código API | Tests unitarios en esas carpetas | Procesos | Casos | Variantes | §17 | Variantes con test |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -27,17 +27,17 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | M06 | [N3 Colaboraciones](#m06) | P0 | 🟩 | NOT_STARTED | — (sin código) | — | 5 | 8 | 20 | 8 | 0 |
 | M07 | [Caja](#m07) | P1 | 🟩 | IN_PROGRESS | `cash-register` | 9 | 12 | 14 | 36 | 27 | 11 |
 | M08 | [Ventas](#m08) | P1 | 🟩 | IN_PROGRESS | `sales`, `devoluciones` | 4 | 8 | 13 | 13 | 25 | 0 |
-| M09 | [Pagos](#m09) | P1 | 🟩 | IN_PROGRESS | `payments` | 5 | 8 | 11 | 31 | 15 | 0 |
-| M10 | [Inventario](#m10) | P1 | 🟩 | IN_PROGRESS | `inventory` | 3 | 24 | 24 | 32 | 30 | 0 |
-| M11 | [Catálogo](#m11) | P1 | 🟩 | IN_PROGRESS | `catalog` | 17 | 15 | 12 | 30 | 23 | 0 |
+| M09 | [Pagos](#m09) | P1 | 🟩 | IN_PROGRESS | `payments` | 6 | 8 | 11 | 31 | 15 | 0 |
+| M10 | [Inventario](#m10) | P1 | 🟩 | IN_PROGRESS | `inventory` | 3 | 38 | 31 | 47 | 36 | 0 |
+| M11 | [Catálogo](#m11) | P1 | 🟩 | IN_PROGRESS | `catalog` | 20 | 21 | 19 | 43 | 33 | 0 |
 | M12 | [N4 Atribución](#m12) | P1 | 🟩 | NOT_STARTED | — (sin código) | — | 4 | 9 | 9 | 0 | 0 |
 | M13 | [Captura en pedidos y ventas](#m13) | P1 | ↪ | NOT_STARTED | — (sin código) | — | 1 | 1 | 5 | 0 | 0 |
 | M14 | [N2 Creadores](#m14) | P1 | 🟩 | IN_PROGRESS | `network-profiles` | 3 | 8 | 10 | 30 | 21 | 0 |
 | M15 | [N9 Comisiones de vendedores (ERP)](#m15) | P1 | 🟩 | NOT_STARTED | — (sin código) | — | 3 | 6 | 11 | 0 | 0 |
 | M16 | [N8 Trabajo](#m16) | P1 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 6 | 11 | 0 | 0 |
 | M17 | [Compras y proveedores](#m17) | P2 | 🟩 | IN_PROGRESS | `purchases` | 13 | 9 | 15 | 47 | 20 | 0 |
-| M18 | [Mensajería](#m18) | P2 | 🟩 | IMPLEMENTED | `messaging` | 13 | 15 | 10 | 19 | 14 | 0 |
-| M19 | [Clientes](#m19) | P2 | 🟩 | IN_PROGRESS | `customers` | 1 | 8 | 6 | 12 | 6 | 0 |
+| M18 | [Mensajería](#m18) | P2 | 🟩 | IMPLEMENTED | `messaging` | 14 | 15 | 10 | 19 | 14 | 0 |
+| M19 | [Clientes](#m19) | P2 | 🟩 | IN_PROGRESS | `customers` | 2 | 8 | 6 | 12 | 6 | 0 |
 | M20 | [Carrito y checkout](#m20) | P2 | 🟩 | IMPLEMENTED | `cart` | 0 | 11 | 10 | 23 | 11 | 0 |
 | M21 | [Entregas](#m21) | P2 | 🟩 | IN_PROGRESS | `orders` | 8 | 8 | 7 | 20 | 13 | 0 |
 | M22 | [Process Intelligence](#m22) | P2 | 🟩 | IN_PROGRESS | `process-intelligence` | 5 | 9 | 4 | 8 | 0 | 0 |
@@ -49,19 +49,20 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | M28 | [Facturación y fiscal](#m28) | P3 | 🟩 | IN_PROGRESS | `arca` | 6 | 10 | 5 | 11 | 0 | 0 |
 | M29 | [Plataforma (admin)](#m29) | P3 | 🟩 | IMPLEMENTED | `platform-admin` | 16 | 8 | 5 | 9 | 0 | 0 |
 | M30 | [Negocios (tenancy)](#m30) | P3 | 🟩 | IMPLEMENTED | `negocio`, `business-context` | 9 | 10 | 5 | 11 | 0 | 0 |
-| M31 | [Integraciones](#m31) | P3 | 🟩 | IN_PROGRESS | `payments`, `arca` | 11 | 8 | 4 | 10 | 0 | 0 |
+| M31 | [Integraciones](#m31) | P3 | 🟩 | IN_PROGRESS | `payments`, `arca` | 12 | 8 | 4 | 10 | 0 | 0 |
 | M32 | [Workflow / BPM](#m32) | P3 | 🟩 | NOT_STARTED | — (sin código) | — | 3 | 6 | 6 | 0 | 0 |
-| M33 | [Contabilidad](#m33) | P3 | 🟩 | IN_PROGRESS | `customers` | 1 | 5 | 4 | 8 | 0 | 0 |
+| M33 | [Contabilidad](#m33) | P3 | 🟩 | IN_PROGRESS | `customers`, `cuenta-corriente` | 2 | 9 | 8 | 31 | 0 | 0 |
 | M34 | [N7 Reputación](#m34) | P3 | 🟩 | IN_PROGRESS | `orders` | 8 | 2 | 5 | 9 | 0 | 0 |
 | M35 | [N10 Impulsa](#m35) | P3 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 6 | 9 | 0 | 0 |
 | M36 | [Event logs de la Red](#m36) | P3 | ↪ | NOT_STARTED | `process-intelligence` | 5 | 1 | 1 | 3 | 0 | 0 |
 | M37 | [Cupones de creador y premios](#m37) | P3 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 4 | 8 | 0 | 0 |
 | M38 | [Smart Inventory Vision (conteo por CCTV y visión clásica)](#m38) | P2 | 🟨 | NOT_STARTED | — (sin código) | — | 2 | 2 | 6 | 0 | 0 |
-| M39 | [Alta rápida de productos (foto, sugerencia, código y QR)](#m39) | P1 | 🟩 | NOT_STARTED | `catalog` | 17 | 6 | 10 | 10 | 6 | 0 |
-| M40 | [Carga desde documentos del proveedor (foto de la factura → compra, control y stock)](#m40) | P1 | 🟩 | IN_PROGRESS | `purchases` | 13 | 6 | 10 | 10 | 0 | 0 |
+| M39 | [Alta rápida de productos (foto, sugerencia, código y QR)](#m39) | P1 | 🟩 | NOT_STARTED | `catalog` | 20 | 6 | 10 | 10 | 6 | 0 |
+| M40 | [Carga desde documentos del proveedor (foto de la factura → compra, control y stock)](#m40) | P1 | 🟩 | IN_PROGRESS | `purchases` | 13 | 6 | 10 | 10 | 6 | 0 |
 | M41 | [Explorar (marketplace AS-IS)](#m41) | P3 | ⬜ | IMPLEMENTED | `explorer` | 5 | 4 | 4 | 11 | 0 | 0 |
 | M42 | [Ofertas y Fidelización](#m42) | P3 | ⬜ | IMPLEMENTED | `offers`, `loyalty` | 3 | 4 | 3 | 16 | 0 | 13 |
 | M43 | [Correo de Plataforma (buzones, envíos masivos y automatizaciones)](#m43) | P2 | 🟧 | IMPLEMENTED | `platform-mail`, `mass-mail` | 12 | 5 | 3 | 11 | 0 | 0 |
+| M44 | [Buscador único (búsqueda, filtros y piezas iguales en todas las pantallas)](#m44) | P1 | 🟧 | IN_PROGRESS | `catalog`, `search` | 20 | 3 | 3 | 16 | 0 | 0 |
 
 ## 3. Variantes transversales
 
@@ -88,6 +89,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 - **VAL-CASH-05**: el SPEC la marca `PROPUESTO`; el código ya la aplica (`cash-register.service.ts`, `REASON_REQUIRED_TYPES`: Gasto, Egreso y Retiro piden al menos 3 caracteres).
 - **UC-CASH-08**: el SPEC lista dos rechazos del cierre (sin arqueo, diferencia sin autorizar); el código tiene un tercero: la diferencia del último arqueo fue rechazada → 400 «hay que volver a contar antes de cerrar». Y un arqueo sin relevo sobre el umbral cierra sin autorización (D-CASH-22).
 - **UC-CASH-05**: el SPEC dice «entrante de otro negocio → 404»; el código responde 404 «Usuario entrante no encontrado» porque el cliente con alcance de negocio no lo encuentra. Coincide, pero además exige el PIN del entrante (D-CASH-05), que §14 no menciona.
+- **CASH-P12**: el catálogo §13 de SPEC-CASH-001 sigue diciendo `PENDIENTE` (D-CASH-09), pero su §5 ya lo da por EXISTENTE desde OR-B4-081, y el código lo hace (`cuenta-corriente.service.ts` registra `DeudaCobro` en la caja). El SPEC se contradice: §13 quedó viejo.
 - **M42 Ofertas**: no tiene SPEC (D-OFL-07 A). Sus procesos salen del código (`offers.controller.ts`); la regla de crear vive en el controlador, no en un servicio.
 - **M39 Alta rápida**: el backlog dice `NOT_STARTED`, pero existe `apps/api/test/integration/p60-alta-rapida-sugerencia-codigo.integration-spec.ts` (el propio backlog lo marca «a verificar»). No se revisó qué parte cubre.
 
@@ -148,7 +150,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (17)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-ORD-01 | error | 404 | Pedido de otro negocio o inexistente | «Pedido no encontrado» |  |
 | ERR-ORD-02 | error | 400 | Paso fuera de `NEXT_STATES` | «El pedido está en estado X, no se puede pasar a Y desde ahí.» |  |
@@ -225,7 +227,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (21)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-IAM-01 | error | 401 | Credenciales del personal inválidas | «Credenciales inválidas» |  |
 | ERR-IAM-02 | error | 401 | `Usuario` inactivo | «Usuario no encontrado o inactivo» |  |
@@ -342,7 +344,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (12)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-PRF-01 | error | 409 | Comprador sin `userId` |  | Tarjeta de IAM-002 con «Unir mi cuenta» (`_customer.cuenta_.unir.tsx`, EXISTENTE) |
 | ERR-PRF-02 | error | 400 | Falla BR-PRF-002 |  | Mensaje junto al campo con la regla que falló |
@@ -396,7 +398,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (8)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-COL-01 | error | 400 | `nombre` 3–80, `objetivo` 0–500 | «El nombre tiene entre 3 y 80 caracteres» |  |
 | ERR-COL-02 | error | 400 | `desde <= hasta`, ventana ≤ 180 días (D-COL-10) | «La campaña dura como máximo 180 días» |  |
@@ -474,7 +476,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (27)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | VAL-CASH-01 | validación |  | `montoInicial` número > 0, coma decimal aceptada | 400 |  |
 | VAL-CASH-02 | validación |  | `tipo` ∈ {Ingreso, Egreso, Gasto, Retiro} | 400 |  |
@@ -539,7 +541,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (25)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | EXC14-SAL-01 | error | 422 | producto inactivo (422) |  |  |
 | EXC14-SAL-02 | error | 409 | stock insuficiente (409, venta no creada) |  |  |
@@ -620,7 +622,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (15)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-PAY-01 | error | 409 | efectivo sin caja abierta (o en arqueo) |  | abrir caja; cobrar por otro medio |
 | ERR-PAY-02 | error | 400 | monto > saldo |  | ajustar monto |
@@ -642,7 +644,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M10
 
-**Inventario** · Panel · P1 · Fuente: `SPEC-INV-001_Inventory_v0.1.md` + `SSD-INV-QR-001_Identificacion_QR_Inventario_v0.1.md`
+**Inventario** · Panel · P1 · Fuente: `SPEC-INV-001_Inventory_v0.1.md` + `SSD-INV-QR-001_Identificacion_QR_Inventario_v0.1.md` + `SSD-PINV-001_Separacion_Productos_Inventario_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -670,6 +672,20 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 | P-QR-04c | Aprobar ajustes |  | Gestor |  |  |
 | P-QR-04d | Volver a contar / anular |  | Gestor |  |  |
 | P-QR-05 | Abrir el QR desde un celular |  | Cliente |  |  |
+| P-PINV-01 | Navegar a una pestaña de Productos |  | Todos según rol |  |  |
+| P-PINV-02 | Navegar a una pestaña de Inventario |  | Todos según rol |  |  |
+| P-PINV-03 | Abrir una URL vieja y llegar a la nueva |  | Cualquier usuario del panel |  |  |
+| P-PINV-04 | Consultar la actividad de stock |  | Owner, Admin, Gestor |  |  |
+| P-PINV-05 | Exportar el stock a Excel |  | Owner, Admin, Gestor |  |  |
+| P-PINV-06 | Importar stock desde Excel (carga inicial en lote) |  | Owner, Admin, Gestor |  |  |
+| P-PINV-07 | Arqueo de stock en cada cambio de turno |  | Saliente y entrante; autoriza Owner, Admin o Gestor |  |  |
+| P-CAT-01 crear y editar producto; P-CAT-02 publicar; P-CAT-04 presentaciones |  |  |  |  |  |
+| P-CAT-05 aplicar o descartar precio sugerido |  |  |  |  |  |
+| P-CAT-06 actualización masiva de precios |  |  |  |  |  |
+| P-CAT-07, 08 crear y terminar ofertas |  |  |  |  |  |
+| P-QR-01, 02 identificar e imprimir |  |  |  |  |  |
+| P-QR-03, 04 inventario por escaneo y aprobación |  |  |  |  |  |
+| P-INV-05, 06, 07 ajuste, carga inicial, conteo |  |  |  |  |  |
 
 | Variante | Caso | Proceso | Tipo | Escenario | Test |
 |---|---|---|---|---|---|
@@ -705,10 +721,25 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 | UC-QR-15.V0 | Se escanea un QR Wapsell reemplazado o inexistente |  | principal | Error con el motivo; no se ofrece asociar (un QR Wapsell se genera, no se asocia) | — |
 | UC-QR-16.V0 | El código que se quiere asociar ya es de otro producto |  | principal | 409 con el producto; no se cuenta; el panel «Código nuevo» sigue abierto para elegir otro | — |
 | UC-QR-17.V0 | La página se abre por http (sin https) |  | principal | «La cámara solo se abre con la página en https…»; pistola y teclado siguen andando | — |
+| UC-PINV-01.V0 | El Gestor cuenta el depósito |  | principal | Entra a Inventario › Conteo, filtra por categoría, carga lo contado, confirma | — |
+| UC-PINV-01.V1 |  |  | alternativa | Sin `INVENTORY_ADJUST`: la pestaña no aparece | — |
+| UC-PINV-02.V0 | El Gestor etiqueta productos nuevos |  | principal | Productos › Etiquetas y QR, elige productos, imprime | — |
+| UC-PINV-02.V1 |  |  | alternativa | Producto inactivo: no se lista (BR-QR de SSD-INV-QR-001) | — |
+| UC-PINV-03.V0 | El Vendedor busca si un producto está en oferta |  | principal | Productos › Ofertas, lee la oferta vigente | — |
+| UC-PINV-03.V1 |  |  | alternativa | No puede crearla: no ve el formulario | — |
+| UC-PINV-04.V0 | El Gestor abre un enlace guardado a `/panel/inventario/etiquetas?q=yerba` después de la fase 2 |  | principal | Recibe 301 a `/panel/mercaderia/etiquetas?q=yerba` | — |
+| UC-PINV-04.V1 |  |  | alternativa | Rol sin `CATALOG_VIEW`: la pantalla responde lo mismo que hoy | — |
+| UC-PINV-05.V0 | El Owner revisa quién ajustó stock ayer |  | principal | Inventario › Actividad, ve las acciones de tema `stock` | — |
+| UC-PINV-05.V1 |  |  | alternativa | Admin: ve solo las suyas (OR-B4-041) | — |
+| UC-PINV-06.V0 | El Admin baja el stock para revisarlo en Excel |  | principal | Inventario › Exportar, elige filtros, descarga | — |
+| UC-PINV-06.V1 |  |  | alternativa | Vendedor: no ve la pestaña | — |
+| UC-PINV-06.V2 |  |  | alternativa | sin costo para quien no tiene `PURCHASES_VIEW` | — |
+| UC-PINV-07.V0 | Cambio de turno de la tarde |  | principal | La vendedora de la mañana y el de la tarde hacen el arqueo de caja; el panel los lleva a INV-V09; cuentan la lista; no hay diferencias; el turno queda recibido | — |
+| UC-PINV-07.V1 |  |  | alternativa | Diferencia sobre el umbral: el arqueo queda «por autorizar» y el Owner lo ve en INV-V09 y en Inventario › Actividad | — |
 
-<details><summary>Errores y validaciones de §17 (30)</summary>
+<details><summary>Errores y validaciones de §17 (36)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-INV-01 | error | 400 | Stock insuficiente con reservas | «Stock insuficiente para el producto …: disponible N (M reservado para pedidos), requerido R» |  |
 | ERR-INV-02 | error | 400 | Stock insuficiente | «Stock insuficiente para el producto …: disponible N, requerido R» |  |
@@ -740,12 +771,18 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 | ERR-INV-QR-14 | error | 409 | Transición de impresión inválida | «La impresión está creado: no puede pasar a completado.» |  |
 | ERR-INV-QR-15 | error | — (panel) | Sin https / sin cámara / permiso denegado (v0.3) | «La cámara solo se abre con la página en https…» / «Este navegador no deja usar la cámara…» / «No pudimos usar la cámara. Revisá el permiso…» |  |
 | ERR-INV-QR-16 | error | — (panel) | Asociación hecha pero lectura rechazada (v0.3) | «El código quedó asociado, pero no se contó: … Escanealo de nuevo.» |  |
+| ERR-PINV-01 | validación |  | Rol abre por URL una pestaña que el menú no le ofrece | La misma respuesta de hoy (la pantalla muestra el error de permiso) |  |
+| ERR-PINV-02 | validación |  | URL vieja con query (`/panel/inventario/etiquetas?q=yerba&pagina=2`) | 301 a la nueva con `?q=yerba&pagina=2` |  |
+| ERR-PINV-03 | validación |  | URL vieja con parámetro de ruta (`/panel/inventario/etiquetas/:productoId`) | 301 a `/panel/mercaderia/etiquetas/:productoId` |  |
+| ERR-PINV-04 | validación |  | Exportar con más de N filas | Error con texto claro, sin archivo parcial |  |
+| ERR-PINV-05 | validación |  | Exportar sin productos | Archivo con encabezados y aviso «No hay productos que coincidan» en la pantalla |  |
+| ERR-PINV-06 | validación |  | Importar stock con un código inexistente (INV-V08) | Fila marcada, nada se aplica hasta confirmar |  |
 
 </details>
 
 ### M11
 
-**Catálogo** · Ambos · P1 · Fuente: `SPEC-CAT-001_Catalog_v0.1.md`
+**Catálogo** · Ambos · P1 · Fuente: `SPEC-CAT-001_Catalog_v0.1.md` + `SSD-CAT-FOTO-001_Fotos_de_Productos_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -764,6 +801,12 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 | P-CAT-13 | Proponer |  | CATALOG_MANAGE, Wapsell |  | — |
 | P-CAT-14 | Armar catálogos base |  | Wapsell |  | — |
 | P-CAT-15 | Actividad |  | CATALOG_VIEW |  | — |
+| PR-FOTO-01 | Buscar y seleccionar | Abrir Fotos |  |  |  |
+| PR-FOTO-02 | Etiquetar | Escribir etiqueta |  |  |  |
+| PR-FOTO-03 | Quitar fondo | «Sacar fondo» |  |  |  |
+| PR-FOTO-04 | Ajustar (manual / IA) | «Ajustar» / «Que la IA lo ajuste» |  |  |  |
+| PR-FOTO-05 | Versión con estilo | Foto cambiada, estilo cambiado o pedido de uso |  |  |  |
+| PR-FOTO-06 | Mostrar | Tienda, chat, compartir |  |  |  |
 
 | Variante | Caso | Proceso | Tipo | Escenario | Test |
 |---|---|---|---|---|---|
@@ -797,10 +840,23 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 | UC-CAT-11.V1 |  |  | error | Ya hay una pendiente → 409 | — |
 | UC-CAT-12.V0 | Agregar un pack x6 |  | principal | Precio = unitario × 6 | — |
 | UC-CAT-12.V1 |  |  | alternativa | Precio manual → ese | — |
+| UC-FOTO-01.V0 | Encontrar las fotos sin fondo de bebidas |  | principal | Filtro categoría «Bebidas» + «Versión: sin fondo» | — |
+| UC-FOTO-01.V1 |  |  | alternativa | Ninguna → estado vacío con «Quitar filtros» | — |
+| UC-FOTO-02.V0 | Etiquetar 30 fotos como «verano» |  | principal | Seleccionar, «Etiquetar», escribir, confirmar | — |
+| UC-FOTO-02.V1 |  |  | error | Etiqueta de más de 30 letras → 400 | — |
+| UC-FOTO-03.V0 | Sacar el fondo de una foto sobre la mesa |  | principal | Abrir, «Sacar fondo», ajustar barra, retocar con pincel, guardar | — |
+| UC-FOTO-03.V1 |  |  | alternativa | Fondo con muchas cosas → aviso «Este fondo es difícil: usá el pincel» | — |
+| UC-FOTO-04.V0 | Sacar el fondo de 20 fotos de estudio |  | principal | Seleccionar, «Sacar fondo» en lote (automático), revisar | — |
+| UC-FOTO-04.V1 |  |  | alternativa | Una queda mal → se abre sola para retocar | — |
+| UC-FOTO-05.V0 | Mejorar una foto oscura con IA |  | principal | «Que la IA lo ajuste», ver antes/después, aceptar | — |
+| UC-FOTO-05.V1 |  |  | alternativa | Sin cupo → «Usaste los ajustes con IA del mes» | — |
+| UC-FOTO-06.V0 | Mandar un producto por chat con el estilo |  | principal | El chat usa la versión con estilo | — |
+| UC-FOTO-06.V1 |  |  | alternativa | Sin versión con estilo → original | — |
+| UC-FOTO-07.V0 | Volver a la original |  | principal | «Usar la original en la tienda» | — |
 
-<details><summary>Errores y validaciones de §17 (23)</summary>
+<details><summary>Errores y validaciones de §17 (33)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-CAT-01 | error | 409 | Código interno repetido | «Ya existe un producto con ese código interno» |  |
 | ERR-CAT-02 | error | 400 | Código de barras inválido | El motivo de `gtinProblem` (largo o dígito verificador) |  |
@@ -825,6 +881,16 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 | ERR-CAT-21 | error | 409 | Actualización que choca | «Ese código de barras o pack ya existe en tu Mercadería.» |  |
 | ERR-CAT-22 | error | 409 | Propuesta repetida | «Ese producto ya tiene una propuesta esperando revisión.» |  |
 | ERR-CAT-23 | error | 400 | Planilla de catálogo base con más de 20.000 filas o 10 MB | «Hasta 20000 productos por archivo.» · «El archivo supera los 10 MB…» |  |
+| ERR-CAT-FOTO-01 | error | 400 | Etiqueta vacía o de más de 30 caracteres | «Cada etiqueta tiene de 1 a 30 letras.» |  |
+| ERR-CAT-FOTO-02 | error | 400 | Más de 10 etiquetas | «Cada foto lleva hasta 10 etiquetas.» |  |
+| ERR-CAT-FOTO-03 | error | 400 | Sin fondo que no es PNG o pesa más de 5 MB | «La foto sin fondo tiene que ser PNG de hasta 5 MB.» |  |
+| ERR-CAT-FOTO-04 | error | 400 | Ajuste fuera de rango | «Ese ajuste no es válido.» |  |
+| ERR-CAT-FOTO-05 | error | 400 | Lote de más de 100 | «Elegí hasta 100 fotos por vez.» |  |
+| ERR-CAT-FOTO-06 | error | 403 | Sin `CATALOG_MANAGE` | Mensaje estándar de permisos |  |
+| ERR-CAT-FOTO-07 | error | 404 | Foto de otro negocio o borrada | «No encontramos esa foto.» |  |
+| ERR-CAT-FOTO-08 | error | 409 | La foto cambió mientras se editaba (`versionSinFondo` distinta) | «Esta foto cambió mientras la editabas. Volvé a abrirla.» |  |
+| ERR-CAT-FOTO-09 | error | 429 | Sin cupo de IA | «Usaste los ajustes con IA del mes.» |  |
+| ERR-CAT-FOTO-10 | error | 503 | IA no disponible | «La IA no está disponible ahora. Probá más tarde.» |  |
 
 </details>
 
@@ -917,7 +983,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (21)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-CRE-01 | error | 409 | La sesión de comprador no está unida a un `User` | El de PRF-001 |  |
 | ERR-CRE-02 | error | 403 | Sin CREADOR ACTIVA | «Activá la función de creador…» |  |
@@ -1058,7 +1124,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (20)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-PROC-01 | error | 404 | proveedor de otro negocio o inexistente | «Proveedor no encontrado» |  |
 | ERR-PROC-02 | error | 400 | verificador inválido | «El CUIT no es válido: son 11 números y el último es el verificador.» |  |
@@ -1129,7 +1195,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (14)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-MSG-01 | error | 409 | Conversación sin participantes | «La conversación requiere participantes» |  |
 | ERR-MSG-02 | error | 409 | `DIRECT` mal formada | «Una conversación DIRECT requiere exactamente otro participante» |  |
@@ -1180,7 +1246,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (6)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-CUS-01 | error | 400 | Email repetido | «Ya existe un cliente con el email …» |  |
 | ERR-CUS-02 | error | 404 | Cliente de otro negocio o inexistente | «Cliente no encontrado» |  |
@@ -1237,7 +1303,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (11)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-CHK-01 | error | 404 | Cliente inactivo o de otro negocio | «Cliente no encontrado o inactivo en este negocio» |  |
 | ERR-CHK-02 | error | 400 | Cantidad no positiva | «Cantidad debe ser mayor a 0» |  |
@@ -1293,7 +1359,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (13)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-FUL-01 | error | 404 | Pedido inexistente o de otro negocio (al asignar) | «Pedido no encontrado» |  |
 | ERR-FUL-02 | error | 400 | Pedido de retiro | «Este pedido se retira en el local: no lleva repartidor.» |  |
@@ -1371,7 +1437,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (8)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-ORG-01 | error | 403 | Operar con legajo pendiente | «Tu legajo todavía no fue aprobado por el dueño — completalo y esperá la aprobación antes de operar.» |  |
 | ERR-ORG-02 | error | 403 | Operar con legajo rechazado | «Tu legajo fue rechazado — revisá el motivo en Mi legajo, corregilo y esperá la aprobación.» |  |
@@ -1618,7 +1684,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M33
 
-**Contabilidad** · Panel · P3 · Fuente: `SPEC-ACC-001_Accounting_v0.1.md`
+**Contabilidad** · Panel · P3 · Fuente: `SPEC-ACC-001_Accounting_v0.1.md` + SSD-CTA-001 §7, §8, §10 y §11 (cuenta corriente: reglas para fiar, OR-B4-082; sin catálogo §13)
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1627,6 +1693,10 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 | P-ACC-03 | Cierre | Owner → Período cerrado |  | PROPUESTO |  |
 | P-ACC-04 | Reversa | Corrección → Asiento compensatorio |  | PROPUESTO |  |
 | P-ACC-05 | Deuda del cliente | Consulta → Saldo |  | PROPUESTO |  |
+| PR-CTA-01 | Saber cómo paga y cuánto puede llevar | GET /cuenta-corriente y /cuenta-corriente/:clienteId; se calcula, no se guarda (BR-CTA-001) |  | PROGRAMADO |  |
+| PR-CTA-02 | Vender fiado con reglas | POST /ventas con «Lo paga después» y autorizarFiado |  | PROGRAMADO (reglas apagadas por defecto, D-CTA-01 A) | `CTA-vender-fiado.bpmn` |
+| PR-CTA-03 | Decidir a mano por una persona | PUT /cuenta-corriente/:clienteId/credito: suspender o tope a mano, con motivo |  | PROGRAMADO |  |
+| PR-CTA-04 | Arreglar en cuotas | POST /cuenta-corriente/:clienteId/acuerdos y …/anular |  | PROGRAMADO | `CTA-arreglo-en-cuotas.bpmn` |
 
 | Variante | Caso | Proceso | Tipo | Escenario | Test |
 |---|---|---|---|---|---|
@@ -1638,6 +1708,29 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 | CU-ACC-03.V1 |  |  | alternativa | Hay ventas sin comprobante: aviso | — |
 | CU-ACC-04.V0 | Corregir un asiento |  | principal | Reversa y asiento nuevo | — |
 | CU-ACC-04.V1 |  |  | alternativa | Período cerrado: va al período abierto | — |
+| UC-CTA-01.V0 | Calcular cuánto puede llevar | PR-CTA-01 | principal | Buen pagador (70 % o más): tope igual a lo que paga cada vez, menos lo que debe (BR-CTA-002) | — |
+| UC-CTA-01.V1 |  |  | alternativa | Paga una parte (35 % a 70 %): puede llevar lo que pagó desde la última vez (BR-CTA-003) | — |
+| UC-CTA-01.V2 |  |  | alternativa | Paga poco (menos de 35 %): paga en el momento (BR-CTA-004) | — |
+| UC-CTA-01.V3 |  |  | alternativa | Pocos datos (menos de 5 deudas contadas): sin grupo ni tope (BR-CTA-006) | — |
+| UC-CTA-01.V4 |  |  | alternativa | Deuda sin pagos de menos de 30 días: todavía no cuenta (BR-CTA-007) | — |
+| UC-CTA-01.V5 |  |  | alternativa | Suspendido o tope a mano: gana lo decidido a mano (BR-CTA-008) | — |
+| UC-CTA-02.V0 | Vender fiado | PR-CTA-02 | principal | La regla lo permite: la venta se guarda | — |
+| UC-CTA-02.V1 |  |  | error | Cliente suspendido → 422 FIADO_SUSPENDIDO | — |
+| UC-CTA-02.V2 |  |  | error | Se pasa del disponible → 422 FIADO_SUPERA_DISPONIBLE | — |
+| UC-CTA-02.V3 |  |  | alternativa | Dueño o Administrador marca «Fiarle igual» → se guarda y queda en la auditoría (BR-CTA-010) | — |
+| UC-CTA-02.V4 |  |  | alternativa | Reglas apagadas: se muestra el consejo y no frena (BR-CTA-009) | — |
+| UC-CTA-02.V5 |  |  | alternativa | Paga en el momento o es un cambio por devolución: no pasa por las reglas (BR-CTA-011) | — |
+| UC-CTA-02.V6 |  |  | alternativa | La cuenta no carga en pantalla: la venta sigue y la API controla igual | — |
+| UC-CTA-02.V7 |  |  | permiso | Sin permiso para autorizar → 403 | — |
+| UC-CTA-03.V0 | Suspender o poner un tope a mano | PR-CTA-03 | principal | Queda guardado con motivo y manda sobre las reglas | — |
+| UC-CTA-03.V1 |  |  | alternativa | Sin motivo → MOTIVO_REQUERIDO | — |
+| UC-CTA-03.V2 |  |  | alternativa | Tope 0: nunca se le fía | — |
+| UC-CTA-03.V3 |  |  | alternativa | Pagar todo no saca la suspensión (BR-CTA-005) | — |
+| UC-CTA-04.V0 | Arreglar en cuotas | PR-CTA-04 | principal | Arreglo de 1 a 60 cuotas sin interés; las cuotas se cubren solas con los pagos (BR-CTA-012, BR-CTA-013) | — |
+| UC-CTA-04.V1 |  |  | alternativa | Supera lo que debe → ACUERDO_EXCEDE_DEUDA | — |
+| UC-CTA-04.V2 |  |  | alternativa | Ya tiene uno vigente → ACUERDO_VIGENTE | — |
+| UC-CTA-04.V3 |  |  | error | Fecha pasada o inválida → FECHA_PASADA / FECHA_INVALIDA | — |
+| UC-CTA-04.V4 |  |  | alternativa | Anular uno inexistente → ACUERDO_NO_ENCONTRADO; uno ya anulado → ACUERDO_ANULADO | — |
 
 ### M34
 
@@ -1761,7 +1854,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 <details><summary>Errores y validaciones de §17 (6)</summary>
 
-| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
 |---|---|---|---|---|---|
 | ERR-CAT-ALTA-01 | error | 400 | Foto que no es imagen o > 5 MB | «Subí una foto JPG, PNG o WebP de hasta 5 MB.» |  |
 | ERR-CAT-ALTA-02 | error | 409 | Código ya usado | «Ese código ya es de «X».» (+ enlace) |  |
@@ -1797,6 +1890,19 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 | UC-DOC-08.V0 | Nota de crédito |  | principal | Impersur 0005-00002506 sobre la 42461 | — |
 | UC-DOC-09.V0 | Factura sin CAE |  | principal | Impersur 42809 «SIN CAE … Bloqueado» | — |
 | UC-DOC-10.V0 | Renglón con descuento negativo o sin cargo |  | principal | Córdobadrinks 8069 (−13,33 %), Impersur 39441 (0,01) | — |
+
+<details><summary>Errores y validaciones de §17 (6)</summary>
+
+| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |
+|---|---|---|---|---|---|
+| ERR-PROC-DOC-01 | error | `DOC_REPETIDO` | BR-DOC-002 | «Ya cargaste esta factura el <fecha>.» |  |
+| ERR-PROC-DOC-02 | error | `DOC_TOTAL_NO_CIERRA` | BR-DOC-005 | «Los renglones suman $X y la factura dice $Y. Revisá los marcados.» |  |
+| ERR-PROC-DOC-03 | error | `DOC_CUIT_ES_DEL_NEGOCIO` | BR-DOC-001 | «Ese CUIT es el tuyo. Elegí el proveedor.» |  |
+| ERR-PROC-DOC-04 | error | `DOC_SIN_AUTORIZACION` | BR-DOC-010 | «La factura no tiene CAE. Pedile al proveedor una autorizada.» |  |
+| ERR-PROC-DOC-05 | error | `DOC_IA_DESACTIVADA` | BR-DOC-011 | «Activá Sugerencias con IA para leer la foto, o cargá los renglones a mano.» |  |
+| ERR-PROC-DOC-06 | error | `DOC_LECTURA_ILEGIBLE` | IA sin confianza | «No se lee bien. Sacá otra foto con más luz y el papel derecho.» |  |
+
+</details>
 
 ### M41
 
@@ -1879,3 +1985,32 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 | UC-MAIL-03.V0 | Enviar una campaña | P-MAIL-04 | principal | Sale a la lista sin los que se dieron de baja | — |
 | UC-MAIL-03.V1 |  |  | alternativa | Baja de un clic → no recibe más de esa lista | — |
 | UC-MAIL-03.V2 |  |  | alternativa | Campaña que se repite → vuelve a salir en su fecha | — |
+
+### M44
+
+**Buscador único (búsqueda, filtros y piezas iguales en todas las pantallas)** · Ambos · P1 · Fuente: SSD-SRC-001 §6, §8 y §10 (buscador único, transversal; sin catálogo §13)
+
+| Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
+|---|---|---|---|---|---|
+| P-SRC-01 | Buscar y filtrar una lista de productos | Texto o escaneo, filtros comunes y propios de cada solapa, total y cantidades |  | Etapa 1 (base y Productos) IN_PROGRESS |  |
+| P-SRC-02 | Actuar sobre varios resultados | «Elegir todos» y acciones masivas recalculadas en el servidor |  | Etapa 1 IN_PROGRESS |  |
+| P-SRC-03 | Guardar y compartir vistas | Vistas personales; el Owner comparte las suyas (D-SRC-03) |  | PROPUESTO |  |
+
+| Variante | Caso | Proceso | Tipo | Escenario | Test |
+|---|---|---|---|---|---|
+| UC-SRC-01.V0 | Buscar y filtrar | P-SRC-01 | principal | Lista, total y cantidades del mismo conjunto, con los filtros antes de paginar (BR-SRC-001) | — |
+| UC-SRC-01.V1 |  |  | error | Búsqueda con acentos, mayúsculas o uno o dos errores en palabras largas: encuentra igual (BR-SRC-005) | — |
+| UC-SRC-01.V2 |  |  | error | Código exacto: va primero; los números no admiten errores (BR-SRC-006) | — |
+| UC-SRC-01.V3 |  |  | alternativa | Varios valores de un filtro suman; filtros distintos se combinan (BR-SRC-002) | — |
+| UC-SRC-01.V4 |  |  | alternativa | Opción con cantidad cero: se ve apagada, no desaparece (BR-SRC-004) | — |
+| UC-SRC-01.V5 |  |  | alternativa | Cambiar un filtro vuelve a la página 1 (BR-SRC-009) | — |
+| UC-SRC-01.V6 |  |  | alternativa | Recargar, volver atrás o compartir el enlace da el mismo resultado (BR-SRC-007) | — |
+| UC-SRC-01.V7 |  |  | alternativa | Cambiar de solapa conserva los filtros comunes, no los propios (BR-SRC-008) | — |
+| UC-SRC-01.V8 |  |  | alternativa | Sin resultados: lo dice y ofrece «Limpiar todo» (BR-SRC-012) | — |
+| UC-SRC-01.V9 |  |  | alternativa | Enlace con nombres viejos: sigue funcionando (BR-SRC-015) | — |
+| UC-SRC-02.V0 | Aplicar una acción a varios | P-SRC-02 | principal | «Elegir todos» abarca todos los resultados y muestra cuántos son antes de aplicar (BR-SRC-010) | — |
+| UC-SRC-02.V1 |  |  | error | El servidor recalcula el conjunto y controla permisos; tope de 500 al publicar (BR-SRC-011) | — |
+| UC-SRC-02.V2 |  |  | permiso | Sin permiso → 403 | — |
+| UC-SRC-03.V0 | Guardar una vista | P-SRC-03 | principal | La vista queda personal | — |
+| UC-SRC-03.V1 |  |  | alternativa | El Owner la comparte con el equipo (BR-SRC-013) | — |
+| UC-SRC-03.V2 |  |  | alternativa | Una vista compartida no muestra datos que quien la abre no puede ver (BR-SRC-014) | — |

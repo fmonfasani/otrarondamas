@@ -184,13 +184,14 @@ function parseCases(md) {
     const mainCol = col(
       h,
       'Escenario principal',
+      'Camino feliz',
       'Principal',
       'Resultado esperado',
       'Resultado',
       'Post',
       'Escenario de las muestras',
     );
-    const altCol = col(h, 'Escenarios alternativos', 'Alternativ');
+    const altCol = col(h, 'Escenarios alternativos', 'Alternativ', 'Excepciones');
     const procCol = col(h, 'Proceso');
     const statusCol = col(h, 'Estado');
     const preCol = col(h, 'Pre');
@@ -228,19 +229,21 @@ function parseErrors(md, code) {
   let n = 0;
   for (const t of tables(section(md, 17))) {
     const h = t.header;
-    const httpCol = col(h, 'HTTP');
+    // «Código» es el HTTP en SSD-CAT-FOTO-001 (en CASH, «Código propuesto» viene después de HTTP).
+    const httpCol = col(h, 'HTTP', 'Código');
+    const isCaseTable = col(h, 'Validación') >= 0 && col(h, 'Respuesta') >= 0;
     const firstIsId = norm(h[0]) === 'id';
     const isValidation = firstIsId && t.rows.some((r) => cell(r, 0).startsWith('VAL-'));
-    if (httpCol < 0 && !isValidation) continue;
+    if (httpCol < 0 && !isValidation && !isCaseTable) continue;
     const whenCol = col(h, 'Situación', 'Cuándo', 'Cuando', 'Campo', 'Condición', 'Caso', 'Regla');
-    const msgCol = col(h, 'Mensaje actual', 'Mensaje', 'Código propuesto', 'Error');
+    const msgCol = col(h, 'Mensaje actual', 'Mensaje', 'Código propuesto', 'Error', 'Respuesta');
     const recCol = col(h, 'Recuperación');
     for (const r of t.rows) {
       const raw = firstIsId ? cell(r, 0) : '';
       const id = looksLikeId(raw) ? raw : `ERR-${code}-${String(++n).padStart(2, '0')}`;
       out.push({
         id,
-        kind: id.startsWith('VAL-') ? 'validación' : 'error',
+        kind: id.startsWith('VAL-') || isCaseTable ? 'validación' : 'error',
         http: cell(r, httpCol),
         when: cell(r, whenCol) || cell(r, firstIsId ? 1 : 0),
         message: cell(r, msgCol),
@@ -441,7 +444,7 @@ function renderMd(matrix) {
   L.push('## 1. Cómo se lee');
   L.push('');
   L.push(
-    '- **Proceso**: fila del catálogo §13 del SPEC/SSD del módulo. Los módulos sin catálogo (M13, M36, M38, M41, M42, M43) se cargan a mano en `config.json`, citando su fuente; M41 y M42 salen del código porque no tienen SPEC.',
+    '- **Proceso**: fila del catálogo §13 del SPEC/SSD del módulo. Los módulos o documentos sin catálogo (M13, M36, M38, M41, M42, M43, M44 y la cuenta corriente de M33, SSD-CTA-001) se cargan a mano en `config.json`, citando su fuente; M41 y M42 salen del código porque no tienen SPEC. Un módulo puede sumar varios documentos (M10 suma SSD-INV-QR-001 y SSD-PINV-001; M11 suma SSD-CAT-FOTO-001).',
   );
   L.push(
     '- **Caso**: fila de §14. Cada caso se abre en **variantes**: `.V0` es el escenario principal (camino feliz) y `.V1…Vn` son los alternativos y las excepciones del mismo caso, en el orden del SPEC.',
@@ -450,7 +453,7 @@ function renderMd(matrix) {
     '- **Tipo de variante**: `principal`, `alternativa`, `error`, `permiso`, `aislamiento`, `idempotencia`, `concurrencia`. Se infiere del texto: es una ayuda para elegir tests, no una clasificación aprobada.',
   );
   L.push(
-    '- **Errores y validaciones**: filas de §17 con código HTTP o `VAL-` (y el párrafo de excepciones de §14 de Ventas, como `EXC14-SAL-NN`). Son variantes de error que el SPEC no ata a un caso: un test las etiqueta con el caso más cercano y las nombra en el título.',
+    '- **Errores y validaciones**: filas de §17 con código HTTP o de error, `VAL-` o tablas de validación y respuesta (y el párrafo de excepciones de §14 de Ventas, como `EXC14-SAL-NN`). Son variantes de error que el SPEC no ata a un caso: un test las etiqueta con el caso más cercano y las nombra en el título.',
   );
   L.push(
     '- **Test**: archivo `*.spec.ts` que tiene la etiqueta de esa variante en el título (ver §4).',
@@ -553,7 +556,7 @@ function renderMd(matrix) {
       L.push('');
       L.push('<details><summary>Errores y validaciones de §17 (' + m.errors.length + ')</summary>');
       L.push('');
-      L.push('| ID | Tipo | HTTP | Cuándo | Mensaje / código | Recuperación |');
+      L.push('| ID | Tipo | HTTP / código | Cuándo | Mensaje / respuesta | Recuperación |');
       L.push('|---|---|---|---|---|---|');
       for (const e of m.errors)
         L.push(
@@ -584,6 +587,10 @@ const DIVERGENCES = [
   [
     'UC-CASH-05',
     'el SPEC dice «entrante de otro negocio → 404»; el código responde 404 «Usuario entrante no encontrado» porque el cliente con alcance de negocio no lo encuentra. Coincide, pero además exige el PIN del entrante (D-CASH-05), que §14 no menciona.',
+  ],
+  [
+    'CASH-P12',
+    'el catálogo §13 de SPEC-CASH-001 sigue diciendo `PENDIENTE` (D-CASH-09), pero su §5 ya lo da por EXISTENTE desde OR-B4-081, y el código lo hace (`cuenta-corriente.service.ts` registra `DeudaCobro` en la caja). El SPEC se contradice: §13 quedó viejo.',
   ],
   [
     'M42 Ofertas',
