@@ -594,7 +594,9 @@
 @media (max-width: 639px) {
   .ws-table--stock th:nth-child(2), .ws-table--stock td:nth-child(2),
   .ws-table--stock th:nth-child(6), .ws-table--stock td:nth-child(6),
-  .ws-table--customers th:nth-child(2), .ws-table--customers td:nth-child(2) { display: none; }
+  .ws-table--customers th:nth-child(2), .ws-table--customers td:nth-child(2),
+  .ws-table--profit th:nth-child(2), .ws-table--profit td:nth-child(2),
+  .ws-table--margin th:nth-child(3), .ws-table--margin td:nth-child(3) { display: none; }
 }
 .ws-catalog__add summary { font-size: 13px; font-weight: 600; cursor: pointer; }
 .ws-catalog__add[open] summary { margin-bottom: var(--space-12); }

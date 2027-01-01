@@ -3,7 +3,7 @@ import { data, Form, Link, useLoaderData, useSearchParams, type LoaderFunctionAr
 import { KpiCards, PageHeader } from '~/components/panel/PageParts';
 import { ApiError, apiRequest, screenVisit } from '~/services/api.server';
 import { requireAuth } from '~/services/auth.server';
-import { formatMoney } from '~/utils/format';
+import { formatPesos } from '~/utils/format';
 import { percentText, profitNotices, type ProfitabilityReport, type ProfitProduct } from '~/utils/profitability';
 import { PERIODS, periodFrom } from '~/utils/reports';
 
@@ -73,7 +73,7 @@ function Report({ report }: Readonly<{ report: ProfitabilityReport }>) {
   const { stock } = report;
   return (
     <>
-      {profitNotices(report, formatMoney).map((notice) => (
+      {profitNotices(report, formatPesos).map((notice) => (
         <p key={notice} className="ws-alert">{notice}</p>
       ))}
       <KpiCards
@@ -82,21 +82,21 @@ function Report({ report }: Readonly<{ report: ProfitabilityReport }>) {
           {
             icon: TrendingUp,
             tone: report.ganancia < 0 ? 'red' : 'green',
-            value: formatMoney(report.ganancia),
+            value: formatPesos(report.ganancia),
             label: 'Ganancia bruta',
             note: `Margen ${percentText(report.margen)} de lo vendido`,
           },
           {
             icon: CircleDollarSign,
             tone: 'blue',
-            value: formatMoney(report.costo),
+            value: formatPesos(report.costo),
             label: 'Costo de lo vendido',
-            note: `Sobre ${formatMoney(report.ventas)} vendidos y ${formatMoney(report.devoluciones)} devueltos`,
+            note: `Sobre ${formatPesos(report.ventas)} vendidos y ${formatPesos(report.devoluciones)} devueltos`,
           },
           {
             icon: Boxes,
             tone: 'orange',
-            value: formatMoney(stock.capital),
+            value: formatPesos(stock.capital),
             label: 'Plata en mercadería',
             note: stock.retorno === null ? 'El stock de hoy, a su costo' : `Cada $ 100 dejaron $ ${percentText(stock.retorno).replace(' %', '')} en el período`,
           },
@@ -113,7 +113,7 @@ function Report({ report }: Readonly<{ report: ProfitabilityReport }>) {
       <section className="ws-card" aria-labelledby="categories-title">
         <h2 id="categories-title" className="ws-card__title">Por categoría</h2>
         <p className="ws-meta">Sin descontar las devoluciones.</p>
-        <table className="ws-table">
+        <div className="ws-table-wrap"><table className="ws-table ws-table--margin">
           <thead><tr><th>Categoría</th><th className="is-num">Vendido</th><th className="is-num">Costo</th><th className="is-num">Ganancia</th><th className="is-num">Margen</th></tr></thead>
           <tbody>
             {report.categorias.length === 0 ? (
@@ -122,15 +122,15 @@ function Report({ report }: Readonly<{ report: ProfitabilityReport }>) {
               report.categorias.map((c) => (
                 <tr key={c.nombre}>
                   <td>{c.nombre}</td>
-                  <td className="is-num">{formatMoney(c.ventas)}</td>
-                  <td className="is-num">{formatMoney(c.costo)}</td>
-                  <td className="is-num">{c.ganancia === null ? 'Sin costo cargado' : formatMoney(c.ganancia)}</td>
+                  <td className="is-num">{formatPesos(c.ventas)}</td>
+                  <td className="is-num">{formatPesos(c.costo)}</td>
+                  <td className="is-num">{c.ganancia === null ? 'Sin costo cargado' : formatPesos(c.ganancia)}</td>
                   <td className="is-num">{percentText(c.margen)}</td>
                 </tr>
               ))
             )}
           </tbody>
-        </table>
+        </table></div>
       </section>
 
       <div className="ws-columns ws-columns--even">
@@ -143,18 +143,18 @@ function Report({ report }: Readonly<{ report: ProfitabilityReport }>) {
         <p className="ws-meta">
           {stock.sinVentas.productos === 0
             ? 'Todo lo que tenés en stock tuvo alguna venta en el período.'
-            : `${stock.sinVentas.productos} ${stock.sinVentas.productos === 1 ? 'producto' : 'productos'} sin ventas en el período: ${formatMoney(stock.sinVentas.capital)} parados.`}
+            : `${stock.sinVentas.productos} ${stock.sinVentas.productos === 1 ? 'producto' : 'productos'} sin ventas en el período: ${formatPesos(stock.sinVentas.capital)} parados.`}
           {stock.productosSinCosto > 0 ? ` Hay ${stock.productosSinCosto} con stock y sin costo cargado, que no se cuentan.` : ''}
         </p>
         {stock.sinVentas.items.length > 0 && (
-          <table className="ws-table">
+          <div className="ws-table-wrap"><table className="ws-table">
             <thead><tr><th>Producto</th><th className="is-num">Stock</th><th className="is-num">Plata parada</th></tr></thead>
             <tbody>
               {stock.sinVentas.items.map((p) => (
-                <tr key={p.productoId}><td>{p.nombre}</td><td className="is-num">{p.stock}</td><td className="is-num">{formatMoney(p.capital)}</td></tr>
+                <tr key={p.productoId}><td>{p.nombre}</td><td className="is-num">{p.stock}</td><td className="is-num">{formatPesos(p.capital)}</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
     </>
@@ -165,18 +165,18 @@ function ProductsCard({ id, title, rows, empty }: Readonly<{ id: string; title: 
   return (
     <section className="ws-card" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="ws-card__title">{title}</h2>
-      <table className="ws-table">
+      <div className="ws-table-wrap"><table className="ws-table ws-table--profit">
         <thead><tr><th>Producto</th><th className="is-num">Vendido</th><th className="is-num">Ganancia</th><th className="is-num">Margen</th></tr></thead>
         <tbody>
           {rows.length === 0 ? (
             <tr><td colSpan={4} className="ws-meta">{empty}</td></tr>
           ) : (
             rows.map((p) => (
-              <tr key={p.productoId}><td>{p.nombre}</td><td className="is-num">{formatMoney(p.ventas)}</td><td className="is-num">{formatMoney(p.ganancia)}</td><td className="is-num">{percentText(p.margen)}</td></tr>
+              <tr key={p.productoId}><td>{p.nombre}</td><td className="is-num">{formatPesos(p.ventas)}</td><td className="is-num">{formatPesos(p.ganancia)}</td><td className="is-num">{percentText(p.margen)}</td></tr>
             ))
           )}
         </tbody>
-      </table>
+      </table></div>
     </section>
   );
 }
