@@ -49,6 +49,7 @@ export async function createSaleFromDeliveredOrder(
           reglaFidelizacionId: item.reglaFidelizacionId,
           ofertaId: item.ofertaId,
           origenPrecio: item.origenPrecio,
+          comboId: item.comboId,
         })),
       },
     },

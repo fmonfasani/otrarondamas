@@ -233,6 +233,16 @@ export class PublicStoreController {
   }
 
   /**
+   * GET /:slug/tienda/combos — SSD-CAT-COMBO-001 COMBO-V03: the combos the store shows, with their
+   * price, what they save and their products (BR-COMBO-008).
+   */
+  @Public()
+  @Get('combos')
+  async combos(@Param('businessSlug') businessSlug: string) {
+    return this.storeService.combos(await this.companyId(businessSlug));
+  }
+
+  /**
    * GET /:slug/tienda/productos/:productoId/fotos/:fotoId — a photo of a published product
    * (OR-B4-046 rule 12). A photo never changes, so browsers and proxies may keep it.
    */

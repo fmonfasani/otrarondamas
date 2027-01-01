@@ -754,6 +754,9 @@ model Empresa {
   Ubicacion               Ubicacion[]
   Oferta                  Oferta[]
   OfertaProducto          OfertaProducto[]
+  /// SSD-CAT-COMBO-001: the combos it sells.
+  Combo                   Combo[]
+  ComboComponente         ComboComponente[]
   Usuario                 Usuario[]
   UserEmpresa             UserEmpresa[]
   Venta                   Venta[]
@@ -1542,7 +1545,10 @@ model PedidoItem {
   ofertaId                        String?
   /// OR-B4-051 (stage C4): which discount won (D5: they never add up); null on older lines.
   origenPrecio                    OrigenPrecio?
+  /// SSD-CAT-COMBO-001 (BR-COMBO-013): the combo this line was sold in (origenPrecio COMBO).
+  comboId                         String?
   Oferta                          Oferta?            @relation(fields: [businessId, ofertaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Combo                           Combo?             @relation(fields: [businessId, comboId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Pedido                          Pedido             @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Producto                        Producto           @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Presentacion                    Presentacion?      @relation(fields: [businessId, presentacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -1658,6 +1664,8 @@ model Producto {
   VentaItem               VentaItem[]
   ProductoFoto            ProductoFoto[]
   OfertaProducto          OfertaProducto[]
+  /// SSD-CAT-COMBO-001: the combos it is part of.
+  ComboComponente         ComboComponente[]
 
   Favoritos             CompradorFavorito[]
   Reporte               Reporte[]
@@ -1722,6 +1730,59 @@ model OfertaProducto {
 
   @@unique([ofertaId, productoId])
   @@index([productoId])
+}
+
+/// SSD-CAT-COMBO-001 — a combo: several products sold together at one price (D-COMBO-02 A). It has
+/// no stock of its own: when it is sold, each product leaves as its own line with its share of the
+/// price (BR-COMBO-012) and its own stock. It keeps what the person set: a total price (PRECIO) or a
+/// percent off the list prices (PORCENTAJE); the other is worked out with today's prices (D-COMBO-05).
+model Combo {
+  id                  String            @id @default(uuid())
+  businessId          String
+  nombre              String
+  descripcion         String?
+  tipo                TipoOferta
+  /// PRECIO: what the whole combo costs the customer.
+  precio              Decimal?          @db.Decimal(18, 2)
+  /// PORCENTAJE: the percent off the sum of the list prices.
+  descuentoPorcentaje Decimal?          @db.Decimal(5, 2)
+  estado              EstadoCombo       @default(ACTIVO)
+  /// Optional days (D-COMBO-07): from the start of `desde`; `hasta` is stored exclusive.
+  desde               DateTime?
+  hasta               DateTime?
+  terminadoEn         DateTime?
+  usuarioId           String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  Empresa             Empresa           @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ComboComponente     ComboComponente[]
+  PedidoItem          PedidoItem[]
+  VentaItem           VentaItem[]
+
+  @@unique([businessId, id])
+  @@index([businessId, estado])
+}
+
+/// SSD-CAT-COMBO-001: one product of a combo and how many of its base units one combo brings.
+model ComboComponente {
+  id         String   @id @default(uuid())
+  businessId String
+  comboId    String
+  productoId String
+  cantidad   Decimal  @db.Decimal(18, 4)
+  Empresa    Empresa  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  Combo      Combo    @relation(fields: [businessId, comboId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto   Producto @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([comboId, productoId])
+  @@unique([businessId, id])
+  @@index([productoId])
+}
+
+enum EstadoCombo {
+  ACTIVO
+  PAUSADO
+  TERMINADO
 }
 
 /// OR-B4-046 rule 12: up to 5 photos per product, for the store. The file lives on the server's
@@ -2443,7 +2504,10 @@ model VentaItem {
   ofertaId                        String?
   /// OR-B4-051 (stage C4): which discount won (D5: they never add up); null on older lines.
   origenPrecio                    OrigenPrecio?
+  /// SSD-CAT-COMBO-001 (BR-COMBO-013): the combo this line was sold in (origenPrecio COMBO).
+  comboId                         String?
   Oferta                          Oferta?                 @relation(fields: [businessId, ofertaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Combo                           Combo?                  @relation(fields: [businessId, comboId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   DevolucionClienteItem           DevolucionClienteItem[]
   Producto                        Producto                @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Presentacion                    Presentacion?           @relation(fields: [businessId, presentacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -2832,6 +2896,8 @@ enum OrigenPrecio {
   MAYORISTA
   MEDIO_PAGO
   FIDELIZACION
+  /// SSD-CAT-COMBO-001: the line is part of a combo; its price is its share of the combo's.
+  COMBO
 }
 
 /// OR-B4-046 §4.4: a percent off, or a fixed offer price.

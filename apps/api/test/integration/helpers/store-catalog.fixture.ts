@@ -188,6 +188,9 @@ export async function deleteStoreCompanies(prisma: PrismaService, companies: str
   await prisma.lote.deleteMany(catalogScope);
   // Bulk loads of goods restrict deleting their business.
   await prisma.importacionCatalogo.deleteMany(catalogScope);
+  // SSD-CAT-COMBO-001: a combo restricts deleting its products (its lines are gone by now).
+  await prisma.comboComponente.deleteMany(catalogScope);
+  await prisma.combo.deleteMany(catalogScope);
   // Product photos restrict deleting their product (ADR-DAT-020).
   await prisma.productoFoto.deleteMany(catalogScope);
   // Mercadería F1: presentations restrict deleting their product.
