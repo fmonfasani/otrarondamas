@@ -183,6 +183,9 @@ export const MODELS_WITH_BUSINESS_ID = [
   // OR-B4-082: what was decided by hand for a customer, and the agreements in installments.
   'CreditoCliente',
   'AcuerdoPago',
+  // OR-B4-083: expenses written by hand, and the income of the days kept on paper.
+  'Gasto',
+  'IngresoAnotado',
   'Reembolso',
   'ReembolsoPedido',
   'DevolucionCliente',

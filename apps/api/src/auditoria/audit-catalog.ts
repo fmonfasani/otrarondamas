@@ -71,6 +71,9 @@ export type AuditAction =
   | 'FIADO_AUTORIZADO'
   | 'ACUERDO_PAGO_ANOTADO'
   | 'ACUERDO_PAGO_ANULADO'
+  // OR-B4-083: expenses written by hand.
+  | 'GASTO_ANOTADO'
+  | 'GASTO_ANULADO'
   | 'PRODUCTO_EDITADO'
   | 'PRODUCTO_ACTIVADO'
   | 'PRODUCTO_DESACTIVADO'
@@ -239,6 +242,8 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   INVENTARIO_SESION_REABIERTA: { tema: 'stock', nombre: 'Volvió a contar un inventario' },
   INVENTARIO_SESION_APROBADA: { tema: 'stock', nombre: 'Aprobó los ajustes de un inventario' },
   INVENTARIO_SESION_ANULADA: { tema: 'stock', nombre: 'Anuló un inventario' },
+  GASTO_ANOTADO: { tema: 'caja', nombre: 'Anotó un gasto' },
+  GASTO_ANULADO: { tema: 'caja', nombre: 'Anuló un gasto' },
   PROVEEDOR_CREADO: { tema: 'compras', nombre: 'Agregó un proveedor' },
   PROVEEDOR_EDITADO: { tema: 'compras', nombre: 'Editó los datos de un proveedor' },
   PROVEEDOR_BAJA: { tema: 'compras', nombre: 'Dio de baja a un proveedor' },
