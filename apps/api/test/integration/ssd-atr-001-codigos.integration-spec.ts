@@ -425,7 +425,7 @@ describe('SSD-ATR-001 — códigos, atribuciones y tableros', () => {
     const [result] = mine.body.comercios;
     expect(result).toMatchObject({ ventas: 2, montoNeto: '60.00', reversiones: 3 });
     for (const sale of result.detalle) {
-      expect(Object.keys(sale).sort()).toEqual(['estado', 'fecha', 'monto']);
+      expect(new Set(Object.keys(sale))).toEqual(new Set(['estado', 'fecha', 'monto']));
     }
     expect(JSON.stringify(mine.body)).not.toContain('secreta');
     const nobody = await as('pedro', 'get', '/red/creador/atribuciones').expect(200);

@@ -167,7 +167,7 @@ export class AttributionRecorderService implements OnModuleInit, OnModuleDestroy
     return applied;
   }
 
-  private async reverse(r: Reversal): Promise<boolean> {
+  private reverse(r: Reversal): Promise<boolean> {
     const { businessId, recordId } = r;
     return this.prismaFactory.forCompany(businessId).$transaction(async (tx) => {
       // §30: the balance is read with the record locked, so two returns cannot both take the same.
@@ -205,6 +205,12 @@ export class AttributionRecorderService implements OnModuleInit, OnModuleDestroy
   }
 
   private warn(event: string, error: unknown, businessId?: string) {
-    this.logger.warn(JSON.stringify({ event, businessId, error: String(error).slice(0, 200) }));
+    this.logger.warn(
+      JSON.stringify({
+        event,
+        businessId,
+        error: error instanceof Error ? error.message.slice(0, 200) : 'desconocido',
+      }),
+    );
   }
 }

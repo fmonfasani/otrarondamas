@@ -87,15 +87,14 @@ export default function CreatorCodes() {
         {result?.ok && <output className="ws-notice">{result.message}</output>}
         {result && !result.ok && <p className="ws-alert" role="alert">{result.message}</p>}
       </div>
-      {failed ? (
-        <p className="ws-alert" role="alert">No pudimos cargar tus códigos. Probá de nuevo.</p>
-      ) : proposed.length + mine.length === 0 ? (
+      {failed && <p className="ws-alert" role="alert">No pudimos cargar tus códigos. Probá de nuevo.</p>}
+      {!failed && proposed.length + mine.length === 0 && (
         <section className="wc-empty">
           <TicketPercent size={36} aria-hidden="true" />
           <h2>Todavía no tenés códigos</h2>
           <p>Cuando un negocio te proponga uno, lo vas a poder aceptar acá.</p>
         </section>
-      ) : null}
+      )}
       {proposed.length > 0 && (
         <section aria-labelledby="wcc-new">
           <h2 id="wcc-new">Te proponen</h2>

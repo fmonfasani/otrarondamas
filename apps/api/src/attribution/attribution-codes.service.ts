@@ -138,7 +138,7 @@ export class AttributionCodesService {
     return this.apply(businessId, null, id, move);
   }
 
-  private async apply(businessId: string, usuarioId: string | null, id: string, move: Move) {
+  private apply(businessId: string, usuarioId: string | null, id: string, move: Move) {
     const { from, to, accion } = MOVES[move];
     return this.prismaFactory.forCompany(businessId).$transaction(async (tx) => {
       const before = await tx.attributionCode.findFirst({

@@ -310,30 +310,95 @@ function SalesTable({ rows }: Readonly<{ rows: SaleRow[] }>) {
   );
 }
 
+type PageData = ReturnType<typeof useLoaderData<typeof loader>>;
+type HrefWith = (changes: Record<string, string | null>) => string;
+
+const VIEWS = [
+  ['codigos', 'Códigos'],
+  ['ventas', 'Ventas atribuidas'],
+] as const;
+const STATE_OPTIONS = [{ value: '', label: 'Todos los estados' }, ...Object.entries(CODE_STATES).map(([value, { label }]) => ({ value, label }))];
+
+/** The period, kept apart from the filters because the cards follow it too. */
+function PeriodPicker({ periodo, vista }: Readonly<Pick<PageData, 'periodo' | 'vista'>>) {
+  const submit = useSubmit();
+  return (
+    <Form method="get" className="ws-filters">
+      {vista === 'ventas' && <input type="hidden" name="vista" value="ventas" />}
+      <label className="ws-filters__select">
+        <CalendarDays size={18} aria-hidden="true" />
+        <select name="periodo" key={periodo} defaultValue={periodo === 'custom' ? '' : periodo} aria-label="Período" onChange={(event) => void submit(event.currentTarget.form, { replace: true })}>
+          {periodo === 'custom' && <option value="">Fechas elegidas</option>}
+          {PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+        </select>
+      </label>
+    </Form>
+  );
+}
+
+function CodesList({ d, href }: Readonly<{ d: PageData; href: HrefWith }>) {
+  if (!d.summary) return <p className="ws-alert" role="alert">No pudimos cargar los códigos. Puede que tu rol no tenga acceso.</p>;
+  if (d.summary.codigos.length === 0) {
+    return (
+      <div className="ws-empty">
+        <TicketPercent size={28} aria-hidden="true" />
+        <p><b>Todavía no tenés creadores.</b> Proponé un código a un creador para medir qué te vende.</p>
+      </div>
+    );
+  }
+  return (
+    <>
+      <FilterBar
+        search={{ placeholder: 'Buscar por @alias o código', value: d.q }}
+        keep={{ periodo: d.periodo }}
+        selects={[{ name: 'estado', label: 'Estado', icon: ListFilter, value: d.estado, options: STATE_OPTIONS }]}
+      />
+      {d.codes.total === 0 ? (
+        <p className="ws-empty">No hay códigos con esos filtros.</p>
+      ) : (
+        <CodesTable rows={d.codes.rows} selectedId={d.selected?.id} hrefOf={(id) => href({ c: id })} />
+      )}
+      <Pagination page={d.codes} noun={d.codes.total === 1 ? 'código' : 'códigos'} />
+    </>
+  );
+}
+
+function SalesList({ d }: Readonly<{ d: PageData }>) {
+  if (d.salesFailed) return <p className="ws-alert" role="alert">No pudimos cargar las ventas atribuidas. Probá de nuevo.</p>;
+  return (
+    <>
+      <FilterBar search={{ placeholder: 'Buscar por código', value: d.q }} keep={{ vista: 'ventas', periodo: d.periodo }} selects={[]} />
+      {d.sales.total === 0 ? <p className="ws-empty">No hay ventas con código en este período.</p> : <SalesTable rows={d.sales.rows} />}
+      <Pagination page={d.sales} noun={d.sales.total === 1 ? 'venta' : 'ventas'} />
+    </>
+  );
+}
+
+/** What goes beside the list: the form for a new code, the chosen one, or nothing. */
+function asideOf(d: PageData, busy: boolean, closeTo: string) {
+  const common = { slug: d.slug, site: d.site, busy, closeTo };
+  if (d.proposing !== null) return <NewCode key={d.proposing} alias={d.proposing} {...common} />;
+  return d.selected && <CodeDetail code={d.selected} history={d.history} {...common} />;
+}
+
 export default function AttributionPage() {
   const d = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== 'idle';
-  const submit = useSubmit();
   const [params] = useSearchParams();
-  const href = (changes: Record<string, string | null>) => {
+  const href: HrefWith = (changes) => {
     const next = new URLSearchParams(params);
     for (const name of ['propuesto', 'nuevo']) next.delete(name);
     for (const [name, value] of Object.entries(changes)) {
       if (value === null) next.delete(name);
       else next.set(name, value);
     }
-    return `/panel/atribucion${next.size > 0 ? `?${next}` : ''}`;
+    const query = next.toString();
+    return query ? `/panel/atribucion?${query}` : '/panel/atribucion';
   };
-  const closeTo = href({ c: null });
   const s = d.summary;
-  const noCodes = s !== null && s.codigos.length === 0;
-  const aside =
-    d.proposing !== null ? (
-      <NewCode key={d.proposing} alias={d.proposing} slug={d.slug} site={d.site} busy={busy} closeTo={closeTo} />
-    ) : d.selected ? (
-      <CodeDetail code={d.selected} history={d.history} slug={d.slug} site={d.site} busy={busy} closeTo={closeTo} />
-    ) : null;
+  const aside = asideOf(d, busy, href({ c: null }));
+  const proposed = d.justProposed && !result ? d.selected : null;
 
   return (
     <div className="ws-page ws-page--wide">
@@ -341,18 +406,7 @@ export default function AttributionPage() {
         eyebrow="Red"
         title="Atribución"
         lead="Mirá qué te vende cada creador con su código o su link."
-        selectors={
-          <Form method="get" className="ws-filters">
-            {d.vista === 'ventas' && <input type="hidden" name="vista" value="ventas" />}
-            <label className="ws-filters__select">
-              <CalendarDays size={18} aria-hidden="true" />
-              <select name="periodo" key={d.periodo} defaultValue={d.periodo === 'custom' ? '' : d.periodo} aria-label="Período" onChange={(event) => void submit(event.currentTarget.form, { replace: true })}>
-                {d.periodo === 'custom' && <option value="">Fechas elegidas</option>}
-                {PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-              </select>
-            </label>
-          </Form>
-        }
+        selectors={<PeriodPicker periodo={d.periodo} vista={d.vista} />}
         action={<Link className="ws-button ws-button--primary ws-button--auto" to={href({ vista: null, c: null, nuevo: '' })}>Nuevo código</Link>}
       />
       {s && (
@@ -368,14 +422,12 @@ export default function AttributionPage() {
       )}
 
       <div aria-live="polite">
-        {d.justProposed && d.selected && !result && (
-          <ResultNote ok message={`Código propuesto a ${aliasText(d.selected.alias)}, espera que lo acepte.`} />
-        )}
+        {proposed && <ResultNote ok message={`Código propuesto a ${aliasText(proposed.alias)}, espera que lo acepte.`} />}
         {result && <ResultNote ok={result.ok} message={result.message} />}
       </div>
 
       <nav className="ws-inline-form" aria-label="Qué mostrar">
-        {([['codigos', 'Códigos'], ['ventas', 'Ventas atribuidas']] as const).map(([value, label]) => (
+        {VIEWS.map(([value, label]) => (
           <Link
             key={value}
             className={`ws-chip ${d.vista === value ? 'ws-chip--secondary' : 'ws-chip--muted'}`}
@@ -388,50 +440,9 @@ export default function AttributionPage() {
       </nav>
 
       <div className={aside ? 'ws-workspace' : undefined}>
-        {d.vista === 'codigos' ? (
-          <section className="ws-card ws-card--table" aria-label="Códigos de creadores" aria-busy={busy}>
-            {!noCodes && (
-              <FilterBar
-                search={{ placeholder: 'Buscar por @alias o código', value: d.q }}
-                keep={{ periodo: d.periodo }}
-                selects={[
-                  {
-                    name: 'estado',
-                    label: 'Estado',
-                    icon: ListFilter,
-                    value: d.estado,
-                    options: [{ value: '', label: 'Todos los estados' }, ...Object.entries(CODE_STATES).map(([value, { label }]) => ({ value, label }))],
-                  },
-                ]}
-              />
-            )}
-            {d.failed ? (
-              <p className="ws-alert" role="alert">No pudimos cargar los códigos. Puede que tu rol no tenga acceso.</p>
-            ) : noCodes ? (
-              <div className="ws-empty">
-                <TicketPercent size={28} aria-hidden="true" />
-                <p><b>Todavía no tenés creadores.</b> Proponé un código a un creador para medir qué te vende.</p>
-              </div>
-            ) : d.codes.total === 0 ? (
-              <p className="ws-empty">No hay códigos con esos filtros.</p>
-            ) : (
-              <CodesTable rows={d.codes.rows} selectedId={d.selected?.id} hrefOf={(id) => href({ c: id })} />
-            )}
-            <Pagination page={d.codes} noun={d.codes.total === 1 ? 'código' : 'códigos'} />
-          </section>
-        ) : (
-          <section className="ws-card ws-card--table" aria-label="Ventas atribuidas" aria-busy={busy}>
-            <FilterBar search={{ placeholder: 'Buscar por código', value: d.q }} keep={{ vista: 'ventas', periodo: d.periodo }} selects={[]} />
-            {d.salesFailed ? (
-              <p className="ws-alert" role="alert">No pudimos cargar las ventas atribuidas. Probá de nuevo.</p>
-            ) : d.sales.total === 0 ? (
-              <p className="ws-empty">No hay ventas con código en este período.</p>
-            ) : (
-              <SalesTable rows={d.sales.rows} />
-            )}
-            <Pagination page={d.sales} noun={d.sales.total === 1 ? 'venta' : 'ventas'} />
-          </section>
-        )}
+        <section className="ws-card ws-card--table" aria-label={d.vista === 'ventas' ? 'Ventas atribuidas' : 'Códigos de creadores'} aria-busy={busy}>
+          {d.vista === 'ventas' ? <SalesList d={d} /> : <CodesList d={d} href={href} />}
+        </section>
         {aside}
       </div>
     </div>

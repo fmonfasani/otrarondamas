@@ -39,7 +39,7 @@ export class AttributionPersonReader {
   }
 
   /** A code only if it is this creator's. */
-  async ownCode(creadorUserId: string, businessId: string, id: string) {
+  ownCode(creadorUserId: string, businessId: string, id: string) {
     return this.prisma.attributionCode.findFirst({
       where: { id, businessId, creadorUserId },
       select: { id: true, codigo: true, estado: true },

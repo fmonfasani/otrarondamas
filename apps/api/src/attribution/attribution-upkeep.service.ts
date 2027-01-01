@@ -73,7 +73,7 @@ export class AttributionUpkeepService {
     return !row?.stopped;
   }
 
-  private async apply(code: Due) {
+  private apply(code: Due) {
     const estado = code.baja ? 'BAJA' : 'PAUSADO';
     return this.prismaFactory.forCompany(code.businessId).$transaction(async (tx) => {
       const { count } = await tx.attributionCode.updateMany({
