@@ -1,14 +1,14 @@
 # Normalizaciones del panel — decisiones y backlog
 
-**Base:** `main` en `bc24a4f` (2026-12-30), relevada para `panel-layout` v1.2. La evidencia por ruta está en [conformidad.md](conformidad.md).
+**Base:** `main` en `bc24a4f` (2026-12-30), relevada para `panel-layout` v1.2; decisiones resueltas en v1.3 (2027-01-01). La evidencia por ruta está en [conformidad.md](conformidad.md).
 
-Nada de esto cambia código todavía. Wapsell sale el 1/1, así que todo lo que toca pantallas queda propuesto para **después del lanzamiento**, salvo que el Owner pida adelantar algo.
+Salvo DL-12, que va en un PR de código aparte, nada de esto cambia código todavía. Wapsell sale el 1/1, así que todo lo que toca pantallas queda propuesto para **después del lanzamiento**, salvo que el Owner pida adelantar algo.
 
-## 1. Decisiones de layout pendientes (DL)
+## 1. Decisiones de layout (DL) — resueltas
 
-Cada una cambia varias pantallas a la vez, por eso la decide el Owner. La opción sugerida es la que menos rompe y más se apoya en lo que ya funciona.
+Cada una cambia varias pantallas a la vez, por eso las decidió el Owner. **El 2027-01-01 el Owner aceptó las 13 con la opción sugerida** («Todas como sugeriste»). La columna **Resuelta** es la norma vigente; `SKILL.md` ya la incorpora.
 
-| ID | Tema | Lámina v1.1 | Código en `main` | Opciones | Sugerida |
+| ID | Tema | Lámina v1.1 | Código en `main` | Opciones | Resuelta (2027-01-01) |
 |---|---|---|---|---|---|
 | DL-01 | Radios | 12 px tarjetas / 8 px controles | `--radius-card` 14 px / `--radius-control` 10 px, aplicados en 61 reglas | A. Pasar la norma a 14 / 10. B. Cambiar los tokens a 12 / 8 | **A**: los tokens son del DS 2.0 y del registro DSM; cambiarlos toca todo el panel y la tienda |
 | DL-02 | Alto del header | 68–72 px | 64 px en < 1024; 72 px en ≥ 1024 | A. Aceptar 64 / 72. B. 72 en todos los anchos | **A**: en móvil la navegación está abajo y 64 px deja más lugar al contenido |
@@ -22,7 +22,7 @@ Cada una cambia varias pantallas a la vez, por eso la decide el Owner. La opció
 | DL-10 | Ancho de página | Contenido flex, mínimo 960 | `--wide` (1440) en vistas de trabajo; normal (1200) en formularios y detalle | A. Confirmar como norma. B. Todo `--wide` | **A**: ya es lo que hacen 61 de 65 vistas |
 | DL-11 | Contenedores de dos columnas | Solo 7/5 | `.ws-workspace`, `.ws-columns` (2fr/1fr), `.ws-catalog--two` (1fr/400 px), `.ws-team` (360 px/1fr), `.ws-pos`, `.ws-brand` | A. Migrar `.ws-columns` y `.ws-catalog--two` a `.ws-workspace`; dejar exentos POS, Mensajería y el editor de Productos. B. Migrar todo | **A** |
 | DL-12 | `/panel/negocios` | — | Pantalla de prueba con Tailwind y colores sueltos, sin entrada en la sidebar | A. Borrar la ruta. B. Rehacerla con el marco | **A**: no la enlaza nada |
-| DL-13 | Tab «Fotos» de Gestión de Inventario | — | Apunta a `/panel/mercaderia/fotos`, que solo tiene `action` (subida de fotos). Al abrir la tab, la ruta no tiene pantalla | A. Sacar la tab. B. Apuntarla a Productos con el filtro que ya existe, `/panel/mercaderia?tienda=falta-foto` (`mercaderia.tsx:445`). C. Hacer la pantalla | **B**: es un cambio de una línea en `AppShell.tsx`. Es el único punto que conviene mirar **antes** del 1/1; no lo probé en el navegador |
+| DL-13 | Tab «Fotos» de Gestión de Inventario | — | Apunta a `/panel/mercaderia/fotos`, que solo tiene `action` (subida de fotos). Al abrir la tab, la ruta no tiene pantalla | A. Sacar la tab. B. Apuntarla a Productos con el filtro que ya existe, `/panel/mercaderia?tienda=falta-foto` (`mercaderia.tsx:445`). C. Hacer la pantalla | **Resuelta sin cambio de código:** al 2027-01-01 la ruta ya tiene pantalla en `main` (SSD-CAT-FOTO-001, `PhotosPage`), que equivale a la opción C. La tab queda como está |
 
 ## 2. Backlog de normalizaciones (N)
 
@@ -54,7 +54,7 @@ Prioridad: **P1** afecta errores, accesibilidad o navegación; **P2** consistenc
 ## 3. Orden sugerido después del 1/1
 
 1. N-01, N-18 y N-02: errores, carga y Sonar, en un PR chico que no cambia el diseño.
-2. DL-01 a DL-13 resueltas por el Owner y pasadas a la skill.
+2. DL-01 a DL-13: resueltas por el Owner el 2027-01-01 y pasadas a la skill (v1.3). Queda borrar `/panel/negocios` (DL-12).
 3. N-09 y N-05: foco y tonos.
 4. N-06 y N-07: estados y eyebrow, módulo por módulo junto con N-08.
 5. N-03 y N-04: `FilterBar` con fechas y paginación.
