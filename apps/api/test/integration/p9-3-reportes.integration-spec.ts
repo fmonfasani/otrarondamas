@@ -37,7 +37,7 @@ describe('P9-3 — reportes', () => {
     day: '2-digit',
   }).format(new Date());
 
-  async function person(role: 'OWNER' | 'VENDEDOR', companyId: string, key: string) {
+  async function person(role: 'OWNER' | 'ADMIN' | 'VENDEDOR', companyId: string, key: string) {
     const email = `p9-3-${key}-${suffix}@example.test`;
     const usuario = await prisma.usuario.create({
       data: { businessId: companyId, nombre: key, email, activo: true, rol: role },
@@ -114,6 +114,7 @@ describe('P9-3 — reportes', () => {
     company = await newCompany('a');
     other = await newCompany('b');
     await person('OWNER', company.id, 'owner');
+    await person('ADMIN', company.id, 'admin');
     await person('VENDEDOR', company.id, 'vendedor');
     await person('OWNER', other.id, 'otherOwner');
     customer = await prisma.cliente.create({
@@ -325,6 +326,46 @@ describe('P9-3 — reportes', () => {
     expect(res.body.productos).toEqual([
       { productoId: product.id, nombre: product.nombre, cantidad: 10, vendido: 100 },
     ]);
+  });
+
+  const profit = (auth: string, desde = today, hasta = today) =>
+    request(BASE)
+      .get(`/reportes/rentabilidad?desde=${desde}&hasta=${hasta}`)
+      .set('Authorization', auth);
+
+  it('SSD-RNT-001: takes the cost of each exit from what the same sales brought in', async () => {
+    const res = await profit(people.owner.auth).expect(200);
+    // Each unit costs 1: 5 left with the sales, 5 of the order have no exit yet (estimated).
+    // The returned unit was thrown away, so its $ 10 go and its cost does not come back.
+    expect(res.body).toMatchObject({
+      ventas: 100,
+      devoluciones: 10,
+      costo: 10,
+      costoEstimado: 5,
+      ganancia: 80,
+      margen: 88.9,
+      ventasSinCosto: 0,
+      porcentajeSinCosto: 0,
+      aPerdida: [],
+    });
+    expect(res.body.masGanancia).toEqual([
+      expect.objectContaining({ productoId: product.id, cantidad: 10, ganancia: 90, margen: 90 }),
+    ]);
+    // 100 units less the 7 the counter sales took; the whole stock sold, so nothing sits still.
+    expect(res.body.stock).toMatchObject({ capital: 93, cobertura: 9 });
+    expect(res.body.stock.sinVentas.productos).toBe(0);
+    expect(JSON.stringify(res.body)).not.toMatch(/usuario|vendedor|cajero/i);
+  });
+
+  it('SSD-RNT-001: is for the Owner alone (D-FIN-16 C), each one with their own Business', async () => {
+    await summary(people.admin.auth).expect(200);
+    await profit(people.admin.auth).expect(403);
+    await profit(people.vendedor.auth).expect(403);
+    await request(BASE).get(`/reportes/rentabilidad?desde=${today}&hasta=${today}`).expect(401);
+    await profit(people.owner.auth, 'ayer', today).expect(400);
+    const theirs = await profit(people.otherOwner.auth).expect(200);
+    expect(theirs.body).toMatchObject({ ventas: 0, costo: 0, ganancia: 0, margen: null });
+    expect(theirs.body.stock.capital).toBe(0);
   });
 
   it('is for Owner and Admin, takes valid periods, and keeps each Business to itself', async () => {
