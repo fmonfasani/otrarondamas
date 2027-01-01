@@ -4,12 +4,15 @@
  */
 import { parseArsNumber } from './format';
 import type { ArcaCheck } from '~/utils/arca-check';
+import type { ProductVariant } from '~/utils/product-models';
 
 export interface StockRow {
   productoId: string;
   nombre: string;
   codigoInterno: string;
   unidadBase: string;
+  /** Model, colour and size, for a product sold by size. */
+  variante?: ProductVariant | null;
   stockTotal: number;
   /** OR-B4-049: held by confirmed orders that have not left the business. */
   reservado: number;
@@ -190,6 +193,7 @@ export type SuggestionGroup = {
     productoId: string;
     nombre: string;
     codigoInterno: string;
+    variante?: ProductVariant | null;
     codigoProveedor: string | null;
     disponible: number;
     stockMinimo: number;
@@ -594,6 +598,7 @@ export interface CountSheetRow {
   codigoInterno: string;
   unidadBase: string;
   controlaVencimiento: boolean;
+  variante?: ProductVariant | null;
   stockTotal: number;
   lotes: Array<{ id: string; numeroLote: string; vencimiento: string | null; cantidad: string }>;
 }
