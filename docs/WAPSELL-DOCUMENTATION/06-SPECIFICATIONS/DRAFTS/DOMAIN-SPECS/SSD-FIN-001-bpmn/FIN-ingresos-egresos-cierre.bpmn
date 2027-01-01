@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Proc_FIN_Ingresos_Egresos_Cierre" targetNamespace="https://wapsell.com/bpmn">
+  <bpmn:collaboration id="Col_Proc_FIN_Ingresos_Egresos_Cierre">
+    <bpmn:participant id="Part_Proc_FIN_Ingresos_Egresos_Cierre" name="Finanzas · Ingresos, egresos y cierre del mes (TO-BE conceptual)" processRef="Proc_FIN_Ingresos_Egresos_Cierre" />
+  </bpmn:collaboration>
+  <bpmn:process id="Proc_FIN_Ingresos_Egresos_Cierre" name="Finanzas · Ingresos, egresos y cierre del mes (TO-BE conceptual)" isExecutable="false">
+    <bpmn:laneSet id="LS_Proc_FIN_Ingresos_Egresos_Cierre">
+      <bpmn:lane id="L_duenio" name="Dueño o encargado">
+        <bpmn:flowNodeRef>s</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_origen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>manual</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>fijos</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>concilia</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_dif</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ajuste</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_sis" name="Sistema">
+        <bpmn:flowNodeRef>reflejo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>valida</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>registra</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g_fin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>fin_dia</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>cierre</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s" name="Entra o sale plata">
+      <bpmn:outgoing>F_0</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="g_origen" name="¿De dónde viene?">
+      <bpmn:incoming>F_0</bpmn:incoming>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+      <bpmn:outgoing>F_2</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="manual" name="Elegir cuenta, categoría y monto (FIN-V03)">
+      <bpmn:incoming>F_1</bpmn:incoming>
+      <bpmn:outgoing>F_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="reflejo" name="Reflejar el hecho en su cuenta de fondos (BR-FIN-004)">
+      <bpmn:incoming>F_2</bpmn:incoming>
+      <bpmn:outgoing>F_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="valida" name="Validar período abierto y categoría (BR-FIN-011, 017)">
+      <bpmn:incoming>F_3</bpmn:incoming>
+      <bpmn:incoming>F_4</bpmn:incoming>
+      <bpmn:outgoing>F_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="registra" name="Guardar el movimiento y actualizar el saldo">
+      <bpmn:incoming>F_5</bpmn:incoming>
+      <bpmn:outgoing>F_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="g_fin" name="¿Es fin de mes?">
+      <bpmn:incoming>F_6</bpmn:incoming>
+      <bpmn:outgoing>F_7</bpmn:outgoing>
+      <bpmn:outgoing>F_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="fin_dia" name="Movimiento registrado">
+      <bpmn:incoming>F_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="fijos" name="Resolver gastos fijos pendientes (FIN-V07)">
+      <bpmn:incoming>F_8</bpmn:incoming>
+      <bpmn:outgoing>F_9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="concilia" name="Conciliar cada cuenta con su extracto (FIN-V06)">
+      <bpmn:incoming>F_9</bpmn:incoming>
+      <bpmn:outgoing>F_10</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="g_dif" name="¿Hay diferencia?">
+      <bpmn:incoming>F_10</bpmn:incoming>
+      <bpmn:outgoing>F_11</bpmn:outgoing>
+      <bpmn:outgoing>F_12</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="ajuste" name="Registrar ajuste con motivo">
+      <bpmn:incoming>F_11</bpmn:incoming>
+      <bpmn:outgoing>F_13</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="cierre" name="Cerrar el período en Contabilidad (D-ACC-05)">
+      <bpmn:incoming>F_12</bpmn:incoming>
+      <bpmn:incoming>F_13</bpmn:incoming>
+      <bpmn:outgoing>F_14</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="e" name="Mes cerrado">
+      <bpmn:incoming>F_14</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F_0" sourceRef="s" targetRef="g_origen" />
+    <bpmn:sequenceFlow id="F_1" name="Gasto, aporte, transferencia" sourceRef="g_origen" targetRef="manual" />
+    <bpmn:sequenceFlow id="F_2" name="Venta, compra, cobro" sourceRef="g_origen" targetRef="reflejo" />
+    <bpmn:sequenceFlow id="F_3" sourceRef="manual" targetRef="valida" />
+    <bpmn:sequenceFlow id="F_4" sourceRef="reflejo" targetRef="valida" />
+    <bpmn:sequenceFlow id="F_5" sourceRef="valida" targetRef="registra" />
+    <bpmn:sequenceFlow id="F_6" sourceRef="registra" targetRef="g_fin" />
+    <bpmn:sequenceFlow id="F_7" name="No" sourceRef="g_fin" targetRef="fin_dia" />
+    <bpmn:sequenceFlow id="F_8" name="Sí" sourceRef="g_fin" targetRef="fijos" />
+    <bpmn:sequenceFlow id="F_9" sourceRef="fijos" targetRef="concilia" />
+    <bpmn:sequenceFlow id="F_10" sourceRef="concilia" targetRef="g_dif" />
+    <bpmn:sequenceFlow id="F_11" name="Sí" sourceRef="g_dif" targetRef="ajuste" />
+    <bpmn:sequenceFlow id="F_12" name="No" sourceRef="g_dif" targetRef="cierre" />
+    <bpmn:sequenceFlow id="F_13" sourceRef="ajuste" targetRef="cierre" />
+    <bpmn:sequenceFlow id="F_14" sourceRef="cierre" targetRef="e" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="D_Proc_FIN_Ingresos_Egresos_Cierre">
+    <bpmndi:BPMNPlane id="P_Proc_FIN_Ingresos_Egresos_Cierre" bpmnElement="Col_Proc_FIN_Ingresos_Egresos_Cierre">
+      <bpmndi:BPMNShape id="Part_Proc_FIN_Ingresos_Egresos_Cierre_di" bpmnElement="Part_Proc_FIN_Ingresos_Egresos_Cierre" isHorizontal="true"><dc:Bounds x="100" y="80" width="2380" height="400" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="L_duenio_di" bpmnElement="L_duenio" isHorizontal="true"><dc:Bounds x="130" y="80" width="2350" height="200" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="L_sis_di" bpmnElement="L_sis" isHorizontal="true"><dc:Bounds x="130" y="280" width="2350" height="200" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="212" y="162" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="g_origen_di" bpmnElement="g_origen" isMarkerVisible="true"><dc:Bounds x="395" y="155" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manual_di" bpmnElement="manual"><dc:Bounds x="540" y="140" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reflejo_di" bpmnElement="reflejo"><dc:Bounds x="540" y="340" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="valida_di" bpmnElement="valida"><dc:Bounds x="730" y="340" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registra_di" bpmnElement="registra"><dc:Bounds x="920" y="340" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="g_fin_di" bpmnElement="g_fin" isMarkerVisible="true"><dc:Bounds x="1155" y="355" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="fin_dia_di" bpmnElement="fin_dia"><dc:Bounds x="1352" y="362" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="fijos_di" bpmnElement="fijos"><dc:Bounds x="1300" y="140" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="concilia_di" bpmnElement="concilia"><dc:Bounds x="1490" y="140" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="g_dif_di" bpmnElement="g_dif" isMarkerVisible="true"><dc:Bounds x="1725" y="155" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ajuste_di" bpmnElement="ajuste"><dc:Bounds x="1870" y="140" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="cierre_di" bpmnElement="cierre"><dc:Bounds x="2060" y="340" width="140" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="e_di" bpmnElement="e"><dc:Bounds x="2302" y="362" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F_0_di" bpmnElement="F_0">
+        <di:waypoint x="248" y="180" />
+        <di:waypoint x="395" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_1_di" bpmnElement="F_1">
+        <di:waypoint x="445" y="180" />
+        <di:waypoint x="540" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_2_di" bpmnElement="F_2">
+        <di:waypoint x="445" y="180" />
+        <di:waypoint x="492" y="180" />
+        <di:waypoint x="492" y="380" />
+        <di:waypoint x="540" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_3_di" bpmnElement="F_3">
+        <di:waypoint x="680" y="180" />
+        <di:waypoint x="705" y="180" />
+        <di:waypoint x="705" y="380" />
+        <di:waypoint x="730" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_4_di" bpmnElement="F_4">
+        <di:waypoint x="680" y="380" />
+        <di:waypoint x="730" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_5_di" bpmnElement="F_5">
+        <di:waypoint x="870" y="380" />
+        <di:waypoint x="920" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_6_di" bpmnElement="F_6">
+        <di:waypoint x="1060" y="380" />
+        <di:waypoint x="1155" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_7_di" bpmnElement="F_7">
+        <di:waypoint x="1205" y="380" />
+        <di:waypoint x="1352" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_8_di" bpmnElement="F_8">
+        <di:waypoint x="1205" y="380" />
+        <di:waypoint x="1252" y="380" />
+        <di:waypoint x="1252" y="180" />
+        <di:waypoint x="1300" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_9_di" bpmnElement="F_9">
+        <di:waypoint x="1440" y="180" />
+        <di:waypoint x="1490" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_10_di" bpmnElement="F_10">
+        <di:waypoint x="1630" y="180" />
+        <di:waypoint x="1725" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_11_di" bpmnElement="F_11">
+        <di:waypoint x="1775" y="180" />
+        <di:waypoint x="1870" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_12_di" bpmnElement="F_12">
+        <di:waypoint x="1775" y="180" />
+        <di:waypoint x="1917" y="180" />
+        <di:waypoint x="1917" y="380" />
+        <di:waypoint x="2060" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_13_di" bpmnElement="F_13">
+        <di:waypoint x="2010" y="180" />
+        <di:waypoint x="2035" y="180" />
+        <di:waypoint x="2035" y="380" />
+        <di:waypoint x="2060" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_14_di" bpmnElement="F_14">
+        <di:waypoint x="2200" y="380" />
+        <di:waypoint x="2302" y="380" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
