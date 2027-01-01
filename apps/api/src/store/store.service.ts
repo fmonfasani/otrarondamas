@@ -342,13 +342,15 @@ export class StoreService {
    * first; its price is shared among its units to the cent, and each product of the combo becomes
    * its own line (COMBO, with the combo's id). The stock is still taken product by product.
    */
-  private async withCombos(
-    db: Parameters<typeof currentCombos>[0],
-    lines: Array<
-      Omit<PricedLine, 'comboId'> & { comboId: string | null; efectivo: Prisma.Decimal }
-    >,
-  ) {
-    const strip = (line: (typeof lines)[number]) => {
+  private async withCombos<
+    L extends {
+      productoId: string;
+      presentacionId: string | null;
+      cantidad: number;
+      efectivo: Prisma.Decimal;
+    },
+  >(db: Parameters<typeof currentCombos>[0], lines: L[]) {
+    const strip = (line: L): Omit<L, 'efectivo'> => {
       const { efectivo, ...kept } = line;
       void efectivo;
       return kept;
