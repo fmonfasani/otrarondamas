@@ -18,7 +18,7 @@
 | Sin hex (L11) | Todas las rutas y `panel.css` | `ProductPhotos.tsx` (canvas, permitido) |
 | Error de carga (L14) | — | El layout `_business.tsx` no tiene `ErrorBoundary` (sí lo tienen `_platform`, `_customer` y `$lang`) (N-01) |
 | Indicador de carga (L14) | 43 rutas usan `useNavigation` o `useFetcher` | 22 no tienen ninguna señal de carga y `AppShell` no muestra una global (N-18) |
-| Tabs que abren pantalla (L4) | Todas salvo una | «Fotos» → `/panel/mercaderia/fotos` solo tiene `action` (DL-13) |
+| Tabs que abren pantalla (L4) | Todas salvo una | «Fotos» → `/panel/mercaderia/fotos` solo tenía `action`; al 2027-01-01 ya tiene pantalla (SSD-CAT-FOTO-001) (DL-13) |
 
 ## Matriz por ruta
 

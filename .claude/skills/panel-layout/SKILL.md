@@ -1,25 +1,28 @@
 ---
 name: panel-layout
-description: Marco estándar de layout del panel admin de Wapsell (Admin Web v1.2, lámina «Vista Caja» + lo que ya implementa el frontend). Usar al crear, rediseñar, revisar o auditar cualquier pantalla de un módulo del panel (`apps/wapsell-remix/app/routes/_business.panel.*`): header global, sidebar, encabezado del módulo, tabs, KPIs, sub-tabs de estado, filtros, espacio de trabajo listado+detalle, tablas, estados, colores, tokens, tipografía y responsive. También con «/panel-layout <módulo>», «normalizá la vista de X», «¿cumple el marco?».
+description: Marco estándar de layout del panel admin de Wapsell (Admin Web v1.3, lámina «Vista Caja» + lo que ya implementa el frontend). Usar al crear, rediseñar, revisar o auditar cualquier pantalla de un módulo del panel (`apps/wapsell-remix/app/routes/_business.panel.*`): header global, sidebar, encabezado del módulo, tabs, KPIs, sub-tabs de estado, filtros, espacio de trabajo listado+detalle, tablas, estados, colores, tokens, tipografía y responsive. También con «/panel-layout <módulo>», «normalizá la vista de X», «¿cumple el marco?».
 ---
 
-# Marco estándar — Vista de módulo del panel admin (v1.2)
+# Marco estándar — Vista de módulo del panel admin (v1.3)
 
-**Qué cambió respecto de v1.1 (2026-12-17):** v1.2 (2026-12-30) incorpora lo que el frontend ya resolvió en `main` (`bc24a4f`): el catálogo real de componentes y clases, los tokens del Design System 2.0, la semántica de colores de KPIs y estados, los anchos de página y las reglas de estados de carga, vacío y error. Donde la lámina y el código no coinciden, la diferencia queda como **decisión de layout (DL-xx)** con opción sugerida en [normalizaciones.md](normalizaciones.md). No se resolvió ninguna en silencio.
+**Qué cambió respecto de v1.1 (2026-12-17):** v1.2 (2026-12-30) incorpora lo que el frontend ya resolvió en `main` (`bc24a4f`): el catálogo real de componentes y clases, los tokens del Design System 2.0, la semántica de colores de KPIs y estados, los anchos de página y las reglas de estados de carga, vacío y error. Donde la lámina y el código no coincidían, la diferencia se planteó como **decisión de layout (DL-xx)**.
+
+**v1.3 (2027-01-01):** el Owner aceptó las 13 decisiones DL-01…DL-13 con la opción sugerida. Las medidas, anchos, breakpoints y reglas de esta skill ya son la norma vigente; donde contradicen la lámina, manda esta skill. El detalle de cada decisión está en [normalizaciones.md](normalizaciones.md).
 
 Archivos de esta skill:
 
 | Archivo | Para qué |
 |---|---|
-| [marco-estandar-caja-v1.1.png](marco-estandar-caja-v1.1.png) | Lámina de referencia (módulo Caja). Sigue siendo la norma de **estructura y jerarquía** |
+| [marco-estandar-caja-v1.1.png](marco-estandar-caja-v1.1.png) | Lámina de referencia (módulo Caja). Sigue siendo la norma de **estructura y jerarquía**; las medidas que valen son las de §3.1 |
 | [conformidad.md](conformidad.md) | Matriz de conformidad por módulo y ruta, medida sobre `main` |
-| [normalizaciones.md](normalizaciones.md) | Decisiones pendientes (DL-01…DL-13) y backlog de normalizaciones (N-01…N-20) con opción sugerida |
+| [normalizaciones.md](normalizaciones.md) | Decisiones de layout resueltas (DL-01…DL-13) y backlog de normalizaciones (N-01…N-20) |
 
 Jerarquía de fuentes cuando algo no coincide:
-1. Una decisión del Owner registrada (DL-xx resuelta, D-xx de un SSD).
-2. La lámina, para estructura, orden y jerarquía (§1, §2).
-3. Los tokens de `app/styles/wapsell.css` (`:root`), para valores de color, radio, espacio y tipografía.
-4. El código existente, como evidencia AS-IS. Nunca es norma solo por existir.
+1. Una decisión del Owner registrada (DL-xx, D-xx de un SSD).
+2. Esta skill, para medidas, anchos, breakpoints, colores y componentes.
+3. La lámina, para estructura, orden y jerarquía (§1, §2).
+4. Los tokens de `app/styles/wapsell.css` (`:root`), para valores de color, radio, espacio y tipografía.
+5. El código existente, como evidencia AS-IS. Nunca es norma solo por existir.
 
 ## Modos de uso
 
@@ -57,7 +60,7 @@ Argumento: nombre del módulo o ruta (`caja`, `ventas`, `_business.panel.pedidos
 
 1. **Header global único y fijo en toda la app** (`AppShell`): a la izquierda, colapsar/expandir y el logo; en el centro, negocio y sección; a la derecha, avisos, el rol (pill) y el avatar. Ningún módulo dibuja su propio header global.
 2. **Sidebar fija debajo del header** en ≥ 1024 px: 248 px abierta, 64 px cerrada, fondo `--background-default`. La navegación es la misma en todos los módulos; el ítem activo usa `--nav-active-bg` y el icono en `--action-primary`. En < 1024 px es una barra inferior de iconos.
-3. **El encabezado del módulo va antes de las tabs**, siempre con `PageHeader`: eyebrow, título, descripción de una línea y, a la derecha, los selectores contextuales (Local, Caja, Fecha…) y la acción principal. El icono del módulo en el encabezado depende de DL-06.
+3. **El encabezado del módulo va antes de las tabs**, siempre con `PageHeader`: eyebrow, título, descripción de una línea y, a la derecha, los selectores contextuales (Local, Caja, Fecha…) y la acción principal. El encabezado no lleva icono: el icono del módulo ya está en la sidebar y en las tabs (DL-06).
 4. **Las tabs del módulo van siempre antes de las tarjetas de KPIs.** Las coloca `PageHeader`; la ruta no las dibuja.
 5. **KPIs**: entre 4 y 5 tarjetas de igual altura con `KpiCards`. Cada tarjeta lleva un `IconContainer` con tono, el valor grande y una etiqueta corta. El tono sigue la semántica de §3.4.
 6. **Los filtros van después de los KPIs**, y después de las sub-tabs de estado cuando existan. Se usa `FilterBar`.
@@ -70,29 +73,29 @@ Argumento: nombre del módulo o ruta (`caja`, `ventas`, `_business.panel.pedidos
 
 ### 3.1 Medidas
 
-La columna **Construí con** es lo que usás hoy en código nuevo: siempre el token o la clase común, nunca el número suelto. Si una decisión DL cambia el valor, cambia el token y todas las pantallas lo siguen.
+Estas son las medidas vigentes. En código nuevo usá siempre el token o la clase común de la columna **Construí con**, nunca el número suelto: si un valor cambia, cambia el token y todas las pantallas lo siguen.
 
-| Elemento | Lámina v1.1 | Código en `main` | Construí con | Decisión |
+| Elemento | Norma | Construí con | Dónde está | Origen |
 |---|---|---|---|---|
-| Header global | 68–72 px | 64 px; 72 px desde 1024 (`panel.css:16`, `:190`) | `--panel-toolbar-h` | DL-02 |
-| Sidebar abierta / cerrada | 248 / 64–72 px | 248 / 64 px (`panel.css:17-18`) | `--panel-rail-w`, `--panel-rail-closed-w` | ✅ alineado |
-| Padding del contenido | 24 desktop / 16 tablet | 24 · 16 en < 1024; 32 · 40 en ≥ 1024 (`panel.css:128`, `:225`) | `.ws-panel__main` (no lo redefinas) | DL-03 |
-| Ancho máximo del contenido | flex, mínimo 960 | `.ws-page` 1200 px; `.ws-page--wide` 1440 px (`panel.css:264`, `:589`) | §3.2 | DL-10 |
-| Separación entre bloques | — | 24 px (gap de `.ws-page`) | `.ws-page` | ✅ |
-| Tabs (altura) | 48–52 px | ≈ 48 px (padding 12 + texto 14 + indicador 3) | `--tabs-*` | ✅ |
-| Tarjeta KPI | 88–104 px | 88 px (padding 20 + icono 48) | `--metric-card-*` | ✅ |
-| Filtros y controles | 44–48 px | `--button-min-height: 48px` | `FilterBar`, `.ws-button` | ✅ |
-| Filas de tabla | 52–60 px | ≈ 44 px (padding 12 + texto 13) (`panel.css:361`) | `.ws-table` | DL-05 |
-| Radio de tarjetas / controles | 12 / 8 px | 14 / 10 px (`--radius-card`, `--radius-control`) | los tokens | DL-01 |
-| Borde | 1 px `#E9E3DB` aprox. | 1 px `--border-default` (`#e8e4dc`) | `--border-default` | ✅ |
-| Gutter entre columnas | 16 px | 16 px (`.ws-workspace`, `.ws-kpis`) | las clases | ✅ |
+| Header global | 64 px en < 1024; 72 px en ≥ 1024 | `--panel-toolbar-h` | `panel.css:16`, `:190` | DL-02 |
+| Sidebar abierta / cerrada | 248 / 64 px | `--panel-rail-w`, `--panel-rail-closed-w` | `panel.css:17-18` | Lámina |
+| Padding del contenido | 24 · 16 px en < 1024; 32 · 40 px en ≥ 1024 | `.ws-panel__main` (no lo redefinas) | `panel.css:128`, `:225` | DL-03 |
+| Ancho máximo del contenido | 1200 px (`.ws-page`) o 1440 px (`.ws-page--wide`), según §3.2 | `.ws-page`, `.ws-page--wide` | `panel.css:264`, `:589` | DL-10 |
+| Separación entre bloques | 24 px | `.ws-page` | `panel.css:264` | Código |
+| Tabs (altura) | ≈ 48 px | `--tabs-*` | `panel.css:161-187` | Lámina |
+| Tarjeta KPI | 88 px | `--metric-card-*` | `wapsell.css` | Lámina |
+| Filtros y controles | 48 px | `FilterBar`, `.ws-button` (`--button-min-height`) | `wapsell.css` | Lámina |
+| Filas de tabla | 44–48 px (tablas densas) | `.ws-table` | `panel.css:361` | DL-05 |
+| Radio de tarjetas / controles | 14 / 10 px | `--radius-card`, `--radius-control` | `wapsell.css` | DL-01 |
+| Borde | 1 px | `--border-default` | `wapsell.css` | Lámina |
+| Gutter entre columnas | 16 px | `.ws-workspace`, `.ws-kpis` | `panel.css` | Lámina |
 
 ### 3.2 Grilla y anchos de página
 
-- **Listado + detalle**: `.ws-workspace` (7 + 5), una sola columna debajo de 1280 px. Es la única clase de dos columnas para vistas nuevas. Los contenedores propios que existen (`.ws-columns`, `.ws-catalog--two`, `.ws-team`) son deuda (N-11), salvo las exenciones de §9.
+- **Listado + detalle** (DL-11): `.ws-workspace` (7 + 5), una sola columna debajo de 1280 px. Es la única clase de dos columnas para vistas nuevas. Los contenedores propios que existen (`.ws-columns`, `.ws-catalog--two`, `.ws-team`) se migran a `.ws-workspace` (N-11), salvo las exenciones de §9.
 - **KPIs**: `.ws-kpis`, una fila de 4 o 5 tarjetas del mismo ancho (`auto-fit`, mínimo 210 px).
 - Un módulo sin panel de detalle usa todo el ancho para el listado; no inventa un panel vacío.
-- **Ancho de página** (es lo que ya hace el código; se confirma en DL-10):
+- **Ancho de página** (DL-10):
   - `ws-page ws-page--wide` (1440 px) para vistas de trabajo: listados, tableros, tablas con detalle.
   - `ws-page` (1200 px) para formularios, ajustes, perfiles y el detalle de una entidad (pedido, venta, devolución, movimiento).
 - Toda pantalla del panel envuelve su contenido en `.ws-page`. No uses un fragmento suelto: hoy fallan `roles` y `pedidos-wapsell` (N-08).
@@ -124,7 +127,7 @@ Reglas:
 - **Las mezclas de color van con `color-mix(in oklch, …)`**, como el resto del registro.
 - **`style={{…}}` solo para valores que salen de datos**: el alto de una barra, el ancho de un progreso, el color que eligió el usuario. Nunca para color, espacio o radio fijos.
 - **No hay modo oscuro.** No agregues `prefers-color-scheme` en una pantalla suelta; si se decide, entra por tokens.
-- **Nada de Tailwind en el panel.** El panel usa clases `ws-*`. Hoy solo el stub `/panel/negocios` usa Tailwind (DL-12).
+- **Nada de Tailwind en el panel.** El panel usa clases `ws-*`. El único caso, la pantalla de prueba `/panel/negocios`, se borra (DL-12).
 
 ### 3.4 Semántica de color (KPIs y estados)
 
@@ -143,7 +146,7 @@ El color nunca es la única señal: la etiqueta o el texto llevan el significado
 
 Un promedio o un indicador neutro no va en rojo ni en naranja. Hoy «Ticket promedio» es rojo en Ventas y naranja en Reportes (N-05).
 
-**Estados** (`StatusPill`, tonos de `.ws-pill--*`):
+**Estados** (`StatusPill`, tonos de `.ws-pill--*`). Todo estado de negocio usa `StatusPill`; `.ws-chip` queda solo para filtros rápidos y el rol (DL-09):
 
 | Tono | Uso |
 |---|---|
@@ -245,9 +248,9 @@ Antes de usarlos, leé sus props actuales. Si falta una pieza común, verificá 
 
 ## 6. Encabezado y tabs por módulo
 
-### 6.1 Eyebrow y título (propuesta, DL-07)
+### 6.1 Eyebrow y título (DL-07)
 
-Hoy conviven cinco criterios de eyebrow (ver [conformidad.md](conformidad.md)): el nombre de la sección, el nombre del negocio, la entidad, «Sección · Subsección» y textos sueltos. La regla propuesta es:
+Hoy conviven cinco criterios de eyebrow (ver [conformidad.md](conformidad.md)): el nombre de la sección, el nombre del negocio, la entidad, «Sección · Subsección» y textos sueltos. La regla es:
 
 - **Vista principal o tab de un módulo:** el eyebrow es la etiqueta de la sección en la sidebar (`NavGroup.label`): «Pedidos», «Caja», «Gestión de Inventario», «Pasarelas de pago».
 - **Detalle de una entidad:** el eyebrow es la sección más el identificador, por ejemplo «Pedidos · Nº 1234» o «Ventas · Devolución 0007». El título es el nombre de la entidad (cliente, producto).
@@ -263,6 +266,7 @@ Hoy conviven cinco criterios de eyebrow (ver [conformidad.md](conformidad.md)): 
 | Sección | Tabs |
 |---|---|
 | Pedidos | Pedidos · Pedidos en vivo · Entregas · Transferencias |
+| Clientes | Clientes · Cuenta corriente |
 | Ventas | Ventas · Historial · Devoluciones |
 | Caja | Caja · Movimientos · Arqueo · Cierres |
 | Gestión de Inventario | Productos · Stock · Etiquetas y QR · Inventarios · Categorías · Ofertas · Precios · Importar · Fotos · Actividad |
@@ -273,16 +277,16 @@ Hoy conviven cinco criterios de eyebrow (ver [conformidad.md](conformidad.md)): 
 | Reportes | Reportes · Auditoría |
 | Ajustes | Ajustes · Tu marca · Tu plan · Pedidos a Wapsell |
 
-- La primera tab es la vista principal del módulo (con `end: true` cuando otra tab comparte su prefijo). Su etiqueta es el nombre del módulo o la entidad principal (Productos, Cobros, Equipo, Creadores), según DL-08.
+- La primera tab es la vista principal del módulo (con `end: true` cuando otra tab comparte su prefijo). Su etiqueta puede ser el nombre del módulo o la entidad principal (Productos, Cobros, Equipo, Creadores) (DL-08).
 - Las etiquetas son cortas, de 1 a 3 palabras. «Configuración · Mercado Pago y CUIT» es la que falta acortar (N-20).
 - Cada tab se oculta según los roles que la pueden ver (`roles` en el ítem). Una sección sin tabs para el rol no se muestra.
-- **Cada tab abre una pantalla.** Hoy «Fotos» apunta a `/panel/mercaderia/fotos`, que solo tiene `action` (DL-13).
+- **Cada tab abre una pantalla.** Al relevar v1.2, «Fotos» apuntaba a una ruta sin pantalla; SSD-CAT-FOTO-001 ya le hizo su pantalla en `main` (`_business.panel.mercaderia_.fotos.tsx`, `PhotosPage`) (DL-13).
 - Nunca repitas como tab un ítem de la sidebar (regla 8).
 - Los filtros rápidos dentro de una vista (por ejemplo, «Activos / Inactivos» en Productos) no son tabs: van como chips de filtro (§5), no con `.ws-tabs` ni `.ws-sectabs`.
 
 ## 7. Responsive
 
-Breakpoints del shell, que son los que valen para vistas nuevas (DL-04):
+Breakpoints oficiales: 640, 1024 y 1280 px (DL-04):
 
 | Ancho | Comportamiento |
 |---|---|
@@ -291,7 +295,7 @@ Breakpoints del shell, que son los que valen para vistas nuevas (DL-04):
 | **≥ 1024 px** | Header de 72 px; sidebar a la izquierda (248 / 64 px); padding del contenido de 32 · 40 px |
 | **≥ 1280 px** | `.ws-workspace` en 7 + 5, con listado y detalle lado a lado |
 
-No agregues breakpoints nuevos en una pantalla (hoy hay 768, 900 y 1100 sueltos, N-16).
+No agregues otros breakpoints. Los sueltos que quedan (768, 900 y 1100 px) se llevan a 1024 o 1280 (N-16).
 
 Accesibilidad mínima:
 - las tabs son un `<nav>` con `aria-current="page"` (ya lo hace `AppShell`);
@@ -341,7 +345,7 @@ Informá cada punto como ✅ / ❌ / N/A, con la evidencia (`archivo:línea`):
 | Alta rápida de producto (`mercaderia/nuevo`) | Flujo de escaneo y fotos en pasos | Tokens; `PageHeader` pendiente (N-08) |
 | Editor de Productos (`mercaderia`) | Lista, editor y jerarquía en 3 columnas (`.ws-catalog`) | Tokens, `KpiCards`; `Pagination` pendiente (N-04) |
 
-**Diferencias entre la lámina y el código:** son las medidas de §3.1 con columna «Decisión» y las DL-01…DL-13 de [normalizaciones.md](normalizaciones.md). **No las corrijas en silencio dentro de una tarea de un solo módulo**, porque cambian todas las pantallas a la vez. Informalas y pedí decisión.
+**Decisiones de layout:** las DL-01…DL-13 están resueltas (Owner, 2027-01-01) y ya son parte de esta norma. Si una tarea encuentra otra diferencia entre la lámina, esta skill y el código, **no la corrijas en silencio dentro de una tarea de un solo módulo**, porque cambia todas las pantallas a la vez: informala como una DL nueva en [normalizaciones.md](normalizaciones.md) y pedí decisión.
 
 ## 10. Flujo de trabajo
 
@@ -363,7 +367,7 @@ Informá cada punto como ✅ / ❌ / N/A, con la evidencia (`archivo:línea`):
    - el checklist antes y después;
    - los archivos tocados;
    - las capturas;
-   - las DL que siguen pendientes y la fila actualizada de [conformidad.md](conformidad.md).
+   - cualquier diferencia nueva como DL, y la fila actualizada de [conformidad.md](conformidad.md).
 6. Commit, push o PR **solo con autorización explícita** del Owner. Cada PR sale de `origin/main`. No uses «Update branch» en GitHub. Mergear a `main` despliega a producción, así que el merge es del Owner.
 
 ## 11. Qué no hacer
