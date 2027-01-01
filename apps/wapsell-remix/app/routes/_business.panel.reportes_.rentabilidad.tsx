@@ -124,7 +124,7 @@ function Report({ report }: Readonly<{ report: ProfitabilityReport }>) {
                   <td>{c.nombre}</td>
                   <td className="is-num">{formatPesos(c.ventas)}</td>
                   <td className="is-num">{formatPesos(c.costo)}</td>
-                  <td className="is-num">{c.ganancia === null ? 'Sin costo cargado' : formatPesos(c.ganancia)}</td>
+                  <td className="is-num">{c.ganancia === null ? 'Sin costo' : formatPesos(c.ganancia)}</td>
                   <td className="is-num">{percentText(c.margen)}</td>
                 </tr>
               ))
