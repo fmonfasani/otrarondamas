@@ -413,16 +413,16 @@ function ComboEditor({ combo, products, busy }: Readonly<{ combo: Combo | null; 
             {rows.length === 0 ? (
               <p className="ws-empty"><b>Ningún producto con esa búsqueda.</b> Probá con otras palabras o sacá un filtro.</p>
             ) : (
-              <ul className="ws-found">
+              <ul className="ws-hit">
                 {rows.map((product) => {
                   const inCombo = parts.find((p) => p.productoId === product.id);
                   return (
-                    <li key={product.id} className="ws-found__row ws-combo__found">
-                      <div className="ws-found__what">
+                    <li key={product.id} className="ws-hit__row ws-combo__found">
+                      <div className="ws-hit__what">
                         <b>{product.nombre}</b>
-                        <p className="ws-found__meta">{[product.codigoInterno, product.marca].filter(Boolean).join(' · ')}</p>
+                        <p className="ws-hit__meta">{[product.codigoInterno, product.marca].filter(Boolean).join(' · ')}</p>
                       </div>
-                      <div className="ws-found__figure">
+                      <div className="ws-hit__figure">
                         <b>{formatMoney(product.precioMinorista)}</b>
                         <small className={product.disponible <= 0 ? 'is-out' : undefined}>{stockText(product.disponible, product.unidadBase)}</small>
                       </div>

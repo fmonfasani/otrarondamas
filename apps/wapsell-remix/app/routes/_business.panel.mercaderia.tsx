@@ -433,7 +433,7 @@ export default function MercaderiaPage() {
             {results.filas.length === 0 ? (
               <NoProducts filtered={params.has('q') || cleared(params, PRODUCT_SEARCH).toString() !== params.toString()} canCreate={can.createProducts} clear={hrefOf(cleared(params, PRODUCT_SEARCH))} />
             ) : (
-              <ul className="ws-found">
+              <ul className="ws-hit">
                 {results.filas.map((product) => (
                   <ProductRow
                     key={product.id}
@@ -599,14 +599,14 @@ function ProductRow({
   pick,
 }: Readonly<{ product: FoundProduct; category: string; selected: boolean; href: string; tagHref: (value: string) => string; pick: React.ReactNode }>) {
   return (
-    <li className={`ws-found__row${selected ? ' is-selected' : ''}${pick ? ' has-pick' : ''}`}>
+    <li className={`ws-hit__row${selected ? ' is-selected' : ''}${pick ? ' has-pick' : ''}`}>
       {pick && <label className="ws-search__pick">{pick}</label>}
-      <div className="ws-found__what">
+      <div className="ws-hit__what">
         <Link className="ws-catalog__name" to={href} preventScrollReset aria-current={selected ? 'true' : undefined}>
           {product.nombre}
         </Link>
-        <p className="ws-found__meta">{[product.codigoInterno, product.marca, category].filter(Boolean).join(' · ')}</p>
-        <div className="ws-found__marks">
+        <p className="ws-hit__meta">{[product.codigoInterno, product.marca, category].filter(Boolean).join(' · ')}</p>
+        <div className="ws-hit__marks">
           <StoreStatus product={product} />
           {hasPriceToReview(product) && <StatusPill tone="warning">Precio a revisar</StatusPill>}
           {product.atributos.map((attribute) => (
@@ -616,7 +616,7 @@ function ProductRow({
           ))}
         </div>
       </div>
-      <div className="ws-found__figure">
+      <div className="ws-hit__figure">
         <b>{formatMoney(product.precioMinorista)}</b>
         <small className={product.disponible <= 0 ? 'is-out' : undefined}>{stockText(product.disponible, product.unidadBase)}</small>
       </div>
