@@ -7,7 +7,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-CAT-COMBO-001 |
-| Versión | 0.2 (esqueleto `ssd-modulo`, vistas con `panel-layout` v1.3 del PR 872) |
+| Versión | 0.3 (esqueleto `ssd-modulo`, vistas con `panel-layout` v1.3 del PR 872) |
 | Estado | **DRAFT**. D-COMBO-01..14 **PENDIENTES** de revisión del Owner. Implementación con las opciones sugeridas en el PR `feat/combos` (borrador, sin mergear): API, migración, checkout de la tienda y el chat, tab Combos y franja de la tienda. Pendiente: la página «Tu carrito» (OR-B4-063) todavía no muestra el ahorro del combo (lo muestra el carrito de la tienda y lo cobra el checkout) |
 | Fecha | 2027-01-01 |
 | Dominio | Catálogo y precios (Mercadería). Toca Tienda y carrito (SPEC-CHK-001) y Pedidos (SPEC-ORD-001) solo en el precio de las líneas |
@@ -27,6 +27,7 @@ Lectura del pedido (a confirmar en D-COMBO-01, -02 y -08):
 |---|---|---|
 | 0.1 | 2027-01-01 | Primer SSD: AS-IS de Ofertas, precios, costos, carrito y checkout; combo como regla de precio sobre productos existentes que se vende explotado en líneas por producto; 4 vistas; catálogo de eventos; D-COMBO-01..14 con tres opciones y una sugerida |
 | 0.2 | 2027-01-01 | Implementado en borrador con las opciones sugeridas. Ajustes al diseño: el listado del panel pide `GET /combos?estado=todos` y filtra en el loader para que los KPIs cuenten todo; el carrito de la tienda estima el ahorro con los precios que muestra y el checkout es el que cobra; con productos por peso (kg, l, m) el reparto puede diferir en un centavo (BR-COMBO-012) |
+| 0.3 | 2027-01-01 | Owner: «falto cuando agregas el combo, publicarlo en la tienda». BR-COMBO-018: columna `publicado`, casilla al armar, botones en el detalle, filtro «Tienda», `POST /combos/:id/publicar` y `/despublicar` con auditoría (`COMBO_PUBLICADO`, `COMBO_DESPUBLICADO`); la tienda y el cobro usan solo los publicados |
 
 ## 2. Resumen ejecutivo
 
@@ -245,6 +246,7 @@ flowchart TD
 | BR-COMBO-014 | Cambiar un combo no cambia pedidos ya pagados: las líneas guardan su precio (INV-12) | PROPUESTO |
 | BR-COMBO-015 | Crear, cambiar, pausar, reactivar y terminar queda en la auditoría con el antes y el después | PROPUESTO |
 | BR-COMBO-016 | Costos y ganancia solo se muestran a quien tiene `PURCHASES_VIEW` | PROPUESTO (usa `canSeeCost`, EXISTENTE) |
+| BR-COMBO-018 | Un combo se muestra y se cobra en la tienda solo si está **publicado**. Se publica al armarlo (casilla «Publicar en la tienda», marcada por defecto) o después desde «Tus combos» («Publicar en la tienda» / «Sacar de la tienda»). Los combos que ya existían quedan publicados. Pedido del Owner, 2027-01-01 | IMPLEMENTADO (PR) |
 | BR-COMBO-017 | Canal v1: tienda online y pago desde el chat; el mostrador no arma combos hasta la fase 2 (D-COMBO-06) | PROPUESTO |
 
 ## 17. Validaciones y excepciones
@@ -417,7 +419,8 @@ C4Component
 | `GET /combos?estado=&q=` | `CATALOG_VIEW` | `ComboRow[]` (costos solo con `PURCHASES_VIEW`) | PROPUESTO |
 | `POST /combos` | `PROMOTIONS_MANAGE` | `ComboInput` → `ComboRow` | PROPUESTO |
 | `PUT /combos/:id` | `PROMOTIONS_MANAGE` | `ComboInput` → `ComboRow` | PROPUESTO |
-| `POST /combos/:id/pausar` · `/reactivar` · `/terminar` | `PROMOTIONS_MANAGE` | — → `ComboRow` | PROPUESTO |
+| `POST /combos/:id/pausar` · `/reactivar` · `/terminar` | `PROMOTIONS_MANAGE` | — → `ComboRow` | IMPLEMENTADO |
+| `POST /combos/:id/publicar` · `/despublicar` | `PROMOTIONS_MANAGE` | — → `ComboRow` (BR-COMBO-018) | IMPLEMENTADO |
 | `GET /tienda/:slug/combos` | Público | `StoreCombo[]` | PROPUESTO |
 
 ```ts

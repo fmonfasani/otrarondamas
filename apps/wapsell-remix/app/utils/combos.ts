@@ -31,6 +31,8 @@ export type Combo = {
   descuentoPorcentaje: number;
   porcentajeGuardado: number | null;
   estado: 'ACTIVO' | 'PAUSADO' | 'TERMINADO';
+  /** BR-COMBO-018: in the store (Owner 2027-01-01). */
+  publicado: boolean;
   vigencia: ComboVigencia;
   desde: string | null;
   hasta: string | null;

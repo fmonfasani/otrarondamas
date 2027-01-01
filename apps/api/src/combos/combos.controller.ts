@@ -168,6 +168,44 @@ export class CombosController {
     return this.move(user, id, ['ACTIVO', 'PAUSADO'], 'TERMINADO', 'COMBO_TERMINADO');
   }
 
+  @CanonicalPermission('PROMOTIONS_MANAGE')
+  @Post(':id/publicar')
+  @HttpCode(200)
+  publish(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.publishing(user, id, true);
+  }
+
+  @CanonicalPermission('PROMOTIONS_MANAGE')
+  @Post(':id/despublicar')
+  @HttpCode(200)
+  unpublish(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.publishing(user, id, false);
+  }
+
+  /** BR-COMBO-018: puts the combo in the store or takes it out, with its audit row. */
+  private async publishing(user: AuthenticatedUser, id: string, publicado: boolean) {
+    const { companyId, db, role } = await this.contextOf(user);
+    const saved = await db.$transaction(async (tx: CompanyScopedTx) => {
+      const combo = await tx.combo.findFirst({ where: { id }, include: COMBO_INCLUDE });
+      if (!combo) throw new NotFoundException('Combo no encontrado');
+      if (combo.estado === 'TERMINADO') throw new ConflictException('Ese combo ya terminó.');
+      if (combo.publicado !== publicado) {
+        await tx.combo.update({ where: { id }, data: { publicado } });
+        await this.audit(
+          tx,
+          companyId,
+          user.id,
+          publicado ? 'COMBO_PUBLICADO' : 'COMBO_DESPUBLICADO',
+          id,
+          { nombre: combo.nombre, publicado: combo.publicado },
+          { nombre: combo.nombre, publicado },
+        );
+      }
+      return tx.combo.findUniqueOrThrow({ where: { id }, include: COMBO_INCLUDE });
+    });
+    return (await this.rows(db, [saved], role))[0];
+  }
+
   /** §21: a change of state, with its audit row, in one transaction. */
   private async move(
     user: AuthenticatedUser,
@@ -260,6 +298,7 @@ export class CombosController {
         dto.tipo === 'PORCENTAJE' ? new Prisma.Decimal(dto.descuentoPorcentaje as number) : null,
       desde: window.desde,
       hasta: window.hasta,
+      ...(dto.publicado === undefined ? {} : { publicado: dto.publicado }),
     };
     return {
       data,
@@ -271,6 +310,7 @@ export class CombosController {
         descuentoPorcentaje: dto.tipo === 'PORCENTAJE' ? dto.descuentoPorcentaje : null,
         desde: dto.desde ?? null,
         hasta: dto.hasta ?? null,
+        ...(dto.publicado === undefined ? {} : { publicado: dto.publicado }),
         productos: [...byProduct].map(([id, q]) => `${q.toNumber()} × ${names.get(id)}`),
       },
     };

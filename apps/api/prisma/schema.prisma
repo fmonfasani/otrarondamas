@@ -1747,6 +1747,8 @@ model Combo {
   /// PORCENTAJE: the percent off the sum of the list prices.
   descuentoPorcentaje Decimal?          @db.Decimal(5, 2)
   estado              EstadoCombo       @default(ACTIVO)
+  /// BR-COMBO-018 (Owner 2027-01-01): the store shows and charges it only when published.
+  publicado           Boolean           @default(false)
   /// Optional days (D-COMBO-07): from the start of `desde`; `hasta` is stored exclusive.
   desde               DateTime?
   hasta               DateTime?

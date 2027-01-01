@@ -1880,3 +1880,4 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
 .ws-combo__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .ws-combo__found { grid-template-columns: minmax(0, 1fr) auto auto; }
 .ws-card .is-negative, .ws-table .is-negative { color: var(--badge-danger-fg); font-weight: 600; }
+.ws-combo__pills { display: inline-flex; flex-wrap: wrap; gap: var(--space-4); }

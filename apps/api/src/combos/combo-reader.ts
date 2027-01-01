@@ -101,6 +101,7 @@ export function comboRow(
     descuentoPorcentaje: savedPercent(price, separate),
     porcentajeGuardado: combo.descuentoPorcentaje?.toNumber() ?? null,
     estado: combo.estado,
+    publicado: combo.publicado,
     vigencia,
     desde: combo.desde?.toISOString() ?? null,
     hasta: combo.hasta?.toISOString() ?? null,
@@ -136,6 +137,8 @@ export function comboRow(
 /** Where `now` falls inside the combo's days (BR-COMBO-007), as a Prisma filter. */
 const inForce = (now: Date): Prisma.ComboWhereInput => ({
   estado: 'ACTIVO',
+  // BR-COMBO-018: only a published combo is shown and charged in the store.
+  publicado: true,
   AND: [
     { OR: [{ desde: null }, { desde: { lte: now } }] },
     { OR: [{ hasta: null }, { hasta: { gt: now } }] },

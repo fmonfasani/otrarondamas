@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  IsBoolean,
   ArrayMinSize,
   IsArray,
   IsIn,
@@ -77,6 +78,11 @@ export class ComboDto {
   @ValidateNested({ each: true })
   @Type(() => ComboComponentDto)
   componentes: ComboComponentDto[];
+
+  /** BR-COMBO-018: in the store. Left out on a change, it stays as it was. */
+  @IsOptional()
+  @IsBoolean()
+  publicado?: boolean;
 
   /** PUT only: when the panel read the combo; a change made since is refused (§30). */
   @IsOptional()
