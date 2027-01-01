@@ -37,7 +37,7 @@ describe('SSD-ATR-001 — códigos, atribuciones y tableros', () => {
   const business = async (tag: string) =>
     (
       await prisma.empresa.create({
-        data: { nombre: `ATRC ${tag}`, slug: `atrc-${tag}-${suffix}`, configuracion: {} },
+        data: { nombre: `ATRC ${tag} ${suffix}`, slug: `atrc-${tag}-${suffix}`, configuracion: {} },
         select: { id: true },
       })
     ).id;
@@ -248,7 +248,7 @@ describe('SSD-ATR-001 — códigos, atribuciones y tableros', () => {
         id: body.id,
         businessId: shop,
         estado: 'PROPUESTO',
-        comercio: { nombre: 'ATRC shop', slug: `atrc-shop-${suffix}` },
+        comercio: { nombre: `ATRC shop ${suffix}`, slug: `atrc-shop-${suffix}` },
       }),
     ]);
     // Someone else's proposal does not exist (R-RED-008).
@@ -292,6 +292,19 @@ describe('SSD-ATR-001 — códigos, atribuciones y tableros', () => {
     await as('rival', 'get', `/red/atribucion/codigos/${code.id}/historial`).expect(404);
     await as('owner', 'post', `/red/atribucion/codigos/${code.id}/borrar`).expect(404);
     await request(BASE).get('/red/creador/codigos').expect(401);
+  });
+
+  it('D-ADS-01: the seller sees whose code it is, and only a live one of this business', async () => {
+    const ask = async (who: string, codigo: string) =>
+      (await as(who, 'get', `/red/atribucion/consulta?codigo=${codigo}`).expect(200)).body;
+    expect(await ask('seller', 'juana10')).toEqual({
+      codigo: 'JUANA10',
+      valido: true,
+      alias: `juana_${suffix}`,
+    });
+    const no = { valido: false, alias: null };
+    expect(await ask('seller', 'NADIE')).toMatchObject(no);
+    expect(await ask('rival', 'JUANA10')).toMatchObject(no);
   });
 
   it('a sale is attributed once; voiding it reverts it', async () => {

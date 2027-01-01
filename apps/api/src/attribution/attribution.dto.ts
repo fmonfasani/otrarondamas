@@ -15,6 +15,13 @@ export class ProposeCodeDto {
   codigo: string;
 }
 
+/** GET /red/atribucion/consulta: any text is fine, a bad code is just not valid. */
+export class CheckCodeDto {
+  @IsString()
+  @MaxLength(40)
+  codigo: string;
+}
+
 /** Argentina calendar days, both included. Defaults to the last 30 days. */
 export class AttributionPeriodDto {
   @IsOptional()

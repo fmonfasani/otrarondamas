@@ -299,6 +299,11 @@ export default function MiPerfilRed() {
               Mis chats con negocios
             </Link>
           )}
+          {mine.capacidades.some((c) => c.tipo === 'CREADOR') && (
+            <Link className="ws-button" to="/cuenta/red/codigos">
+              Mis códigos y ventas
+            </Link>
+          )}
         </section>
       )}
 

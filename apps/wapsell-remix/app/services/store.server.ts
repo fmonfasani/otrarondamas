@@ -1,4 +1,5 @@
 import type { ChatPoll } from '~/components/chat/PollCard';
+import type { CreatorCode } from './creator-link.server';
 import type { Brand } from '~/utils/marca';
 import { ApiError, apiRequest, apiUpload, getApiBaseUrl } from './api.server';
 import type { CartItemInput, ServerCart } from '~/utils/store';
@@ -127,6 +128,7 @@ export async function placeCustomerOrder(
   entrega?: DeliveryChoice,
   observaciones?: string,
   medio: PaymentMethod = 'MERCADOPAGO',
+  recomendado?: CreatorCode | null,
 ) {
   const order = await apiRequest<{ checkoutId: string; total: string; costoEnvio: string; pagar?: string }>(jwt, storePath(slug, '/mis-pedidos'), {
     method: 'POST',
@@ -135,6 +137,7 @@ export async function placeCustomerOrder(
       ...(entrega ? { entrega } : {}),
       ...(observaciones ? { observaciones } : {}),
       ...(medio === 'transferencia' ? { medio } : {}),
+      ...recomendado,
     }),
   });
   // The order is placed; failing to empty the saved cart must not report it as failed.

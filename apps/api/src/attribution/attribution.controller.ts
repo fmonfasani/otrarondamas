@@ -17,7 +17,12 @@ import { CanonicalPermission } from '../authorization/canonical-permission.decor
 import { BusinessContextService } from '../business-context/business-context.service';
 import { AttributionCodesService } from './attribution-codes.service';
 import { AttributionQueryService } from './attribution-query.service';
-import { AttributedSalesDto, AttributionPeriodDto, ProposeCodeDto } from './attribution.dto';
+import {
+  AttributedSalesDto,
+  AttributionPeriodDto,
+  CheckCodeDto,
+  ProposeCodeDto,
+} from './attribution.dto';
 
 enum BusinessMove {
   pausar = 'pausar',
@@ -31,6 +36,7 @@ enum BusinessMove {
  *   GET  /red/atribucion/codigos · /codigos/:id/historial          ATTRIBUTION_VIEW
  *   GET  /red/atribucion/resumen?desde&hasta                       ATTRIBUTION_VIEW
  *   GET  /red/atribucion/ventas?codigo&desde&hasta&page            ATTRIBUTION_VIEW
+ *   GET  /red/atribucion/consulta?codigo  (counter, D-ADS-01 A)    SALES_CREATE
  *   POST /red/atribucion/codigos · /codigos/:id/{pausar,activar,baja}   ATTRIBUTION_MANAGE
  */
 @ApiTags('red-atribucion-panel')
@@ -76,6 +82,12 @@ export class AttributionController {
     accion: BusinessMove,
   ) {
     return this.codes.move(await this.businessOf(user), user.id, id, accion);
+  }
+
+  @CanonicalPermission('SALES_CREATE')
+  @Get('consulta')
+  async check(@CurrentUser() user: AuthenticatedUser, @Query() dto: CheckCodeDto) {
+    return this.query.check(await this.businessOf(user), dto.codigo);
   }
 
   @CanonicalPermission('ATTRIBUTION_VIEW')

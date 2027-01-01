@@ -3,7 +3,7 @@ import { ACTIONS } from '../auditoria/audit-catalog';
 import { argentinaToday, periodRange } from '../payments/payments-query.service';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { balanceOf, totalsOf } from './attribution-amounts';
-import { normalizeCode } from './attribution-capture';
+import { isCode, normalizeCode } from './attribution-capture';
 import { AttributionPersonReader } from './attribution-person.reader';
 import type { AttributedSalesDto, AttributionPeriodDto } from './attribution.dto';
 
@@ -48,6 +48,20 @@ export class AttributionQueryService {
       propuestoAt: createdAt,
       alias: aliases.get(creadorUserId) ?? null,
     }));
+  }
+
+  /** D-ADS-01 A: whose code it is, for the seller to confirm with the customer. */
+  async check(businessId: string, raw: string) {
+    const codigo = normalizeCode(raw);
+    const code = isCode(codigo)
+      ? await this.prismaFactory.forCompany(businessId).attributionCode.findFirst({
+          where: { businessId, codigo, estado: 'ACTIVO' },
+          select: { creadorUserId: true },
+        })
+      : null;
+    if (!code) return { codigo, valido: false, alias: null };
+    const aliases = await this.people.aliasesOf([code.creadorUserId]);
+    return { codigo, valido: true, alias: aliases.get(code.creadorUserId) ?? null };
   }
 
   /** What happened to a code, the newest first (from the audit trail). */

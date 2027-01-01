@@ -11,6 +11,7 @@ import { ChevronDown, CircleDollarSign, Clock, Eye, Minus, Percent, Plus, Receip
 import { KpiCards, PageHeader, StatusPill } from '~/components/panel/PageParts';
 import { deltaVsYesterday } from '~/utils/panel-list';
 import { requireAuth } from '~/services/auth.server';
+import { CreatorCodeField, type CreatorCodeCheck } from '~/components/panel/CreatorCodeField';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { canWritePriorDebts, creditText, overCredit, type CustomerAccount } from '~/utils/cuenta-corriente';
 import { formatMoney, formatTime } from '~/utils/format';
@@ -88,6 +89,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (accountId) {
     const account = await settle(apiRequest<CustomerAccount>(token, `/cuenta-corriente/${encodeURIComponent(accountId)}`));
     return data({ kind: 'account' as const, id: accountId, account: account && { deuda: account.deuda, credito: account.credito } });
+  }
+  // D-ADS-01 A: whose code it is, for the seller to confirm with the customer.
+  const codigo = params.get('codigo')?.trim().slice(0, 40);
+  if (codigo) {
+    const creator = await settle(apiRequest<CreatorCodeCheck>(token, `/red/atribucion/consulta?codigo=${encodeURIComponent(codigo)}`));
+    return data({ kind: 'code' as const, creator });
   }
   const q = params.get('q')?.trim() ?? '';
   if (q) {
@@ -208,17 +215,20 @@ export async function action({ request }: ActionFunctionArgs) {
     const autorizacionDescuento = email && password ? { email, password } : undefined;
     // D-SAL-04: the sale and its payment go together; if the charge fails, nothing is recorded
     // and the seller stays on the cart with the reason.
-    const sale = await apiRequest<{ id: string; total: string }>(token, '/ventas', {
+    // SSD-ATR-001: a bad code never stops the sale; the receipt says it was left out.
+    const codigoAtribucion = String(form.get('codigoAtribucion') ?? '').trim().slice(0, 40) || undefined;
+    const sale = await apiRequest<{ id: string; total: string; atribucion?: { estado: string } }>(token, '/ventas', {
       method: 'POST',
       body: JSON.stringify({
         ...body,
         idempotencyKey: saleKey || undefined,
         pagos,
         autorizacionDescuento,
+        codigoAtribucion,
         ...(later && form.get('autorizarFiado') === '1' ? { autorizarFiado: true } : {}),
       }),
     });
-    return redirect(`/panel/ventas/${sale.id}?nueva=1`);
+    return redirect(`/panel/ventas/${sale.id}?nueva=1${sale.atribucion?.estado === 'NO_VALIDA' ? '&codigo=no' : ''}`);
   } catch (error) {
     if (error instanceof ApiError) {
       // A wrong email or password of whoever authorizes answers 401: not the seller's session.
@@ -522,6 +532,7 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
             </span>
           </label>
         )}
+        <CreatorCodeField />
         {needsAuthorization && (
           <fieldset className="ws-pos__authorize">
             <legend>Autorización del descuento</legend>

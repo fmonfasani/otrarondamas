@@ -43,6 +43,7 @@
 .draft-savings { margin: 4px 0 0; color: var(--text-secondary); font-size: 12px; }
 /* P04-V03 — notes for the store. */
 .checkout-notes { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.checkout-notes input { min-height: 42px; padding: 0 12px; border: 1px solid var(--border-default); border-radius: 10px; background: var(--background-default); color: var(--text-primary); font: inherit; font-size: 16px; font-weight: 400; }
 .checkout-notes textarea { min-height: 56px; padding: 8px 12px; border: 1px solid var(--border-default); border-radius: 10px; background: var(--background-default); color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 400; resize: vertical; }
 /* D-PAY-22 — «Cómo pagás» in the store's cart. */
 .checkout-method { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
