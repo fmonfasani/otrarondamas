@@ -11,6 +11,11 @@ import {
   Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  captureAttribution,
+  passCheckoutCaptureToOrder,
+  type CodeGiven,
+} from '../attribution/attribution-capture';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -452,6 +457,7 @@ export class StoreService {
       conversationId = null,
       observaciones = null,
       medioPago = 'MERCADOPAGO',
+      atribucion: code,
     }: {
       delivery?: OrderDelivery;
       channel?: string;
@@ -459,6 +465,8 @@ export class StoreService {
       observaciones?: string | null;
       /** D-PAY-22: how the customer will pay it. */
       medioPago?: 'MERCADOPAGO' | 'transferencia';
+      /** SSD-ATR-001: the creator's code it came with (web store only, D-ATR-10 A). */
+      atribucion?: CodeGiven;
     } = {},
   ) {
     const db = this.prismaFactory.forCompany(companyId);
@@ -494,19 +502,26 @@ export class StoreService {
     // OR-B4-046 rule 2: a signed-in customer (every checkout has one) may also order what the
     // business shared in the chat, published in the Catálogo or not; only active products.
     const lines = await this.priceLines(companyId, toPrice, customer, channel, false);
-    return db.checkoutPedido.create({
-      data: {
-        businessId: companyId,
-        clienteId: customer.id,
-        canalOrigen: channel,
-        lineas: lines as unknown as Prisma.InputJsonValue,
-        total: orderTotal(lines),
-        ...delivery,
-        observaciones,
-        conversationId,
-        medioPago,
-        venceAt: new Date(Date.now() + CHECKOUT_MINUTES * 60_000),
-      } satisfies Prisma.CheckoutPedidoUncheckedCreateInput,
+    // D-ATR-08 A: the code waits on the checkout, written in its own transaction.
+    return db.$transaction(async (tx: CompanyScopedTx) => {
+      const checkout = await tx.checkoutPedido.create({
+        data: {
+          businessId: companyId,
+          clienteId: customer.id,
+          canalOrigen: channel,
+          lineas: lines as unknown as Prisma.InputJsonValue,
+          total: orderTotal(lines),
+          ...delivery,
+          observaciones,
+          conversationId,
+          medioPago,
+          venceAt: new Date(Date.now() + CHECKOUT_MINUTES * 60_000),
+        } satisfies Prisma.CheckoutPedidoUncheckedCreateInput,
+      });
+      const atribucion = code
+        ? await captureAttribution(tx, companyId, { tipo: 'CHECKOUT', id: checkout.id }, code)
+        : undefined;
+      return { ...checkout, ...(atribucion ? { atribucion } : {}) };
     });
   }
 
@@ -578,6 +593,7 @@ export class StoreService {
         include: { PedidoItem: true },
       });
       await tx.checkoutPedido.update({ where: { id: checkoutId }, data: { pedidoId: order.id } });
+      await passCheckoutCaptureToOrder(tx, companyId, checkoutId, order.id);
       if (transfer) {
         // BR-PAY-039: the transfer the business saw arrive, for the whole amount.
         await tx.pago.create({

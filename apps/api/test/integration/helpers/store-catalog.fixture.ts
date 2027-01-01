@@ -166,6 +166,11 @@ export async function deleteStoreCompanies(prisma: PrismaService, companies: str
   // OR-B4-067: and whom it blocked, deleting it and its customers.
   await prisma.personaBloqueada.deleteMany(scope);
   await deleteMessagingOf(prisma, companies);
+  // SSD-ATR-001: attributions restrict deleting their sale; codes, their business.
+  await prisma.attributionAdjustment.deleteMany(scope);
+  await prisma.attributionRecord.deleteMany(scope);
+  await prisma.attributionCapture.deleteMany(scope);
+  await prisma.attributionCode.deleteMany(scope);
   await deleteOrderSales(prisma, companies);
   // D-ORD-03: a paid checkout leaves a «Entró un pedido pagado» row, which restricts its business.
   await prisma.auditLog.deleteMany(scope);
