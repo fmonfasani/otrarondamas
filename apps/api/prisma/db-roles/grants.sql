@@ -22,6 +22,10 @@ REVOKE DELETE ON "AuditLog" FROM wapsell_app;
 -- only appended and read. A correction is a new read, never an edit.
 REVOKE UPDATE, DELETE ON "LecturaInventario" FROM wapsell_app;
 
+-- SSD-ATR-001: which code an operation came with is a fact; inside a business it is only appended
+-- and read.
+REVOKE UPDATE, DELETE ON "AttributionCapture" FROM wapsell_app;
+
 -- Global catalogs: read-only inside a business; they change through migrations.
 REVOKE INSERT, UPDATE, DELETE ON "Permiso", "CapabilityDefinition", "RoleCapability" FROM wapsell_app;
 
