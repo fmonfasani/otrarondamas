@@ -87,6 +87,8 @@ export const MODELS_WITH_BUSINESS_ID = [
   'Presentacion',
   'Oferta',
   'OfertaProducto',
+  'Combo', // SSD-CAT-COMBO-001
+  'ComboComponente',
   'ImportacionCatalogo',
   'PropuestaCatalogoBase',
   'EquivalenciaCategoria', // D-CATB-02 (Owner 2026-12-23)

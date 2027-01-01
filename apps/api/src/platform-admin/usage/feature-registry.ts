@@ -636,6 +636,28 @@ export const MODULES: readonly Modulo[] = [
         ],
       },
       {
+        // SSD-CAT-COMBO-001: several products sold together at one price.
+        clave: 'combos',
+        nombre: 'Combos',
+        ruta: '/mercaderia/combos',
+        subfunciones: [
+          {
+            clave: 'combos.armar',
+            nombre: 'Armar, pausar y terminar combos',
+            senales: [
+              table('Combo', { persona: 'usuarioId' }),
+              audit(
+                'COMBO_CREADO',
+                'COMBO_EDITADO',
+                'COMBO_PAUSADO',
+                'COMBO_REACTIVADO',
+                'COMBO_TERMINADO',
+              ),
+            ],
+          },
+        ],
+      },
+      {
         clave: 'precios',
         nombre: 'Precios',
         ruta: '/mercaderia/precios',

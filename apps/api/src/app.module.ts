@@ -13,6 +13,7 @@ import { CatalogModule } from './catalog/catalog.module';
 import { BaseCatalogProposalsModule } from './catalog/base/base-catalog-proposals.module';
 import { PlatformCatalogModule } from './platform-admin/catalogos-base/platform-catalog.module';
 import { OffersModule } from './offers/offers.module';
+import { CombosModule } from './combos/combos.module';
 import { SalesModule } from './sales/sales.module';
 import { PaymentsModule } from './payments/payments.module';
 import { MercadoPagoModule } from './payments/mercadopago/mercadopago.module';
@@ -74,6 +75,7 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     BaseCatalogProposalsModule,
     PlatformCatalogModule,
     OffersModule,
+    CombosModule,
     SalesModule,
     PaymentsModule,
     MercadoPagoModule,

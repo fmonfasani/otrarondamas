@@ -22,6 +22,8 @@ import { sellingPrice } from '../offers/offer-price';
 import { bestLinePrice } from '../offers/best-price';
 import { lineInBaseUnits, unitListPrice } from '../catalog/presentations';
 import { ORDERS_OPEN_SELECT, ordersClosedReason } from './orders-closed';
+import { currentCombos, storeCombos } from '../combos/combo-reader';
+import { applyCombos, splitComboPrice } from '../combos/combo-price';
 
 // Same pattern as sales.service.ts/inventory.service.ts: the client of
 // CompanyScopedPrismaService.forCompany() is a dynamic type from Prisma
@@ -63,6 +65,8 @@ export type PricedLine = {
   origenPrecio: Prisma.PedidoItemUncheckedCreateInput['origenPrecio'];
   descuentoFidelizacionPorcentaje: Prisma.PedidoItemUncheckedCreateInput['descuentoFidelizacionPorcentaje'];
   reglaFidelizacionId: string | null;
+  /** SSD-CAT-COMBO-001 (BR-COMBO-013): the combo this line was sold in; checkouts before have none. */
+  comboId?: string | null;
 };
 
 /** An order's total from its lines: unit price x quantity, less the line's loyalty %. */
@@ -287,7 +291,7 @@ export class StoreService {
     // as SalesService (INV-12): a price sent by the client is never accepted.
     // OR-B4-051 rule 2 replaces the earlier owner confirmation that the loyalty % stacked on top of
     // the product's discount: now every discount competes and the lowest price wins (D5).
-    return toPrice.map(({ product, presentation, cantidad, factor }) => {
+    const lines = toPrice.map(({ product, presentation, cantidad, factor }) => {
       const loyaltyDiscount = this.loyaltyService.calculateApplicableDiscount(
         activeRules,
         customerLevel,
@@ -320,11 +324,67 @@ export class StoreService {
         cantidad,
         precioUnitario: price.precioUnitario.toFixed(2),
         ofertaId: price.ofertaId,
-        origenPrecio: price.origen,
+        origenPrecio: price.origen as PricedLine['origenPrecio'],
         descuentoFidelizacionPorcentaje: price.descuentoFidelizacionPorcentaje,
         reglaFidelizacionId: price.reglaFidelizacionId,
+        comboId: null as string | null,
+        /** What one base unit costs this customer loose; only to compare with combos. */
+        efectivo: price.precioEfectivo,
       };
     });
+    return this.withCombos(db, lines);
+  }
+
+  /**
+   * SSD-CAT-COMBO-001 (BR-COMBO-010..013, D-COMBO-03/04/11 A) — the combos the order completes.
+   * Only the lines sold by the base unit count (D-COMBO-10). A combo is only made when it is cheaper
+   * than its products at their best loose price for this customer, the one that saves the most
+   * first; its price is shared among its units to the cent, and each product of the combo becomes
+   * its own line (COMBO, with the combo's id). The stock is still taken product by product.
+   */
+  private async withCombos(
+    db: Parameters<typeof currentCombos>[0],
+    lines: Array<
+      Omit<PricedLine, 'comboId'> & { comboId: string | null; efectivo: Prisma.Decimal }
+    >,
+  ) {
+    const strip = (line: (typeof lines)[number]) => {
+      const { efectivo, ...kept } = line;
+      void efectivo;
+      return kept;
+    };
+    const loose = lines.filter((l) => !l.presentacionId);
+    const units = new Map(loose.map((l) => [l.productoId, new Prisma.Decimal(l.cantidad)]));
+    const prices = new Map(loose.map((l) => [l.productoId, l.efectivo]));
+    const combos = await currentCombos(db, [...units.keys()]);
+    if (combos.length === 0) return lines.map(strip);
+    const { applied, left } = applyCombos(combos, units, prices);
+    if (applied.length === 0) return lines.map(strip);
+    const comboLines = applied.flatMap(({ combo, veces }) =>
+      splitComboPrice(combo.precio, combo.componentes).map((part) => ({
+        productoId: part.productoId,
+        presentacionId: null,
+        factor: 1,
+        cantidad: part.cantidad.times(veces).toNumber(),
+        precioUnitario: part.precioUnitario.toFixed(2),
+        ofertaId: null,
+        origenPrecio: 'COMBO' as PricedLine['origenPrecio'],
+        descuentoFidelizacionPorcentaje: null,
+        reglaFidelizacionId: null,
+        comboId: combo.id,
+      })),
+    );
+    const rest = lines.flatMap((line) => {
+      if (line.presentacionId) return [strip(line)];
+      const cantidad = left.get(line.productoId)?.toNumber() ?? line.cantidad;
+      return cantidad > 0 ? [{ ...strip(line), cantidad }] : [];
+    });
+    return [...rest, ...comboLines];
+  }
+
+  /** SSD-CAT-COMBO-001 COMBO-V03 — the combos the store shows (BR-COMBO-008). */
+  async combos(companyId: string) {
+    return storeCombos(this.prismaFactory.forCompany(companyId));
   }
 
   /**
@@ -509,6 +569,7 @@ export class StoreService {
               origenPrecio: line.origenPrecio,
               descuentoFidelizacionPorcentaje: line.descuentoFidelizacionPorcentaje,
               reglaFidelizacionId: line.reglaFidelizacionId,
+              comboId: line.comboId ?? null,
             })),
           },
         } satisfies Prisma.PedidoUncheckedCreateInput,

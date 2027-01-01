@@ -1859,3 +1859,24 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
 .ws-adjust__ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary); }
 .ws-adjust__why { margin: 0; padding: 8px 12px; border-radius: var(--radius-control); background: var(--nav-active-bg); font-weight: 600; }
 .ws-adjust__swatch { display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; border: 1px solid var(--border-default); border-radius: 4px; }
+
+/* SSD-CAT-COMBO-001 — Gestión de Inventario › Combos (COMBO-V01/V02). Tokens only. */
+.ws-combo__what { display: block; margin-top: var(--space-4); color: var(--text-secondary); font-size: 13px; }
+.ws-combo__note { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+.ws-combo__parts { display: grid; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
+.ws-combo__part { display: grid; grid-template-columns: var(--space-48) minmax(0, 1fr); gap: var(--space-12); align-items: center; }
+.ws-combo__part small { display: block; color: var(--text-secondary); font-size: 13px; }
+.ws-combo__part--edit { grid-template-columns: minmax(0, 1fr) auto auto auto; padding-bottom: var(--space-8); border-bottom: 1px solid var(--border-default); }
+.ws-combo__photo { width: var(--space-48); height: var(--space-48); border: 1px solid var(--border-default); border-radius: var(--radius-control); background: var(--background-subtle); object-fit: cover; }
+.ws-combo__qty { display: inline-flex; align-items: center; gap: var(--space-4); }
+.ws-combo__qty input { width: var(--space-48); padding: var(--space-4); border: 1px solid var(--border-default); border-radius: var(--radius-control); text-align: center; font: inherit; }
+.ws-combo__sums { display: grid; gap: var(--space-8); margin: 0; }
+.ws-combo__sums > div { display: flex; justify-content: space-between; gap: var(--space-12); }
+.ws-combo__sums dt { color: var(--text-secondary); }
+.ws-combo__sums dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+.ws-combo__form { display: grid; gap: var(--space-16); }
+.ws-combo__mode { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; padding: 0; border: 0; }
+.ws-combo__days { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-12); }
+.ws-combo__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.ws-combo__found { grid-template-columns: minmax(0, 1fr) auto auto; }
+.ws-card .is-negative, .ws-table .is-negative { color: var(--badge-danger-fg); font-weight: 600; }

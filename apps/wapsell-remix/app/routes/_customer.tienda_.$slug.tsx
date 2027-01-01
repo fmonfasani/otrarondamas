@@ -17,7 +17,8 @@ import { ApiError } from '~/services/api.server';
 import { getStoreCustomer, signOutCookie } from '~/services/customer-session.server';
 import { hasBlocked } from '~/services/blocks.server';
 import { whoIsIn, withCookie } from '~/services/store-entry.server';
-import { fetchStore, fetchStoreCatalog, fetchStoreRatings, loadServerCart, placeCustomerOrder } from '~/services/store.server';
+import { fetchStore, fetchStoreCatalog, fetchStoreCombos, fetchStoreRatings, loadServerCart, placeCustomerOrder } from '~/services/store.server';
+import { addCombo, cartCombos, comboWhat, type StoreCombo } from '~/utils/combos';
 import { isSaving, saveAll, saveSoon } from '~/utils/cart-saver';
 import { readStoredCart, rememberStore, settleStoredCart, writeStoredCart } from '~/utils/cart-storage';
 import { formatMoney } from '~/utils/format';
@@ -85,7 +86,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // P04-V05: the store's real ratings (header and Opiniones tab); a failed read shows none.
   const who = whoIsIn(request, slug);
-  const [catalog, { customer, buyer, cookie }, ratings, blocked] = await Promise.all([
+  const [catalog, { customer, buyer, cookie }, ratings, blocked, combos] = await Promise.all([
     fetchStoreCatalog(slug, query).then(
       (listing) => ({ listing, error: null as string | null }),
       () => ({ listing: EMPTY_LISTING, error: 'No pudimos cargar el catálogo. Intentá nuevamente en unos minutos.' }),
@@ -93,8 +94,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     who,
     fetchStoreRatings(slug).catch(() => null),
     who.then((person) => hasBlocked(person, slug)),
+    // SSD-CAT-COMBO-001 COMBO-V03: the store's combos; none when the read fails.
+    store.suspendida ? Promise.resolve([] as StoreCombo[]) : fetchStoreCombos(slug),
   ]);
-  const page = { store, blocked, ...catalog, query: query.toString(), tab, ratings, tiles: mapTiles() };
+  const page = { store, blocked, ...catalog, query: query.toString(), tab, ratings, tiles: mapTiles(), combos };
 
   let savedCart: CartLine[] = [];
   if (customer) {
@@ -166,7 +169,7 @@ export default function StoreRoute() {
 }
 
 function Store() {
-  const { store, listing, error, query: queryString, tab, ratings, customer, buyer, savedCart, tiles } = useLoaderData<typeof loader>();
+  const { store, listing, error, query: queryString, tab, ratings, customer, buyer, savedCart, tiles, combos } = useLoaderData<typeof loader>();
   const query = new URLSearchParams(queryString);
   const base = `/tienda/${store.slug}`;
   const { products, nextPage, loadMore, loadingMore, moreError } = useListing(base, listing, query);
@@ -201,8 +204,16 @@ function Store() {
   // F1d: how many more of this line fit, counting every line of the same product in units.
   const roomFor = (line: CartLine) =>
     Math.floor((stockOf(line.productoId) - cart.filter((other) => other.productoId === line.productoId).reduce((sum, other) => sum + baseUnits(other), 0)) / (line.factor ?? 1));
-  const total = cartTotal(cart);
+  // SSD-CAT-COMBO-001 (BR-COMBO-010): what the combos the cart completes save; the checkout charges it.
+  const inCombos = cartCombos(cart, combos);
+  const comboSaving = inCombos.reduce((sum, c) => sum + c.ahorro, 0) / 100;
+  const total = cartTotal(cart) - comboSaving;
   const savings = draftSavings(draftLines(cart, products));
+  const addComboToCart = (combo: StoreCombo) => {
+    const priceOf = (productoId: string) => products.find((p) => p.productoId === productoId)?.precio ?? null;
+    setCart((lines) => addCombo(lines, combo, priceOf, (part, precio) => ({ productoId: part.productoId, nombre: part.nombre, precio, cantidad: part.cantidad, foto: part.foto })));
+    setCartOpen(true);
+  };
   const items = itemsJson(cart);
 
   return (
@@ -232,6 +243,7 @@ function Store() {
           <div><span className="eyebrow">SELECCIÓN DEL COMERCIO</span><h2>El catálogo</h2></div>
           <span className="product-count">{listing.total === 1 ? '1 producto' : `${listing.total} productos`}</span>
         </div>
+        {tab === 'catalogo' && combos.length > 0 && queryString === '' ? <StoreCombos slug={store.slug} combos={combos} onAdd={addComboToCart} /> : null}
         <StoreSearch slug={store.slug} defaultValue={query.get('q') ?? ''} orden={query.get('orden')} />
         <CatalogControls base={base} query={query} listing={listing} />
 
@@ -320,6 +332,12 @@ function Store() {
                     onChange={setDelivery}
                   />
                 ) : null}
+                {inCombos.map((c) => (
+                  <div className="cart-total cart-total--part cart-combo" key={c.id}>
+                    <span>Combo {c.nombre}{c.veces > 1 ? ` × ${c.veces}` : ''}</span>
+                    <strong>− {formatMoney(c.ahorro / 100)}</strong>
+                  </div>
+                ))}
                 <div className="cart-total cart-total--part"><span>Subtotal</span><strong>{formatMoney(total)}</strong></div>
                 {savings > 0 ? <p className="draft-savings">Ya incluye {formatMoney(savings)} de descuentos.</p> : null}
                 {delivery.fee > 0 ? (
@@ -533,5 +551,45 @@ function Catalog({
         </article>
       ))}
     </div>
+  );
+}
+
+/**
+ * SSD-CAT-COMBO-001 COMBO-V03 — the store's combos, above the catalog: the photos of their
+ * products, the price, what they save and «Agregar combo», which puts the products in the cart.
+ */
+function StoreCombos({ slug, combos, onAdd }: Readonly<{ slug: string; combos: StoreCombo[]; onAdd: (combo: StoreCombo) => void }>) {
+  return (
+    <section className="store-combos" aria-labelledby="store-combos-title">
+      <h3 id="store-combos-title">Combos</h3>
+      <div className="store-combos__row">
+        {combos.map((combo) => (
+          <article className="store-combo" key={combo.id}>
+            <div className="store-combo__photos" aria-hidden="true">
+              {combo.componentes.slice(0, 4).map((part) =>
+                part.foto ? (
+                  <img key={part.productoId} src={storePhotoSrc(slug, part.productoId, part.foto)} alt="" loading="lazy" />
+                ) : (
+                  <span key={part.productoId}>{part.nombre.trim().charAt(0).toUpperCase()}</span>
+                ),
+              )}
+            </div>
+            <div className="store-combo__info">
+              <h4>{combo.nombre}</h4>
+              <p>{comboWhat(combo.componentes)}</p>
+              {combo.descripcion ? <p>{combo.descripcion}</p> : null}
+              <div className="store-combo__price">
+                <strong>{formatMoney(combo.precio)}</strong>
+                <del>{formatMoney(combo.precioPorSeparado)}</del>
+              </div>
+              <small>Ahorrás {formatMoney(combo.ahorro)}</small>
+              <button type="button" className="store-combo__add" onClick={() => onAdd(combo)} aria-label={`Agregar combo ${combo.nombre}`}>
+                Agregar combo
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
