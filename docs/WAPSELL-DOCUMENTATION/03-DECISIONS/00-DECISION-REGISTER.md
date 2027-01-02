@@ -2014,8 +2014,9 @@ questions, and the Owner had approved both. Told so, the Owner asked to leave on
 stays; the other is retired, and every decision above is kept there. The D-SUC numbers of this entry are the retired ones: §37.3
 of the document maps them.
 
-**Open again: who prepares a delivery.** The two approvals contradict each other (the branch the Owner picks, or the nearest
-one that has everything). Until the Owner rules on D-SUC-10, the branch the Owner picks does it, as built in stage 1 (PR #902).
+**Who prepares a delivery (D-SUC-10 A, 2027-01-02).** The two approvals contradicted each other. Asked which one stays, the Owner
+answered: «sí, dejá la sucursal que elijo yo y anotalo en el #910». The branch the Owner picks prepares the store's deliveries, and
+an order can be reassigned by hand (stage E4). This replaces «the nearest branch that has everything» above.
 
 **Roles first (D-PRO-01 A):** the roles stored per business decide for whoever is given one, starting with Encargado de local,
 Cajero and Gerente de compras. The five roles of today keep being decided by the fixed matrix until the shadow comparison

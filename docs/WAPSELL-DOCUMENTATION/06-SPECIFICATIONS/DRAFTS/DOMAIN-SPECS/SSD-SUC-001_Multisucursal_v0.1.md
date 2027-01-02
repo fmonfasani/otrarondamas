@@ -8,7 +8,7 @@
 |---|---|
 | Documento | SSD-SUC-001. El pedido sugería `SPEC-ORG-001`; ese código ya es de Organización (equipo y legajos), por eso se usa SUC |
 | Versión | 0.1, 2027-01-01. Unificada el 2027-01-02: es el **único** documento de sucursales (§37.3) |
-| Estado | **DRAFT**, con la etapa 1 en producción (PR #902, 2027-01-02). Decisiones **APROBADAS** por el Owner el 2027-01-01, salvo **D-SUC-10, PENDIENTE**: se aprobaron dos respuestas distintas (§37.2) |
+| Estado | **DRAFT**, con la etapa 1 en producción (PR #902, 2027-01-02). Decisiones **APROBADAS** por el Owner el 2027-01-01; D-SUC-10, el 2027-01-02 (§37.2) |
 | Dominio | Organización comercial: sucursal, punto de venta, depósito. Atraviesa Caja, Ventas, Pedidos, Inventario, Compras, Finanzas, Contabilidad, IAM y Suscripción |
 | Pedido del Owner | 2027-01-01: «ahora quiero implementar multisucursal, para la suscripcion que corresponda», con el prompt maestro «Wapsell Business» |
 | Depende de | SPEC-CASH-001, SPEC-INV-001, SPEC-SAL-001, SPEC-ORD-001, SSD-PROC-001, SPEC-IAM-001, SSD-FIN-001, SSD-ACC-001, D-PLT-03 (planes) |
@@ -35,7 +35,7 @@ Entrega en seis etapas, cada una en su PR y útil por sí sola (§36):
 | E1 Sucursales y permisos (**IMPLEMENTADO**) | Crea sucursales, asigna personas, elige en qué sucursal trabaja; cada venta, pedido y compra guarda su sucursal | D-SUC-01, 02, 03, 04, 05 |
 | E2 Cajas y puntos de venta | Cada sucursal abre, arquea y cierra sus cajas; pasa efectivo de una a otra | D-SUC-06, 07 |
 | E3 Stock y transferencias | Cada sucursal vende su stock; envía mercadería a otra, con faltantes y dañados | D-SUC-08, 09, 16; antes, una sola puerta de entrada al stock (D-INV-01 A) |
-| E4 Compras, pedidos y precios | Compra central o local; qué sucursal atiende la tienda; precios propios | D-SUC-10 (pendiente), 11, 18 |
+| E4 Compras, pedidos y precios | Compra central o local; qué sucursal atiende la tienda; precios propios | D-SUC-10, 11, 18 |
 | E5 Resultados por sucursal | Ventas, costo, gastos y resultado de cada local y del total | D-SUC-12; SSD-FIN-001 F1 a F3 |
 | E6 Contabilidad | Diario, mayor, balance y cierre, por sucursal y consolidados | D-SUC-13; SSD-ACC-001 |
 
@@ -824,7 +824,7 @@ En producción desde el 2027-01-02 (PR #902): §6, §16 (reglas E1), el selector
 |---|---|---|
 | R-SUC-01 | Un lector de stock queda sumando todo el negocio | Parámetro obligatorio, tabla §36.3 y prueba con dos depósitos |
 | R-SUC-02 | Un endpoint sin filtro muestra otra sucursal | Prueba de cobertura que falla sola |
-| R-SUC-03 | La tienda vende stock de un local que no entrega | D-SUC-10, a resolver antes de E4 |
+| R-SUC-03 | La tienda vende stock de un local que no entrega | D-SUC-10 A: la tienda ofrece el stock de la sucursal que elige el Owner |
 | R-SUC-04 | Dos contabilidades: la comercial y la contable | BR-SUC-050 y la conciliación de D-FIN-08 A |
 | R-SUC-05 | Choque con #884 y #887, abiertos | Empezar desde `main` después de sus merges |
 | R-SUC-06 | La contabilidad demora todo | E1 a E4 no dependen de ella |
@@ -832,7 +832,7 @@ En producción desde el 2027-01-02 (PR #902): §6, §16 (reglas E1), el selector
 
 ### 37.2 Decisiones
 
-**APROBADAS** el 2027-01-01 con la columna «Sugerida», salvo D-SUC-10. Las marcadas ⚠ cambian algo que el Owner ya había aprobado.
+**APROBADAS** el 2027-01-01 con la columna «Sugerida»; D-SUC-10, el 2027-01-02. Las marcadas ⚠ cambian algo que el Owner ya había aprobado.
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
@@ -845,7 +845,7 @@ En producción desde el 2027-01-02 (PR #902): §6, §16 (reglas E1), el selector
 | D-SUC-07 | ¿Cómo pasa el efectivo? | En dos pasos: una caja envía y la otra confirma | En un paso | — | **A** |
 | D-SUC-08 ⚠ | ¿Se abren los depósitos? D-INV-03 A decía «una sola hasta que un negocio necesite sucursales» | Sí, con transferencias | No | — | **A** |
 | D-SUC-09 | ¿Quién aprueba una transferencia? | Siempre alguien del origen; recibe otra persona, salvo el OWNER | Sin aprobación | Aprobación según monto | **A** |
-| D-SUC-10 **PENDIENTE** | ¿Qué sucursal prepara los envíos de la tienda? | Una elegida por el dueño; reasignar a mano | La más cercana que tenga todo; cambiar a mano | — | Se aprobaron A (acá) y B (en el otro documento). Hasta que el Owner elija rige A, que es lo construido |
+| D-SUC-10 | ¿Qué sucursal prepara los envíos de la tienda? | Una elegida por el dueño; reasignar a mano | La más cercana que tenga todo; cambiar a mano | — | **A**. Se habían aprobado A (acá) y B (en el documento retirado); el Owner resolvió el 2027-01-02: «sí, dejá la sucursal que elijo yo y anotalo en el #910» |
 | D-SUC-11 | ¿Precios por sucursal? | Uno general, con precio propio opcional | Siempre iguales | Listas completas por sucursal | **A** |
 | D-SUC-12 | ¿Cómo se reparten los gastos centrales? | Quedan «sin asignar» hasta que el dueño elija una regla: partes fijas o según ventas | Siempre según ventas | No se reparten | **A** |
 | D-SUC-13 | ¿Orden con la contabilidad? D-ACC-01 A empieza por exportaciones | E1 a E4, resultados de gestión (E5) y después asientos (E6) | Contabilidad completa antes | — | **A** |
@@ -881,7 +881,7 @@ Una cita a D-SUC de OR-B4-084 usa la numeración retirada. Equivalencias:
 | D-SUC-06 | De quién es lo que está en tránsito | D-SUC-16 |
 | D-SUC-07 | Alcance por persona | D-SUC-04 |
 | D-SUC-08 | Quién ve resultados | D-SUC-20 |
-| D-SUC-09 | Quién prepara un envío | D-SUC-10, **pendiente** |
+| D-SUC-09 | Quién prepara un envío | D-SUC-10, **reemplazada**: la que elige el Owner |
 | D-SUC-10 | Precio por sucursal | D-SUC-11 |
 | D-SUC-11 | Una tienda, elegir dónde retirar | D-SUC-18 |
 | D-SUC-12 | Gastos centrales | D-SUC-12 y BR-SUC-053 |
