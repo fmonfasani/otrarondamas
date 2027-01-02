@@ -29,6 +29,7 @@ import {
   MessageSquare,
   NotebookPen,
   Package,
+  PackagePlus,
   Palette,
   Percent,
   Radio,
@@ -179,6 +180,8 @@ function allGroups(): NavGroup[] {
       icon: Warehouse,
       tabs: [
         { to: `${base}/inventario`, permission: 'INVENTORY_VIEW', label: 'Stock', icon: Warehouse },
+        // D-INV-08 (Owner 2027-01-02): the opening stock is a tab; the alerts stay as cards over the list.
+        { to: `${base}/inventario/carga-inicial`, permission: 'INVENTORY_ADJUST', label: 'Carga inicial', icon: PackagePlus, roles: STOCK },
         { to: `${base}/inventario/conteo`, permission: 'INVENTORY_ADJUST', label: 'Conteo', icon: ClipboardCheck, roles: STOCK },
         // SSD-INV-QR-001: inventory by scanning.
         { to: `${base}/inventario/sesiones`, permission: 'INVENTORY_ADJUST', label: 'Inventarios', icon: ScanLine, roles: STOCK },
