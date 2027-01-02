@@ -2063,8 +2063,9 @@ Coordinador de entregas, Responsable de inventario, Responsable de creadores and
 
 How the first one is built, 21 profiles that only use today's permissions:
 
-- **Franquicia and Holding** offer them, since Franquicia already promises «Roles a medida». Negocio and Cadena keep the 8
-  templates. This mapping is the implementer's reading of D-PRO-02 C and the Owner can change it.
+- **Cadena, Franquicia and Holding** offer them; Negocio keeps the 8 templates. They were first published for Franquicia and
+  Holding only, and no business had those plans. The Owner then ruled: «sí, abrí los 21 perfiles también al plan Cadena».
+  «Roles a medida», designed by Wapsell for one business, stays as the promise of Franquicia.
 - If the plan is lowered, whoever has one keeps it; it is not given again.
 - They live in code (`role-library.ts`). The business gets the row the first time it gives one, so there is no migration.
 - Who may give them follows the rules of any stored role: never one with permissions the giver lacks.

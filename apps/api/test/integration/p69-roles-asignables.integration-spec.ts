@@ -214,9 +214,10 @@ describe('P69 — roles asignables', () => {
         (r: { codigo: string }) => r.codigo,
       );
     const perfil = 'ANALISTA_DE_NEGOCIO';
+    await prisma.empresa.update({ where: { id: shop }, data: { plan: 'NEGOCIO' } });
     expect(await codes()).not.toContain(perfil);
     await give(owner, sellerMembership, { perfil }).expect(403);
-    await prisma.empresa.update({ where: { id: shop }, data: { plan: 'FRANQUICIA' } });
+    await prisma.empresa.update({ where: { id: shop }, data: { plan: 'CADENA' } });
     expect(await codes()).toContain(perfil);
     expect(await prisma.rolNegocio.count({ where: { businessId: shop, codigo: perfil } })).toBe(0);
 

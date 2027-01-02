@@ -57,11 +57,12 @@ describe('ready-made profiles (OR-B4-087)', () => {
     expect(of('RESPONSABLE_DE_INVENTARIO').has('CATALOG_MANAGE')).toBe(false);
   });
 
-  it('come with Franquicia and Holding; the templates and designed roles with any plan', () => {
+  it('come from Cadena on; the templates and designed roles with any plan', () => {
     const profile = { codigo: 'AUDITOR_INTERNO', plantilla: true };
+    expect(planOffers('CADENA', profile)).toBe(true);
     expect(planOffers('FRANQUICIA', profile)).toBe(true);
     expect(planOffers('HOLDING', profile)).toBe(true);
-    for (const plan of ['NEGOCIO', 'CADENA', null] as const) {
+    for (const plan of ['NEGOCIO', null] as const) {
       expect(planOffers(plan, profile)).toBe(false);
       expect(planOffers(plan, { codigo: 'CAJERO', plantilla: true })).toBe(true);
       expect(planOffers(plan, { codigo: 'AUDITOR_INTERNO', plantilla: false })).toBe(true);
