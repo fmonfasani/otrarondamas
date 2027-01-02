@@ -130,6 +130,20 @@ describe('InventoryService.returnToLots (D-INV-01)', () => {
     });
   });
 
+  it('an entry without a lot only writes its movement (old outflows)', async () => {
+    const tx = makeTx();
+    await service.returnToLots(
+      tx,
+      'company-a',
+      [{ productId: 'product-a', lotId: null, quantity: 1, unitCost: 7 }],
+      { ...movement, cause: 'ANULACION', reason: 'Anulación venta' },
+    );
+    expect(tx.lote.updateMany).not.toHaveBeenCalled();
+    expect(tx.movimientoStock.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ loteId: null, causa: 'ANULACION', cantidad: 1 }),
+    });
+  });
+
   it('aborts when the lot is not there, before writing its movement', async () => {
     const tx = makeTx(0);
     await expect(
