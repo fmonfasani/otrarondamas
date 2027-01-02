@@ -1077,7 +1077,7 @@ Cada fase es un PR, o varios en orden. Mergear a `main` publica en producción c
 
 Antes de la habilitación faltan, además de E2 y E3:
 
-1. El dueño elige qué sucursales siguen al bajar de plan (§36.4).
+1. El dueño elige qué sucursales siguen al bajar de plan (§36.4): en PR (#938).
 2. Cambiar de sucursal con un formulario a medio cargar pide confirmar (§27.2): en PR (#937).
 3. «Stock por local» pasa de Franquicia a Cadena en la lista de planes (D-SUC-01 A; `apps/api/src/negocio/planes.ts`).
 
