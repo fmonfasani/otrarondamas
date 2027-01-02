@@ -56,6 +56,7 @@ describe('P39 — importación masiva de mercadería', () => {
     'costo',
     'precio_minorista',
     'precio_mayorista',
+    'alicuota_iva',
     'stock_minimo',
     'controla_vencimiento',
     'descripcion',
@@ -325,6 +326,43 @@ describe('P39 — importación masiva de mercadería', () => {
     expect(
       await prisma.producto.count({ where: { businessId: company, codigoInterno: code('A') } }),
     ).toBe(1);
+  });
+
+  it('D-CAT-01: a rate in the file is saved as reviewed; an empty one keeps 21 % unreviewed', async () => {
+    const file = await xlsx([
+      row('CREAR', 'IVA-A', { alicuota_iva: '10,5' }),
+      row('CREAR', 'IVA-B'),
+      row('ACTUALIZAR', 'EXIST', {
+        nombre: null,
+        familia: null,
+        subfamilia: null,
+        tipo: null,
+        subtipo: null,
+        unidad_base: null,
+        costo: null,
+        precio_minorista: null,
+        alicuota_iva: 'Exento',
+      }),
+      row('CREAR', 'IVA-C', { alicuota_iva: '19 %' }),
+    ]);
+    const analysed = await upload('owner', file).expect(201);
+    expect(analysed.body.resumen).toMatchObject({ validas: 3, conError: 1 });
+    const wrong = analysed.body.filas.find((f: { fila: number }) => f.fila === 5);
+    expect(wrong.errores[0]).toMatchObject({ campo: 'alicuota_iva' });
+    await confirm('owner', analysed.body.id).expect(200);
+    expect(await productOf('IVA-A')).toMatchObject({
+      alicuotaIva: 'IVA_10_5',
+      alicuotaIvaRevisada: true,
+    });
+    expect(await productOf('IVA-B')).toMatchObject({
+      alicuotaIva: 'IVA_21',
+      alicuotaIvaRevisada: false,
+    });
+    expect(await productOf('EXIST')).toMatchObject({
+      alicuotaIva: 'EXENTO',
+      alicuotaIvaRevisada: true,
+    });
+    expect(await productOf('IVA-C')).toBeNull();
   });
 
   it('a product of the same code in another business is not touched, and its imports are out of reach', async () => {

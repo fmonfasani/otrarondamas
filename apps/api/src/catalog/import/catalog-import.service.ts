@@ -46,6 +46,7 @@ import {
   type ProductChange,
   IMPORT_MAX_BYTES,
   MAX_IMPORT_ROWS,
+  IVA_TEXT,
   PRODUCT_COLUMNS,
   analyzeRow,
   cellText,
@@ -123,6 +124,7 @@ export class CatalogImportService {
       1200,
       1800,
       1650,
+      '21',
       6,
       'No',
       'Botella retornable',
@@ -140,6 +142,9 @@ export class CatalogImportService {
       ['familia, subfamilia, tipo y subtipo tienen que existir: copialos de la hoja CATEGORIAS.'],
       ['unidad_base: UNIDAD, KILOGRAMO, LITRO, METRO, PACK o CAJA.'],
       ['Montos: solo el número (1234,50). Sí/No en controla_vencimiento, activo y publicado.'],
+      [
+        'alicuota_iva: 21, 10,5, 27, 5, 2,5, 0, Exento o No gravado. Vacía: al CREAR queda 21 % sin revisar; al ACTUALIZAR no cambia.',
+      ],
       ['La importación no cambia el stock ni crea compras.'],
       [''],
       ['Fotos (opcional): hasta 5 por producto, JPG, PNG o WebP de hasta 5 MB.'],
@@ -213,6 +218,8 @@ export class CatalogImportService {
         Number(p.costo),
         Number(p.precioMinorista),
         p.precioMayorista === null ? null : Number(p.precioMayorista),
+        // D-CAT-01: an unreviewed rate goes out empty, so loading the file back does not confirm it.
+        p.alicuotaIvaRevisada ? IVA_TEXT[p.alicuotaIva] : null,
         Number(p.stockMinimo),
         yes(p.controlaVencimiento),
         p.descripcion,
@@ -835,6 +842,9 @@ export class CatalogImportService {
         costo: change.costo as string,
         precioMinorista: change.precioMinorista as string,
         precioMayorista: change.precioMayorista ?? null,
+        ...(change.alicuotaIva
+          ? { alicuotaIva: change.alicuotaIva, alicuotaIvaRevisada: true }
+          : {}),
         stockMinimo: change.stockMinimo ?? 0,
         controlaVencimiento: change.controlaVencimiento ?? false,
         descripcion: change.descripcion ?? null,
@@ -876,6 +886,8 @@ export class CatalogImportService {
     const data: Prisma.ProductoUncheckedUpdateInput = {
       ...fields,
       ...flags,
+      // Same as the form: a rate set by a person is a reviewed rate (D-CAT-01).
+      ...(change.alicuotaIva ? { alicuotaIvaRevisada: true } : {}),
       // Same as the form: a price set by a person answers the pending suggestion (D10).
       ...(change.precioMinorista === undefined ? {} : { precioSugerido: null }),
     };

@@ -352,5 +352,19 @@ describe('SSD-SRC-001 — buscar productos', () => {
     expect((await at('seller', asked).expect(200)).body.total).toBe(0);
   });
 
+  it('D-CAT-01: «IVA sin revisar» finds the rates nobody chose, and each rate its products', async () => {
+    const before = (await get('owner', '/buscar?iva=sin-revisar').expect(200)).body;
+    expect([before.total, before.tarjetas.ivaSinRevisar]).toEqual([71, 71]);
+    await prisma.producto.update({
+      where: { id: coca },
+      data: { alicuotaIva: 'IVA_10_5', alicuotaIvaRevisada: true },
+    });
+    const after = (await get('owner', '/buscar?iva=sin-revisar').expect(200)).body;
+    expect([after.total, after.tarjetas.ivaSinRevisar]).toEqual([70, 70]);
+    expect(after.filas.map((f: { id: string }) => f.id)).not.toContain(coca);
+    const reduced = (await get('owner', '/buscar?iva=IVA_10_5').expect(200)).body;
+    expect(reduced.filas.map((f: { id: string }) => f.id)).toEqual([coca]);
+  });
+
   it('asks for a session', () => request(BASE).get('/catalogo/productos/buscar').expect(401));
 });

@@ -1,4 +1,4 @@
-import { UnidadBase } from '@prisma/client';
+import { AlicuotaIva, UnidadBase } from '@prisma/client';
 import { gtinProblem, normalizeGtin } from '../gtin';
 
 /**
@@ -22,6 +22,7 @@ export const PRODUCT_COLUMNS = [
   'costo',
   'precio_minorista',
   'precio_mayorista',
+  'alicuota_iva',
   'stock_minimo',
   'controla_vencimiento',
   'descripcion',
@@ -67,6 +68,8 @@ export type ProductChange = {
   costo?: string;
   precioMinorista?: string;
   precioMayorista?: string | null;
+  /** D-CAT-01: a rate written in the file counts as reviewed by a person. */
+  alicuotaIva?: AlicuotaIva;
   stockMinimo?: string;
   controlaVencimiento?: boolean;
   descripcion?: string | null;
@@ -178,6 +181,46 @@ const UNITS: Record<string, UnidadBase> = {
 
 export function unitOf(text: string): UnidadBase | null {
   return UNITS[normalizeName(text)] ?? null;
+}
+
+const IVA_BY_NUMBER: Record<string, AlicuotaIva> = {
+  '0': AlicuotaIva.IVA_0,
+  '2.5': AlicuotaIva.IVA_2_5,
+  '5': AlicuotaIva.IVA_5,
+  '10.5': AlicuotaIva.IVA_10_5,
+  '21': AlicuotaIva.IVA_21,
+  '27': AlicuotaIva.IVA_27,
+};
+
+/** How the export and the template write each rate; the import reads these back. */
+export const IVA_TEXT: Record<AlicuotaIva, string> = {
+  IVA_0: '0',
+  IVA_2_5: '2,5',
+  IVA_5: '5',
+  IVA_10_5: '10,5',
+  IVA_21: '21',
+  IVA_27: '27',
+  EXENTO: 'Exento',
+  NO_GRAVADO: 'No gravado',
+};
+
+/**
+ * D-CAT-01: the IVA rate as people type it («21», «21 %», «10,5», «0.105», «IVA_21», «Exento»,
+ * «No gravado»). Null when it is none of the rates of ARCA's invoices.
+ */
+export function ivaRateOf(text: string): AlicuotaIva | null {
+  const name = normalizeName(text).replace(/[\s_-]+/g, ' ');
+  if (name === 'exento' || name === 'exenta') return AlicuotaIva.EXENTO;
+  if (name === 'no gravado' || name === 'no gravada') return AlicuotaIva.NO_GRAVADO;
+  const digits = name
+    .replace(/^iva ?/, '')
+    .replace(/ ?%$/, '')
+    .replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(digits)) return null;
+  const value = Number(digits);
+  // Excel shows a cell formatted as percentage as 0.21: the fraction of the rate.
+  const percent = value > 0 && value < 1 ? value * 100 : value;
+  return IVA_BY_NUMBER[String(Math.round(percent * 10) / 10)] ?? null;
 }
 
 /**
@@ -350,6 +393,18 @@ export function analyzeRow(
   money('precio_minorista', 'precioMinorista', true);
   money('precio_mayorista', 'precioMayorista', true);
   money('stock_minimo', 'stockMinimo', false);
+
+  const iva = read('alicuota_iva');
+  if (iva) {
+    const rate = ivaRateOf(iva);
+    if (rate) cambio.alicuotaIva = rate;
+    else
+      issue(
+        'alicuota_iva',
+        `«${iva}» no es una alícuota de IVA.`,
+        'Usá 21, 10,5, 27, 5, 2,5, 0, Exento o No gravado.',
+      );
+  }
 
   const flag = (column: ProductColumn, field: keyof ProductChange) => {
     const raw = read(column);

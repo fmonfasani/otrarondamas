@@ -23,6 +23,7 @@
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (producto, jerarquía de cuatro niveles, presentaciones, precio y costo, ofertas, fotos, importación, catálogo base y propuestas), 13 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-CAT-01..09` |
 | 0.3 | 2026-12-21 | El Owner aprueba D-CAT-01..09 con la opción A («Catálogo, apruebo las A», 2026-12-21 05:06 UTC). §37.2 pasa a APROBADA y los elementos que esperaban esas decisiones pasan de PENDIENTE a PROPUESTO. Nada de esto está implementado todavía; el orden de desarrollo está en `00-GOVERNANCE/PROJECT-STATUS/03-ROADMAP-DESARROLLO.md` |
 | 0.4 | 2027-01-01 | D-CAT-01 implementada: `Producto.alicuotaIva` (21 % por defecto) y `alicuotaIvaRevisada`; alta y edición por API y panel, cambio auditado |
+| 0.5 | 2027-01-02 | D-CAT-01, lo que faltaba: columna `alicuota_iva` en la importación por Excel (escrita = revisada; vacía = 21 % sin revisar al crear, sin cambio al actualizar); la exportación la deja vacía si no está revisada. En la búsqueda de Productos, filtro «IVA» con la opción «Sin revisar» y el atajo «IVA sin revisar» |
 
 **Registro de las decisiones «F1» y «F1e»:** el código las cita como «Owner 2026-12-11» (`gtin.ts`, `quantities.ts`, `presentations.ts`, `base-catalog-*.service.ts`). No encontré su registro en `docs/`: este SSD las toma como AS-IS aprobado y pide confirmarlo (A verificar).
 
@@ -700,7 +701,7 @@ C4Component
 
 | Cambio | Decisión |
 |---|---|
-| `alicuotaIva` en el alta y la edición: EXISTENTE (2027-01-01). En la importación y la adopción el producto entra con 21 % sin revisar; una columna de IVA en la importación queda PROPUESTA | D-CAT-01 |
+| `alicuotaIva` en el alta y la edición: EXISTENTE (2027-01-01). Columna `alicuota_iva` en la importación y la exportación, y filtro «IVA sin revisar» en la búsqueda: EXISTENTE (2027-01-02). En la adopción del catálogo base el producto entra con 21 % sin revisar | D-CAT-01 |
 | `GET /catalogo/productos/:id/historial-precios` (lee auditoría) | D-CAT-04 |
 | Cabecera `Idempotency-Key` en `POST /catalogo/productos` | PROPUESTO (BR-CAT-005) |
 

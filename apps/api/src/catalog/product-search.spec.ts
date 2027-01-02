@@ -49,6 +49,8 @@ const row = (changes: Partial<ProductSearchRow>): ProductSearchRow => {
     porRevisar: false,
     precioARevisar: false,
     tieneCodigoBarras: false,
+    alicuotaIva: 'IVA_21',
+    ivaRevisado: true,
     fotos: 1,
     disponible: 10,
     stockMinimo: 0,
@@ -163,6 +165,7 @@ describe('SSD-SRC-001 — the search of products', () => {
       sinFoto: 1,
       faltaFoto: 1,
       precioARevisar: 0,
+      ivaSinRevisar: 0,
     });
     expect(found({})).not.toContain(off.id);
     expect(found({ estado: 'inactivos' })).toEqual([off.id]);
@@ -218,5 +221,25 @@ describe('SSD-SRC-001 D-SRC-05 A — who sees the cost', () => {
     const product = { id: '1', costo: 1, costoPromedio: 2, precioSugerido: 3, precioMinorista: 4 };
     expect(hideCost(product, false)).toEqual({ id: '1', precioMinorista: 4 });
     expect(hideCost(product, true)).toBe(product);
+  });
+});
+
+describe('product search: the IVA rate (D-CAT-01)', () => {
+  it('«Sin revisar» finds the rates nobody chose, and each rate finds its products', () => {
+    const pending = row({ nombre: 'Yerba 1 kg', ivaRevisado: false });
+    const reduced = row({ nombre: 'Pan lactal', alicuotaIva: 'IVA_10_5' });
+    const normal = row({ nombre: 'Lavandina 1 l' });
+    const rows = [pending, reduced, normal];
+    const result = (query: Record<string, unknown>) =>
+      searchProducts(rows, names, productSearchParams(query));
+    expect(result({ iva: 'sin-revisar' }).ids).toEqual([pending.id]);
+    expect(result({ iva: 'IVA_10_5' }).ids).toEqual([reduced.id]);
+    // The pending one still has its rate: 21 % until someone reviews it.
+    expect(result({ iva: 'IVA_21' }).ids.sort()).toEqual([normal.id, pending.id].sort());
+    expect(result({}).tarjetas.ivaSinRevisar).toBe(1);
+    const options = Object.fromEntries(
+      result({}).opciones.iva.map((o) => [o.etiqueta, o.cantidad]),
+    );
+    expect(options).toMatchObject({ 'Sin revisar': 1, '21 %': 2, '10,5 %': 1, Exento: 0 });
   });
 });

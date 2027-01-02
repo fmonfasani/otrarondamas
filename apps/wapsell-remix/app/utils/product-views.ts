@@ -9,7 +9,7 @@ import { PRODUCT_SEARCH } from './product-search';
 
 const SHARED: readonly ListFilter[] = [
   { key: 'stock', label: 'Stock' },
-  ...PRODUCT_SEARCH.filters.filter((f) => !['stock', 'foto', 'codigo'].includes(f.key)),
+  ...PRODUCT_SEARCH.filters.filter((f) => !['stock', 'foto', 'codigo', 'iva'].includes(f.key)),
 ];
 
 /** What goes along when changing tab: the common filters, never the own ones of a screen. */
