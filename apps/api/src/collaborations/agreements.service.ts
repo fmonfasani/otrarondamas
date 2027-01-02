@@ -9,7 +9,7 @@ import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.serv
 import { PersonScopedPrismaService } from '../prisma/person-scoped-prisma.service';
 import { AGREEMENT, type AgreementRow, agreementView, windowOf } from './agreement-view';
 import { CampaignMetricsService } from './campaign-metrics.service';
-import { CollaborationReader } from './collaboration.reader';
+import { type CampaignNames, CollaborationReader } from './collaboration.reader';
 import {
   assertTerms,
   assertTurn,
@@ -134,7 +134,7 @@ export class AgreementsService {
           fechaLimite: toDate(d.fechaLimite),
         })),
       });
-      await audit(tx, businessId, usuarioId, 'CampaignAgreement', id, 'ACUERDO_PROPUESTO', {
+      await audit(tx, businessId, usuarioId, ['CampaignAgreement', id], 'ACUERDO_PROPUESTO', {
         creador: alias,
         version: 1,
         entregables: dto.entregables.length,
@@ -356,10 +356,10 @@ export class AgreementsService {
     tx: Tx,
     a: AgreementRow,
     by: Actor,
-    accion: Parameters<typeof audit>[5],
+    accion: Parameters<typeof audit>[4],
     despues: object,
   ) {
-    return audit(tx, a.businessId, usuarioOf(by), 'CampaignAgreement', a.id, accion, despues);
+    return audit(tx, a.businessId, usuarioOf(by), ['CampaignAgreement', a.id], accion, despues);
   }
 
   private async openCampaign(tx: Tx, id: string): Promise<Window> {
@@ -402,11 +402,8 @@ export class AgreementsService {
   }
 }
 
-type Names =
-  Awaited<ReturnType<CollaborationReader['campaignsOf']>> extends Map<string, infer V> ? V : never;
-
 /** BR-COL-014: of the campaign, only its name, its dates and whose it is. */
-function creatorView(a: AgreementRow, names: Names | undefined) {
+function creatorView(a: AgreementRow, names: CampaignNames | undefined) {
   return {
     ...agreementView(a),
     comercio: names?.comercio ?? null,

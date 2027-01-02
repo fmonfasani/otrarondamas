@@ -2,6 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 export type Due = { businessId: string; id: string };
+export type CampaignNames = {
+  comercio: { nombre: string; slug: string };
+  campana: { nombre: string; desde: Date; hasta: Date };
+};
 
 /**
  * SSD-COL-001 R-RED-009 — the read-only port for what crosses businesses. It runs with the system
@@ -14,7 +18,10 @@ export type Due = { businessId: string; id: string };
 export class CollaborationReader {
   constructor(private readonly prisma: PrismaService) {}
 
-  async campaignsOf(creadorUserId: string, agreementIds: string[]) {
+  async campaignsOf(
+    creadorUserId: string,
+    agreementIds: string[],
+  ): Promise<Map<string, CampaignNames>> {
     const rows = await this.prisma.campaignAgreement.findMany({
       where: { creadorUserId, id: { in: agreementIds } },
       select: {

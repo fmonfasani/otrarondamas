@@ -48,7 +48,7 @@ export class DeliverablesService {
         // Its first sending says whether it was in time, however many changes came after.
         enviadoAt: d.enviadoAt ?? new Date(),
       });
-      await audit(tx, a.businessId, null, 'Deliverable', id, 'ENTREGABLE_ENVIADO', {
+      await audit(tx, a.businessId, null, ['Deliverable', id], 'ENTREGABLE_ENVIADO', {
         orden: d.orden,
       });
     });
@@ -59,12 +59,12 @@ export class DeliverablesService {
     const found = await this.ofBusiness(businessId, id);
     return this.change(found, id, ['ENVIADO'], async (tx, a, d) => {
       await this.move(tx, d, { estado: 'APROBADO', revisadoAt: new Date() });
-      await audit(tx, businessId, usuarioId, 'Deliverable', id, 'ENTREGABLE_APROBADO', {
+      await audit(tx, businessId, usuarioId, ['Deliverable', id], 'ENTREGABLE_APROBADO', {
         orden: d.orden,
       });
       if (a.Deliverable.every((x) => x.id === id || x.estado === 'APROBADO')) {
         await this.agreements.move(tx, a, { estado: 'CUMPLIDO' });
-        await audit(tx, businessId, null, 'CampaignAgreement', a.id, 'ACUERDO_CUMPLIDO', {
+        await audit(tx, businessId, null, ['CampaignAgreement', a.id], 'ACUERDO_CUMPLIDO', {
           estado: 'CUMPLIDO',
         });
         await settleCampaign(tx, businessId, a.campaignId, false);
@@ -80,7 +80,7 @@ export class DeliverablesService {
         comentarioRevision: comentario,
         revisadoAt: new Date(),
       });
-      await audit(tx, businessId, usuarioId, 'Deliverable', id, 'ENTREGABLE_CAMBIOS', {
+      await audit(tx, businessId, usuarioId, ['Deliverable', id], 'ENTREGABLE_CAMBIOS', {
         orden: d.orden,
       });
     });
@@ -107,7 +107,7 @@ export class DeliverablesService {
         throw conflict('YA_EXTENDIDO', 'Ya le diste más plazo una vez a esta publicación.');
       }
       await this.move(tx, d, { estado: 'PENDIENTE', fechaLimite: date, extensiones: 1 });
-      await audit(tx, businessId, usuarioId, 'Deliverable', id, 'ENTREGABLE_EXTENDIDO', {
+      await audit(tx, businessId, usuarioId, ['Deliverable', id], 'ENTREGABLE_EXTENDIDO', {
         orden: d.orden,
         fechaLimite: nuevaFecha,
       });

@@ -114,7 +114,7 @@ export class CampaignsService {
         },
         select: CAMPAIGN,
       });
-      await audit(tx, businessId, usuarioId, 'Campaign', row.id, 'CAMPANA_CREADA', {
+      await audit(tx, businessId, usuarioId, ['Campaign', row.id], 'CAMPANA_CREADA', {
         nombre: row.nombre,
         desde: dto.desde,
         hasta: dto.hasta,
@@ -144,7 +144,7 @@ export class CampaignsService {
         desde: toDate(window.desde),
         hasta: toDate(window.hasta),
       };
-      await audit(tx, businessId, usuarioId, 'Campaign', id, 'CAMPANA_EDITADA', {
+      await audit(tx, businessId, usuarioId, ['Campaign', id], 'CAMPANA_EDITADA', {
         nombre: dto.nombre ?? before.nombre,
         ...window,
       });
@@ -157,7 +157,7 @@ export class CampaignsService {
       if (toDay(before.hasta) < argentinaToday()) {
         throw conflict('CAMPANA_VENCIDA', 'Las fechas de la campaña ya pasaron. Cambialas antes.');
       }
-      await audit(tx, businessId, usuarioId, 'Campaign', id, 'CAMPANA_ABIERTA');
+      await audit(tx, businessId, usuarioId, ['Campaign', id], 'CAMPANA_ABIERTA');
       return { estado: 'ABIERTA' };
     });
   }
@@ -166,7 +166,7 @@ export class CampaignsService {
   close(businessId: string, usuarioId: string, id: string) {
     return this.change(businessId, id, ['ABIERTA', 'POR_CERRAR'], async (tx) => {
       await this.assertNoneAlive(tx, id, LIVE);
-      await audit(tx, businessId, usuarioId, 'Campaign', id, 'CAMPANA_CERRADA');
+      await audit(tx, businessId, usuarioId, ['Campaign', id], 'CAMPANA_CERRADA');
       return { estado: 'CERRADA' };
     });
   }
@@ -190,8 +190,7 @@ export class CampaignsService {
           tx,
           businessId,
           usuarioId,
-          'CampaignAgreement',
-          agreement.id,
+          ['CampaignAgreement', agreement.id],
           'ACUERDO_RETIRADO',
           { estado: 'RETIRADO' },
         );
@@ -200,8 +199,7 @@ export class CampaignsService {
         tx,
         businessId,
         usuarioId,
-        'Campaign',
-        id,
+        ['Campaign', id],
         'CAMPANA_CANCELADA',
         undefined,
         motivo,

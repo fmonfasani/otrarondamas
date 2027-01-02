@@ -7,9 +7,10 @@ type Tx = Parameters<Parameters<Client['$transaction']>[0]>[0];
 
 /** A code made from the creator's @alias; `n` > 0 tries another when it is taken. */
 export function codeFromAlias(alias: string, n = 0): string {
-  const base = normalizeCode(alias).replaceAll(/[^A-Z0-9]/g, '');
+  const clean = normalizeCode(alias).replaceAll(/[^A-Z0-9]/g, '');
+  const base = clean.length < 3 ? `RED${clean}` : clean;
   const tail = n ? String(n + 1) : '';
-  return `${base.length < 3 ? `RED${base}` : base}`.slice(0, 20 - tail.length) + tail;
+  return base.slice(0, 20 - tail.length) + tail;
 }
 
 /**

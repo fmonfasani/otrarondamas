@@ -59,7 +59,7 @@ export class CollaborationsUpkeepService implements OnModuleInit, OnModuleDestro
     return this.agreements.act(businessId, id, async (tx, a) => {
       if (a.estado !== 'ACEPTADO' || toDay(a.AgreementTerms[0].desde) > today) return;
       await this.agreements.move(tx, a, { estado: 'EN_CURSO' });
-      await audit(tx, businessId, null, 'CampaignAgreement', id, 'ACUERDO_INICIADO', {
+      await audit(tx, businessId, null, ['CampaignAgreement', id], 'ACUERDO_INICIADO', {
         estado: 'EN_CURSO',
       });
     });
@@ -74,7 +74,7 @@ export class CollaborationsUpkeepService implements OnModuleInit, OnModuleDestro
           data: { estado: 'VENCIDO' },
         });
         if (count) {
-          await audit(tx, businessId, null, 'Deliverable', d.id, 'ENTREGABLE_VENCIDO', {
+          await audit(tx, businessId, null, ['Deliverable', d.id], 'ENTREGABLE_VENCIDO', {
             orden: d.orden,
           });
         }

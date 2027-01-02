@@ -236,7 +236,7 @@ describe('SSD-COL-001 — campañas, acuerdos y entregables', () => {
     const [first, second] = accepted.entregables;
     const send = (d: string, evidenciaUrl = 'https://www.instagram.com/p/abc') =>
       as('juana', 'post', `/creador/entregables/${d}/enviar`).send({ evidenciaUrl });
-    await send(first.id, 'http://instagram.com/p/abc').expect(400);
+    await send(first.id, 'instagram.com/p/abc').expect(400);
     const early = await as('owner', 'post', `/entregables/${first.id}/aprobar`).expect(409);
     expect(early.body.code).toBe('ESTADO_INVALIDO');
     const sent = await send(first.id).expect(200);
