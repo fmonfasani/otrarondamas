@@ -43,7 +43,7 @@
       "implementation": "IN_PROGRESS (auditoría de creación del pedido, D-ORD-03, en #654; historial de estados, D-ORD-06, en #655)",
       "priority": "P0",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-ORD-001_Orders_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-ORD-001_Orders_v0.1.md"
       ],
       "api": [
         {
@@ -193,7 +193,7 @@
               "kind": "principal",
               "text": "El equipo acepta con 20 minutos de preparación y se reserva el stock",
               "tests": [
-                "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+                "apps/api/src/orders/orders.procesos.spec.ts"
               ]
             },
             {
@@ -201,7 +201,7 @@
               "kind": "error",
               "text": "Sin stock libre → 400 «Stock insuficiente…»",
               "tests": [
-                "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+                "apps/api/src/orders/orders.procesos.spec.ts"
               ]
             },
             {
@@ -209,7 +209,7 @@
               "kind": "error",
               "text": "otro usuario lo movió antes → 400 «ya fue gestionado…»",
               "tests": [
-                "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+                "apps/api/src/orders/orders.procesos.spec.ts"
               ]
             },
             {
@@ -217,17 +217,17 @@
               "kind": "error",
               "text": "minutos de preparación en otro paso → 400",
               "tests": [
-                "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+                "apps/api/src/orders/orders.procesos.spec.ts"
               ]
             }
           ],
           "extraTests": [],
           "crossTests": {
             "X04": [
-              "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+              "apps/api/src/orders/orders.procesos.spec.ts"
             ],
             "X06": [
-              "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+              "apps/api/src/orders/orders.procesos.spec.ts"
             ]
           }
         },
@@ -246,7 +246,7 @@
               "kind": "principal",
               "text": "El equipo rechaza con motivo y se encola el reembolso",
               "tests": [
-                "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+                "apps/api/src/orders/orders.procesos.spec.ts"
               ]
             },
             {
@@ -254,7 +254,7 @@
               "kind": "error",
               "text": "Ya no está en RECIBIDO → 409",
               "tests": [
-                "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+                "apps/api/src/orders/orders.procesos.spec.ts"
               ]
             }
           ],
@@ -276,7 +276,7 @@
               "kind": "principal",
               "text": "El equipo explica qué falta; el cliente tiene 24 horas",
               "tests": [
-                "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+                "apps/api/src/orders/orders.procesos.spec.ts"
               ]
             },
             {
@@ -284,14 +284,14 @@
               "kind": "error",
               "text": "Ya aceptado → 409 «Solo se puede pedir un cambio o rechazar…»",
               "tests": [
-                "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+                "apps/api/src/orders/orders.procesos.spec.ts"
               ]
             }
           ],
           "extraTests": [],
           "crossTests": {
             "X06": [
-              "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+              "apps/api/src/orders/orders.procesos.spec.ts"
             ]
           }
         },
@@ -336,7 +336,7 @@
               "kind": "principal",
               "text": "CONFIRMADO → LISTO → ENTREGADO; sale el stock y nace la venta",
               "tests": [
-                "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+                "apps/api/src/orders/orders.procesos.spec.ts"
               ]
             },
             {
@@ -344,7 +344,7 @@
               "kind": "error",
               "text": "Paso inválido → 400 con el estado actual",
               "tests": [
-                "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+                "apps/api/src/orders/orders.procesos.spec.ts"
               ]
             }
           ],
@@ -372,7 +372,7 @@
               "kind": "error",
               "text": "El equipo intenta EN_CAMINO en un envío → 400 «asignale un repartidor…»",
               "tests": [
-                "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+                "apps/api/src/orders/orders.procesos.spec.ts"
               ]
             }
           ],
@@ -479,7 +479,7 @@
               "kind": "principal",
               "text": "Vuelve a RECIBIDO con 3 minutos nuevos",
               "tests": [
-                "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+                "apps/api/src/orders/orders.procesos.spec.ts"
               ]
             },
             {
@@ -487,7 +487,7 @@
               "kind": "error",
               "text": "Ya no espera respuesta → 409",
               "tests": [
-                "apps\\api\\src\\orders\\orders.procesos.spec.ts"
+                "apps/api/src/orders/orders.procesos.spec.ts"
               ]
             }
           ],
@@ -703,7 +703,7 @@
       "implementation": "IN_PROGRESS (límite de intentos del login, D-IAM-01, en #656)",
       "priority": "P0",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-IAM-001_Identity_Access_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-IAM-001_Identity_Access_v0.1.md"
       ],
       "api": [
         {
@@ -1365,7 +1365,7 @@
       "implementation": "IN_PROGRESS (Etapa 0b construida: perfiles, capacidades y vidriera con RLS por persona; faltan el outbox, la consolidación del comprador y `PersonAuditLog`)",
       "priority": "P0",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-RED-000_Arquitectura_Red_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-RED-000_Arquitectura_Red_v0.1.md"
       ],
       "api": [
         {
@@ -1538,7 +1538,7 @@
       "implementation": "IN_PROGRESS (PR 1 #585 y PR 3 #586 mergeados; falta PR 4: CHECK BR-IAM2-008, que SPEC-IAM-001 sigue como BR-IAM-022 y D-IAM-04)",
       "priority": "P0",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-IAM-002_Identidad_Unica_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-IAM-002_Identidad_Unica_v0.1.md"
       ],
       "api": [
         {
@@ -1843,7 +1843,7 @@
       "implementation": "IN_PROGRESS (tablas + RLS por persona en #589)",
       "priority": "P0",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-PRF-001_Perfiles_Red_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-PRF-001_Perfiles_Red_v0.1.md"
       ],
       "api": [
         {
@@ -2258,7 +2258,7 @@
       "implementation": "IN_PROGRESS (tablas con RLS, API de los dos lados, pantallas del panel y de la App Cliente, avisos, chat del acuerdo y Process Intelligence)",
       "priority": "P0",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-COL-001_Colaboraciones_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-COL-001_Colaboraciones_v0.1.md"
       ],
       "api": [],
       "processes": [
@@ -2618,7 +2618,7 @@
       "implementation": "IN_PROGRESS (D-CASH)",
       "priority": "P1",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-CASH-001_Cash_Management_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-CASH-001_Cash_Management_v0.1.md"
       ],
       "api": [
         {
@@ -2743,7 +2743,7 @@
               "kind": "principal",
               "text": "Monto inicial > 0 → sesión abierta",
               "tests": [
-                "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+                "apps/api/src/cash-register/cash-register.procesos.spec.ts"
               ]
             },
             {
@@ -2751,7 +2751,7 @@
               "kind": "error",
               "text": "Ya abierta → 409",
               "tests": [
-                "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+                "apps/api/src/cash-register/cash-register.procesos.spec.ts"
               ]
             },
             {
@@ -2759,7 +2759,7 @@
               "kind": "error",
               "text": "caja no configurada → 404",
               "tests": [
-                "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+                "apps/api/src/cash-register/cash-register.procesos.spec.ts"
               ]
             },
             {
@@ -2770,7 +2770,7 @@
             }
           ],
           "extraTests": [
-            "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+            "apps/api/src/cash-register/cash-register.procesos.spec.ts"
           ],
           "crossTests": {}
         },
@@ -2791,7 +2791,7 @@
               "kind": "principal",
               "text": "Tipo, monto, descripción → movimiento",
               "tests": [
-                "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+                "apps/api/src/cash-register/cash-register.procesos.spec.ts"
               ]
             },
             {
@@ -2799,7 +2799,7 @@
               "kind": "error",
               "text": "Sin sesión → 400",
               "tests": [
-                "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+                "apps/api/src/cash-register/cash-register.procesos.spec.ts"
               ]
             },
             {
@@ -2807,7 +2807,7 @@
               "kind": "error",
               "text": "en arqueo → 400",
               "tests": [
-                "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+                "apps/api/src/cash-register/cash-register.procesos.spec.ts"
               ]
             },
             {
@@ -2818,11 +2818,11 @@
             }
           ],
           "extraTests": [
-            "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+            "apps/api/src/cash-register/cash-register.procesos.spec.ts"
           ],
           "crossTests": {
             "X05": [
-              "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+              "apps/api/src/cash-register/cash-register.procesos.spec.ts"
             ]
           }
         },
@@ -2900,7 +2900,7 @@
               "kind": "error",
               "text": "Entrante = saliente → 400",
               "tests": [
-                "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+                "apps/api/src/cash-register/cash-register.procesos.spec.ts"
               ]
             },
             {
@@ -2908,12 +2908,12 @@
               "kind": "aislamiento",
               "text": "entrante de otro negocio → 404",
               "tests": [
-                "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+                "apps/api/src/cash-register/cash-register.procesos.spec.ts"
               ]
             }
           ],
           "extraTests": [
-            "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+            "apps/api/src/cash-register/cash-register.procesos.spec.ts"
           ],
           "crossTests": {}
         },
@@ -2984,7 +2984,7 @@
               "kind": "principal",
               "text": "Con arqueo válido → cerrada",
               "tests": [
-                "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+                "apps/api/src/cash-register/cash-register.procesos.spec.ts"
               ]
             },
             {
@@ -2992,7 +2992,7 @@
               "kind": "error",
               "text": "Sin arqueo → 400",
               "tests": [
-                "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+                "apps/api/src/cash-register/cash-register.procesos.spec.ts"
               ]
             },
             {
@@ -3000,12 +3000,12 @@
               "kind": "error",
               "text": "diferencia sin autorizar → 400",
               "tests": [
-                "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+                "apps/api/src/cash-register/cash-register.procesos.spec.ts"
               ]
             }
           ],
           "extraTests": [
-            "apps\\api\\src\\cash-register\\cash-register.procesos.spec.ts"
+            "apps/api/src/cash-register/cash-register.procesos.spec.ts"
           ],
           "crossTests": {}
         },
@@ -3409,7 +3409,7 @@
       "implementation": "IN_PROGRESS (D-SAL; D-SAL-11 espera el outbox D2)",
       "priority": "P1",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-SAL-001_Sales_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-SAL-001_Sales_v0.1.md"
       ],
       "api": [
         {
@@ -3938,7 +3938,7 @@
       "implementation": "IN_PROGRESS (D-PAY-01..03, 15 hechas)",
       "priority": "P1",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-PAY-001_Payments_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-PAY-001_Payments_v0.1.md"
       ],
       "api": [
         {
@@ -4497,9 +4497,9 @@
       "implementation": "IN_PROGRESS (ajuste con decimales en #649, aviso de vencimiento en #650, pantalla Stock con la plantilla del panel y paginada en #734)",
       "priority": "P1",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-INV-001_Inventory_v0.1.md",
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-INV-QR-001_Identificacion_QR_Inventario_v0.1.md",
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-PINV-001_Separacion_Productos_Inventario_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-INV-001_Inventory_v0.1.md",
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-INV-QR-001_Identificacion_QR_Inventario_v0.1.md",
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-PINV-001_Separacion_Productos_Inventario_v0.1.md"
       ],
       "api": [
         {
@@ -5799,8 +5799,8 @@
       "implementation": "IN_PROGRESS (historial de precios, D-CAT-04, en #648; pantallas de Mercadería con la plantilla del panel, D-CAT-07, en #735 a #738)",
       "priority": "P1",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-CAT-001_Catalog_v0.1.md",
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-CAT-FOTO-001_Fotos_de_Productos_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-CAT-001_Catalog_v0.1.md",
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-CAT-FOTO-001_Fotos_de_Productos_v0.1.md"
       ],
       "api": [
         {
@@ -6786,7 +6786,7 @@
       "implementation": "IN_PROGRESS (PR B: captura; PR C: atribución, tab del panel, `?ref=` en la tienda, y «Mis códigos» y «Mis resultados» del creador; PR D: aviso al creador y Process Intelligence; alertas al comercio por códigos con muchas anulaciones)",
       "priority": "P1",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-ATR-001_Atribucion_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-ATR-001_Atribucion_v0.1.md"
       ],
       "api": [],
       "processes": [
@@ -7071,7 +7071,7 @@
       "implementation": "IN_PROGRESS (tablas, API, App, panel y chat del creador en #595–#606; Instagram conectado, OR-B4-061)",
       "priority": "P1",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-CRE-001_Creadores_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-CRE-001_Creadores_v0.1.md"
       ],
       "api": [
         {
@@ -7659,7 +7659,7 @@
       "implementation": "NOT_STARTED (sin código AS-IS: TO-BE sobre ventas, anulaciones, devoluciones y familias existentes)",
       "priority": "P1",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-SCM-001_Comisiones_Vendedores_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-SCM-001_Comisiones_Vendedores_v0.1.md"
       ],
       "api": [],
       "processes": [
@@ -7850,7 +7850,7 @@
       "implementation": "NOT_STARTED (sin código AS-IS: TO-BE sobre la capacidad CANDIDATO, las invitaciones y el chat existentes)",
       "priority": "P1",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-JOB-001_Trabajo_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-JOB-001_Trabajo_v0.1.md"
       ],
       "api": [],
       "processes": [
@@ -8032,7 +8032,7 @@
       "implementation": "IN_PROGRESS (pasos 1, 1b, 2 y 3 mergeados: #609 a #612; faltan los pasos 4 a 8)",
       "priority": "P2",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-PROC-001_Procurement_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-PROC-001_Procurement_v0.1.md"
       ],
       "api": [
         {
@@ -8799,7 +8799,7 @@
       "implementation": "IMPLEMENTED (AS-IS); sin los `.bak` (D-MSG-04, #740) ni las columnas sin uso `readAt` y `deliveredAt` (D-MSG-09, #762)",
       "priority": "P2",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-MSG-001_Messaging_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-MSG-001_Messaging_v0.1.md"
       ],
       "api": [
         {
@@ -9309,13 +9309,13 @@
       "implementation": "IN_PROGRESS (baja de clientes, D-CUS-01, en #741; sin `limiteCredito`, D-CUS-08, en #761; lista paginada con resumen y filtro por nivel, D-CUS-09, en #764 y #767)",
       "priority": "P2",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-CUS-001_Customers_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-CUS-001_Customers_v0.1.md"
       ],
       "api": [
         {
           "folder": "apps/api/src/customers",
           "exists": true,
-          "unitSpecs": 2
+          "unitSpecs": 3
         }
       ],
       "processes": [
@@ -9603,7 +9603,7 @@
       "implementation": "IMPLEMENTED (AS-IS; «Tu carrito» de todas las tiendas, OR-B4-063)",
       "priority": "P2",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-CHK-001_Cart_Checkout_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-CHK-001_Cart_Checkout_v0.1.md"
       ],
       "api": [
         {
@@ -10086,7 +10086,7 @@
       "implementation": "IN_PROGRESS (teléfono del cliente solo con el pedido en camino, D-FUL-06, en #742; tabla `Entrega` borrada, D-FUL-01, en #760; tiempo de llegada y mapa en vivo del negocio, FUL-V05, en #823; pago al repartidor desde la caja, D-FUL-04, en la rama `feat/pago-repartidor-caja`)",
       "priority": "P2",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-FUL-001_Fulfillment_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-FUL-001_Fulfillment_v0.1.md"
       ],
       "api": [
         {
@@ -10503,7 +10503,7 @@
       "implementation": "IN_PROGRESS (Fase 0; control de integridad semanal en producción, D-PI-01, en #759; auditoría de creación del pedido, D-PI-08, en #654)",
       "priority": "P2",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-PI-001_Process_Intelligence_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-PI-001_Process_Intelligence_v0.1.md"
       ],
       "api": [
         {
@@ -10704,7 +10704,7 @@
       "implementation": "IN_PROGRESS (tipo de documento por sus bytes, D-ORG-01, en #754; aprobación en una transacción y sin aprobarse a sí mismo, D-ORG-03, en #755; un documento vencido no cuenta para aprobar, D-ORG-02, en #757)",
       "priority": "P2",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-ORG-001_Organization_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-ORG-001_Organization_v0.1.md"
       ],
       "api": [
         {
@@ -11024,10 +11024,10 @@
       "surface": "Ambos",
       "level": "🟩",
       "decisions": "APROBADAS 2026-12-28 (D-STL-01..08: 01 B, resto A)",
-      "implementation": "NOT_STARTED (sin código AS-IS; sus fuentes COL y ATR tampoco están construidas)",
+      "implementation": "IN_PROGRESS (tablas y API: armado, cierre del mes, pagos y confirmación)",
       "priority": "P2",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-STL-001_Liquidaciones_Red_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-STL-001_Liquidaciones_Red_v0.1.md"
       ],
       "api": [],
       "processes": [
@@ -11192,7 +11192,7 @@
       "implementation": "NOT_STARTED (sin código AS-IS: TO-BE sobre el perfil público y el pipeline de fotos existentes)",
       "priority": "P2",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-SOC-001_Social_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-SOC-001_Social_v0.1.md"
       ],
       "api": [],
       "processes": [
@@ -11383,7 +11383,7 @@
       "implementation": "NOT_STARTED (Explorar de productos y tiendas existe sin SPEC; la búsqueda de personas, creadores y publicaciones es TO-BE)",
       "priority": "P2",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-EXP-RED-001_Descubrimiento_Red_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-EXP-RED-001_Descubrimiento_Red_v0.1.md"
       ],
       "api": [
         {
@@ -11528,7 +11528,7 @@
       "implementation": "IMPLEMENTED (AS-IS); sin `/audit-logs` (D-RPT-02, #740); Reportes y Auditoría con la plantilla del panel y descarga CSV (#743); Ingresos y gastos (OR-B4-083)",
       "priority": "P3",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-RPT-001_Reporting_Analytics_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-RPT-001_Reporting_Analytics_v0.1.md"
       ],
       "api": [
         {
@@ -11777,7 +11777,7 @@
       "implementation": "IN_PROGRESS (ARCA)",
       "priority": "P3",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-BIL-001_Billing_Fiscal_Documents_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-BIL-001_Billing_Fiscal_Documents_v0.1.md"
       ],
       "api": [
         {
@@ -12019,7 +12019,7 @@
       "implementation": "IMPLEMENTED (AS-IS); cambios del diseño con nombre en la auditoría (D-PLT-09, #753); MFA para toda la plataforma (D-PLT-01, #765)",
       "priority": "P3",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-PLT-001_Platform_Administration_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-PLT-001_Platform_Administration_v0.1.md"
       ],
       "api": [
         {
@@ -12230,7 +12230,7 @@
       "implementation": "IMPLEMENTED (AS-IS); sin `BusinessMiddleware` ni `/tenants/my-empresas` (D-TEN-06, D-TEN-07, #751)",
       "priority": "P3",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-TEN-001_Business_Tenancy_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-TEN-001_Business_Tenancy_v0.1.md"
       ],
       "api": [
         {
@@ -12477,7 +12477,7 @@
       "implementation": "IN_PROGRESS (Mercado Pago, ARCA; sin SMS, notificaciones diferidas ni kafka, D-INT-06 y 07, #751; conectar y desconectar Mercado Pago queda en la auditoría, D-INT-09, #753)",
       "priority": "P3",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-INT-001_Integrations_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-INT-001_Integrations_v0.1.md"
       ],
       "api": [
         {
@@ -12689,7 +12689,7 @@
       "implementation": "NOT_STARTED (motor en pausa desde 2026-12-15)",
       "priority": "P3",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-BPM-001_Workflow_BPM_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-BPM-001_Workflow_BPM_v0.1.md"
       ],
       "api": [],
       "processes": [
@@ -12840,14 +12840,14 @@
       "implementation": "IN_PROGRESS (cuenta corriente sin código retirada, D-ACC-04, en #763; deuda de cada cliente desde sus ventas con saldo en #768)",
       "priority": "P3",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SPEC-ACC-001_Accounting_v0.1.md",
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-ACC-001_Accounting_v0.1.md",
         "SSD-CTA-001 §7, §8, §10 y §11 (cuenta corriente: reglas para fiar, OR-B4-082; sin catálogo §13)"
       ],
       "api": [
         {
           "folder": "apps/api/src/customers",
           "exists": true,
-          "unitSpecs": 2
+          "unitSpecs": 3
         },
         {
           "folder": "apps/api/src/cuenta-corriente",
@@ -13250,7 +13250,7 @@
       "implementation": "IN_PROGRESS (la comercial existe: valoraciones de pedidos con promedio y cantidad; la profesional es TO-BE y espera a COL)",
       "priority": "P3",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-REP-001_Reputacion_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-REP-001_Reputacion_v0.1.md"
       ],
       "api": [
         {
@@ -13413,7 +13413,7 @@
       "implementation": "NOT_STARTED (sin código AS-IS; depende de ATR y STL, sin construir)",
       "priority": "P3",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-BST-001_Impulsa_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-BST-001_Impulsa_v0.1.md"
       ],
       "api": [],
       "processes": [
@@ -13644,7 +13644,7 @@
       "implementation": "NOT_STARTED (Ofertas, fidelización y mejor precio existen sin SPEC; cupones TO-BE, segunda etapa de D-ATR-03)",
       "priority": "P3",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-OFF-LOY-RED-001_Cupones_y_Premios_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-OFF-LOY-RED-001_Cupones_y_Premios_v0.1.md"
       ],
       "api": [],
       "processes": [
@@ -13880,7 +13880,7 @@
       "implementation": "NOT_STARTED (extiende P-CAT-01 y reutiliza SSD-INV-QR-001)",
       "priority": "P1",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-CAT-ALTA-001_Alta_Rapida_Productos_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-CAT-ALTA-001_Alta_Rapida_Productos_v0.1.md"
       ],
       "api": [
         {
@@ -14182,7 +14182,7 @@
       "implementation": "IN_PROGRESS (extiende SPEC-PROC-001 paso 6 y reutiliza SSD-CAT-ALTA-001 y SSD-INV-QR-001)",
       "priority": "P1",
       "sources": [
-        "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-PROC-DOC-001_Carga_Desde_Documentos_v0.1.md"
+        "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-PROC-DOC-001_Carga_Desde_Documentos_v0.1.md"
       ],
       "api": [
         {
@@ -14722,7 +14722,7 @@
               "kind": "principal",
               "text": "Oferta por productos con porcentaje o precio, o por categoría con porcentaje; queda auditada (OFERTA_CREADA)",
               "tests": [
-                "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+                "apps/api/src/offers/offers.controller.procesos.spec.ts"
               ]
             },
             {
@@ -14730,7 +14730,7 @@
               "kind": "error",
               "text": "Productos y categoría a la vez, o ninguno → 400 «Elegí los productos o una categoría.»",
               "tests": [
-                "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+                "apps/api/src/offers/offers.controller.procesos.spec.ts"
               ]
             },
             {
@@ -14738,7 +14738,7 @@
               "kind": "error",
               "text": "Porcentaje sin descuento → 400 «Indicá el porcentaje de descuento.»",
               "tests": [
-                "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+                "apps/api/src/offers/offers.controller.procesos.spec.ts"
               ]
             },
             {
@@ -14746,7 +14746,7 @@
               "kind": "error",
               "text": "Precio sin precio de oferta → 400 «Indicá el precio de oferta.»",
               "tests": [
-                "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+                "apps/api/src/offers/offers.controller.procesos.spec.ts"
               ]
             },
             {
@@ -14754,7 +14754,7 @@
               "kind": "error",
               "text": "Categoría con precio → 400 «Una oferta por categoría va con porcentaje, no con un precio.»",
               "tests": [
-                "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+                "apps/api/src/offers/offers.controller.procesos.spec.ts"
               ]
             },
             {
@@ -14762,7 +14762,7 @@
               "kind": "error",
               "text": "Termina antes de empezar → 400 «La oferta termina antes de empezar.»",
               "tests": [
-                "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+                "apps/api/src/offers/offers.controller.procesos.spec.ts"
               ]
             },
             {
@@ -14770,7 +14770,7 @@
               "kind": "error",
               "text": "Días que ya pasaron → 400 «Esa oferta ya habría terminado…»",
               "tests": [
-                "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+                "apps/api/src/offers/offers.controller.procesos.spec.ts"
               ]
             },
             {
@@ -14778,7 +14778,7 @@
               "kind": "aislamiento",
               "text": "Categoría de otro negocio o inexistente → 404 «Categoría no encontrada»",
               "tests": [
-                "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+                "apps/api/src/offers/offers.controller.procesos.spec.ts"
               ]
             },
             {
@@ -14786,7 +14786,7 @@
               "kind": "aislamiento",
               "text": "Producto inexistente, inactivo o de otro negocio → 404 «Algún producto no existe o está inactivo.»",
               "tests": [
-                "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+                "apps/api/src/offers/offers.controller.procesos.spec.ts"
               ]
             },
             {
@@ -14794,12 +14794,12 @@
               "kind": "error",
               "text": "Precio de oferta mayor o igual al de lista → 400 «El precio de oferta tiene que ser menor…»",
               "tests": [
-                "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+                "apps/api/src/offers/offers.controller.procesos.spec.ts"
               ]
             }
           ],
           "extraTests": [
-            "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+            "apps/api/src/offers/offers.controller.procesos.spec.ts"
           ],
           "crossTests": {}
         },
@@ -14819,7 +14819,7 @@
               "kind": "principal",
               "text": "La oferta queda terminada ahora y auditada (OFERTA_TERMINADA)",
               "tests": [
-                "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+                "apps/api/src/offers/offers.controller.procesos.spec.ts"
               ]
             },
             {
@@ -14827,7 +14827,7 @@
               "kind": "aislamiento",
               "text": "Oferta de otro negocio o inexistente → 404 «Oferta no encontrada»",
               "tests": [
-                "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+                "apps/api/src/offers/offers.controller.procesos.spec.ts"
               ]
             },
             {
@@ -14835,7 +14835,7 @@
               "kind": "error",
               "text": "Ya terminada → 409 «Esa oferta ya terminó.»",
               "tests": [
-                "apps\\api\\src\\offers\\offers.controller.procesos.spec.ts"
+                "apps/api/src/offers/offers.controller.procesos.spec.ts"
               ]
             }
           ],

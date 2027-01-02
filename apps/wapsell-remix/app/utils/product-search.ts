@@ -80,25 +80,14 @@ export type FoundProduct = Product & {
 };
 
 /** GET /catalogo/productos/buscar. */
-export interface ProductResults {
-  filas: FoundProduct[];
-  total: number;
-  pagina: number;
-  paginas: number;
-  porPagina: number;
-  /** Of the whole Business, whatever the filters. */
-  tarjetas: {
-    activos: number;
-    enTienda: number;
-    sinPublicar: number;
-    sinFoto: number;
-    faltaFoto: number;
-    precioARevisar: number;
-    ivaSinRevisar: number;
-  };
-  opciones: SearchOptions;
-  sugerencias: SearchSuggestion[];
-}
+export type ProductResults = ListResults<
+  FoundProduct,
+  'activos' | 'enTienda' | 'sinPublicar' | 'sinFoto' | 'faltaFoto' | 'precioARevisar' | 'ivaSinRevisar'
+>;
+
+/** The API gives suppliers only to who may see purchases: the others are not offered them. */
+export const forRole = (def: ListSearchDefinition, options: SearchOptions, params: URLSearchParams): ListSearchDefinition =>
+  isUseful('proveedor', options, params) ? def : { ...def, placeholder: 'Nombre, código, marca…' };
 
 /** Names the address had before: `?cat=` is `?categoria=` (BR-SRC-015). Null when there is nothing to change. */
 export const currentAddress = (url: URL) => renamedAddress(url, [{ from: 'cat', to: 'categoria' }]);

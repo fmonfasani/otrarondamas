@@ -280,6 +280,78 @@ describe('SSD-SRC-001 — buscar productos', () => {
     expect((await get('owner', `/${coca}`).expect(200)).body).toHaveProperty('costo');
   });
 
+  it('Stock: «bajo mínimo» finds every product, not only the first 50 (A6)', async () => {
+    const path = '/inventario/stock/buscar?q=galletita&stock=bajo';
+    const { body } = await at('owner', path).expect(200);
+    expect([body.total, body.paginas, body.filas.length]).toEqual([60, 2, 50]);
+    expect(body.tarjetas).toMatchObject({ activos: 71, 'stock:bajo': 60, 'vencimiento:pronto': 1 });
+    expect(body.filas[0]).toMatchObject({ disponible: 2, stockMinimo: 5, nivel: 'bajo' });
+    const soon = (await at('owner', '/inventario/stock/buscar?vencimiento=pronto').expect(200))
+      .body;
+    expect(soon.filas.map((p: { productoId: string }) => p.productoId)).toEqual([coca]);
+    const counted = (await at('owner', '/inventario/stock/buscar?inventario=30d').expect(200)).body;
+    expect(counted.total).toBe(1);
+  });
+
+  it('Ofertas: an offer for a whole category reaches its products, also for a bulk action', async () => {
+    const { body } = await at('seller', '/ofertas/productos?oferta=vigente').expect(200);
+    expect(body.filas).toHaveLength(1);
+    expect(body.filas[0]).toMatchObject({ id: coca, ofertas: [{ nombre: 'Semana de bebidas' }] });
+    const ids = (await get('owner', '/buscar/ids?vista=ofertas&oferta=sin').expect(200)).body;
+    expect(ids.total).toBe(70);
+    expect(ids.ids).not.toContain(coca);
+  });
+
+  it('Precios: cost and markup, only for who may change prices, and a rule over what is filtered', async () => {
+    const { body } = await at('owner', '/catalogo/precios/productos?costo=cambio').expect(200);
+    expect(body.filas).toMatchObject([{ id: coca, costo: 100, precio: 150, ganancia: 50 }]);
+    await at('seller', '/catalogo/precios/productos').expect(403);
+    const preview = await request(BASE)
+      .post('/catalogo/precios/vista-previa')
+      .set('Authorization', people.owner.auth)
+      .send({ modo: 'porcentaje', valor: 10, redondeo: 1, filtros: 'marca=bagley&pagina=2' })
+      .expect(200);
+    expect(preview.body).toMatchObject({ cambian: 10 });
+    expect(preview.body.productos).toHaveLength(10);
+  });
+
+  it('Etiquetas, Inventarios and Categorías answer with the same shape', async () => {
+    const labels = (await at('owner', '/catalogo/identificacion?qr=sin&q=koka').expect(200)).body;
+    expect(labels.filas).toMatchObject([{ id: coca, qr: null }]);
+    const counts = (await at('owner', '/inventario/sesiones?diferencias=con').expect(200)).body;
+    expect(counts.filas).toMatchObject([{ nota: 'Heladera', productos: 1, conDiferencia: 1 }]);
+    expect((await at('stranger', '/inventario/sesiones').expect(200)).body.total).toBe(0);
+    const categories = (await at('owner', '/catalogo/jerarquia/buscar?q=snaks').expect(200)).body;
+    expect(categories.filas).toMatchObject([{ nombre: 'Snacks', productos: 70 }]);
+    expect(categories.tarjetas).toMatchObject({ todas: 2, sinSubcategorias: 2 });
+    const photos = (await at('owner', '/catalogo/fotos').expect(200)).body;
+    expect(photos.tarjetas).toMatchObject({ fotos: 0, productosSinFoto: 71 });
+  });
+
+  it('Actividad: the Owner sees everyone, the rest only their own, never another Business', async () => {
+    const path = '/auditoria/mercaderia';
+    const all = (await at('owner', path).expect(200)).body;
+    expect(all).toMatchObject({ total: 3, todo: true, tarjetas: { todo: 3, hoy: 3, precios: 3 } });
+    const names = all.opciones.persona.map((o: { etiqueta: string; cantidad: number }) => [
+      o.etiqueta,
+      o.cantidad,
+    ]);
+    expect(names).toEqual([
+      ['owner', 1],
+      ['seller', 1],
+      ['Wapsell', 1],
+    ]);
+    expect(JSON.stringify(all)).not.toContain(people.stranger.usuarioId);
+    expect((await at('owner', `${path}?q=koka`).expect(200)).body.total).toBe(2);
+    expect((await at('owner', `${path}?q=ajeno`).expect(200)).body.total).toBe(0);
+    expect((await at('owner', `${path}?tema=stock`).expect(200)).body.total).toBe(0);
+    const own = (await at('seller', path).expect(200)).body;
+    expect(own).toMatchObject({ total: 1, todo: false, opciones: { persona: [] } });
+    // The filter of a person never opens what is not one's own.
+    const asked = `${path}?persona=${people.owner.usuarioId}`;
+    expect((await at('seller', asked).expect(200)).body.total).toBe(0);
+  });
+
   it('D-CAT-01: «IVA sin revisar» finds the rates nobody chose, and each rate its products', async () => {
     const before = (await get('owner', '/buscar?iva=sin-revisar').expect(200)).body;
     expect([before.total, before.tarjetas.ivaSinRevisar]).toEqual([71, 71]);

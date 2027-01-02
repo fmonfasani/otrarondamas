@@ -93,6 +93,8 @@ ATTRIBUTION_MANAGE | MODIFICAR | Proponer y pausar códigos de creador
 CAMPAIGNS_VIEW | LEER | Ver las campañas con creadores
 CAMPAIGNS_MANAGE | MODIFICAR | Armar campañas y acordar con creadores
 CAMPAIGNS_APPROVE_DELIVERABLES | MODIFICAR | Aprobar lo que entregan los creadores
+SETTLEMENTS_VIEW | LEER | Ver cuánto se le debe a cada creador
+SETTLEMENTS_MANAGE | MODIFICAR | Ajustar e informar pagos a creadores
 # reportes | Reportes y auditoría
 REPORTS_VIEW | LEER | Ver reportes
 AUDIT_VIEW_OWN | LEER | Ver lo que hizo uno mismo

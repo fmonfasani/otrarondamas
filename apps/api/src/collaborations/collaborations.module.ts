@@ -37,5 +37,6 @@ import { DeliverablesService } from './deliverables.service';
     CollaborationNoticeService,
     CollaborationsUpkeepService,
   ],
+  exports: [CollaborationReader],
 })
 export class CollaborationsModule {}

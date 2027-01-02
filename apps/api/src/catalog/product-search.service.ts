@@ -205,7 +205,8 @@ export class ProductSearchService {
                p."suspendidoAt" IS NOT NULL AS "suspendido",
                p."revisarDesdeDocumento" AS "porRevisar",
                (${purchases} AND p."precioSugerido" IS NOT NULL) AS "precioARevisar",
-               coalesce(p."codigoBarras", '') <> '' AS "tieneCodigoBarras",
+               (coalesce(p."codigoBarras", '') <> '' OR coalesce(c."deFabrica", false))
+                 AS "tieneCodigoBarras",
                p."alicuotaIva"::text AS "alicuotaIva",
                p."alicuotaIvaRevisada" AS "ivaRevisado",
                p."stockMinimo"::float8 AS "stockMinimo",

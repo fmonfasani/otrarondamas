@@ -54,6 +54,7 @@
     "negocio/negocio.service.ts",
     "network-profiles/creator-directory.reader.ts",
     "network-profiles/public-profile.reader.ts",
+    "network-settlements/settlement.reader.ts",
     "orders/courier-positions-retention.service.ts",
     "orders/order-deadline.service.ts",
     "payments/mercadopago/mercadopago-account.service.ts",

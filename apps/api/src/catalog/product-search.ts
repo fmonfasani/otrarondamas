@@ -58,14 +58,12 @@ const COMMON_FILTERS = [
   'unidad',
   'tienda',
   'stock',
-  'foto',
-  'codigo',
-  'iva',
 ] as const;
 export type ListFilter =
   | (typeof COMMON_FILTERS)[number]
   | 'foto'
   | 'codigo'
+  | 'iva'
   | 'vencimiento'
   | 'inventario'
   | 'qr'
@@ -76,7 +74,7 @@ export type ListFilter =
   | 'costo';
 
 export const VIEW_FILTERS: Record<ProductView, readonly ListFilter[]> = {
-  productos: [...COMMON_FILTERS, 'foto', 'codigo'],
+  productos: [...COMMON_FILTERS, 'foto', 'codigo', 'iva'],
   stock: [...COMMON_FILTERS, 'vencimiento', 'inventario'],
   etiquetas: [...COMMON_FILTERS, 'qr', 'codigo', 'impresa'],
   ofertas: [...COMMON_FILTERS, 'oferta', 'tipo_oferta'],
@@ -217,6 +215,45 @@ const FIXED: Partial<Record<ListFilter, ReadonlyArray<readonly [string, string]>
     ['EXENTO', 'Exento'],
     ['NO_GRAVADO', 'No gravado'],
   ],
+  vencimiento: [
+    ['vencido', 'Ya venció'],
+    ['pronto', 'Vence pronto'],
+    ['despues', 'Vence más adelante'],
+    ['sin-fecha', 'Sin fecha'],
+  ],
+  inventario: [
+    ['30d', 'En los últimos 30 días'],
+    ['antes', 'Hace más de 30 días'],
+    ['nunca', 'Nunca'],
+  ],
+  qr: [
+    ['con', 'Con QR de Wapsell'],
+    ['sin', 'Sin QR de Wapsell'],
+  ],
+  impresa: [
+    ['si', 'Etiqueta ya pedida'],
+    ['no', 'Nunca se imprimió'],
+  ],
+  oferta: [
+    ['vigente', 'En oferta'],
+    ['programada', 'Oferta programada'],
+    ['terminada', 'Tuvo una oferta'],
+    ['sin', 'Sin oferta'],
+  ],
+  tipo_oferta: [
+    ['PORCENTAJE', 'Porcentaje de descuento'],
+    ['PRECIO', 'Precio de oferta'],
+  ],
+  ganancia: [
+    ['perdida', 'Se vende a pérdida'],
+    ['baja', `Menos de ${LOW_MARKUP} %`],
+    ['media', `De ${LOW_MARKUP} a 30 %`],
+    ['alta', 'Más de 30 %'],
+  ],
+  costo: [
+    ['cambio', 'Cambió el costo'],
+    ['sin', 'Sin costo cargado'],
+  ],
 };
 
 const WITHOUT_LABEL: Partial<Record<ListFilter, string>> = {
@@ -346,6 +383,27 @@ function valuesOf(row: ProductSearchRow, key: ListFilter, now: number, noticeDay
       return [row.tieneCodigoBarras ? 'con' : 'sin'];
     case 'iva':
       return row.ivaRevisado ? [row.alicuotaIva] : [row.alicuotaIva, 'sin-revisar'];
+    case 'vencimiento':
+      return expiryValues(row, now, noticeDays);
+    case 'inventario':
+      return [countedValue(row, now)];
+    case 'qr':
+      return [row.conQr ? 'con' : 'sin'];
+    case 'impresa':
+      return [row.impresa ? 'si' : 'no'];
+    case 'oferta':
+      return offerValues(row);
+    case 'tipo_oferta':
+      return [
+        ...new Set((row.ofertas ?? []).filter((o) => o.estado !== 'terminada').map((o) => o.tipo)),
+      ];
+    case 'ganancia':
+      return markupValues(row);
+    case 'costo':
+      return [
+        ...(row.precioARevisar ? ['cambio'] : []),
+        ...(row.costo !== undefined && row.costo <= 0 ? ['sin'] : []),
+      ];
   }
 }
 

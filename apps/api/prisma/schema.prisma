@@ -5671,7 +5671,8 @@ model Settlement {
   creadorUserId     String
   anio              Int
   mes               Int
-  /// ABIERTA | A_PAGAR | PAGADA_INFORMADA | PAGADA_CONFIRMADA | EN_DISPUTA.
+  /// ABIERTA | A_PAGAR | SIN_PAGO | PAGADA_INFORMADA | PAGADA_CONFIRMADA | EN_DISPUTA. SIN_PAGO: the month
+  /// closed with nothing to pay; what was against the creator went on to the next.
   estado            String              @default("ABIERTA")
   /// The sum of its lines in force. Negative when more was taken back than earned.
   total             Decimal             @default(0) @db.Decimal(18, 2)
@@ -5696,9 +5697,10 @@ model SettlementLine {
   id                String             @id @default(uuid())
   businessId        String
   settlementId      String
-  /// FIJO | PORCENTAJE | REVERSION | AJUSTE | PREMIO.
+  /// FIJO | PORCENTAJE | REVERSION | AJUSTE | SALDO (left over from another month) | PREMIO.
   tipo              String
-  /// Where it comes from, once per business (BR-STL-006): AGREEMENT:<id>, ATTR:<id>, REV:<id>, ADJ:<id>.
+  /// Where it comes from, once per business (BR-STL-006): AGREEMENT:<id>, ATTR:<id>, REV:<event>, ADJ:<id>,
+  /// SALDO:<settlement>.
   origenClave       String
   agreementId       String?
   /// The day it belongs to: what the creator sees sales by (D-STL-07 A).

@@ -28,8 +28,8 @@ const fixed = (role: string | null) => ({ role, storedPermissions: null });
 describe('canonical authorization model (Authorization spec v0.2)', () => {
   const sorted = (xs: Iterable<string>) => [...xs].sort();
 
-  it('has 54 unique canonical permissions (36 of OR-B4-024 + RETURNS_VIEW, PURCHASES_VIEW of OR-B4-025 + PAYMENTS_CONFIGURE of OR-B4-033 + RETURNS_RECEIVE of OR-B4-035 + PROMOTIONS_MANAGE of OR-B4-046 + DELIVERIES_OWN, COURIER_PAYOUTS of OR-B4-054 + SALES_ADJUST of D-SAL-06 + the CAMPAIGNS_* of D-COL-04 + 3 of SSD-SUC-001, among others)', () => {
-    expect(PERMISSIONS).toHaveLength(54);
+  it('has 56 unique canonical permissions (36 of OR-B4-024 + RETURNS_VIEW, PURCHASES_VIEW of OR-B4-025 + PAYMENTS_CONFIGURE of OR-B4-033 + RETURNS_RECEIVE of OR-B4-035 + PROMOTIONS_MANAGE of OR-B4-046 + DELIVERIES_OWN, COURIER_PAYOUTS of OR-B4-054 + SALES_ADJUST of D-SAL-06 + the CAMPAIGNS_* of D-COL-04 + 3 of SSD-SUC-001 + the SETTLEMENTS_* of D-STL-08, among others)', () => {
+    expect(PERMISSIONS).toHaveLength(56);
     expect(new Set(PERMISSIONS).size).toBe(PERMISSIONS.length);
   });
 
