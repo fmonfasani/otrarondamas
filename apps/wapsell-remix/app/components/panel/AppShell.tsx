@@ -8,6 +8,7 @@ import {
   Bike,
   Boxes,
   Calculator,
+  CircleDollarSign,
   IdCard,
   Landmark,
   Banknote,
@@ -213,6 +214,8 @@ function allGroups(): NavGroup[] {
       icon: BarChart3,
       tabs: [
         { to: `${base}/reportes`, label: 'Reportes', icon: BarChart3, roles: MANAGERS },
+        // OR-B4-083: what came in and went out, from every module; the Owner's alone (D-FIN-16 C).
+        { to: `${base}/reportes/ingresos-y-gastos`, label: 'Ingresos y gastos', icon: CircleDollarSign, roles: ['OWNER'] },
         { to: `${base}/auditoria`, label: 'Auditoría', icon: History },
         // SSD-RNT-001: what the business earns is the Owner's alone (D-FIN-16 C).
         { to: `${base}/reportes/rentabilidad`, label: 'Rentabilidad', icon: TrendingUp, roles: ['OWNER'] },
