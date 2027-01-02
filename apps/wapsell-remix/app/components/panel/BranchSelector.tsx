@@ -1,6 +1,34 @@
-import { Form, useSubmit } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { Form, useLocation, useSubmit } from 'react-router';
 import { Store } from 'lucide-react';
-import { selectableBranches, type BranchOption } from '~/utils/branches';
+import { isHalfFilled, selectableBranches, type BranchOption } from '~/utils/branches';
+
+const LEAVE = 'Hay algo escrito sin guardar en esta pantalla. ¿Cambiar de sucursal igual?';
+
+/**
+ * Whether something was typed on this screen and not sent (SSD-SUC-001 §27.2): changing the branch
+ * goes to another list and loses it. It starts over on each screen and when a form is sent.
+ */
+function useHalfFilled() {
+  const typed = useRef(false);
+  const { key } = useLocation();
+  useEffect(() => {
+    typed.current = false;
+    const onInput = (event: Event) => {
+      if (isHalfFilled(event.target as Element | null)) typed.current = true;
+    };
+    const onSubmit = () => {
+      typed.current = false;
+    };
+    document.addEventListener('input', onInput);
+    document.addEventListener('submit', onSubmit);
+    return () => {
+      document.removeEventListener('input', onInput);
+      document.removeEventListener('submit', onSubmit);
+    };
+  }, [key]);
+  return typed;
+}
 
 /**
  * SSD-SUC-001 — in which branch the person works, in the header of the whole panel. With one branch
@@ -12,6 +40,7 @@ export function BranchSelector({
   back,
 }: Readonly<{ branches: BranchOption[]; chosen: string | null; back: string }>) {
   const submit = useSubmit();
+  const typed = useHalfFilled();
   const options = selectableBranches(branches);
   if (options.length < 2) return null;
   return (
@@ -22,7 +51,14 @@ export function BranchSelector({
         name="sucursal"
         aria-label="Sucursal"
         defaultValue={chosen ?? 'todas'}
-        onChange={(event) => void submit(event.currentTarget.form)}
+        onChange={(event) => {
+          const select = event.currentTarget;
+          if (typed.current && !window.confirm(LEAVE)) {
+            select.value = chosen ?? 'todas';
+            return;
+          }
+          void submit(select.form);
+        }}
       >
         <option value="todas">Todas las sucursales</option>
         {options.map((branch) => (
