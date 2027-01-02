@@ -20,7 +20,7 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | # | Módulo | Prioridad | Nivel SSD | Implementación (backlog) | Código API | Tests unitarios en esas carpetas | Procesos | Casos | Variantes | §17 | Variantes con test |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | M01 | [Pedidos](#m01) | P0 | 🟩 | IN_PROGRESS | `orders`, `pedidos-wapsell`, `store` | 15 | 8 | 13 | 33 | 17 | 13 |
-| M02 | [Identidad y acceso](#m02) | P0 | 🟩 | IN_PROGRESS | `auth`, `authorization`, `authorizations`, `membership`, `invitations`, `users` | 26 | 11 | 11 | 32 | 21 | 0 |
+| M02 | [Identidad y acceso](#m02) | P0 | 🟩 | IN_PROGRESS | `auth`, `authorization`, `authorizations`, `membership`, `invitations`, `users` | 28 | 11 | 11 | 32 | 21 | 0 |
 | M03 | [Arquitectura y contrato de eventos](#m03) | P0 | 🟩 | IN_PROGRESS | `network-profiles` | 3 | 3 | 4 | 11 | 0 | 0 |
 | M04 | [Identidad única](#m04) | P0 | ↪ | IN_PROGRESS | `auth` | 14 | 8 | 12 | 12 | 0 | 0 |
 | M05 | [N1 Perfiles de la Red](#m05) | P0 | 🟩 | IN_PROGRESS | `network-profiles`, `profile-photo` | 4 | 7 | 9 | 18 | 12 | 0 |
@@ -41,7 +41,7 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | M20 | [Carrito y checkout](#m20) | P2 | 🟩 | IMPLEMENTED | `cart` | 0 | 11 | 10 | 23 | 11 | 0 |
 | M21 | [Entregas](#m21) | P2 | 🟩 | IN_PROGRESS | `orders` | 8 | 8 | 7 | 20 | 13 | 0 |
 | M22 | [Process Intelligence](#m22) | P2 | 🟩 | IN_PROGRESS | `process-intelligence` | 6 | 9 | 4 | 8 | 0 | 0 |
-| M23 | [Organización (equipo y legajo)](#m23) | P2 | 🟩 | IN_PROGRESS | `dossier`, `membership` | 6 | 9 | 6 | 12 | 8 | 0 |
+| M23 | [Organización (equipo y legajo)](#m23) | P2 | 🟩 | IN_PROGRESS | `dossier`, `membership` | 7 | 9 | 6 | 12 | 8 | 0 |
 | M24 | [N5 Liquidaciones de la Red](#m24) | P2 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 5 | 10 | 0 | 0 |
 | M25 | [N6 Social](#m25) | P2 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 6 | 12 | 0 | 0 |
 | M26 | [Descubrimiento en Explorer](#m26) | P2 | 🟩 | NOT_STARTED | `explorer` | 5 | 2 | 4 | 8 | 0 | 0 |

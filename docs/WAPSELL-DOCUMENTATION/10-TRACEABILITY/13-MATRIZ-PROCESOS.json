@@ -714,7 +714,7 @@
         {
           "folder": "apps/api/src/authorization",
           "exists": true,
-          "unitSpecs": 7
+          "unitSpecs": 8
         },
         {
           "folder": "apps/api/src/authorizations",
@@ -724,7 +724,7 @@
         {
           "folder": "apps/api/src/membership",
           "exists": true,
-          "unitSpecs": 3
+          "unitSpecs": 4
         },
         {
           "folder": "apps/api/src/invitations",
@@ -2255,7 +2255,7 @@
       "surface": "Ambos",
       "level": "🟩",
       "decisions": "APROBADAS 2026-12-17 (01-11 A, 12 B)",
-      "implementation": "IN_PROGRESS (tablas con RLS, API de los dos lados y pantallas del panel y de la App Cliente)",
+      "implementation": "IN_PROGRESS (tablas con RLS, API de los dos lados, pantallas del panel y de la App Cliente, avisos y chat del acuerdo)",
       "priority": "P0",
       "sources": [
         "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-COL-001_Colaboraciones_v0.1.md"
@@ -10715,7 +10715,7 @@
         {
           "folder": "apps/api/src/membership",
           "exists": true,
-          "unitSpecs": 3
+          "unitSpecs": 4
         }
       ],
       "processes": [
