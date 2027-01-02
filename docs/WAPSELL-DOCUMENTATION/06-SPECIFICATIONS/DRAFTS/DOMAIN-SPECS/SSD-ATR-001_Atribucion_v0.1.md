@@ -715,6 +715,14 @@ AuditLog: `ATRIBUCION_CODIGO_PROPUESTO`, `ATRIBUCION_CODIGO_ACEPTADO`, `ATRIBUCI
 - El @alias se escribe, sin autocompletar; desde la ficha del creador llega cargado.
 - El aviso al creador de que tiene una propuesta nueva y la parte de Process Intelligence (§28) quedan para PR D.
 
+**Estado de PR D (2027-01-02), implementado:** aviso al creador y Process Intelligence. Las pantallas ATR-V04 y ATR-V05 ya estaban en PR C. Precisiones al programarlo, a confirmar por el Owner al revisar el PR:
+
+- **Aviso de una propuesta:** email a la cuenta de Wapsell del creador (solo si confirmó su dirección), notificación en los navegadores donde activó los avisos y un cartel en «Mi perfil». Como mucho un aviso por día de cada negocio al mismo creador. Si falla el envío, la propuesta queda igual en «Mis códigos».
+- Las notificaciones del navegador se guardan por tienda donde la persona es cliente: a un creador que no es cliente de ninguna le llega solo el email.
+- **Registros de §28.A:** `attribution-event-log.ts` y `attribution-process.service.ts`, `--attribution-log` en `process-check.cli.ts`, el análisis de §28.C en su reporte y dos flujos («Códigos de creadores» y «Ventas con código») en Plataforma › Uso › Flujos.
+- `AttributionRejected` no lleva motivo: no se guarda si fue autocompra o una cuenta borrada. `NO_CAPTURE` no se registra, porque sería cada venta sin código.
+- **Queda pendiente:** las alertas al comercio de §28.D (falta decidir desde cuántas ventas y qué porcentaje de anulaciones avisar) y la serie semanal en Reportes de §28.F (se define con SSD-RPT-001).
+
 **Plan B si D2 se demora** (SSD-RED-000 §19): el consumidor de PR C lee las ventas nuevas desde la tabla, con una marca de agua por `createdAt` e id. Se cambia a eventos cuando exista el outbox, sin cambiar las tablas.
 
 Todos los campos nuevos son opcionales: ninguna pantalla ni cliente actual se rompe.

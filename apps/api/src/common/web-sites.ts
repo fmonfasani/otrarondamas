@@ -14,6 +14,12 @@ export function withoutTrailingSlashes(address: string): string {
   return address.slice(0, end);
 }
 
+/** The customers' app, for links in e-mails. */
+export const customerWebUrl = () =>
+  withoutTrailingSlashes(
+    process.env.WEB_APP_URL || process.env.FRONTEND_URL || 'https://app.wapsell.com',
+  );
+
 /** Whether Wapsell Negocios already has its own site (SSD-IAM-003). */
 export const separatedSites = () => (process.env.BUSINESS_WEB_URL ?? '').trim() !== '';
 

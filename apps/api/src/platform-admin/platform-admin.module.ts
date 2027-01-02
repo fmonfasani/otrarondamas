@@ -24,6 +24,7 @@ import { PlatformFlowsService } from './usage/platform-flows.service';
 import { OrderIntegrityService } from '../process-intelligence/order-integrity.service';
 import { SalesProcessService } from '../process-intelligence/sales-process.service';
 import { CashProcessService } from '../process-intelligence/cash-process.service';
+import { AttributionProcessService } from '../process-intelligence/attribution-process.service';
 import { PurchasesProcessService } from '../process-intelligence/purchases-process.service';
 import { UsageSnapshotScheduler } from './usage/usage-snapshot.scheduler';
 import { UsageVisitCollector } from './usage/usage-visit.collector';
@@ -60,6 +61,7 @@ import { SuscripcionModule } from '../suscripcion/suscripcion.module';
     SalesProcessService,
     CashProcessService,
     PurchasesProcessService,
+    AttributionProcessService,
     UsageSnapshotScheduler,
     UsageVisitCollector,
     UsageGuideService,

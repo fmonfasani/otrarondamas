@@ -7,7 +7,7 @@ import { USAGE_WINDOWS, numberText, parseUsageWindow, usageQuery, type UsageFlow
 
 export const meta: MetaFunction = () => [{ title: 'Flujos · Uso de funciones · Plataforma · Wapsell' }];
 
-/** PLAN-PLT-USO-002 §7 — how far the Businesses' sales, orders, cash and purchases go. */
+/** PLAN-PLT-USO-002 §7 — how far the Businesses' sales, orders, cash, purchases and creators' codes go. */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const dias = parseUsageWindow(new URL(request.url).searchParams.get('dias'));
@@ -22,7 +22,7 @@ export default function PlatformUsageFlows() {
   return (
     <PlatformShell
       title="Flujos"
-      subtitle={`Hasta dónde llegan las ventas, pedidos, cajas y compras que empezaron en los últimos ${dias} días`}
+      subtitle={`Hasta dónde llegan las ventas, pedidos, cajas, compras y códigos de creadores que empezaron en los últimos ${dias} días`}
     >
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Link to={`${base}?${usageQuery({ dias })}`} className="font-semibold text-[color:var(--action-primary-strong)]">

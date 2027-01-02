@@ -13,7 +13,8 @@ import { EmailService } from '../email/email.service';
 import type { BusinessContext } from '../business-context/business-context.types';
 import { notificationPreview } from './messaging.service';
 import { PerformanceCollector } from '../performance/performance.collector';
-import { businessWebUrl } from '../common/web-sites';
+import { escapeHtml } from '../common/escape-html';
+import { businessWebUrl, customerWebUrl } from '../common/web-sites';
 import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 
 /**
@@ -84,21 +85,6 @@ export function alertAfterMs(): number {
 export function alertEveryMs(): number {
   const configured = Number(process.env.MESSAGE_ALERT_EVERY_MS);
   return Number.isFinite(configured) && configured >= 0 ? configured : 60_000;
-}
-
-const webAppUrl = () =>
-  (process.env.WEB_APP_URL || process.env.FRONTEND_URL || 'https://app.wapsell.com').replace(
-    /\/+$/,
-    '',
-  );
-
-export function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 /** The e-mail about unread customer messages. Every value from people is escaped. */
@@ -520,6 +506,25 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
     return this.sendAll(subscriptions, () => payload);
   }
 
+  /**
+   * SSD-ATR-001 PR D — something for the person and not about a store's chat: to every browser where
+   * this buyer turned the avisos on, once each.
+   */
+  async pushToBuyer(
+    compradorId: string,
+    notice: { title: string; body: string; url: string; tag: string },
+  ): Promise<number> {
+    if (!this.pushEnabled()) return 0;
+    const accounts = await this.buyerAccounts(compradorId);
+    if (accounts.length === 0) return 0;
+    const saved = await this.prisma.pushSubscription.findMany({
+      where: { userId: null, customerId: { in: accounts.map((a) => a.id) } },
+    });
+    const browsers = [...new Map(saved.map((s) => [s.endpoint, s])).values()];
+    const payload = JSON.stringify(notice);
+    return this.sendAll(browsers, () => payload);
+  }
+
   private async orderNotice(businessId: string, orderId: string) {
     const order = await this.prisma.pedido.findFirst({
       where: { id: orderId, businessId },
@@ -766,7 +771,7 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
       unread: alert.unread,
       preview: notificationPreview(newest),
       // SSD-IAM-003: the panel is on Wapsell Negocios' site.
-      link: `${businessWebUrl(webAppUrl())}/panel/mensajes?c=${alert.conversationId}`,
+      link: `${businessWebUrl(customerWebUrl())}/panel/mensajes?c=${alert.conversationId}`,
       afterMinutes: minutes(alertAfterMs()),
     });
     return this.email.send(user.email, mail.subject, mail.html);
@@ -810,7 +815,7 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
       businessName: business.nombre,
       unread: reply.unread,
       preview: notificationPreview(newest),
-      link: `${webAppUrl()}/tienda/${business.slug}/chat`,
+      link: `${customerWebUrl()}/tienda/${business.slug}/chat`,
     });
     return this.email.send(customer.email, mail.subject, mail.html);
   }
