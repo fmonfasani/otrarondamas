@@ -36,5 +36,7 @@ import { CreatorAttributionController } from './creator-attribution.controller';
     AttributionPersonReader,
     AttributionRecorderService,
   ],
+  // SSD-COL-001: the creators' @alias and whether they are active.
+  exports: [AttributionPersonReader],
 })
 export class AttributionModule {}

@@ -7,6 +7,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { I18nModule } from './i18n/i18n.module';
 import { AuthModule } from './auth/auth.module';
 import { AttributionModule } from './attribution/attribution.module';
+import { CollaborationsModule } from './collaborations/collaborations.module';
 import { NetworkProfilesModule } from './network-profiles/network-profiles.module';
 import { ModerationModule } from './moderation/moderation.module';
 import { StoreBlocksModule } from './store-blocks/store-blocks.module';
@@ -70,6 +71,7 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     AuthModule,
     NetworkProfilesModule,
     AttributionModule,
+    CollaborationsModule,
     // OR-B4-065: «Reportar», and Wapsell's answer to each report.
     ModerationModule,
     StoreBlocksModule,

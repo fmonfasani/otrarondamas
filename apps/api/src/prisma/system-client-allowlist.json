@@ -26,6 +26,7 @@
     "auth/password-reset.service.ts",
     "auth/signup.service.ts",
     "business-context/business-context.service.ts",
+    "collaborations/collaboration.reader.ts",
     "customer-notices/customer-notice.service.ts",
     "customer-notices/order-notice.service.ts",
     "devoluciones/devoluciones.service.ts",
