@@ -13,6 +13,8 @@ import { PurchasesProcessService } from '../../process-intelligence/purchases-pr
 import { PURCHASES_ACTIVITIES } from '../../process-intelligence/purchases-event-log';
 import { SalesProcessService } from '../../process-intelligence/sales-process.service';
 import { SALES_ACTIVITIES } from '../../process-intelligence/sales-event-log';
+import { SETTLEMENT_ACTIVITIES } from '../../process-intelligence/settlements-event-log';
+import { SettlementsProcessService } from '../../process-intelligence/settlements-process.service';
 import { PlatformUsageService, windowOf } from './platform-usage.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -113,6 +115,18 @@ export const FLOWS: readonly Flow[] = [
       { actividad: COLLABORATION_ACTIVITIES.CANCELLED, nombre: 'Cancelado' },
     ],
   },
+  {
+    clave: 'liquidaciones',
+    nombre: 'Cuentas con creadores',
+    pasos: [
+      { actividad: SETTLEMENT_ACTIVITIES.OPENED, nombre: 'Abierta' },
+      { actividad: SETTLEMENT_ACTIVITIES.DUE, nombre: 'Para pagar' },
+      { actividad: SETTLEMENT_ACTIVITIES.NOTHING_DUE, nombre: 'Sin nada a pagar' },
+      { actividad: SETTLEMENT_ACTIVITIES.REPORTED, nombre: 'Con pago informado' },
+      { actividad: SETTLEMENT_ACTIVITIES.DISPUTED, nombre: 'Con pago no recibido' },
+      { actividad: SETTLEMENT_ACTIVITIES.CONFIRMED, nombre: 'Confirmada' },
+    ],
+  },
 ];
 
 /**
@@ -152,7 +166,7 @@ export function flowSummary(
 /**
  * PLAN-PLT-USO-002 §7 «Flujos» — how far the Businesses' cases go in each process, from the
  * read-only Process Intelligence event logs (SSD-SAL-001, SSD-CASH-001, SSD-PROC-001, SSD-ATR-001,
- * SSD-COL-001 and the Order to Cash log). Counts only: no amounts, names or free text.
+ * SSD-COL-001, SSD-STL-001 and the Order to Cash log). Counts only: no amounts, names or free text.
  */
 @Injectable()
 export class PlatformFlowsService {
@@ -164,6 +178,7 @@ export class PlatformFlowsService {
     private readonly purchases: PurchasesProcessService,
     private readonly attribution: AttributionProcessService,
     private readonly collaborations: CollaborationsProcessService,
+    private readonly settlements: SettlementsProcessService,
   ) {}
 
   async flows(dias = 30, now = new Date()) {
@@ -183,6 +198,7 @@ export class PlatformFlowsService {
     logs.codigos = await read({ eventLog: (id) => this.attribution.codeLog(id) });
     logs.atribucion = await read(this.attribution);
     logs.colaboraciones = await read(this.collaborations);
+    logs.liquidaciones = await read(this.settlements);
     return {
       dias: window,
       flujos: FLOWS.map((f) => ({

@@ -40,7 +40,7 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | M19 | [Clientes](#m19) | P2 | 🟩 | IN_PROGRESS | `customers` | 3 | 8 | 6 | 12 | 6 | 0 |
 | M20 | [Carrito y checkout](#m20) | P2 | 🟩 | IMPLEMENTED | `cart` | 0 | 11 | 10 | 23 | 11 | 0 |
 | M21 | [Entregas](#m21) | P2 | 🟩 | IN_PROGRESS | `orders` | 8 | 8 | 7 | 20 | 13 | 0 |
-| M22 | [Process Intelligence](#m22) | P2 | 🟩 | IN_PROGRESS | `process-intelligence` | 7 | 9 | 4 | 8 | 0 | 0 |
+| M22 | [Process Intelligence](#m22) | P2 | 🟩 | IN_PROGRESS | `process-intelligence` | 8 | 9 | 4 | 8 | 0 | 0 |
 | M23 | [Organización (equipo y legajo)](#m23) | P2 | 🟩 | IN_PROGRESS | `dossier`, `membership` | 7 | 9 | 6 | 12 | 8 | 0 |
 | M24 | [N5 Liquidaciones de la Red](#m24) | P2 | 🟩 | IN_PROGRESS | — (sin código) | — | 2 | 5 | 10 | 0 | 0 |
 | M25 | [N6 Social](#m25) | P2 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 6 | 12 | 0 | 0 |
@@ -54,7 +54,7 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | M33 | [Contabilidad](#m33) | P3 | 🟩 | IN_PROGRESS | `customers`, `cuenta-corriente` | 3 | 9 | 8 | 31 | 0 | 0 |
 | M34 | [N7 Reputación](#m34) | P3 | 🟩 | IN_PROGRESS | `orders` | 8 | 2 | 5 | 9 | 0 | 0 |
 | M35 | [N10 Impulsa](#m35) | P3 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 6 | 9 | 0 | 0 |
-| M36 | [Event logs de la Red](#m36) | P3 | ↪ | IN_PROGRESS | `process-intelligence` | 7 | 1 | 1 | 3 | 0 | 0 |
+| M36 | [Event logs de la Red](#m36) | P3 | ↪ | IN_PROGRESS | `process-intelligence` | 8 | 1 | 1 | 3 | 0 | 0 |
 | M37 | [Cupones de creador y premios](#m37) | P3 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 4 | 8 | 0 | 0 |
 | M38 | [Smart Inventory Vision (conteo por CCTV y visión clásica)](#m38) | P2 | 🟨 | NOT_STARTED | — (sin código) | — | 2 | 2 | 6 | 0 | 0 |
 | M39 | [Alta rápida de productos (foto, sugerencia, código y QR)](#m39) | P1 | 🟩 | NOT_STARTED | `catalog` | 22 | 6 | 10 | 10 | 6 | 0 |

@@ -591,7 +591,16 @@ Precisiones de las pantallas, a confirmar por el Owner al revisar el PR:
 - **Abrir chat** usa el del acuerdo más reciente de la cuenta. Una cuenta que solo tiene un ajuste o un saldo no muestra el botón. En el panel pide el permiso de ese chat (`CAMPAIGNS_MANAGE`).
 - **«Mi perfil en la Red»** muestra a los creadores cuántos pagos les falta confirmar.
 
-**Orden de lo que sigue:** (D) avisos y Process Intelligence.
+**Avisos y Process Intelligence** (`settlement-notice.service.ts`, `settlements-event-log.ts`) implementados, sin migraciones. Precisiones, a confirmar por el Owner al revisar el PR:
+
+- **Una cuenta para pagar** se le avisa al negocio una sola vez, de 9 a 21 (hora argentina), porque el mes cierra a la 1 de la mañana. Si hay varias, va un solo mensaje por todas. La primera vez incluye las que ya estaban para pagar.
+- **Recordatorio:** uno solo, 30 días después de ese aviso, si sigue para pagar. Una cuenta en disputa no se recuerda.
+- **Pago informado** le llega al creador; **confirmado** y **no recibido**, al negocio, en el momento.
+- En el negocio reciben los avisos quienes pueden informar pagos (`SETTLEMENTS_MANAGE`). Van por notificación y por email, sin montos, referencias ni motivos.
+- La marca de «ya avisado» es una entrada de auditoría (`LIQUIDACION_AVISO`, `LIQUIDACION_RECORDATORIO`).
+- El registro de proceso sale de la auditoría, con un caso por cuenta y sin montos ni nombres. Se ve en la pantalla Flujos de la plataforma («Cuentas con creadores») y con `--settlements-log`.
+
+**Queda afuera:** el premio de Impulsa (D-STL-06), que depende de SSD-BST-001, y los eventos de §25 como tales, que esperan el outbox (D-RED-17 A).
 
 ## 37. Riesgos y decisiones pendientes
 

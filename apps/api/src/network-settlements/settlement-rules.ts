@@ -14,6 +14,11 @@ const NAMES =
 
 /** The day in Argentina. The one of `payments` is not used: this module never imports it (§34). */
 export const dayOf = (at: Date) => toDay(new Date(at.getTime() - 3 * HOUR_MS));
+/** From 9 to 21 in Argentina: when a message that can wait is sent. */
+export const isDaytime = (now: Date) => {
+  const hour = new Date(now.getTime() - 3 * HOUR_MS).getUTCHours();
+  return hour >= 9 && hour < 21;
+};
 /** A month closes an hour after it ends, so its last sales are already in. */
 export const closingDay = (now: Date) => dayOf(new Date(now.getTime() - HOUR_MS));
 

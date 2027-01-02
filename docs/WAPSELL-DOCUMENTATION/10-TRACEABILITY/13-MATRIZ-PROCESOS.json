@@ -10509,7 +10509,7 @@
         {
           "folder": "apps/api/src/process-intelligence",
           "exists": true,
-          "unitSpecs": 7
+          "unitSpecs": 8
         }
       ],
       "processes": [
@@ -11024,7 +11024,7 @@
       "surface": "Ambos",
       "level": "🟩",
       "decisions": "APROBADAS 2026-12-28 (D-STL-01..08: 01 B, resto A)",
-      "implementation": "IN_PROGRESS (tablas, API y pantallas del panel y «Mis cobros»)",
+      "implementation": "IN_PROGRESS (tablas, API, pantallas, avisos y Process Intelligence)",
       "priority": "P2",
       "sources": [
         "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-STL-001_Liquidaciones_Red_v0.1.md"
@@ -13586,7 +13586,7 @@
         {
           "folder": "apps/api/src/process-intelligence",
           "exists": true,
-          "unitSpecs": 7
+          "unitSpecs": 8
         }
       ],
       "processes": [
