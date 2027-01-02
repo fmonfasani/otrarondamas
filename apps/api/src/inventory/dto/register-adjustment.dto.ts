@@ -1,4 +1,13 @@
-import { IsNotEmpty, IsNumber, IsString, IsUUID, NotEquals } from 'class-validator';
+import {
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  NotEquals,
+} from 'class-validator';
+import { ADJUSTMENT_CAUSES, type AdjustmentCause } from '../movement-causes';
 
 /* eslint-disable indent -- known false positive of the base ESLint
    `indent` rule with TypeScript decorators on class properties (it does
@@ -25,12 +34,13 @@ export class RegisterAdjustmentDto {
   @NotEquals(0)
   cantidad: number;
 
-  // Reason is mandatory and free text, auditable (INV-AJ-01) — not a closed
-  // enum as in the cash register (Ingreso/Egreso/Gasto/Retiro), because the
-  // real reason for an adjustment ('physical count', 'damaged product',
-  // 'initial load error') is not catalogued yet and it is not appropriate to
-  // invent a taxonomy without the owner's confirmation.
+  // D-INV-04 A (Owner 2027-01-01): the cause is chosen from a fixed list, so shrinkage can be
+  // measured by cause. The reason in words is optional, except for «Otro».
+  @IsIn(ADJUSTMENT_CAUSES)
+  causa: AdjustmentCause;
+
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  motivo: string;
+  @MaxLength(300)
+  motivo?: string;
 }

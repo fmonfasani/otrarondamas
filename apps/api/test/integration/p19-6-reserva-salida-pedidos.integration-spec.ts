@@ -203,7 +203,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
     await move(first, 'EN_CAMINO');
     const out = await movementsOf(first);
     expect(out).toHaveLength(1);
-    expect(out[0]).toMatchObject({ tipoMovimiento: 'Salida', motivo: 'Venta' });
+    expect(out[0]).toMatchObject({ tipoMovimiento: 'SALIDA', motivo: 'Venta' });
     expect(Number(out[0].cantidad)).toBe(3);
     expect(Number(out[0].costoUnitario)).toBe(10);
     expect(await stockRow(product)).toMatchObject({ stockTotal: 0, reservado: 0, disponible: 0 });
@@ -222,7 +222,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
     await move(id, 'CONFIRMADO');
     await move(id, 'ENTREGADO');
     const out = await movementsOf(id);
-    expect(out.map((m) => [m.tipoMovimiento, Number(m.cantidad)])).toEqual([['Salida', 4]]);
+    expect(out.map((m) => [m.tipoMovimiento, Number(m.cantidad)])).toEqual([['SALIDA', 4]]);
     expect(await lotQuantity(pickup.lot)).toBe(0);
   });
 
@@ -235,7 +235,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
 
     await move(id, 'ENTREGA_FALLIDA');
     expect(await lotQuantity(goods.lot)).toBe(6);
-    const back = (await movementsOf(id)).filter((m) => m.tipoMovimiento === 'Entrada');
+    const back = (await movementsOf(id)).filter((m) => m.tipoMovimiento === 'ENTRADA');
     expect(back).toHaveLength(1);
     expect(back[0]).toMatchObject({ motivo: 'Entrega fallida', loteId: goods.lot });
     expect(Number(back[0].costoUnitario)).toBe(10);
@@ -246,9 +246,9 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
     expect(await lotQuantity(goods.lot)).toBe(2);
     await move(id, 'ENTREGADO');
     expect((await movementsOf(id)).map((m) => m.tipoMovimiento)).toEqual([
-      'Salida',
-      'Entrada',
-      'Salida',
+      'SALIDA',
+      'ENTRADA',
+      'SALIDA',
     ]);
     await expect(orders.cancelOrder(id, company, user)).rejects.toThrow(ConflictException);
   });
@@ -286,12 +286,14 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
       await prisma.pedido.update({ where: { id }, data: { estado: 'CONFIRMADO' } });
       await scoped
         .forCompany(company)
-        .$transaction((tx) => inventory.deductStock(tx, company, goods.id, 2, 'Venta', id, user));
+        .$transaction((tx) =>
+          inventory.deductStock(tx, company, goods.id, 2, 'Venta', 'VENTA', id, user),
+        );
       return id;
     };
     const shipped = await legacy();
     await move(shipped, 'EN_CAMINO');
-    expect((await movementsOf(shipped)).filter((m) => m.tipoMovimiento === 'Salida')).toHaveLength(
+    expect((await movementsOf(shipped)).filter((m) => m.tipoMovimiento === 'SALIDA')).toHaveLength(
       1,
     );
     expect(await lotQuantity(goods.lot)).toBe(8);

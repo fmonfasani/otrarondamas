@@ -28,30 +28,33 @@ describe('inventory helpers', () => {
     expect(inventoryAbilities('VENDEDOR')).toEqual({ adjust: false, setMinimum: false, purchases: false });
   });
 
-  it('turns direction + quantity + reason into a signed adjustment that follows the unit', () => {
-    expect(adjustmentFrom(formOf([['direccion', 'salida'], ['cantidad', '3'], ['motivo', 'Rotura'], ['detalle', '']]))).toEqual({
+  it('turns direction + quantity + cause into a signed adjustment that follows the unit (D-INV-04)', () => {
+    expect(adjustmentFrom(formOf([['direccion', 'salida'], ['cantidad', '3'], ['causa', 'ROTURA'], ['detalle', '']]))).toEqual({
       ok: true,
       cantidad: -3,
-      motivo: 'Rotura',
+      causa: 'ROTURA',
     });
-    expect(adjustmentFrom(formOf([['direccion', 'entrada'], ['cantidad', '2'], ['motivo', 'Conteo físico'], ['detalle', 'góndola']]))).toEqual({
+    expect(adjustmentFrom(formOf([['direccion', 'entrada'], ['cantidad', '2'], ['causa', 'CONTEO'], ['detalle', 'góndola']]))).toEqual({
       ok: true,
       cantidad: 2,
-      motivo: 'Conteo físico: góndola',
+      causa: 'CONTEO',
+      motivo: 'góndola',
     });
+    expect(adjustmentFrom(formOf([['cantidad', '1'], ['causa', 'Merma']]))).toEqual({ ok: false, message: 'Elige el motivo del ajuste.' });
+    expect(adjustmentFrom(formOf([['cantidad', '1'], ['causa', 'OTRO'], ['detalle', 'se mojó']]))).toMatchObject({ ok: true, causa: 'OTRO', motivo: 'se mojó' });
     // D-INV-05: a product by the unit stays whole; one by the kilo takes up to 3 decimals.
-    expect(adjustmentFrom(formOf([['unidadBase', 'UNIDAD'], ['cantidad', '1,5'], ['motivo', 'Rotura']]))).toEqual({
+    expect(adjustmentFrom(formOf([['unidadBase', 'UNIDAD'], ['cantidad', '1,5'], ['causa', 'ROTURA']]))).toEqual({
       ok: false,
       message: 'Esta unidad se cuenta en números enteros.',
     });
-    expect(adjustmentFrom(formOf([['unidadBase', 'KILOGRAMO'], ['direccion', 'salida'], ['cantidad', '0,350'], ['motivo', 'Merma']]))).toEqual({
+    expect(adjustmentFrom(formOf([['unidadBase', 'KILOGRAMO'], ['direccion', 'salida'], ['cantidad', '0,350'], ['causa', 'VENCIMIENTO']]))).toEqual({
       ok: true,
       cantidad: -0.35,
-      motivo: 'Merma',
+      causa: 'VENCIMIENTO',
     });
-    expect(adjustmentFrom(formOf([['unidadBase', 'KILOGRAMO'], ['cantidad', '0,0005'], ['motivo', 'Merma']]))).toMatchObject({ ok: false });
-    expect(adjustmentFrom(formOf([['unidadBase', 'KILOGRAMO'], ['cantidad', '0'], ['motivo', 'Merma']]))).toMatchObject({ ok: false });
-    expect(adjustmentFrom(formOf([['cantidad', '1'], ['motivo', 'Otro'], ['detalle', '']]))).toMatchObject({ ok: false });
+    expect(adjustmentFrom(formOf([['unidadBase', 'KILOGRAMO'], ['cantidad', '0,0005'], ['causa', 'ROTURA']]))).toMatchObject({ ok: false });
+    expect(adjustmentFrom(formOf([['unidadBase', 'KILOGRAMO'], ['cantidad', '0'], ['causa', 'ROTURA']]))).toMatchObject({ ok: false });
+    expect(adjustmentFrom(formOf([['cantidad', '1'], ['causa', 'OTRO'], ['detalle', '']]))).toMatchObject({ ok: false });
   });
 
   it('reads purchase rows, skips blank ones and rejects duplicates', () => {
@@ -126,18 +129,18 @@ describe('inventory and purchases routes', () => {
   it('registers a stock adjustment on a batch', async () => {
     api.mockResolvedValueOnce(ok({ id: 'mov-1' }));
     const response = await post(inventoryAction, 'inventario', [
-      ['intent', 'adjust'], ['loteId', 'lote-1'], ['direccion', 'salida'], ['cantidad', '2'], ['motivo', 'Rotura'], ['detalle', ''],
+      ['intent', 'adjust'], ['loteId', 'lote-1'], ['direccion', 'salida'], ['cantidad', '2'], ['causa', 'ROTURA'], ['detalle', ''],
     ]);
     await expect(response.json()).resolves.toEqual({ ok: true, message: 'Ajuste registrado.' });
     expect(api.mock.calls[0]).toEqual([
       'http://api.test/inventario/ajustes',
-      expect.objectContaining({ method: 'POST', body: JSON.stringify({ loteId: 'lote-1', cantidad: -2, motivo: 'Rotura' }) }),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ loteId: 'lote-1', cantidad: -2, causa: 'ROTURA' }) }),
     ]);
   });
 
   it('shows the API reason when an adjustment would go negative', async () => {
     api.mockResolvedValueOnce(new Response(JSON.stringify({ message: 'El ajuste dejaría el lote con cantidad negativa' }), { status: 400 }));
-    const response = await post(inventoryAction, 'inventario', [['intent', 'adjust'], ['loteId', 'lote-1'], ['direccion', 'salida'], ['cantidad', '99'], ['motivo', 'Rotura']]);
+    const response = await post(inventoryAction, 'inventario', [['intent', 'adjust'], ['loteId', 'lote-1'], ['direccion', 'salida'], ['cantidad', '99'], ['causa', 'ROTURA']]);
     await expect(response.json()).resolves.toMatchObject({ ok: false, message: expect.stringContaining('negativa') });
   });
 

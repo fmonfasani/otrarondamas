@@ -329,7 +329,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
   it('BC-04: registerAdjustment resolves empresaId from Membership', async () => {
     const session = sessionOf(usuarioA.id, companyB.id);
     const result = await inventory.registerAdjustment(
-      { loteId: batchA.id, cantidad: 5, motivo: 'S-V1-05 Test' },
+      { loteId: batchA.id, cantidad: 5, causa: 'OTRO', motivo: 'S-V1-05 Test' },
       session,
     );
     expect(result.businessId).toBe(companyA.id);
@@ -379,7 +379,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
     const session = sessionOf(usuarioA.id, companyA.id);
     await expect(
       inventory.registerAdjustment(
-        { loteId: 'non-existent', cantidad: 5, motivo: 'test' },
+        { loteId: 'non-existent', cantidad: 5, causa: 'OTRO', motivo: 'test' },
         session,
       ),
     ).rejects.toThrow();

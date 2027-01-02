@@ -7,7 +7,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-INV-001. El archivo conserva el nombre `SPEC-INV-001_Inventory_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Versión | 0.4 (D-INV-04 implementado) — sucede a 0.3 |
 | Estado | **DRAFT**. Decisiones nuevas D-INV-01..09 **APROBADAS** por el Owner el 2026-12-21 con la opción A (§37.2); ninguna implementada todavía. Heredadas como aprobadas: ADR-002, ADR-003, ADR-004, ADR-005, ADR-013, ADR-DAT-009, OR-B4-012, OR-B4-015, OR-B4-041, OR-B4-046 (D8, regla 9), OR-B4-049 y D-09 del SDD de inventario (vender un lote vencido queda permitido y marcado) |
 | Fecha | 2026-12-19 |
 | Dominio | Inventory |
@@ -22,6 +22,7 @@
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (lotes, movimientos con costo, salida por vencimiento, reservas calculadas desde pedidos, ajustes, carga inicial, conteo, alertas), 5 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-INV-01..09` |
 | 0.3 | 2026-12-21 | El Owner aprueba D-INV-01..09 con la opción A («Catálogo, apruebo las A», 2026-12-21 05:06 UTC). §37.2 pasa a APROBADA y los elementos que esperaban esas decisiones pasan de PENDIENTE a PROPUESTO. Nada de esto está implementado todavía; el orden de desarrollo está en `00-GOVERNANCE/PROJECT-STATUS/03-ROADMAP-DESARROLLO.md` |
+| 0.4 | 2027-01-01 | D-INV-04 implementado (PR aparte): `tipoMovimiento` pasa a enumerado `ENTRADA`/`SALIDA` y se agrega `causa` (enumerado `CausaMovimiento`: venta, compra, devolución, anulación, carga inicial, conteo, rotura, vencimiento, robo o pérdida, consumo interno, error de carga, otro). `motivo` queda como detalle en texto. La lista une la aprobada con los motivos que ya tenía el panel (decisión del Owner, 2027-01-01); «Entrega fallida» pasa a anulación. La migración convierte los textos actuales y se frena si hay un tipo que no sea Entrada o Salida; medir antes con `13-AUDIT/D-INV-04-MOVIMIENTOS-TEXTOS.sql` |
 
 ## 2. Resumen ejecutivo
 
@@ -177,7 +178,7 @@ flowchart LR
 | P-INV-04 | Toda escritura de stock por comandos de `InventoryService` | PROPUESTO (D-INV-01 A, aprobada 2026-12-21) |
 | P-INV-03 | Reservas calculadas o tabla de reservas | PROPUESTO (D-INV-02 A, aprobada 2026-12-21) |
 | Ubicaciones | Abrirlas con transferencias o mantener una sola | PROPUESTO (D-INV-03 A, aprobada 2026-12-21) |
-| Movimientos | Tipo y motivo como enumerados | PROPUESTO (D-INV-04 A, aprobada 2026-12-21) |
+| Movimientos | Tipo y causa como enumerados; el motivo queda como detalle | EXISTENTE (D-INV-04 A, 2027-01-01) |
 | P-INV-05 | Ajuste con decimales para kilo, litro y metro | PROPUESTO (D-INV-05 A, aprobada 2026-12-21) |
 | P-INV-08 | Días de aviso de vencimiento por negocio | PROPUESTO (D-INV-06 A, aprobada 2026-12-21) |
 | Todos | Eventos por outbox | PROPUESTO (D-INV-07 A, aprobada 2026-12-21) |
@@ -284,6 +285,7 @@ classDiagram
   class MovimientoStock {
     <<Entidad inmutable>>
     +tipoMovimiento
+    +causa
     +cantidad
     +costoUnitario
     +motivo
@@ -347,7 +349,8 @@ erDiagram
     string businessId
     string productoId
     string loteId
-    string tipoMovimiento "Entrada o Salida (texto)"
+    string tipoMovimiento "ENTRADA o SALIDA (enumerado)"
+    string causa "CausaMovimiento (enumerado)"
     decimal cantidad "18,4"
     decimal costoUnitario "18,4"
     string motivo "texto libre"
@@ -368,8 +371,9 @@ erDiagram
 |---|---|---|---|---|
 | `cantidad` | Lote | decimal 18,4 | Nunca negativa (BR-INV-007) | EXISTENTE |
 | `vencimiento` | Lote | fecha | Obligatoria si el producto controla vencimiento | EXISTENTE |
-| `tipoMovimiento` | MovimientoStock | texto | `Entrada` o `Salida` | EXISTENTE (D-INV-04) |
-| `motivo` | MovimientoStock | texto | `Venta`, `Compra`, `Devolucion`, `Anulación venta`, `Carga inicial`, `Conteo físico` o lo que escriba quien ajusta | EXISTENTE (D-INV-04) |
+| `tipoMovimiento` | MovimientoStock | enumerado `TipoMovimiento` | `ENTRADA` o `SALIDA` | EXISTENTE (D-INV-04) |
+| `causa` | MovimientoStock | enumerado `CausaMovimiento` | `VENTA`, `COMPRA`, `DEVOLUCION`, `ANULACION`, `CARGA_INICIAL`, `CONTEO`, `ROTURA`, `VENCIMIENTO`, `ROBO_PERDIDA`, `CONSUMO_INTERNO`, `ERROR`, `OTRO` | EXISTENTE (D-INV-04) |
+| `motivo` | MovimientoStock | texto | Detalle: el texto de siempre (`Venta`, `Compra`, `AjusteManual: Rotura: …`); en `OTRO` es obligatorio | EXISTENTE (D-INV-04) |
 | `costoUnitario` | MovimientoStock | decimal 18,4 | Costo de valuación (ADR-DAT-009) | EXISTENTE |
 | `loteVencidoAlMomento` | MovimientoStock | booleano | D-09 | EXISTENTE |
 | `referenciaId` | MovimientoStock | texto | Venta, pedido u operación | EXISTENTE |
@@ -740,7 +744,7 @@ UAT-INV-001..010 de v0.1 se conservan. Nuevos:
 | Comandos centralizados (D-INV-01) | No | Refactor por módulo, con tests de integración existentes |
 | Tabla de reservas (D-INV-02, solo si B) | Sí | — |
 | Ubicaciones y transferencias (D-INV-03, solo si B) | No (la tabla existe) | — |
-| Enumerados de tipo y motivo (D-INV-04) | Sí | Convertir los textos actuales; medir valores distintos antes, solo lectura |
+| Enumerados de tipo y causa (D-INV-04) | Sí | Convertir los textos actuales; medir antes con `13-AUDIT/D-INV-04-MOVIMIENTOS-TEXTOS.sql` (solo lectura, la fila 2 debe dar 0) |
 | Ajuste con decimales (D-INV-05) | No | DTO y validación por unidad |
 | Días de aviso por negocio (D-INV-06) | Sí | Campo de configuración del negocio |
 | Outbox (D-INV-07) | Sí (tabla de D2) | — |

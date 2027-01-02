@@ -307,7 +307,7 @@ describe('B3 ISO-006 — transaction and raw SQL isolation', () => {
 
     await inventory.registerAdjustment(
       companyA.id,
-      { loteId: batchA.id, cantidad: 2, motivo: 'B3 ISO006 RAW positive' },
+      { loteId: batchA.id, cantidad: 2, causa: 'OTRO', motivo: 'B3 ISO006 RAW positive' },
       userA.id,
     );
 

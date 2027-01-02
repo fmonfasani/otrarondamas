@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, type CausaMovimiento } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { variantOf } from '../catalog/product-variant';
 import { valuationCost } from '../catalog/product-cost';
@@ -7,6 +7,7 @@ import { quantityProblem } from '../catalog/quantities';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { reservedByProduct } from './reservations';
 import { RegisterAdjustmentDto } from './dto/register-adjustment.dto';
+import { CAUSE_LABEL } from './movement-causes';
 import {
   defaultExpiryNoticeDays,
   inventorySettingsOf,
@@ -298,6 +299,13 @@ export class InventoryService {
     }
     // SSD-INV-001 D-INV-05 A: the adjustment follows the product's unit, like a count or a
     // presentation does (quantities.ts): up to 3 decimals for kilo, litre and metre.
+    const detail = dto.motivo?.trim() ?? '';
+    if (dto.causa === 'OTRO' && !detail) {
+      throw new BadRequestException('Escribí el motivo del ajuste.');
+    }
+    // The same words the panel wrote before D-INV-04: «Rotura», «Rotura: se cayó», or the text of «Otro».
+    const label = CAUSE_LABEL[dto.causa];
+    const reason = dto.causa === 'OTRO' ? detail : detail ? `${label}: ${detail}` : label;
     const problem = quantityProblem(batch.Producto.unidadBase, Math.abs(dto.cantidad));
     if (problem) {
       throw new BadRequestException(problem);
@@ -321,9 +329,10 @@ export class InventoryService {
           businessId: companyId,
           productoId: batch.productoId,
           loteId: dto.loteId,
-          tipoMovimiento: dto.cantidad > 0 ? 'Entrada' : 'Salida',
+          tipoMovimiento: dto.cantidad > 0 ? 'ENTRADA' : 'SALIDA',
+          causa: dto.causa,
           cantidad: Math.abs(dto.cantidad),
-          motivo: `AjusteManual: ${dto.motivo}`,
+          motivo: `AjusteManual: ${reason}`,
           usuarioId: userId,
           costoUnitario: valuationCost(batch.Producto),
         },
@@ -344,7 +353,7 @@ export class InventoryService {
           // Rounded to the column's 4 decimals: 0.1 + 0.2 must read 0.3 in the trail.
           cantidad: Number(new Prisma.Decimal(batch.cantidad).plus(dto.cantidad).toFixed(4)),
         },
-        motivo: dto.motivo,
+        motivo: reason,
       });
       return movement;
     });
@@ -406,6 +415,7 @@ export class InventoryService {
     productId: string,
     requiredQuantity: number,
     reason: string,
+    cause: CausaMovimiento,
     referenceId: string,
     userId: string | null,
     reservedByOthers = 0,
@@ -468,7 +478,8 @@ export class InventoryService {
           businessId: companyId,
           productoId: productId,
           loteId: batch.id,
-          tipoMovimiento: 'Salida',
+          tipoMovimiento: 'SALIDA',
+          causa: cause,
           cantidad: thisBatchQuantity,
           motivo: reason,
           referenciaId: referenceId,

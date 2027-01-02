@@ -14,7 +14,7 @@ import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, parseArsNumber } from '~/utils/format';
 import {
-  ADJUSTMENT_REASONS,
+  ADJUSTMENT_CAUSES,
   adjustmentFrom,
   expiryLabel,
   inventoryAbilities,
@@ -85,7 +85,7 @@ export async function action({ request }: ActionFunctionArgs) {
       if (!parsed.ok) return fail(parsed.message);
       await apiRequest(token, '/inventario/ajustes', {
         method: 'POST',
-        body: JSON.stringify({ loteId, cantidad: parsed.cantidad, motivo: parsed.motivo }),
+        body: JSON.stringify({ loteId, cantidad: parsed.cantidad, causa: parsed.causa, motivo: parsed.motivo }),
       });
       return data<ActionData>({ ok: true, message: 'Ajuste registrado.' });
     }
@@ -388,8 +388,8 @@ export default function InventoryPage() {
                   <label className="ws-field">
                     <span className="ws-field__label">Motivo</span>
                     <span className="ws-field__control">
-                      <select name="motivo" defaultValue="Conteo físico">
-                        {ADJUSTMENT_REASONS.map((reason) => <option key={reason}>{reason}</option>)}
+                      <select name="causa" defaultValue="CONTEO">
+                        {ADJUSTMENT_CAUSES.map((cause) => <option key={cause.value} value={cause.value}>{cause.label}</option>)}
                       </select>
                     </span>
                   </label>
@@ -426,8 +426,8 @@ export default function InventoryPage() {
                         <b>{movement.motivo}</b>
                         <small>{formatDateTime(movement.createdAt)}{movement.loteVencidoAlMomento ? ' · lote vencido' : ''}</small>
                       </span>
-                      <b className={movement.tipoMovimiento === 'Entrada' ? 'is-in' : 'is-out'}>
-                        {movement.tipoMovimiento === 'Entrada' ? '+' : '−'}{qty(movement.cantidad)}
+                      <b className={movement.tipoMovimiento === 'ENTRADA' ? 'is-in' : 'is-out'}>
+                        {movement.tipoMovimiento === 'ENTRADA' ? '+' : '−'}{qty(movement.cantidad)}
                       </b>
                     </li>
                   ))}
