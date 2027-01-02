@@ -12,6 +12,15 @@ import { blockersIn } from '../store-blocks/blocks';
 /** OR-B4-053 — the order a notice shows as a card in the chat (the card reads it live). */
 export type NoticeCard = { pedidoId: string; numero: number | null };
 
+/** Two notices to the same customer at once: PostgreSQL lets one in and the other tries again. */
+const MAX_ATTEMPTS = 5;
+const RETRY_MS = 50;
+
+/** PostgreSQL undid this one because another was writing in the same conversation. */
+const lostTheRace = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  (error.code === 'P2034' || error.code === 'P2002');
+
 /**
  * A notice from the Business in the customer's conversation (the one the store chat shows):
  * returns (OR-B4-035 rule 12) and orders (OR-B4-037). Without a conversation, one is opened
@@ -47,10 +56,24 @@ export class CustomerNoticeService {
     { unlessBlocked = false }: { unlessBlocked?: boolean } = {},
   ) {
     try {
-      const notice = await this.post(companyId, customerId, key, text, card, unlessBlocked);
+      const notice = await this.postRetrying(() =>
+        this.post(companyId, customerId, key, text, card, unlessBlocked),
+      );
       if (notice) this.posted?.(notice);
     } catch (error) {
       this.logger.warn(`No se pudo avisar al cliente (${key}): ${(error as Error).message}`);
+    }
+  }
+
+  /** The order's cancellation and its refund can be told at the same moment: neither is lost. */
+  private async postRetrying<T>(post: () => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await post(); // NOSONAR: one attempt after another
+      } catch (error) {
+        if (!lostTheRace(error) || attempt === MAX_ATTEMPTS) throw error;
+        await new Promise((resolve) => setTimeout(resolve, RETRY_MS * attempt));
+      }
     }
   }
 
