@@ -1,4 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import {
+  ATTRIBUTION_ACTIVITIES,
+  CODE_ACTIVITIES,
+} from '../../process-intelligence/attribution-event-log';
+import { AttributionProcessService } from '../../process-intelligence/attribution-process.service';
 import { CashProcessService } from '../../process-intelligence/cash-process.service';
 import { CASH_ACTIVITIES } from '../../process-intelligence/cash-event-log';
 import { OrderIntegrityService } from '../../process-intelligence/order-integrity.service';
@@ -72,6 +77,27 @@ export const FLOWS: readonly Flow[] = [
       { actividad: PURCHASES_ACTIVITIES.CANCELLED, nombre: 'Cancelada' },
     ],
   },
+  {
+    clave: 'codigos',
+    nombre: 'Códigos de creadores',
+    pasos: [
+      { actividad: CODE_ACTIVITIES.PROPOSED, nombre: 'Propuesto' },
+      { actividad: CODE_ACTIVITIES.ACCEPTED, nombre: 'Aceptado' },
+      { actividad: CODE_ACTIVITIES.REJECTED, nombre: 'Rechazado' },
+      { actividad: CODE_ACTIVITIES.PAUSED, nombre: 'Pausado' },
+      { actividad: CODE_ACTIVITIES.RETIRED, nombre: 'Dado de baja' },
+    ],
+  },
+  {
+    clave: 'atribucion',
+    nombre: 'Ventas con código',
+    pasos: [
+      { actividad: ATTRIBUTION_ACTIVITIES.CAPTURED, nombre: 'Con código' },
+      { actividad: ATTRIBUTION_ACTIVITIES.RECORDED, nombre: 'Atribuida' },
+      { actividad: ATTRIBUTION_ACTIVITIES.ADJUSTED, nombre: 'Con descuento' },
+      { actividad: ATTRIBUTION_ACTIVITIES.REVERSED, nombre: 'Revertida' },
+    ],
+  },
 ];
 
 /**
@@ -110,7 +136,7 @@ export function flowSummary(
 
 /**
  * PLAN-PLT-USO-002 §7 «Flujos» — how far the Businesses' cases go in each process, from the
- * read-only Process Intelligence event logs (SSD-SAL-001, SSD-CASH-001, SSD-PROC-001 and the
+ * read-only Process Intelligence event logs (SSD-SAL-001, SSD-CASH-001, SSD-PROC-001, SSD-ATR-001 and the
  * Order to Cash log). Counts only: no amounts, names or free text.
  */
 @Injectable()
@@ -121,6 +147,7 @@ export class PlatformFlowsService {
     private readonly sales: SalesProcessService,
     private readonly cash: CashProcessService,
     private readonly purchases: PurchasesProcessService,
+    private readonly attribution: AttributionProcessService,
   ) {}
 
   async flows(dias = 30, now = new Date()) {
@@ -137,6 +164,8 @@ export class PlatformFlowsService {
     logs.pedidos = await read(this.orders);
     logs.caja = await read(this.cash);
     logs.compras = await read(this.purchases);
+    logs.codigos = await read({ eventLog: (id) => this.attribution.codeLog(id) });
+    logs.atribucion = await read(this.attribution);
     return {
       dias: window,
       flujos: FLOWS.map((f) => ({

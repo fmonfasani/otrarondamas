@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { BusinessContextModule } from '../business-context/business-context.module';
+import { EmailModule } from '../email/email.module';
+import { MessagingModule } from '../messaging/messaging.module';
 import { NetworkProfilesModule } from '../network-profiles/network-profiles.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { AttributionCodesService } from './attribution-codes.service';
 import { AttributionController } from './attribution.controller';
+import { AttributionNoticeService } from './attribution-notice.service';
 import { AttributionPersonReader } from './attribution-person.reader';
 import { AttributionQueryService } from './attribution-query.service';
 import { AttributionRecorderService } from './attribution-recorder.service';
@@ -22,9 +25,12 @@ import { CreatorAttributionController } from './creator-attribution.controller';
     BusinessContextModule,
     NetworkProfilesModule,
     AttributionUpkeepModule,
+    EmailModule,
+    MessagingModule,
   ],
   controllers: [AttributionController, CreatorAttributionController],
   providers: [
+    AttributionNoticeService,
     AttributionCodesService,
     AttributionQueryService,
     AttributionPersonReader,

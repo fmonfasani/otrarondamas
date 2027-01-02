@@ -76,6 +76,7 @@ import { StyledPhotoModule } from '../catalog/styled-photo.module';
     CreatorChatService,
   ],
   // SSD-CRE-001: «Contactar» (network-profiles) opens the business's chat with a creator.
-  exports: [MessagingService],
+  // SSD-ATR-001: a proposed code reaches the creator's browsers.
+  exports: [MessagingService, MessagingAlertsService],
 })
 export class MessagingModule {}

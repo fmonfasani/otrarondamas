@@ -50,10 +50,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (!buyer) return redirect('/es/auth/login?redirectTo=%2Fcuenta%2Fred');
   const mine = await redApi<Mine>('/perfil', { jwt: buyer.jwt });
   if (!mine.ok) {
-    if (mine.code === 'IDENTIDAD_SIN_UNIR') return data({ sinUnir: true as const, mine: null });
+    if (mine.code === 'IDENTIDAD_SIN_UNIR') return data({ sinUnir: true as const, mine: null, propuestas: 0 });
     throw new Response(mine.message, { status: mine.status });
   }
-  return data({ sinUnir: false as const, mine: mine.data });
+  // SSD-ATR-001 PR D: codes waiting for an answer. Without them the profile still opens.
+  const codes = await redApi<{ estado: string }[]>('/creador/codigos', { jwt: buyer.jwt });
+  const propuestas = codes.ok ? codes.data.filter((c) => c.estado === 'PROPUESTO').length : 0;
+  return data({ sinUnir: false as const, mine: mine.data, propuestas });
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -105,7 +108,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function MiPerfilRed() {
-  const { sinUnir, mine } = useLoaderData<typeof loader>();
+  const { sinUnir, mine, propuestas } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== 'idle';
   const [consent, setConsent] = useState(false);
@@ -152,6 +155,22 @@ export default function MiPerfilRed() {
           </p>
         )}
       </div>
+
+      {propuestas > 0 && (
+        <section className="ws-form" aria-label="Códigos propuestos">
+          <p>
+            <b>
+              {propuestas === 1
+                ? 'Un negocio te propone un código.'
+                : `${propuestas} negocios te proponen un código.`}
+            </b>{' '}
+            Aceptalo para que cuente lo que vendés.
+          </p>
+          <Link className="ws-button ws-button--primary" to="/cuenta/red/codigos">
+            {propuestas === 1 ? 'Ver la propuesta' : 'Ver las propuestas'}
+          </Link>
+        </section>
+      )}
 
       {perfil?.estado === 'SUSPENDIDO' && (
         <p className="ws-alert" role="alert">

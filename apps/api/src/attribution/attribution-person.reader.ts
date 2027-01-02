@@ -46,6 +46,14 @@ export class AttributionPersonReader {
     });
   }
 
+  /** The creator's own account in the App Cliente, to tell them about a proposal. */
+  accountOf(userId: string) {
+    return this.prisma.comprador.findFirst({
+      where: { userId, activo: true },
+      select: { id: true, nombre: true, email: true, emailVerificadoAt: true },
+    });
+  }
+
   async isActiveCreator(userId: string): Promise<boolean> {
     return (
       (await this.prisma.userCapability.count({

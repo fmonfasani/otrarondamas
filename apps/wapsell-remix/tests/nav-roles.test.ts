@@ -12,7 +12,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
       'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Transferencias', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes', 'Cuenta corriente',
-      'Productos', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Combos', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Proveedores', 'Sugerencia', 'Comparar', 'A pagar', 'Facturas y remitos', 'Equipo', 'Mi legajo', 'Roles y permisos',
+      'Productos', 'Etiquetas y QR', 'Categorías', 'Ofertas', 'Combos', 'Precios', 'Fotos', 'Importar', 'Actividad', 'Stock', 'Conteo', 'Inventarios', 'Compras', 'Proveedores', 'Sugerencia', 'Comparar', 'A pagar', 'Facturas y remitos', 'Equipo', 'Mi legajo', 'Roles y permisos',
       'Cobros', 'Reembolsos', 'Configuración · Mercado Pago y CUIT', 'Creadores', 'Favoritos', 'Atribución', 'Reportes', 'Ingresos y gastos', 'Auditoría', 'Rentabilidad', 'Ajustes', 'Tu marca', 'Tu plan', 'Pedidos a Wapsell',
 
     ]);
@@ -48,7 +48,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(49); // SSD-PINV-001 adds Conteo, SSD-RNT-001 adds Rentabilidad, SSD-CAT-COMBO-001 adds Combos, OR-B4-081 adds Cuenta corriente, D-PAY-24 adds Transferencias, OR-B4-074 adds Tu plan, D-PROC-12 adds Comparar, SSD-PROC-DOC-001 adds Facturas y remitos, D-PROC-02 adds Proveedores + Sugerencia, D-PROC-20 adds A pagar, D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3, SSD-CRE-001 adds Creadores + Favoritos, SSD-ATR-001 adds Atribución, SSD-INV-QR-001 adds Etiquetas y QR + Inventarios
+    expect(labels()).toHaveLength(50); // SSD-PINV-001 adds Conteo, OR-B4-083 adds Ingresos y gastos, SSD-RNT-001 adds Rentabilidad, SSD-CAT-COMBO-001 adds Combos, OR-B4-081 adds Cuenta corriente, D-PAY-24 adds Transferencias, OR-B4-074 adds Tu plan, D-PROC-12 adds Comparar, SSD-PROC-DOC-001 adds Facturas y remitos, D-PROC-02 adds Proveedores + Sugerencia, D-PROC-20 adds A pagar, D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3, SSD-CRE-001 adds Creadores + Favoritos, SSD-ATR-001 adds Atribución, SSD-INV-QR-001 adds Etiquetas y QR + Inventarios
   });
 
   it('splits Gestión de Inventario into Productos and Inventario, each screen in one section (SSD-PINV-001)', () => {
@@ -98,6 +98,7 @@ describe('active section and tab', () => {
     expect(at('/panel/inventario/modelos')).toEqual(['Inventario', 'Stock']);
     expect(at('/panel/inventario/sesiones/s-1/diferencias')).toEqual(['Inventario', 'Inventarios']);
     expect(at('/panel/inventario/conteo')).toEqual(['Inventario', 'Conteo']);
+    expect(at('/panel/reportes/ingresos-y-gastos')).toEqual(['Reportes', 'Ingresos y gastos']);
     expect(at('/panel/auditoria/xyz')).toEqual(['Reportes', 'Auditoría']);
     expect(at('/panel/reportes/rentabilidad')).toEqual(['Reportes', 'Rentabilidad']);
     expect(at('/panel/caja')).toEqual(['Caja', 'Caja']);

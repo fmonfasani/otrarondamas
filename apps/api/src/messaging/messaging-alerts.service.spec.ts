@@ -1,5 +1,5 @@
+import { escapeHtml } from '../common/escape-html';
 import {
-  escapeHtml,
   isPushService,
   MessagingAlertsService,
   replyEmail,
@@ -216,6 +216,24 @@ describe('MessagingAlertsService — push', () => {
     online.add('customer-a');
     expect(await alerts.pushNewMessage('m-3')).toBe(0);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('SSD-ATR-001: tells a person something of theirs in every browser, once each', async () => {
+    const notice = { title: 'Kiosco te propone un código', body: 'b', url: '/x', tag: 't' };
+    prisma.cliente.findMany.mockResolvedValueOnce([
+      { id: 'customer-a', businessId: 'business-a' },
+      { id: 'customer-b', businessId: 'business-b' },
+    ]);
+    prisma.pushSubscription.findMany.mockResolvedValueOnce([
+      subscription('s-customer', null, 'customer-a'),
+      subscription('s-customer', null, 'customer-b'),
+      subscription('s-phone', null, 'customer-b'),
+    ]);
+    expect(await alerts.pushToBuyer('buyer-1', notice)).toBe(2);
+    expect(send.mock.calls.map(([, payload]) => JSON.parse(payload))).toEqual([notice, notice]);
+    // Nobody's customer anywhere: no browser to reach.
+    prisma.cliente.findMany.mockResolvedValueOnce([]);
+    expect(await alerts.pushToBuyer('buyer-2', notice)).toBe(0);
   });
 
   // Owner 2026-12-28: one «Activar avisos» for all the buyer's stores.
