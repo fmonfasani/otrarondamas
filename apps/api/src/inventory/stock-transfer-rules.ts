@@ -86,14 +86,14 @@ export function samePersonProblem(
 export interface SentLot {
   id: string;
   cantidad: Prisma.Decimal;
-  recibido: Prisma.Decimal;
-  daniado: Prisma.Decimal;
-  faltante: Prisma.Decimal;
+  cantidadRecibida: Prisma.Decimal;
+  cantidadDaniada: Prisma.Decimal;
+  cantidadFaltante: Prisma.Decimal;
 }
 
 const dec = (value: number | undefined) => new Prisma.Decimal(value ?? 0);
 const pendingOf = (lot: SentLot) =>
-  lot.cantidad.minus(lot.recibido).minus(lot.daniado).minus(lot.faltante);
+  lot.cantidad.minus(lot.cantidadRecibida).minus(lot.cantidadDaniada).minus(lot.cantidadFaltante);
 
 function byId<T extends { loteId: string }>(entries: readonly T[], lots: readonly SentLot[]) {
   const map = new Map(entries.map((entry) => [entry.loteId, entry]));
@@ -145,7 +145,13 @@ export function settleReception(
     }
     if (total.gt(0)) changes.push(change);
     if (total.lt(pending)) onTheWay = true;
-    if (lot.daniado.plus(lot.faltante).plus(change.daniado).plus(change.faltante).gt(0)) {
+    if (
+      lot.cantidadDaniada
+        .plus(lot.cantidadFaltante)
+        .plus(change.daniado)
+        .plus(change.faltante)
+        .gt(0)
+    ) {
       difference = true;
     }
   }
@@ -183,14 +189,14 @@ export function settleDifference(
       aparecido: dec(entry?.aparecido),
       devuelto: dec(entry?.devuelto),
     };
-    const difference = lot.daniado.plus(lot.faltante);
+    const difference = lot.cantidadDaniada.plus(lot.cantidadFaltante);
     const total = solution.perdido.plus(solution.aparecido).plus(solution.devuelto);
     if (!total.equals(difference)) {
       throw new BadRequestException(
         `La diferencia es de ${difference.toString()} y resolviste ${total.toString()}.`,
       );
     }
-    if (solution.aparecido.gt(lot.faltante)) {
+    if (solution.aparecido.gt(lot.cantidadFaltante)) {
       throw new BadRequestException(
         'Lo que llegó dañado no entra como aparecido: es pérdida o vuelve al origen.',
       );

@@ -74,8 +74,8 @@ const DETAIL = {
     select: {
       id: true,
       productoId: true,
-      solicitado: true,
-      aprobado: true,
+      cantidadSolicitada: true,
+      cantidadAprobada: true,
       Producto: { select: { nombre: true, codigoInterno: true, unidadBase: true } },
       Lotes: { orderBy: [{ vencimiento: 'asc' }, { id: 'asc' }] },
     },
@@ -237,23 +237,23 @@ export class StockTransfersService {
         nombre: item.Producto.nombre,
         codigoInterno: item.Producto.codigoInterno,
         unidadBase: item.Producto.unidadBase,
-        solicitado: Number(item.solicitado),
-        aprobado: item.aprobado === null ? null : Number(item.aprobado),
+        solicitado: Number(item.cantidadSolicitada),
+        aprobado: item.cantidadAprobada === null ? null : Number(item.cantidadAprobada),
         despachado: Number(total(item.Lotes.map((lot) => lot.cantidad))),
-        recibido: Number(total(item.Lotes.map((lot) => lot.recibido))),
-        daniado: Number(total(item.Lotes.map((lot) => lot.daniado))),
-        faltante: Number(total(item.Lotes.map((lot) => lot.faltante))),
+        recibido: Number(total(item.Lotes.map((lot) => lot.cantidadRecibida))),
+        daniado: Number(total(item.Lotes.map((lot) => lot.cantidadDaniada))),
+        faltante: Number(total(item.Lotes.map((lot) => lot.cantidadFaltante))),
         lotes: item.Lotes.map((lot) => ({
           id: lot.id,
           numeroLote: lot.numeroLote,
           vencimiento: lot.vencimiento,
           cantidad: Number(lot.cantidad),
-          recibido: Number(lot.recibido),
-          daniado: Number(lot.daniado),
-          faltante: Number(lot.faltante),
-          perdido: Number(lot.perdido),
-          aparecido: Number(lot.aparecido),
-          devuelto: Number(lot.devuelto),
+          recibido: Number(lot.cantidadRecibida),
+          daniado: Number(lot.cantidadDaniada),
+          faltante: Number(lot.cantidadFaltante),
+          perdido: Number(lot.cantidadPerdida),
+          aparecido: Number(lot.cantidadAparecida),
+          devuelto: Number(lot.cantidadDevuelta),
           ...(seesCost
             ? { costoUnitario: lot.costoUnitario === null ? null : Number(lot.costoUnitario) }
             : {}),
@@ -340,7 +340,7 @@ export class StockTransfersService {
           updatedAt: true,
           Origen: END,
           Destino: END,
-          Items: { select: { solicitado: true, aprobado: true } },
+          Items: { select: { cantidadSolicitada: true, cantidadAprobada: true } },
         },
       }),
       actor.db.transferenciaStock.count({ where: toSend }),
@@ -353,7 +353,9 @@ export class StockTransfersService {
         origen: Origen.Sucursal,
         destino: Destino.Sucursal,
         productos: Items.length,
-        unidades: Number(total(Items.map((item) => item.aprobado ?? item.solicitado))),
+        unidades: Number(
+          total(Items.map((item) => item.cantidadAprobada ?? item.cantidadSolicitada)),
+        ),
       })),
       cantidades: { enviar, recibir, todas },
       pagina: page,
@@ -458,7 +460,7 @@ export class StockTransfersService {
             businessId,
             transferenciaId: id,
             productoId: item.productoId,
-            solicitado: item.cantidad,
+            cantidadSolicitada: item.cantidad,
           })),
         });
         await tx.transferenciaStockEvento.create({
@@ -590,7 +592,7 @@ export class StockTransfersService {
       }
       const items = transfer.Items.map((item) => ({
         ...item,
-        quantity: new Prisma.Decimal(chosen.get(item.id) ?? item.solicitado),
+        quantity: new Prisma.Decimal(chosen.get(item.id) ?? item.cantidadSolicitada),
       }));
       if (items.every((item) => item.quantity.isZero())) {
         throw new BadRequestException('No aprobaste ningún producto: rechazala, con el motivo.');
@@ -599,9 +601,9 @@ export class StockTransfersService {
       const { free } = await this.freeAtOrigin(tx, transfer, ids);
       for (const item of items) {
         const { nombre, unidadBase } = item.Producto;
-        if (item.quantity.gt(item.solicitado)) {
+        if (item.quantity.gt(item.cantidadSolicitada)) {
           throw new BadRequestException(
-            `${nombre}: pidieron ${item.solicitado.toString()}; no podés aprobar más.`,
+            `${nombre}: pidieron ${item.cantidadSolicitada.toString()}; no podés aprobar más.`,
           );
         }
         const problem = item.quantity.isZero()
@@ -616,7 +618,7 @@ export class StockTransfersService {
         }
         await tx.transferenciaStockItem.update({
           where: { id: item.id },
-          data: { aprobado: item.quantity },
+          data: { cantidadAprobada: item.quantity },
         });
       }
       return {
@@ -626,7 +628,7 @@ export class StockTransfersService {
         detalle: {
           productos: items.map((item) => ({
             nombre: item.Producto.nombre,
-            pedido: item.solicitado.toNumber(),
+            pedido: item.cantidadSolicitada.toNumber(),
             aprobado: item.quantity.toNumber(),
           })),
         },
@@ -677,7 +679,7 @@ export class StockTransfersService {
    */
   dispatch(user: AuthenticatedUser, id: string, dto: TransferStepDto) {
     return this.step(user, id, 'despachar', dto, async (tx, transfer, actor) => {
-      const items = transfer.Items.filter((item) => item.aprobado?.gt(0));
+      const items = transfer.Items.filter((item) => item.cantidadAprobada?.gt(0));
       const ids = items.map((item) => item.productoId);
       const { free, reserved, of } = await this.freeAtOrigin(tx, transfer, ids);
       const { reason } = this.note(transfer, user.id, 'salida');
@@ -685,16 +687,16 @@ export class StockTransfersService {
       items.sort((a, b) => a.productoId.localeCompare(b.productoId));
       for (const item of items) {
         const available = Prisma.Decimal.max(free.get(item.productoId)!, 0);
-        if (item.aprobado!.gt(available)) {
+        if (item.cantidadAprobada!.gt(available)) {
           throw new ConflictException(
-            `${item.Producto.nombre}: se aprobaron ${item.aprobado!.toString()} y quedan ${available.toString()}. Cancelala y pedí de nuevo.`,
+            `${item.Producto.nombre}: se aprobaron ${item.cantidadAprobada!.toString()} y quedan ${available.toString()}. Cancelala y pedí de nuevo.`,
           );
         }
         const { taken } = await this.inventory.takeStock(
           tx,
           actor.businessId,
           item.productoId,
-          item.aprobado!.toNumber(),
+          item.cantidadAprobada!.toNumber(),
           reason,
           'TRANSFERENCIA',
           transfer.id,
@@ -721,7 +723,7 @@ export class StockTransfersService {
         detalle: {
           productos: items.map((item) => ({
             nombre: item.Producto.nombre,
-            enviado: item.aprobado!.toNumber(),
+            enviado: item.cantidadAprobada!.toNumber(),
           })),
         },
       };
@@ -825,9 +827,9 @@ export class StockTransfersService {
         await tx.transferenciaStockLote.update({
           where: { id: change.lotId },
           data: {
-            recibido: { increment: change.recibido },
-            daniado: { increment: change.daniado },
-            faltante: { increment: change.faltante },
+            cantidadRecibida: { increment: change.recibido },
+            cantidadDaniada: { increment: change.daniado },
+            cantidadFaltante: { increment: change.faltante },
           },
         });
         if (change.recibido.gt(0)) {
@@ -873,7 +875,11 @@ export class StockTransfersService {
         const { perdido, aparecido, devuelto } = solution;
         await tx.transferenciaStockLote.update({
           where: { id: solution.lotId },
-          data: { perdido, aparecido, devuelto },
+          data: {
+            cantidadPerdida: perdido,
+            cantidadAparecida: aparecido,
+            cantidadDevuelta: devuelto,
+          },
         });
         if (aparecido.gt(0)) {
           await this.enterDestination(

@@ -34,11 +34,11 @@ CREATE TABLE "TransferenciaStockItem" (
     "businessId" TEXT NOT NULL,
     "transferenciaId" TEXT NOT NULL,
     "productoId" TEXT NOT NULL,
-    "solicitado" DECIMAL(18,4) NOT NULL,
-    "aprobado" DECIMAL(18,4),
+    "cantidadSolicitada" DECIMAL(18,4) NOT NULL,
+    "cantidadAprobada" DECIMAL(18,4),
 
     CONSTRAINT "TransferenciaStockItem_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "TransferenciaStockItem_cantidades" CHECK ("solicitado" > 0 AND ("aprobado" IS NULL OR ("aprobado" >= 0 AND "aprobado" <= "solicitado")))
+    CONSTRAINT "TransferenciaStockItem_cantidades" CHECK ("cantidadSolicitada" > 0 AND ("cantidadAprobada" IS NULL OR ("cantidadAprobada" >= 0 AND "cantidadAprobada" <= "cantidadSolicitada")))
 );
 
 CREATE TABLE "TransferenciaStockLote" (
@@ -50,17 +50,17 @@ CREATE TABLE "TransferenciaStockLote" (
     "vencimiento" TIMESTAMP(3),
     "cantidad" DECIMAL(18,4) NOT NULL,
     "costoUnitario" DECIMAL(18,4),
-    "recibido" DECIMAL(18,4) NOT NULL DEFAULT 0,
-    "daniado" DECIMAL(18,4) NOT NULL DEFAULT 0,
-    "faltante" DECIMAL(18,4) NOT NULL DEFAULT 0,
-    "perdido" DECIMAL(18,4) NOT NULL DEFAULT 0,
-    "aparecido" DECIMAL(18,4) NOT NULL DEFAULT 0,
-    "devuelto" DECIMAL(18,4) NOT NULL DEFAULT 0,
+    "cantidadRecibida" DECIMAL(18,4) NOT NULL DEFAULT 0,
+    "cantidadDaniada" DECIMAL(18,4) NOT NULL DEFAULT 0,
+    "cantidadFaltante" DECIMAL(18,4) NOT NULL DEFAULT 0,
+    "cantidadPerdida" DECIMAL(18,4) NOT NULL DEFAULT 0,
+    "cantidadAparecida" DECIMAL(18,4) NOT NULL DEFAULT 0,
+    "cantidadDevuelta" DECIMAL(18,4) NOT NULL DEFAULT 0,
 
     CONSTRAINT "TransferenciaStockLote_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "TransferenciaStockLote_no_negativo" CHECK ("cantidad" > 0 AND "recibido" >= 0 AND "daniado" >= 0 AND "faltante" >= 0 AND "perdido" >= 0 AND "aparecido" >= 0 AND "devuelto" >= 0),
-    CONSTRAINT "TransferenciaStockLote_enviado" CHECK ("recibido" + "daniado" + "faltante" <= "cantidad"),
-    CONSTRAINT "TransferenciaStockLote_resuelto" CHECK ("perdido" + "aparecido" + "devuelto" <= "daniado" + "faltante" AND "aparecido" <= "faltante")
+    CONSTRAINT "TransferenciaStockLote_no_negativo" CHECK ("cantidad" > 0 AND "cantidadRecibida" >= 0 AND "cantidadDaniada" >= 0 AND "cantidadFaltante" >= 0 AND "cantidadPerdida" >= 0 AND "cantidadAparecida" >= 0 AND "cantidadDevuelta" >= 0),
+    CONSTRAINT "TransferenciaStockLote_enviado" CHECK ("cantidadRecibida" + "cantidadDaniada" + "cantidadFaltante" <= "cantidad"),
+    CONSTRAINT "TransferenciaStockLote_resuelto" CHECK ("cantidadPerdida" + "cantidadAparecida" + "cantidadDevuelta" <= "cantidadDaniada" + "cantidadFaltante" AND "cantidadAparecida" <= "cantidadFaltante")
 );
 
 CREATE TABLE "TransferenciaStockEvento" (

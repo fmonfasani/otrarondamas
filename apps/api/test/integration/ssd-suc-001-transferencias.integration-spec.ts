@@ -461,7 +461,7 @@ describe('SSD-SUC-001 E3 — transferencias entre sucursales', () => {
     await expect(
       prisma.transferenciaStockLote.update({
         where: { id: line.id },
-        data: { recibido: line.cantidad.plus(1) },
+        data: { cantidadRecibida: line.cantidad.plus(1) },
       }),
     ).rejects.toThrow(/enviado/);
   });

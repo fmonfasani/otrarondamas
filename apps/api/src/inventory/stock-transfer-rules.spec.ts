@@ -4,15 +4,18 @@ import {
   samePersonProblem,
   settleDifference,
   settleReception,
-  type SentLot,
 } from './stock-transfer-rules';
 
-const lot = (id: string, cantidad: number, rest: Partial<Record<keyof SentLot, number>> = {}) => ({
+const lot = (
+  id: string,
+  cantidad: number,
+  rest: Partial<Record<'recibido' | 'daniado' | 'faltante', number>> = {},
+) => ({
   id,
   cantidad: new Prisma.Decimal(cantidad),
-  recibido: new Prisma.Decimal(rest.recibido ?? 0),
-  daniado: new Prisma.Decimal(rest.daniado ?? 0),
-  faltante: new Prisma.Decimal(rest.faltante ?? 0),
+  cantidadRecibida: new Prisma.Decimal(rest.recibido ?? 0),
+  cantidadDaniada: new Prisma.Decimal(rest.daniado ?? 0),
+  cantidadFaltante: new Prisma.Decimal(rest.faltante ?? 0),
 });
 
 describe('what arrives of a transfer (BR-SUC-034)', () => {
