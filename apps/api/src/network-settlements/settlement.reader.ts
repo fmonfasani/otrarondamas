@@ -13,6 +13,7 @@ export type Return = Source & {
   despues: Prisma.Decimal;
   porcentaje: Prisma.Decimal;
 };
+type Due = { businessId: string; id: string };
 export const BATCH = 200;
 
 /**
@@ -104,6 +105,32 @@ export class SettlementReader {
       orderBy: [{ anio: 'asc' }, { mes: 'asc' }, { id: 'asc' }],
       take: BATCH,
     });
+  }
+
+  /** §25: accounts with something to pay that nobody was told about. */
+  toTell() {
+    return this.prisma.$queryRaw<Due[]>`
+      SELECT s."businessId", s."id" FROM "Settlement" s
+      WHERE s."estado" = 'A_PAGAR'
+        AND NOT EXISTS (SELECT 1 FROM "AuditLog" t WHERE t."businessId" = s."businessId"
+                        AND t."accion" = 'LIQUIDACION_AVISO' AND t."entidadId" = s."id")
+      ORDER BY s."anio", s."mes", s."id"
+      LIMIT ${BATCH}`;
+  }
+
+  /** §32: still to be paid 30 days after they were told. Once each. */
+  toRemind(now: Date) {
+    const since = new Date(now.getTime() - 30 * 24 * 3_600_000);
+    return this.prisma.$queryRaw<Due[]>`
+      SELECT s."businessId", s."id" FROM "Settlement" s
+      WHERE s."estado" = 'A_PAGAR'
+        AND EXISTS (SELECT 1 FROM "AuditLog" t WHERE t."businessId" = s."businessId"
+                    AND t."accion" = 'LIQUIDACION_AVISO' AND t."entidadId" = s."id"
+                    AND t."fechaHora" < ${since})
+        AND NOT EXISTS (SELECT 1 FROM "AuditLog" t WHERE t."businessId" = s."businessId"
+                        AND t."accion" = 'LIQUIDACION_RECORDATORIO' AND t."entidadId" = s."id")
+      ORDER BY s."anio", s."mes", s."id"
+      LIMIT ${BATCH}`;
   }
 
   /** The name of each business that has an account with this creator. */

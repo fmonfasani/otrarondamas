@@ -1364,6 +1364,8 @@ export const NOT_USAGE_ACTIONS: readonly string[] = [
   'LIQUIDACION_CERRADA',
   'LIQUIDACION_CONFIRMADA',
   'LIQUIDACION_NO_RECIBIDA',
+  'LIQUIDACION_AVISO',
+  'LIQUIDACION_RECORDATORIO',
   // OR-B4-074: Mercado Pago's notices and the hourly sweep write these, not a person.
   'SUSCRIPCION_ACTIVA',
   'SUSCRIPCION_EN_MORA',

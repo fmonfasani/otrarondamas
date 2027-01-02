@@ -212,7 +212,9 @@ export type AuditAction =
   | 'LIQUIDACION_MONTO_CARGADO'
   | 'LIQUIDACION_PAGO_INFORMADO'
   | 'LIQUIDACION_CONFIRMADA'
-  | 'LIQUIDACION_NO_RECIBIDA';
+  | 'LIQUIDACION_NO_RECIBIDA'
+  | 'LIQUIDACION_AVISO'
+  | 'LIQUIDACION_RECORDATORIO';
 
 export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   CUIT_CARGADO: { tema: 'negocio', nombre: 'Cargó el CUIT del negocio' },
@@ -365,6 +367,11 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   LIQUIDACION_PAGO_INFORMADO: { tema: 'negocio', nombre: 'Informó un pago a un creador' },
   LIQUIDACION_CONFIRMADA: { tema: 'negocio', nombre: 'El creador confirmó que le pagaron' },
   LIQUIDACION_NO_RECIBIDA: { tema: 'negocio', nombre: 'El creador avisó que no le llegó un pago' },
+  LIQUIDACION_AVISO: { tema: 'negocio', nombre: 'Wapsell avisó que hay una cuenta para pagar' },
+  LIQUIDACION_RECORDATORIO: {
+    tema: 'negocio',
+    nombre: 'Wapsell recordó una cuenta sin pagar',
+  },
   CAJA_ABIERTA: { tema: 'caja', nombre: 'Abrió la caja' },
   CAJA_MOVIMIENTO: { tema: 'caja', nombre: 'Registró un movimiento de caja' },
   CAJA_ARQUEO: { tema: 'caja', nombre: 'Hizo un arqueo' },

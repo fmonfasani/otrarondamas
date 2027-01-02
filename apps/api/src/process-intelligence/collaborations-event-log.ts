@@ -109,10 +109,11 @@ export function buildCollaborationsEventLog(
 const HOUR_MS = 60 * 60_000;
 /** §28: a review that takes longer than this is a bottleneck. */
 export const SLOW_REVIEW_HOURS = 3 * 24;
-const share = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
+export const share = (part: number, whole: number) =>
+  whole ? Math.round((part / whole) * 100) : 0;
 const hoursBetween = (from: Date, to: Date) => (to.getTime() - from.getTime()) / HOUR_MS;
 
-function median(values: number[]): number | null {
+export function median(values: number[]): number | null {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
@@ -135,7 +136,7 @@ function acceptance(events: CollaborationEvent[]) {
   };
 }
 
-const ENDINGS: string[] = [A.FULFILLED, A.BREACHED, A.CANCELLED];
+const ENDINGS = new Set<string>([A.FULFILLED, A.BREACHED, A.CANCELLED]);
 
 /** How long the business took to answer each sending, and what it approved with none. */
 function reviewsOf(events: CollaborationEvent[], now: Date) {
@@ -151,7 +152,7 @@ function reviewsOf(events: CollaborationEvent[], now: Date) {
     sentAt.delete(e.entityId);
   }
   // Still waiting for the business: not a review yet, but it can already be a slow one.
-  const ended = events.some((e) => ENDINGS.includes(e.activity));
+  const ended = events.some((e) => ENDINGS.has(e.activity));
   const waiting = ended ? [] : [...sentAt.values()].map((at) => hoursBetween(at, now));
   const slow = [...reviews, ...waiting].filter((h) => h > SLOW_REVIEW_HOURS).length;
   return { reviews, unsent, slow };

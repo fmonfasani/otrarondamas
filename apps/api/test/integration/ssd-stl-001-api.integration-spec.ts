@@ -1,8 +1,11 @@
 import type { ChildProcess } from 'node:child_process';
 import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
+import { AttributionPersonReader } from '../../src/attribution/attribution-person.reader';
 import { ensureRoleTemplates } from '../../src/authorization/business-roles';
 import { toDate } from '../../src/collaborations/collaboration-rules';
+import { CollaborationReader } from '../../src/collaborations/collaboration.reader';
+import { SettlementNoticeService } from '../../src/network-settlements/settlement-notice.service';
 import {
   dayOf,
   firstDay,
@@ -11,6 +14,7 @@ import {
 } from '../../src/network-settlements/settlement-rules';
 import { SettlementReader } from '../../src/network-settlements/settlement.reader';
 import { SettlementsBuilderService } from '../../src/network-settlements/settlements-builder.service';
+import { SettlementsProcessService } from '../../src/process-intelligence/settlements-process.service';
 import { CompanyScopedPrismaService } from '../../src/prisma/company-scoped-prisma.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { TenantPrismaService } from '../../src/prisma/tenant-prisma.service';
@@ -27,6 +31,9 @@ describe('SSD-STL-001 — liquidaciones', () => {
   let prisma: PrismaService;
   let app: TenantPrismaService;
   let builder: SettlementsBuilderService;
+  let notices: SettlementNoticeService;
+  const told: { to: string[]; title: string; url: string }[] = [];
+  const mails: string[] = [];
   let suffix: string;
   let bar: string;
   let cafe: string;
@@ -151,10 +158,23 @@ describe('SSD-STL-001 — liquidaciones', () => {
     prisma = new PrismaService();
     app = new TenantPrismaService();
     await Promise.all([prisma.$connect(), app.$connect()]);
-    builder = new SettlementsBuilderService(
-      new CompanyScopedPrismaService(app),
-      new SettlementReader(prisma),
+    const scoped = new CompanyScopedPrismaService(app);
+    const reader = new SettlementReader(prisma);
+    type Push = { title: string; url: string };
+    const pushed = (to: string[], { title, url }: Push) =>
+      Promise.resolve(told.push({ to, title, url }));
+    notices = new SettlementNoticeService(
+      scoped,
+      reader,
+      new AttributionPersonReader(prisma),
+      new CollaborationReader(prisma),
+      { send: (to: string) => Promise.resolve(mails.push(to) > 0) } as never,
+      {
+        pushToBuyer: (id: string, notice: Push) => pushed([id], notice),
+        pushToTeam: (_: string, ids: string[], notice: Push) => pushed(ids, notice),
+      } as never,
     );
+    builder = new SettlementsBuilderService(scoped, reader, notices);
     suffix = Date.now().toString(36);
     const business = async (tag: string) => {
       const { id } = await prisma.empresa.create({
@@ -221,6 +241,8 @@ describe('SSD-STL-001 — liquidaciones', () => {
 
   afterEach(async () => {
     const scope = { where: { businessId: bar } };
+    told.length = 0;
+    mails.length = 0;
     await prisma.settlementPayment.deleteMany(scope);
     await prisma.settlementLine.deleteMany(scope);
     await prisma.settlement.deleteMany(scope);
@@ -356,6 +378,76 @@ describe('SSD-STL-001 — liquidaciones', () => {
     });
   });
 
+  describe('the notices (§25, §32)', () => {
+    const FIXED = { honorarioTipo: 'FIJO', honorarioMonto: '20000.00' };
+    const done = { estado: 'CUMPLIDO' };
+    const ownerUser = async () =>
+      (await prisma.user.findFirstOrThrow({ where: { usuarioId: usuarios.owner } })).id;
+    const ours = async () => {
+      const id = await ownerUser();
+      return told.filter((t) => t.to.includes(id));
+    };
+
+    it('what is to be paid is told by day, once, in one message for every account', async () => {
+      await agreement(FIXED, '2026-03-01', '2026-03-10', done);
+      await agreement(FIXED, '2026-03-01', '2026-03-10', { ...done, who: 'pedro' });
+      await builder.tick(new Date('2026-04-01T01:30:00-03:00'));
+      expect(await accounts()).toEqual(['3: A_PAGAR 20000.00 [FIJO 20000.00]']);
+      expect(await ours()).toEqual([]);
+      await pass('2026-04-01');
+      await pass('2026-04-02');
+      expect(await ours()).toEqual([
+        {
+          to: [await ownerUser()], // the manager sees the accounts but does not pay
+          title: 'Tenés 2 cuentas con creadores para pagar',
+          url: '/panel/liquidaciones?estado=A_PAGAR',
+        },
+      ]);
+      expect(mails.filter((m) => m === `u-stla-owner-${suffix}@example.test`)).toHaveLength(1);
+    });
+
+    it('a month later it is reminded once, and only what is still to be paid', async () => {
+      await agreement(FIXED, '2026-03-01', '2026-03-10', done);
+      await agreement(FIXED, '2026-03-01', '2026-03-10', { ...done, who: 'pedro' });
+      await pass('2026-04-01');
+      told.length = 0;
+      await pass('2026-04-02');
+      expect(await ours()).toEqual([]);
+      // The trail is never changed, so it is the pass that goes ahead of the real clock.
+      const later = (days: number) => dayOf(new Date(Date.now() + days * 24 * 3_600_000));
+      await prisma.settlement.updateMany({
+        where: { businessId: bar, creadorUserId: users.pedro },
+        data: { estado: 'PAGADA_INFORMADA' },
+      });
+      await pass(later(29));
+      expect(await ours()).toEqual([]);
+      await pass(later(32));
+      await pass(later(33));
+      expect((await ours()).map((t) => t.title)).toEqual([
+        'Hace más de 30 días que tenés una cuenta con creadores sin pagar',
+      ]);
+    });
+
+    it('each one is told what the other did; of another business there is nothing to tell', async () => {
+      await agreement(FIXED, '2026-03-01', '2026-03-10', done);
+      await pass('2026-04-01');
+      told.length = 0;
+      mails.length = 0;
+      const { id } = await prisma.settlement.findFirstOrThrow({ where: { businessId: bar } });
+      expect(await notices.tell(bar, id, 'PAGO_INFORMADO')).toBe(true);
+      expect(await notices.tell(bar, id, 'NO_RECIBIDO')).toBe(true);
+      expect(await notices.tell(cafe, id, 'CONFIRMADO')).toBe(false);
+      expect(told.map((t) => [t.title, t.url])).toEqual([
+        [`STLA bar ${suffix} informó que te pagó`, `/cuenta/red/cobros/${bar}/${id}`],
+        [`@juana_${suffix} avisó que no le llegó el pago`, `/panel/liquidaciones/${id}`],
+      ]);
+      expect(mails).toEqual([
+        `c-stla-juana-${suffix}@example.test`,
+        `u-stla-owner-${suffix}@example.test`,
+      ]);
+    });
+  });
+
   describe('the payment, by its two sides', () => {
     const PORT = '3573';
     const today = dayOf(new Date());
@@ -425,6 +517,16 @@ describe('SSD-STL-001 — liquidaciones', () => {
       const { body: done } = await as('juana', 'post', mine(id, '/confirmar')).expect(200);
       expect(done.estado).toBe('PAGADA_CONFIRMADA');
       expect(done.pagos[0].confirmadoAt).toBeTruthy();
+      // §28: the process log says the same, without amounts.
+      const process = new SettlementsProcessService(new CompanyScopedPrismaService(app));
+      const log = (await process.eventLog(bar)).filter((e) => e.caseId === id);
+      expect(log.map((e) => e.activity)).toEqual([
+        'SettlementOpened',
+        'SettlementDue',
+        'PaymentReported',
+        'PaymentConfirmed',
+      ]);
+      expect(await process.eventLog(cafe)).toEqual([]);
       const more = await pay(id, '1').expect(409);
       expect(more.body.code).toBe('NADA_A_PAGAR');
       const { body: year } = await as('juana', 'get', `/creador/cobros?anio=${before.anio}`).expect(

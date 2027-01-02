@@ -4,6 +4,8 @@ import { CashEvent, cashVariants } from './cash-event-log';
 import { CashProcessService } from './cash-process.service';
 import { CollaborationEvent } from './collaborations-event-log';
 import { CollaborationsProcessService } from './collaborations-process.service';
+import { SettlementEvent } from './settlements-event-log';
+import { SettlementsProcessService } from './settlements-process.service';
 import { OrderEvent } from './order-event-log';
 import { SalesEvent, salesVariants } from './sales-event-log';
 import { SalesProcessService } from './sales-process.service';
@@ -317,6 +319,44 @@ export function collaborationsEventLogCsv(
           e.at.toISOString(),
           e.source,
         ].join(','),
+      );
+  return lines.join('\n') + '\n';
+}
+
+/** SSD-STL-001 §28: one Business's accounts with creators — how long until they are settled, and how. */
+export type SettlementsReport = {
+  liquidaciones: { cuentas: number; eventos: number } & Omit<
+    Awaited<ReturnType<SettlementsProcessService['analysis']>>,
+    'log'
+  >;
+};
+
+export async function settlementsReport(
+  settlements: SettlementsProcessService,
+  businessId: string,
+): Promise<{ report: SettlementsReport; log: SettlementEvent[] }> {
+  const { log, ...analysis } = await settlements.analysis(businessId);
+  return {
+    report: {
+      liquidaciones: {
+        cuentas: new Set(log.map((e) => e.caseId)).size,
+        eventos: log.length,
+        ...analysis,
+      },
+    },
+    log,
+  };
+}
+
+/** §28.G: no amounts, bank details or buyers. */
+export function settlementsEventLogCsv(
+  rows: { businessId: string; log: SettlementEvent[] }[],
+): string {
+  const lines = ['empresa_id,case_id,activity,actor,timestamp,source'];
+  for (const { businessId, log } of rows)
+    for (const e of log)
+      lines.push(
+        [businessId, e.caseId, e.activity, e.actor, e.at.toISOString(), e.source].join(','),
       );
   return lines.join('\n') + '\n';
 }

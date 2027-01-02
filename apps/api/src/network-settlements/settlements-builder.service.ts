@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 import { serializable, type Tx } from '../collaborations/collaboration-tx';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { addLine, audit, closeMonth, type NewLine, type Pair } from './settlement-ledger';
+import { SettlementNoticeService } from './settlement-notice.service';
 import { closingDay, dayOf, monthOf, shareOf, takenBack } from './settlement-rules';
 import { BATCH, SettlementReader } from './settlement.reader';
 
@@ -23,6 +24,7 @@ export class SettlementsBuilderService implements OnModuleInit, OnModuleDestroy 
   constructor(
     private readonly prismaFactory: CompanyScopedPrismaService,
     private readonly reader: SettlementReader,
+    private readonly notices: SettlementNoticeService,
   ) {}
 
   onModuleInit() {
@@ -90,6 +92,7 @@ export class SettlementsBuilderService implements OnModuleInit, OnModuleDestroy 
         () => this.reader.toClose(monthOf(closingDay(now))),
         (due) => this.close(due, today),
       );
+      await this.notices.tellDue(now);
     } catch (error) {
       this.warn(error);
     } finally {

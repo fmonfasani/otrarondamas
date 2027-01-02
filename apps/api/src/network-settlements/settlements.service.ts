@@ -8,6 +8,7 @@ import { serializable, type Tx } from '../collaborations/collaboration-tx';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { PersonScopedPrismaService } from '../prisma/person-scoped-prisma.service';
 import { addLine, audit, carry, closeMonth } from './settlement-ledger';
+import { SettlementNoticeService } from './settlement-notice.service';
 import { assertNoBankData, assertPastDay, dayOf, lastDay, monthOf } from './settlement-rules';
 import {
   ACCOUNT,
@@ -53,6 +54,7 @@ export class SettlementsService {
     private readonly reader: SettlementReader,
     private readonly people: AttributionPersonReader,
     private readonly collaborations: CollaborationReader,
+    private readonly notices: SettlementNoticeService,
   ) {}
 
   /** STL-V01. The summary is of every account in those years, whatever the list is filtered by. */
@@ -252,6 +254,7 @@ export class SettlementsService {
         fecha: dto.fecha,
       });
     });
+    void this.notices.tell(businessId, id, 'PAGO_INFORMADO');
     return this.detail(businessId, id);
   }
 
@@ -259,8 +262,8 @@ export class SettlementsService {
   async confirm(creadorUserId: string, businessId: string, id: string) {
     await this.assertMine(creadorUserId, businessId, id);
     const now = new Date();
-    await this.change(businessId, id, async (tx, s) => {
-      if (s.estado === 'PAGADA_CONFIRMADA') return;
+    const answered = await this.change(businessId, id, async (tx, s) => {
+      if (s.estado === 'PAGADA_CONFIRMADA') return false;
       const arrived = this.answerable(s);
       await tx.settlementPayment.updateMany({
         where: { id: { in: arrived.map((p) => p.id) } },
@@ -277,7 +280,9 @@ export class SettlementsService {
         pagado: paid.toFixed(2),
         saldo: left.toFixed(2),
       });
+      return true;
     });
+    if (answered) void this.notices.tell(businessId, id, 'CONFIRMADO');
     return this.mineOne(creadorUserId, businessId, id);
   }
 
@@ -285,8 +290,8 @@ export class SettlementsService {
   async notReceived(creadorUserId: string, businessId: string, id: string, motivo: string) {
     assertNoBankData(motivo);
     await this.assertMine(creadorUserId, businessId, id);
-    await this.change(businessId, id, async (tx, s) => {
-      if (s.estado === 'EN_DISPUTA') return;
+    const answered = await this.change(businessId, id, async (tx, s) => {
+      if (s.estado === 'EN_DISPUTA') return false;
       const missing = this.answerable(s);
       await tx.settlementPayment.updateMany({
         where: { id: { in: missing.map((p) => p.id) } },
@@ -297,7 +302,9 @@ export class SettlementsService {
         data: { estado: 'EN_DISPUTA', pagadoMonto: 0 },
       });
       await audit(tx, businessId, null, id, 'LIQUIDACION_NO_RECIBIDA', undefined, motivo);
+      return true;
     });
+    if (answered) void this.notices.tell(businessId, id, 'NO_RECIBIDO');
     return this.mineOne(creadorUserId, businessId, id);
   }
 
