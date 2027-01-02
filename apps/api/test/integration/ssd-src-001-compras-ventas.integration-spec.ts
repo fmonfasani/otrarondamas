@@ -269,7 +269,7 @@ describe('SSD-SRC-001 — buscar en Compras y Ventas', () => {
   });
 
   it('history: an option counts what choosing it would leave; a page too far is the last one', async () => {
-    const one = await found(`/ventas/buscar?cobro=COBRADA&medio=efectivo&pagina=99`);
+    const one = await found('/ventas/buscar?cobro=COBRADA&medio=efectivo&pagina=99');
     expect(one).toMatchObject({ total: 1, pagina: 1 });
     expect(one.filas).toHaveLength(1);
     expect(counts(one.opciones.medio)).toEqual({ Efectivo: 1, 'QR / billetera': 1 });
@@ -277,7 +277,7 @@ describe('SSD-SRC-001 — buscar en Compras y Ventas', () => {
   });
 
   it('history: what is typed is only ever a value', async () => {
-    const text = encodeURIComponent(`'; DROP TABLE "Venta"; --`);
+    const text = encodeURIComponent('\'; DROP TABLE "Venta"; --');
     expect((await found(`/ventas/buscar?q=${text}&orden=${text}&vendedor=${text}`)).total).toBe(0);
     expect((await found(`/ventas/buscar?cliente=${people.stranger.id}`)).total).toBe(0);
     expect((await found('/ventas/buscar', 'stranger')).total).toBe(1);
