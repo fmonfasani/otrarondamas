@@ -13,7 +13,7 @@ function DeliverablesEditor({ campaign, today }: Readonly<{ campaign: Campaign; 
     <fieldset className="ws-settings-fields">
       <legend className="ws-field__label">Publicaciones</legend>
       {keys.map((key, i) => (
-        <div key={key} className="ws-deliverable" role="group" aria-label={`Publicación ${i + 1}`}>
+        <fieldset key={key} className="ws-deliverable" aria-label={`Publicación ${i + 1}`}>
           <div className="ws-card__head">
             <b>Publicación {i + 1}</b>
             {keys.length > 1 && (
@@ -35,7 +35,7 @@ function DeliverablesEditor({ campaign, today }: Readonly<{ campaign: Campaign; 
           <Field label="Fecha límite">
             <input type="date" name="fechaLimite" required min={campaign.desde > today ? campaign.desde : today} max={campaign.hasta} />
           </Field>
-        </div>
+        </fieldset>
       ))}
       {keys.length < MAX && (
         <button type="button" className="ws-button ws-button--outline ws-button--auto" onClick={() => setRows({ keys: [...keys, next], next: next + 1 })}>

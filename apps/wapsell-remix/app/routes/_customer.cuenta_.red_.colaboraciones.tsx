@@ -48,7 +48,7 @@ function Card({ a }: Readonly<{ a: CreatorAgreement }>) {
 export default function CreatorCollaborations() {
   const { failed, ver, waiting, rows } = useLoaderData<typeof loader>();
   const tabs = [
-    ['propuestas', `Propuestas${waiting > 0 ? ` (${waiting})` : ''}`],
+    ['propuestas', waiting > 0 ? `Propuestas (${waiting})` : 'Propuestas'],
     ['todas', 'En curso e historial'],
   ] as const;
   return (

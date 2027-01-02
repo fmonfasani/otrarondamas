@@ -819,7 +819,7 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-agreement__notes { white-space: pre-line; overflow-wrap: anywhere; }
 .ws-deliverable { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-8); }
 .ws-batches li.ws-deliverable { align-items: stretch; flex-direction: column; }
-fieldset .ws-deliverable { gap: var(--space-12); padding: var(--space-12); border: 1px solid var(--border-default); border-radius: var(--radius-control); }
+fieldset.ws-deliverable { min-width: 0; margin: 0; gap: var(--space-12); padding: var(--space-12); border: 1px solid var(--border-default); border-radius: var(--radius-control); }
 .ws-panel__menu-link { display: block; padding: var(--space-8) 0; color: inherit; font-size: 14px; text-decoration: none; }
 .ws-panel__menu-link:hover { text-decoration: underline; }
 

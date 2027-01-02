@@ -3,7 +3,7 @@ import { Form, Link } from 'react-router';
 import { ExternalLink, X } from 'lucide-react';
 import { StatusPill } from '~/components/panel/PageParts';
 import { EarlierTerms, Field, ReasonFields, TermsFields, TermsSummary } from '~/components/red/AgreementParts';
-import { type Agreement, agreementState, type Campaign, canEnd, type Deliverable, deliverableState, endText, extensionRange, formatDay, isMyTurn, kindLabel, type Metrics } from '~/utils/colaboraciones';
+import { type Agreement, agreementState, type Campaign, canEnd, type Deliverable, deliverableState, endText, extensionRange, formatDay, isMyTurn, kindLabel, type Metrics, salesText } from '~/utils/colaboraciones';
 import { formatMoney } from '~/utils/format';
 
 export interface PanelAgreement extends Agreement {
@@ -154,7 +154,7 @@ export function CampaignAgreement({ a, campaign, canManage, canReview, busy, clo
       <TermsSummary terms={a.terminos} />
       <p>
         <b>Vendió:</b>{' '}
-        {a.metricas.medicion === 'ACTIVA' ? `${formatMoney(a.metricas.neto)} en ${a.metricas.ventas} ${a.metricas.ventas === 1 ? 'venta' : 'ventas'}` : 'sin medición todavía'}
+        {a.metricas.medicion === 'ACTIVA' ? `${formatMoney(a.metricas.neto)} en ${salesText(a.metricas.ventas)}` : 'sin medición todavía'}
       </p>
       <EarlierTerms versions={a.versiones} authors={AUTHORS} />
       {canManage && <AgreementMoves key={`${a.estado}-${a.version}`} a={a} campaign={campaign} busy={busy} />}

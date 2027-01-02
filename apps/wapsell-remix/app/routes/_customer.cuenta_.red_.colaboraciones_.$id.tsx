@@ -2,14 +2,14 @@ import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type 
 import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { EarlierTerms, Field, ReasonFields, TermsFields, TermsSummary } from '~/components/red/AgreementParts';
 import { getBuyer, redApi } from '~/services/buyer-session.server';
-import { agreementState, canEnd, type CreatorAgreement, type Deliverable, deliverableState, endOf, endText, formatDay, isMyTurn, kindLabel, type Metrics, termsOf } from '~/utils/colaboraciones';
+import { agreementState, canEnd, type CreatorAgreement, type Deliverable, deliverableState, endOf, endText, formatDay, isMyTurn, kindLabel, type Metrics, termsOf, textOf } from '~/utils/colaboraciones';
 import { formatMoney } from '~/utils/format';
 import codigosStyles from '../styles/codigos.css?url';
 
 export const links = () => [{ rel: 'stylesheet', href: codigosStyles }];
 export const meta: MetaFunction = () => [{ title: 'Colaboración · Wapsell' }];
 
-const loginFor = (id: string) => `/es/auth/login?redirectTo=${encodeURIComponent(`/cuenta/red/colaboraciones/${id}`)}`;
+const loginFor = (id: string) => `/es/auth/login?${new URLSearchParams({ redirectTo: '/cuenta/red/colaboraciones/' + id })}`;
 type Mine = CreatorAgreement & { metricas: Metrics };
 
 /** SSD-COL-001 COL-V08/V09 — one proposal or agreement: answer it, send what was published, end it. */
@@ -30,7 +30,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const buyer = await getBuyer(request);
   if (!buyer) return redirect(loginFor(id));
   const form = await request.formData();
-  const text = (name: string) => String(form.get(name) ?? '').trim();
+  const text = (name: string) => textOf(form, name);
   const mine = `/creador/colaboraciones/${encodeURIComponent(id)}`;
   const expectedVersion = Number(text('version'));
   const calls: Record<string, () => { path: string; body: unknown; done: string }> = {
@@ -47,7 +47,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   return result.ok ? data({ ok: true, message: done }) : data({ ok: false, message: result.message }, { status: 400 });
 }
 
-const SENDABLE = ['PENDIENTE', 'VENCIDO', 'CAMBIOS_PEDIDOS'];
+const SENDABLE = new Set(['PENDIENTE', 'VENCIDO', 'CAMBIOS_PEDIDOS']);
 
 function DeliverableCard({ d, canSend, busy }: Readonly<{ d: Deliverable; canSend: boolean; busy: boolean }>) {
   return (
@@ -60,7 +60,7 @@ function DeliverableCard({ d, canSend, busy }: Readonly<{ d: Deliverable; canSen
       <p>Fecha límite: {formatDay(d.fechaLimite)}</p>
       {d.comentarioRevision && d.estado === 'CAMBIOS_PEDIDOS' && <p className="wcc-note"><b>Te piden:</b> {d.comentarioRevision}</p>}
       {d.evidenciaUrl && <a href={d.evidenciaUrl} target="_blank" rel="noopener noreferrer">Ver lo que enviaste</a>}
-      {canSend && SENDABLE.includes(d.estado) && (
+      {canSend && SENDABLE.has(d.estado) && (
         <Form method="post" className="ws-form" preventScrollReset>
           <input type="hidden" name="entregable" value={d.id} />
           <Field label="Link de tu publicación">

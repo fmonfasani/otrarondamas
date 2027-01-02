@@ -7,7 +7,7 @@ import type { loader as businessLoader } from '~/routes/_business';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, screenVisit, settle } from '~/services/api.server';
 import { apiPage } from '~/utils/atribucion';
-import { type Campaign, CAMPAIGN_STATES, campaignState, shortDays } from '~/utils/colaboraciones';
+import { type Campaign, CAMPAIGN_STATES, campaignState, salesText, shortDays, textOf } from '~/utils/colaboraciones';
 import { formatMoney } from '~/utils/format';
 import { todayAR } from '~/utils/reports';
 import { allows } from '~/utils/viewer';
@@ -53,7 +53,7 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
-  const text = (name: string) => String(form.get(name) ?? '').trim();
+  const text = (name: string) => textOf(form, name);
   const open = form.get('intent') === 'abrir';
   let id: string;
   try {
@@ -180,7 +180,7 @@ export default function CampaignsPage() {
             { icon: Handshake, tone: 'neutral', value: s.enCurso, label: 'Acuerdos en curso' },
             { icon: MessageSquareReply, tone: 'orange', value: s.porResponder, label: 'Propuestas por responder' },
             { icon: ClipboardCheck, tone: 'yellow', value: s.porRevisar, label: 'Publicaciones por revisar' },
-            { icon: Receipt, tone: 'green', value: formatMoney(s.netoDelMes), label: 'Vendido este mes', note: `(${s.ventasDelMes} ${s.ventasDelMes === 1 ? 'venta' : 'ventas'})` },
+            { icon: Receipt, tone: 'green', value: formatMoney(s.netoDelMes), label: 'Vendido este mes', note: `(${salesText(s.ventasDelMes)})` },
           ]}
         />
       )}

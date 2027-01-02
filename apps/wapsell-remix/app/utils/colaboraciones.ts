@@ -146,10 +146,13 @@ export function endText(a: Agreement, viewer: Party): string | null {
   return why ? `Motivo: ${why}`.replace(/\.?$/, '.') : null;
 }
 
+/** «1 venta», «3 ventas». */
+export const salesText = (n: number) => `${n} ${n === 1 ? 'venta' : 'ventas'}`;
+
 /** What the creator still has to deliver first. */
 export function nextDeadline(a: Agreement): string | null {
   const open = a.entregables.filter((d) => d.estado === 'PENDIENTE' || d.estado === 'CAMBIOS_PEDIDOS').map((d) => d.fechaLimite);
-  return open.length && (a.estado === 'ACEPTADO' || a.estado === 'EN_CURSO') ? open.reduce((min, d) => (d < min ? d : min)) : null;
+  return canEnd(a) ? (open.sort((x, y) => x.localeCompare(y))[0] ?? null) : null;
 }
 
 export const isLive = (a: Pick<Agreement, 'estado'>) => ['PROPUESTO', 'ACEPTADO', 'EN_CURSO'].includes(a.estado);
@@ -165,7 +168,8 @@ const day = (date: string, days: number) => {
 /** BR-COL-009: a new deadline goes from today to 30 days ahead. */
 export const extensionRange = (today = todayAR()) => ({ min: today, max: day(today, 30) });
 
-const textOf = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
+const clean = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value.trim() : '');
+export const textOf = (form: FormData, name: string) => clean(form.get(name));
 /** «15.000,50» as the API takes it; what is not a number goes as typed, so the API says why. */
 function amountOf(raw: string): string | undefined {
   const value = parseArsNumber(raw);
@@ -188,7 +192,7 @@ export function termsOf(form: FormData) {
 }
 
 export function deliverablesOf(form: FormData) {
-  const all = (name: string) => form.getAll(name).map((v) => String(v).trim());
+  const all = (name: string) => form.getAll(name).map(clean);
   const [descriptions, deadlines] = [all('descripcion'), all('fechaLimite')];
   return all('tipo').map((tipo, i) => ({ tipo, descripcion: descriptions[i] ?? '', fechaLimite: deadlines[i] ?? '' }));
 }

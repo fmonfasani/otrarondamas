@@ -9,7 +9,7 @@ import { Field } from '~/components/red/AgreementParts';
 import type { loader as businessLoader } from '~/routes/_business';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, screenVisit, settle } from '~/services/api.server';
-import { agreementState, approved, type Campaign, campaignState, deliverablesOf, endOf, formatDays, isLive, type Metrics, shortDays, termsOf } from '~/utils/colaboraciones';
+import { agreementState, approved, type Campaign, campaignState, deliverablesOf, endOf, formatDays, isLive, type Metrics, shortDays, termsOf, textOf } from '~/utils/colaboraciones';
 import { formatMoney } from '~/utils/format';
 import { todayAR } from '~/utils/reports';
 import { allows } from '~/utils/viewer';
@@ -51,7 +51,7 @@ type Call = { path: string; method?: string; body?: unknown; done: string };
 
 /** What each button asks the API, and what it says when it is done. */
 function callOf(form: FormData, campaignId: string): Call | null {
-  const text = (name: string) => String(form.get(name) ?? '').trim();
+  const text = (name: string) => textOf(form, name);
   const id = encodeURIComponent(text('id'));
   const campaign = `/red/campanas/${campaignId}`;
   const agreement = `/red/acuerdos/${id}`;
@@ -89,7 +89,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   try {
     if (form.get('intent') === 'proponer') {
       const created = await send(`/red/campanas/${campaignId}/acuerdos`, 'POST', {
-        creadorAlias: String(form.get('creadorAlias') ?? '').trim(),
+        creadorAlias: textOf(form, 'creadorAlias'),
         terminos: termsOf(form),
         entregables: deliverablesOf(form),
       });
@@ -231,7 +231,7 @@ export default function CampaignPage() {
       <PageHeader
         eyebrow="Red · Campaña"
         title={c.nombre}
-        lead={`${formatDays(c)}${c.objetivo ? ` · ${c.objetivo}` : ''}`}
+        lead={[formatDays(c), c.objetivo].filter(Boolean).join(' · ')}
         selectors={<StatusPill tone={state.tone}>{state.label}</StatusPill>}
         selectorsLabel="Estado de la campaña"
         action={canManage && open ? <Link className="ws-button ws-button--primary ws-button--auto" to={`${base}?proponer`}>Proponer a un creador</Link> : undefined}

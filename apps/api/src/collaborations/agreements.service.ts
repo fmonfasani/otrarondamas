@@ -340,7 +340,7 @@ export class AgreementsService {
     });
   }
 
-  private load = (tx: Tx, id: string): Promise<AgreementRow> =>
+  private readonly load = (tx: Tx, id: string): Promise<AgreementRow> =>
     tx.campaignAgreement.findFirstOrThrow({ where: { id }, select: AGREEMENT });
 
   /** Still conditional on what was read (§30), though the row is locked. */
