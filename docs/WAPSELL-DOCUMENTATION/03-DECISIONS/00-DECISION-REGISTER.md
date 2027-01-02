@@ -2009,6 +2009,14 @@ What was approved (D-SUC-01..14, option A in all):
 - Sharing out central expenses is optional and always shown before and after. `BRANCHES_MANAGE` is a new, Owner-only permission.
 - Migrations that only add, in a draft PR. Applying them in production needs its own authorization.
 
+**One document (2027-01-02):** two specifications carried the code SSD-SUC-001 and the numbers D-SUC-01..14 with different
+questions, and the Owner had approved both. Told so, the Owner asked to leave only one. `SSD-SUC-001_Multisucursal_v0.1.md`
+stays; the other is retired, and every decision above is kept there. The D-SUC numbers of this entry are the retired ones: §37.3
+of the document maps them.
+
+**Open again: who prepares a delivery.** The two approvals contradict each other (the branch the Owner picks, or the nearest
+one that has everything). Until the Owner rules on D-SUC-10, the branch the Owner picks does it, as built in stage 1 (PR #902).
+
 **Roles first (D-PRO-01 A):** the roles stored per business decide for whoever is given one, starting with Encargado de local,
 Cajero and Gerente de compras. The five roles of today keep being decided by the fixed matrix until the shadow comparison
 shows no differences for 14 days. D-PRO-02..06 stay open.

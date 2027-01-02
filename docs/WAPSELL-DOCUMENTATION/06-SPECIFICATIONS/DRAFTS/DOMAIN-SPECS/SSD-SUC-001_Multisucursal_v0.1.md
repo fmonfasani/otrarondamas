@@ -1,14 +1,14 @@
 # SSD-SUC-001 — Multisucursal: sucursales, puntos de venta, stock y resultados por sucursal
 
-> Cada elemento lleva su clasificación: **EXISTENTE** (verificado en el código de `main`), **PROPUESTO** (diseño TO-BE), **PENDIENTE** (requiere decisión del Owner o de su contador) o **DEPRECADO** (existe y se propone retirar). Nada marcado PROPUESTO está implementado. Este documento no autoriza código, migraciones, merges, despliegues ni cambios de datos en producción. Las reglas contables requieren la revisión del contador antes de implementarse.
+> Cada elemento lleva su clasificación: **EXISTENTE** (estaba en el código antes de este documento), **PROPUESTO** (diseño TO-BE), **PENDIENTE** (requiere decisión del Owner o de su contador) o **DEPRECADO** (existe y se propone retirar). **IMPLEMENTADO** marca lo que ya está en `main` (§36.5). Nada marcado PROPUESTO está implementado. Este documento no autoriza código, migraciones, merges, despliegues ni cambios de datos en producción. Las reglas contables requieren la revisión del contador antes de implementarse.
 
 ## 1. Identificación, versión y estado
 
 | Campo | Valor |
 |---|---|
 | Documento | SSD-SUC-001. El pedido sugería `SPEC-ORG-001`; ese código ya es de Organización (equipo y legajos), por eso se usa SUC |
-| Versión | 0.1, 2027-01-01 |
-| Estado | **DRAFT**. Decisiones D-SUC-01..14 **APROBADAS** por el Owner el 2027-01-01 (22:28, hora de Buenos Aires) con la opción sugerida: «sí, apruebo las 14, subí la especificación y programá la etapa 1». Convive con el PR #890, que usa el mismo código: ver §37.3 |
+| Versión | 0.1, 2027-01-01. Unificada el 2027-01-02: es el **único** documento de sucursales (§37.3) |
+| Estado | **DRAFT**, con la etapa 1 en producción (PR #902, 2027-01-02). Decisiones **APROBADAS** por el Owner el 2027-01-01, salvo **D-SUC-10, PENDIENTE**: se aprobaron dos respuestas distintas (§37.2) |
 | Dominio | Organización comercial: sucursal, punto de venta, depósito. Atraviesa Caja, Ventas, Pedidos, Inventario, Compras, Finanzas, Contabilidad, IAM y Suscripción |
 | Pedido del Owner | 2027-01-01: «ahora quiero implementar multisucursal, para la suscripcion que corresponda», con el prompt maestro «Wapsell Business» |
 | Depende de | SPEC-CASH-001, SPEC-INV-001, SPEC-SAL-001, SPEC-ORD-001, SSD-PROC-001, SPEC-IAM-001, SSD-FIN-001, SSD-ACC-001, D-PLT-03 (planes) |
@@ -32,10 +32,10 @@ Entrega en seis etapas, cada una en su PR y útil por sí sola (§36):
 
 | Etapa | Qué gana el dueño | Depende de |
 |---|---|---|
-| E1 Sucursales y permisos | Crea sucursales, asigna personas, elige en qué sucursal trabaja; cada venta, pedido y compra guarda su sucursal | D-SUC-01, 02, 03, 04, 05 |
+| E1 Sucursales y permisos (**IMPLEMENTADO**) | Crea sucursales, asigna personas, elige en qué sucursal trabaja; cada venta, pedido y compra guarda su sucursal | D-SUC-01, 02, 03, 04, 05 |
 | E2 Cajas y puntos de venta | Cada sucursal abre, arquea y cierra sus cajas; pasa efectivo de una a otra | D-SUC-06, 07 |
-| E3 Stock y transferencias | Cada sucursal vende su stock; envía mercadería a otra, con faltantes y dañados | D-SUC-08, 09 |
-| E4 Compras, pedidos y precios | Compra central o local; qué sucursal atiende la tienda; precios propios | D-SUC-10, 11 |
+| E3 Stock y transferencias | Cada sucursal vende su stock; envía mercadería a otra, con faltantes y dañados | D-SUC-08, 09, 16; antes, una sola puerta de entrada al stock (D-INV-01 A) |
+| E4 Compras, pedidos y precios | Compra central o local; qué sucursal atiende la tienda; precios propios | D-SUC-10 (pendiente), 11, 18 |
 | E5 Resultados por sucursal | Ventas, costo, gastos y resultado de cada local y del total | D-SUC-12; SSD-FIN-001 F1 a F3 |
 | E6 Contabilidad | Diario, mayor, balance y cierre, por sucursal y consolidados | D-SUC-13; SSD-ACC-001 |
 
@@ -72,19 +72,19 @@ Las personas conservan **un rol** en el negocio (`Membership.role`). Lo nuevo es
 
 | Permiso | Para qué | Estado |
 |---|---|---|
-| `BRANCHES_VIEW` | Ver la lista de sucursales propias | PROPUESTO |
-| `BRANCHES_MANAGE` | Crear, editar, desactivar sucursales, puntos de venta y depósitos | PROPUESTO |
-| `BRANCH_ACCESS_MANAGE` | Asignar personas a sucursales | PROPUESTO |
+| `BRANCHES_VIEW` | Ver la lista de sucursales propias. Owner y Admin | IMPLEMENTADO |
+| `BRANCHES_MANAGE` | Crear, editar, desactivar sucursales, puntos de venta y depósitos. Solo Owner (D-SUC-15) | IMPLEMENTADO |
+| `BRANCH_ACCESS_MANAGE` | Asignar personas a sucursales. Solo Owner (D-SUC-15) | IMPLEMENTADO |
 | `STOCK_TRANSFER_REQUEST` / `_APPROVE` / `_DISPATCH` / `_RECEIVE` | Pasos de una transferencia | PROPUESTO |
 | `CASH_TRANSFER` | Pasar efectivo entre cajas | PROPUESTO |
 | `CASH_*`, `SALES_*`, `ORDERS_*`, `INVENTORY_*`, `PURCHASES_*` | Los de hoy, ahora dentro de las sucursales permitidas | EXISTENTE (`authorization/role-catalog.ts`) |
 
 | Acción | OWNER | ADMIN | VENDEDOR | GESTOR_DE_STOCK | REPARTIDOR |
 |---|---|---|---|---|---|
-| Alcance por defecto | Todas, fijo | Todas, editable | Su sucursal | Su sucursal | Su sucursal |
+| Alcance por defecto | Todas, fijo | Todas, editable | Todas, editable | Todas, editable | Todas, editable |
 | Crear o desactivar sucursal | Sí | No | No | No | No |
-| Editar datos y puntos de venta | Sí | En las suyas | No | No | No |
-| Asignar personas a sucursales | Sí | En las suyas | No | No | No |
+| Editar datos y puntos de venta | Sí | No | No | No | No |
+| Asignar personas a sucursales | Sí | No | No | No | No |
 | Vender y cobrar | Sí | En las suyas | En las suyas | No | No |
 | Pedir mercadería | Sí | En las suyas | No | En las suyas | No |
 | Aprobar transferencia | Sí | Si opera el origen | No | No | No |
@@ -95,6 +95,8 @@ Las personas conservan **un rol** en el negocio (`Membership.role`). Lo nuevo es
 | Resultados y contabilidad | Sí | No (D-FIN-16 C) | No | No | No |
 
 El contador externo de D-ACC-07 lee contabilidad de todas las sucursales.
+
+Un rol guardado (OR-B4-084) o un perfil listo (OR-B4-087) opera según sus permisos y dentro del alcance de la persona. Aunque liste `BRANCHES_MANAGE`, no administra sucursales: la API exige además el rol OWNER. Que un perfil valga solo en una sucursal (D-PRO-06 A) llega con varios perfiles por persona (D-PRO-03 A).
 
 ## 7. Contexto del dominio y DDD
 
@@ -236,17 +238,23 @@ flowchart LR
 | BR-SUC-035 | Lo que está en tránsito vive en la transferencia, no en un lote: ninguna venta puede tomarlo | E3 |
 | BR-SUC-036 | La transferencia viaja al costo del despacho. No es venta, no genera ganancia y no cambia el costo promedio del producto | E3 |
 | BR-SUC-037 | El stock en tránsito cuenta en la valuación del negocio y en el promedio ponderado de una compra | E3 |
-| BR-SUC-038 | Un faltante se resuelve como pérdida, aparición o devolución al origen, con motivo y responsable | E3 |
+| BR-SUC-038 | Un faltante se resuelve como pérdida, aparición o devolución al origen, con motivo y responsable. La resuelve alguien que no despachó ni recibió esa transferencia, salvo el OWNER | E3 |
 | BR-SUC-039 | Quien despacha puede recibir solo si es OWNER; en los demás casos son personas distintas (D-SUC-09) | E3 |
+| BR-SUC-043 | Quien pide mercadería no aprueba su propio pedido, salvo el OWNER | E3 |
+| BR-SUC-044 | Lo que llega dañado entra como diferencia con motivo, no como stock vendible. El número de lote y el vencimiento viajan con la mercadería | E3 |
 | BR-SUC-040 | El precio de una sucursal reemplaza al general solo si está cargado; las ofertas se calculan después | E4 |
 | BR-SUC-041 | Reasignar un pedido libera la reserva de una sucursal y reserva en la otra en la misma transacción, y queda en su historial | E4 |
+| BR-SUC-042 | Un producto marcado «no disponible» en una sucursal no se vende ahí, aunque tenga stock | E4 |
 | BR-SUC-050 | Consolidado = todos los hechos del negocio. Nunca se calcula sumando reportes ya armados | E5 |
 | BR-SUC-051 | Un gasto sin sucursal es «central» y se muestra como «sin asignar» hasta repartirlo | E5 |
 | BR-SUC-052 | Repartir suma cero: lo que reciben las sucursales es lo que sale de central. El redondeo va a la última | E5 |
+| BR-SUC-053 | El resultado de una sucursal se muestra antes y después de repartir los gastos centrales. El gasto original no se toca | E5 |
 | BR-SUC-060 | Cada asiento cuadra en total **y dentro de cada sucursal**, usando la cuenta «Entre sucursales» | E6 |
 | BR-SUC-061 | «Entre sucursales» suma cero en el consolidado. Si no, el período no se cierra | E6 |
 | BR-SUC-062 | Un hecho genera a lo sumo un asiento por regla y versión: clave única `(businessId, origenTipo, origenId, evento)` | E6 |
 | BR-SUC-063 | Un asiento confirmado no se edita ni se borra; se revierte | E6 |
+| BR-SUC-064 | El mes se cierra por sucursal y después por negocio. Un asiento que toca dos sucursales necesita el mes abierto en las dos. Reabrir pide motivo (D-ACC-05 A) | E6 |
+| BR-SUC-065 | Resultado del negocio = suma de las sucursales más lo central | E6 |
 
 ## 17. Validaciones y excepciones
 
@@ -325,16 +333,16 @@ Hoy `Empresa` es a la vez cuenta y CUIT. El diseño no agrega una tabla intermed
 
 | Elemento | Cambio | Clasificación |
 |---|---|---|
-| `Sucursal`, `PuntoDeVenta`, `MembershipSucursal` | Tablas nuevas | PROPUESTO E1 |
-| `Membership.todasLasSucursales` | Columna, por defecto `true` | PROPUESTO E1 |
-| `Venta`, `Pedido`, `Compra`, `DevolucionCliente`, `AuditLog` | `sucursalId` | PROPUESTO E1 |
-| `Ubicacion.sucursalId` | Columna obligatoria tras el backfill | PROPUESTO E1 |
+| `Sucursal`, `PuntoDeVenta`, `MembershipSucursal` | Tablas nuevas | IMPLEMENTADO E1 |
+| `Membership.todasLasSucursales` | Columna, por defecto `true` | IMPLEMENTADO E1 |
+| `Venta`, `Pedido`, `Compra`, `DevolucionCliente`, `AuditLog` | `sucursalId` | IMPLEMENTADO E1 |
+| `Ubicacion.sucursalId` | Columna. Pasa a obligatoria en otro despliegue (§36.1) | IMPLEMENTADO E1 |
 | `Caja` | `sucursalId`, `puntoDeVentaId`; único `(businessId, nombre)` en lugar de `(businessId)` | PROPUESTO E2 (DM-CASH-10) |
 | `TransferenciaEfectivo` | Tabla nueva | PROPUESTO E2 |
 | `TransferenciaStock`, `TransferenciaStockItem`, `TransferenciaStockEvento` | Tablas nuevas | PROPUESTO E3 |
 | `Lote` | Único `(productoId, numeroLote, businessId, ubicacionId)`: el mismo lote puede estar en dos depósitos | PROPUESTO E3 |
 | `StockNivel` | Mínimo, máximo y seguridad por producto y depósito; sin fila rige `Producto.stockMinimo` | PROPUESTO E3 |
-| `PrecioSucursal` | Precio propio por producto | PROPUESTO E4 |
+| `PrecioSucursal` | Precio propio y disponibilidad por producto | PROPUESTO E4 |
 | `ReglaReparto`, `Reparto` | Reparto de gastos centrales | PROPUESTO E5 |
 | `AsientoLinea.sucursalId` | Dimensión en el modelo de SSD-ACC-001 | PROPUESTO E6 |
 
@@ -383,7 +391,7 @@ erDiagram
     string businessId FK
     string sucursalId FK
     string ubicacionId FK "de donde vende"
-    string codigo "unico por negocio"
+    string codigo "unico por sucursal"
     string nombre
     int puntoVentaArca "opcional"
     boolean activo
@@ -552,6 +560,7 @@ C4Component
 ## 23. Arquitectura backend
 
 - Módulo nuevo `apps/api/src/branches/`. Las transferencias van en `inventory/`; el efectivo, en `cash-register/`.
+- **Construido en E1:** el alcance lo fija un interceptor global (`branch-scope.interceptor.ts`) y lo aplica `companyScopeExtension` a toda consulta de `forCompany`. Reemplaza al guard, al decorador y al ayudante de los dos puntos siguientes; la cobertura se prueba por modelo.
 - **Contexto:** el panel manda `x-sucursal-id` (un id o `todas`). `BranchScopeGuard` corre después de `PermissionsGuard`, lee el alcance desde la base y deja `request.branch = { modo, sucursalId, permitidas[] }`. Sin encabezado y con una sola sucursal permitida, usa esa.
 - **Cobertura:** cada endpoint declara `@BranchScope('REQUIRED' | 'FILTER' | 'NONE')`. Una prueba falla si alguno no lo declara, como `endpoint-policy-coverage.spec.ts`.
 - **Consultas:** un ayudante único, `branchWhere(ctx)`, arma el filtro. La RLS sigue siendo por negocio; sumar una segunda RLS por sucursal es D-SUC-05.
@@ -579,8 +588,9 @@ Los topes de puntos de venta y depósitos son una propuesta (D-SUC-01). Cadena i
 | `POST /sucursales`, `PATCH /sucursales/:id` | `BRANCHES_MANAGE` | REQUIRED en el editar | E1 |
 | `POST /sucursales/:id/desactivar`, `/reactivar` | `BRANCHES_MANAGE` | REQUIRED | E1 |
 | `GET /sucursales/mi-contexto` | `AUTHENTICATED` | NONE | E1 |
-| `PUT /memberships/:id/sucursales` | `BRANCH_ACCESS_MANAGE` | NONE, con validación propia | E1 |
-| `GET/POST /sucursales/:id/puntos-de-venta`, `PATCH /puntos-de-venta/:id` | `BRANCHES_MANAGE` | REQUIRED | E1 |
+| `GET /sucursales/personas`, `PUT /sucursales/personas/:membershipId` | `BRANCH_ACCESS_MANAGE` | NONE, con validación propia | E1 |
+| `POST /sucursales/:id/tienda-online` | `BRANCHES_MANAGE` | REQUIRED | E1 |
+| `POST /sucursales/:id/puntos-de-venta`, `PATCH /sucursales/:id/puntos-de-venta/:pointId` | `BRANCHES_MANAGE` | REQUIRED | E1 |
 | `GET /cajas`, `POST /cajas` | `CASH_VIEW` / `BRANCHES_MANAGE` | FILTER / REQUIRED | E2 |
 | `/caja/*` actuales | Los de hoy | REQUIRED; `cajaId` opcional si hay una sola | E2 |
 | `POST /caja/transferencias`, `POST /caja/transferencias/:id/recibir` | `CASH_TRANSFER` | REQUIRED | E2 |
@@ -673,6 +683,11 @@ Indicadores:
 | Resultado del local | Margen bruto − gastos propios − gastos repartidos |
 | Rotación | Costo de lo vendido del período / stock promedio a costo |
 | Diferencia de transferencias | (Faltante + dañado) / despachado |
+| Días de stock | Días del período / rotación |
+| Capital inmovilizado | Stock de la sucursal × costo |
+| Costo de abastecer | (Flete interno + faltantes) / costo de lo recibido |
+
+Si faltan costos cargados, el indicador lo dice, como ya hace Rentabilidad. EBITDA y resultado neto se muestran recién con asientos (E6).
 
 ## 28. Integración con Process Intelligence & Data Mining
 
@@ -689,7 +704,7 @@ Indicadores:
 | Cambiar `x-sucursal-id` o un id en la URL | `BranchScopeGuard` y filtro por alcance; 404 |
 | Inferir otra sucursal por totales, búsquedas o exportaciones | Mismo filtro en todos; prueba por endpoint |
 | Referencia a una fila de otro negocio | FK compuesta y RLS, como hoy |
-| Una ADMIN de A se da acceso a B | Solo se asignan sucursales dentro del propio alcance; nadie edita el suyo |
+| Una ADMIN de A se da acceso a B | Solo el Owner asigna sucursales |
 | Persona dada de baja con la pantalla abierta | El alcance se lee de la base en cada pedido |
 | Endpoint nuevo sin alcance declarado | Falla la prueba de cobertura |
 
@@ -787,6 +802,20 @@ Mientras haya una sola sucursal, se vuelve al código anterior sin tocar datos. 
 
 Se apoya en el cambio de plan existente (OR-B4-076): al programarlo, el dueño elige qué sucursales siguen. Si no elige, sigue la principal. Al aplicarse, las demás pasan a `SOLO_LECTURA`: se puede mirar, cerrar sus cajas, recibir lo que estaba en camino y transferir su stock, pero no vender. Nada se borra y al subir de plan vuelven.
 
+### 36.5 Estado de la etapa 1
+
+En producción desde el 2027-01-02 (PR #902): §6, §16 (reglas E1), el selector y SUC-V01, V02, V03 y V05. Abrir una segunda sucursal sigue apagado (BR-SUC-004).
+
+| Diferencia con lo diseñado | Queda para |
+|---|---|
+| Al bajar de plan siguen la principal y las más antiguas; el dueño todavía no elige | Antes de prender la bandera |
+| Crear una sucursal no crea su caja, y desactivarla no mira la caja | E2 |
+| El punto de venta no guarda su depósito ni su número de ARCA | E3 y SPEC-BIL-001 |
+| La sucursal no guarda horario ni ubicación en el mapa | E4 |
+| Crear no usa `idempotencyKey`: el código único evita el duplicado | No hace falta |
+| Cambiar de sucursal con un formulario a medio cargar no pide confirmar | Antes de prender la bandera |
+| El código del punto de venta es único en su sucursal, no en el negocio | Así queda |
+
 ## 37. Riesgos y decisiones pendientes
 
 ### 37.1 Riesgos
@@ -795,7 +824,7 @@ Se apoya en el cambio de plan existente (OR-B4-076): al programarlo, el dueño e
 |---|---|---|
 | R-SUC-01 | Un lector de stock queda sumando todo el negocio | Parámetro obligatorio, tabla §36.3 y prueba con dos depósitos |
 | R-SUC-02 | Un endpoint sin filtro muestra otra sucursal | Prueba de cobertura que falla sola |
-| R-SUC-03 | La tienda vende stock de un local que no entrega | D-SUC-10 |
+| R-SUC-03 | La tienda vende stock de un local que no entrega | D-SUC-10, a resolver antes de E4 |
 | R-SUC-04 | Dos contabilidades: la comercial y la contable | BR-SUC-050 y la conciliación de D-FIN-08 A |
 | R-SUC-05 | Choque con #884 y #887, abiertos | Empezar desde `main` después de sus merges |
 | R-SUC-06 | La contabilidad demora todo | E1 a E4 no dependen de ella |
@@ -803,7 +832,7 @@ Se apoya en el cambio de plan existente (OR-B4-076): al programarlo, el dueño e
 
 ### 37.2 Decisiones
 
-**APROBADAS** el 2027-01-01, todas con la columna «Sugerida». Las marcadas ⚠ cambian algo que el Owner ya había aprobado.
+**APROBADAS** el 2027-01-01 con la columna «Sugerida», salvo D-SUC-10. Las marcadas ⚠ cambian algo que el Owner ya había aprobado.
 
 | ID | Pregunta | A | B | C | Sugerida |
 |---|---|---|---|---|---|
@@ -816,24 +845,68 @@ Se apoya en el cambio de plan existente (OR-B4-076): al programarlo, el dueño e
 | D-SUC-07 | ¿Cómo pasa el efectivo? | En dos pasos: una caja envía y la otra confirma | En un paso | — | **A** |
 | D-SUC-08 ⚠ | ¿Se abren los depósitos? D-INV-03 A decía «una sola hasta que un negocio necesite sucursales» | Sí, con transferencias | No | — | **A** |
 | D-SUC-09 | ¿Quién aprueba una transferencia? | Siempre alguien del origen; recibe otra persona, salvo el OWNER | Sin aprobación | Aprobación según monto | **A** |
-| D-SUC-10 | ¿Qué sucursal atiende la tienda online? | Una elegida por el dueño; reasignar a mano | La más cercana con stock | El cliente elige | **A**, y C después |
+| D-SUC-10 **PENDIENTE** | ¿Qué sucursal prepara los envíos de la tienda? | Una elegida por el dueño; reasignar a mano | La más cercana que tenga todo; cambiar a mano | — | Se aprobaron A (acá) y B (en el otro documento). Hasta que el Owner elija rige A, que es lo construido |
 | D-SUC-11 | ¿Precios por sucursal? | Uno general, con precio propio opcional | Siempre iguales | Listas completas por sucursal | **A** |
 | D-SUC-12 | ¿Cómo se reparten los gastos centrales? | Quedan «sin asignar» hasta que el dueño elija una regla: partes fijas o según ventas | Siempre según ventas | No se reparten | **A** |
 | D-SUC-13 | ¿Orden con la contabilidad? D-ACC-01 A empieza por exportaciones | E1 a E4, resultados de gestión (E5) y después asientos (E6) | Contabilidad completa antes | — | **A** |
 | D-SUC-14 ⚠ | ¿Terracota como acento? | No: colores actuales del panel | Sí, como dice el pedido | — | **A** |
 
-### 37.3 Diferencias con el PR #890
+Las siguientes vienen del documento que se retiró (§37.3), donde el Owner las aprobó el mismo día:
 
-El mismo día otra sesión escribió `SSD-SUC-001_Sucursales_Puntos_de_Venta_y_Consolidacion_v0.1.md` (PR #890, OR-B4-084), y el Owner también aprobó sus 14 decisiones. Coinciden en lo central: plan Cadena, varias cajas, depósitos y transferencias, un solo libro con la sucursal en cada línea, costo único de la empresa, alcance por persona y resultados solo para el Owner. **La numeración D-SUC no es la misma.** Antes de fusionar hay que dejar un solo documento.
+| ID | Decisión aprobada |
+|---|---|
+| D-SUC-15 | Solo el Owner crea, edita y cierra sucursales y dice quién trabaja en cada una |
+| D-SUC-16 | La mercadería en tránsito es de la sucursal de origen hasta que el destino la recibe |
+| D-SUC-17 | Un solo costo por producto en todo el negocio. El flete interno es gasto de la sucursal que recibe |
+| D-SUC-18 | Una sola tienda online, donde el cliente elige en qué sucursal retirar (E4) |
+| D-SUC-19 | Varias empresas legales: más adelante y con su propia especificación |
+| D-SUC-20 | Los resultados los ve solo el Owner, como D-FIN-16 C |
+| D-SUC-21 | Las migraciones que solo agregan se preparan en un PR en borrador. Aplicarlas en producción se autoriza aparte |
 
-| Tema | Este documento | PR #890 | ¿Frena la etapa 1? |
-|---|---|---|---|
-| Sucursal que atiende la tienda | La que elige el dueño (D-SUC-10 A) | La más cercana que tenga todo (D-SUC-09 A) | No; se define en E4 |
-| Retiro en tienda | El cliente elige, más adelante | El cliente elige dónde retirar (D-SUC-11 A) | No; E4 |
-| Quién edita sucursales | Owner; Admin en las suyas | Solo Owner (D-SUC-13 A) | No: la etapa 1 toma la más estricta, solo Owner |
-| Mercadería en tránsito | Cantidad dentro de la transferencia | Depósito de tipo `TRANSITO` | No; E3 |
-| Punto de venta fiscal | Dato opcional del punto de venta | Tabla propia | No: la etapa 1 no lo guarda |
-| Roles guardados | No los trata | Primera etapa | No; es su trabajo |
+**Para el contador, antes de E6:** plan de cuentas modelo, cuenta «Entre sucursales», tratamiento de faltantes, documentación del traslado (remito) y puntos de venta de ARCA por local.
+
+### 37.3 Unificación con el documento del PR #890
+
+El 2027-01-01 dos sesiones escribieron un documento con este mismo código y la misma numeración D-SUC-01..14, con preguntas distintas. El Owner aprobó los dos. El 2027-01-02 pidió dejar uno solo. Queda este, porque el código publicado cita sus reglas y etapas. Se retiró `SSD-SUC-001_Sucursales_Puntos_de_Venta_y_Consolidacion_v0.1.md`, que sigue en el historial de git (commit `c6998798`).
+
+Una cita a D-SUC de OR-B4-084 usa la numeración retirada. Equivalencias:
+
+| Número retirado | Tema | Acá |
+|---|---|---|
+| D-SUC-01 | Plan Cadena | D-SUC-01 |
+| D-SUC-02 | Varias cajas por punto de venta | D-SUC-06 |
+| D-SUC-03 | Depósitos y transferencias | D-SUC-08 |
+| D-SUC-04 | Varias empresas legales | D-SUC-19 |
+| D-SUC-05 | Costo único | D-SUC-17 |
+| D-SUC-06 | De quién es lo que está en tránsito | D-SUC-16 |
+| D-SUC-07 | Alcance por persona | D-SUC-04 |
+| D-SUC-08 | Quién ve resultados | D-SUC-20 |
+| D-SUC-09 | Quién prepara un envío | D-SUC-10, **pendiente** |
+| D-SUC-10 | Precio por sucursal | D-SUC-11 |
+| D-SUC-11 | Una tienda, elegir dónde retirar | D-SUC-18 |
+| D-SUC-12 | Gastos centrales | D-SUC-12 y BR-SUC-053 |
+| D-SUC-13 | `BRANCHES_MANAGE` solo del Owner | D-SUC-15 |
+| D-SUC-14 | Migraciones que solo agregan | D-SUC-21 |
+
+| Etapa retirada | Acá |
+|---|---|
+| S0 Una puerta para el stock | Requisito de E3 |
+| S1 Roles guardados | Hecha (PR #894, OR-B4-084) |
+| S2 Sucursal y punto de venta | E1, hecha |
+| S3 Cajas, selector y alcance | Selector y alcance en E1, hechos; cajas en E2 |
+| S4 Depósitos y transferencias | E3 |
+| S5 Pedidos, compras, precios; dinero | E4; el efectivo entre cajas, en E2 |
+| S6 Resultado por sucursal | E5 |
+| S7 y S8 Asientos, reparto y cierres | E6; el reparto, en E5 |
+
+Diferencias técnicas, resueltas a favor de este documento:
+
+| Tema | Queda | Por qué |
+|---|---|---|
+| Mercadería en tránsito | Dentro de la transferencia (BR-SUC-035), no en un depósito `TRANSITO` | Ninguna lectura de stock puede tomarla por error. De quién es no cambia: D-SUC-16 |
+| Punto de venta fiscal | Un número opcional en el punto de venta, no una tabla | Varios puntos pueden repetirlo. SPEC-BIL-001 decide si necesita más |
+| Permisos de transferencia | Uno por paso (§6), no solo `INVENTORY_MOVE` | Pedir, aprobar y recibir son de personas distintas |
+| «Administración central» | Lo central es lo que no tiene sucursal (BR-SUC-051), no una sucursal más | No gasta un lugar del plan ni aparece para vender |
 
 Sin cambios: un CUIT por negocio (OR-B4-058), Finanzas solo para el Owner (D-FIN-16 C), costo de lo vendido a reposición (D-FIN-07 B), solo pesos (D-ACC-06 A).
 
