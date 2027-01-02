@@ -1,4 +1,5 @@
 import { IsEmail, IsIn, IsOptional, IsUUID, ValidateIf } from 'class-validator';
+import { ROLE_LIBRARY } from '../../authorization/role-library';
 
 // Staff Membership Roles, without OWNER — the owner does not invite themselves, and it
 // makes no sense to invite a second Owner through this flow (creating a
@@ -14,8 +15,8 @@ export class CreateInvitationDto {
   @IsEmail()
   email: string;
 
-  /** One of the fixed roles. Exactly one of `rol` and `rolNegocioId` (role-assignment.ts). */
-  @ValidateIf((dto: { rolNegocioId?: string }) => !dto.rolNegocioId)
+  /** One of the fixed roles. Exactly one of `rol`, `rolNegocioId` and `perfil` (role-assignment.ts). */
+  @ValidateIf((dto: { rolNegocioId?: string; perfil?: string }) => !dto.rolNegocioId && !dto.perfil)
   @IsIn(INVITABLE_ROLES)
   rol?: (typeof INVITABLE_ROLES)[number];
 
@@ -23,4 +24,9 @@ export class CreateInvitationDto {
   @IsOptional()
   @IsUUID()
   rolNegocioId?: string;
+
+  /** OR-B4-086: a ready-made profile the Business has not used yet, by its code. */
+  @IsOptional()
+  @IsIn(ROLE_LIBRARY.map((p) => p.codigo))
+  perfil?: string;
 }

@@ -3,13 +3,14 @@ import { navGroups, navItems } from '~/components/panel/AppShell';
 import { orderAbilities } from '~/utils/orders';
 import { canVoidSales } from '~/utils/sales';
 import { roleName } from '~/utils/viewer';
-import { withStoredRoles, type RoleCatalog } from '~/utils/roles';
+import { profilesByFamily, withStoredRoles, type RoleCatalog } from '~/utils/roles';
 import {
   ROLE_LABELS,
   currentChoice,
   invitationRoleLabel,
   memberRoleLabel,
   roleChoice,
+  roleGroups,
   storedRoleOptions,
   type TeamMember,
 } from '~/utils/team';
@@ -58,7 +59,29 @@ describe('stored roles in the panel', () => {
   });
 });
 
+/** OR-B4-086 — a ready-made profile the business has not used yet. */
+const analyst = {
+  id: null,
+  codigo: 'ANALISTA_DE_NEGOCIO',
+  nombre: 'Analista de negocio',
+  descripcion: 'Mira reportes.',
+  familia: 'Análisis',
+  permisos: ['REPORTS_VIEW'],
+};
+
 describe('giving a stored role', () => {
+  it('gives a profile by its code until the business has it, and groups them by area', () => {
+    const cashier = { id: 'r1', codigo: 'CAJERO', nombre: 'Cajero', permisos: [] };
+    const options = storedRoleOptions([cashier, analyst, { ...analyst, id: 'r2', codigo: 'OTRO' }]);
+    expect(roleChoice(options[1].value)).toEqual({ perfil: 'ANALISTA_DE_NEGOCIO' });
+    expect(roleChoice(options[2].value)).toEqual({ rolNegocioId: 'r2' });
+    expect(roleChoice('perfil:')).toBeNull();
+    expect(options[1].help).toBe('Mira reportes.');
+    const { plain, groups } = roleGroups(options);
+    expect(plain.map((o) => o.label)).toEqual(['Cajero']);
+    expect(groups.map((g) => [g.familia, g.options.length])).toEqual([['Análisis', 2]]);
+  });
+
   const member = { role: 'VENDEDOR', rolNegocio: { id: 'r1', nombre: 'Cajero' } } as TeamMember;
 
   it('turns the choice into what the API takes', () => {
@@ -82,8 +105,25 @@ describe('giving a stored role', () => {
       areas: [{ id: 'caja', nombre: 'Caja', permisos: [{ codigo: 'CASH_VIEW', nivel: 'LEER', nombre: 'Ver', sensible: false, roles: ['OWNER'] }] }],
       total: 1,
     } as RoleCatalog;
-    const merged = withStoredRoles(catalog, [{ id: 'r1', nombre: 'Cajero', permisos: ['CASH_VIEW'] }]);
+    const merged = withStoredRoles(catalog, [
+      { id: 'r1', codigo: 'CAJERO', nombre: 'Cajero', permisos: ['CASH_VIEW'] },
+      analyst,
+    ]);
     expect(merged.roles.map((r) => r.nombre)).toEqual(['Owner', 'Cajero']);
     expect(merged.areas[0].permisos[0].roles).toEqual(['OWNER', 'r1']);
+    // The ready-made profiles are not columns: they are listed apart, in words.
+    expect(profilesByFamily(catalog, [{ ...analyst, permisos: ['CASH_VIEW'] }])).toEqual([
+      {
+        familia: 'Análisis',
+        perfiles: [
+          {
+            codigo: 'ANALISTA_DE_NEGOCIO',
+            nombre: 'Analista de negocio',
+            descripcion: 'Mira reportes.',
+            areas: [{ nombre: 'Caja', permisos: ['Ver'] }],
+          },
+        ],
+      },
+    ]);
   });
 });

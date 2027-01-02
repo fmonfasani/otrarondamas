@@ -1,5 +1,7 @@
 /** OR-B4-060 stage B — the read-only «Roles y permisos» view (data from GET /memberships/roles). */
 
+import type { StoredRole } from './team';
+
 export type Level = 'LEER' | 'ESCRIBIR' | 'MODIFICAR' | 'BORRAR';
 
 export interface RoleCatalog {
@@ -20,11 +22,15 @@ export interface RoleCatalog {
   total: number;
 }
 
-/** OR-B4-084: the catalogue with the Business's stored roles as more columns. */
+/**
+ * OR-B4-084: the catalogue with the Business's stored roles as more columns. The ready-made
+ * profiles are not columns, they would be 15 more: they are listed apart (profilesByFamily).
+ */
 export function withStoredRoles(
   catalog: RoleCatalog,
-  stored: ReadonlyArray<{ id: string; nombre: string; permisos: string[] }>,
+  roles: readonly StoredRole[],
 ): RoleCatalog {
+  const stored = roles.flatMap((r) => (r.id && !r.familia ? [{ ...r, id: r.id }] : []));
   return {
     ...catalog,
     roles: [...catalog.roles, ...stored.map((r) => ({ rol: r.id, nombre: r.nombre, fijo: false }))],
@@ -36,6 +42,29 @@ export function withStoredRoles(
       })),
     })),
   };
+}
+
+/** OR-B4-086: the ready-made profiles by area, each with what it can do in words. */
+export function profilesByFamily(catalog: RoleCatalog, roles: readonly StoredRole[]) {
+  const profiles = roles.filter((r) => r.familia);
+  return [...new Set(profiles.map((r) => r.familia as string))].map((familia) => ({
+    familia,
+    perfiles: profiles
+      .filter((r) => r.familia === familia)
+      .map((r) => ({
+        codigo: r.codigo,
+        nombre: r.nombre,
+        descripcion: r.descripcion ?? '',
+        areas: catalog.areas
+          .map((area) => ({
+            nombre: area.nombre,
+            permisos: area.permisos
+              .filter((p) => r.permisos.includes(p.codigo))
+              .map((p) => p.nombre),
+          }))
+          .filter((area) => area.permisos.length > 0),
+      })),
+  }));
 }
 
 export const LEVEL_LABELS: Record<Level, string> = {

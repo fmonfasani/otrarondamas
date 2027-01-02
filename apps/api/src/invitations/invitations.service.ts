@@ -5,7 +5,7 @@ import { MembershipStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { assertWithinPlan } from '../negocio/plan-limits';
-import { ROLE_FOR_GRANT, resolveGrant } from '../membership/role-assignment';
+import { resolveGrant, roleSource } from '../membership/role-assignment';
 import { isAssignable } from '../membership/role-grants';
 import { WITH_STORED_ROLE, storedPermissionsOf } from '../authorization/canonical-permissions';
 import { EmailService } from '../email/email.service';
@@ -73,11 +73,7 @@ export class InvitationsService {
         asignaRoles: inviter?.asignaRoles ?? false,
       },
       dto,
-      (id) =>
-        this.prisma.rolNegocio.findFirst({
-          where: { id, businessId: companyId },
-          select: ROLE_FOR_GRANT,
-        }),
+      roleSource(this.prisma, companyId),
     );
     const alreadyExists = await this.prisma.usuario.findUnique({ where: { email: dto.email } });
     if (alreadyExists) {

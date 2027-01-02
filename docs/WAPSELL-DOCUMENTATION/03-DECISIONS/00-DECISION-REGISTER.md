@@ -1991,3 +1991,22 @@ Cajero and Gerente de compras. The five roles of today keep being decided by the
 shows no differences for 14 days. D-PRO-02..06 stay open.
 
 OR-B4-060 is cited by the code and the specifications but has no entry of its own in this register. That gap is still open.
+
+### OR-B4-086 — Ready-made profiles by area, offered by plan — 2027-01-02
+
+**Status:** APPROVED — OWNER RULING. The Owner was shown D-PRO-02..06 of the profiles proposal (05b §9), each with a suggested
+option, and answered: «sí, apruebo las cinco, empezá con los perfiles nuevos».
+
+- **D-PRO-02 C:** how many profiles a business sees depends on its plan.
+- **D-PRO-03 A:** a person may hold more than one profile, and their permissions add up. Not built yet: it needs new tables.
+- **D-PRO-04 A:** risky combinations (05b §5) warn and ask for a reason; they are not forbidden. Comes with D-PRO-03.
+- **D-PRO-05 A:** no new permissions for now.
+- **D-PRO-06 A:** limiting a profile to a branch comes with branches (SSD-SUC-001).
+
+How the first one is built, 15 profiles that only use today's permissions:
+
+- **Franquicia and Holding** offer them, since Franquicia already promises «Roles a medida». Negocio and Cadena keep the 8
+  templates. This mapping is the implementer's reading of D-PRO-02 C and the Owner can change it.
+- If the plan is lowered, whoever has one keeps it; it is not given again.
+- They live in code (`role-library.ts`). The business gets the row the first time it gives one, so there is no migration.
+- Who may give them follows the rules of any stored role: never one with permissions the giver lacks.

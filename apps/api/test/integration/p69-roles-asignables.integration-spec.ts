@@ -208,6 +208,30 @@ describe('P69 — roles asignables', () => {
     await get('/pedidos', await tokenFor(mail('nueva'))).expect(403);
   });
 
+  it('a ready-made profile comes with the plan and is stored the first time it is given', async () => {
+    const codes = async () =>
+      (await get('/memberships/roles-asignables', owner).expect(200)).body.map(
+        (r: { codigo: string }) => r.codigo,
+      );
+    const perfil = 'ANALISTA_DE_NEGOCIO';
+    expect(await codes()).not.toContain(perfil);
+    await give(owner, sellerMembership, { perfil }).expect(403);
+    await prisma.empresa.update({ where: { id: shop }, data: { plan: 'FRANQUICIA' } });
+    expect(await codes()).toContain(perfil);
+    expect(await prisma.rolNegocio.count({ where: { businessId: shop, codigo: perfil } })).toBe(0);
+
+    await give(owner, sellerMembership, { perfil }).expect(200);
+    await get('/pedidos', seller).expect(200);
+    await get('/clientes', seller).expect(403);
+    const row = await prisma.rolNegocio.findFirstOrThrow({
+      where: { businessId: shop, codigo: perfil },
+      include: { Permisos: true },
+    });
+    expect(row.Permisos).toHaveLength(5);
+    expect(await prisma.rolNegocio.count({ where: { businessId: other, codigo: perfil } })).toBe(0);
+    await give(owner, sellerMembership, { perfil: 'JEFE_SUPREMO' }).expect(400);
+  });
+
   it('going back to a fixed role clears the stored one and the matrix decides again', async () => {
     await give(owner, sellerMembership, { rol: 'VENDEDOR' }).expect(200);
     await get('/pedidos', seller).expect(200);
@@ -216,6 +240,6 @@ describe('P69 — roles asignables', () => {
     const changes = await prisma.auditLog.count({
       where: { businessId: shop, accion: 'EQUIPO_ROL_CAMBIADO' },
     });
-    expect(changes).toBe(4);
+    expect(changes).toBe(5);
   });
 });

@@ -19,7 +19,8 @@ import {
 import { recordAudit } from '../auditoria/audit-catalog';
 import { INVITABLE_ROLES } from '../invitations/dto/create-invitation.dto';
 import { managesTeam, storedGrantRefusal, type Granter } from './role-grants';
-import { ROLE_FOR_GRANT, resolveGrant, type RoleChoice } from './role-assignment';
+import { ROLE_LIBRARY, planOffers, profileOf } from '../authorization/role-library';
+import { ROLE_FOR_GRANT, resolveGrant, roleSource, type RoleChoice } from './role-assignment';
 
 type ScopedDb = ReturnType<CompanyScopedPrismaService['forCompany']>;
 type Tx = Parameters<Parameters<ScopedDb['$transaction']>[0]>[0];
@@ -69,19 +70,44 @@ export class TeamManagementService {
     };
   }
 
-  /** OR-B4-084: the Business's stored roles this person may give, for the panel's choices. */
+  /**
+   * OR-B4-084: the roles of the Business this person may give, for the panel's choices, and the
+   * ready-made profiles its plan offers (OR-B4-086). One not used yet has no `id`: it is given by
+   * its `codigo`, as `perfil`.
+   */
   async storedRoles(auth: AuthenticatedUser) {
     const context = await this.managerContext(auth);
     const granter = await this.granter(context);
-    const rows = await this.prismaFactory.forCompany(context.businessId).rolNegocio.findMany({
-      where: { businessId: context.businessId, activo: true, fijo: false },
-      orderBy: [{ plantilla: 'desc' }, { nombre: 'asc' }],
-      select: ROLE_FOR_GRANT,
-    });
-    return rows
-      .map((row) => ({ ...row, permisos: row.Permisos.map((p) => p.permiso) }))
-      .filter((role) => storedGrantRefusal(granter, role) === null)
-      .map(({ id, codigo, nombre, base, permisos }) => ({ id, codigo, nombre, base, permisos }));
+    const db = this.prismaFactory.forCompany(context.businessId);
+    const [plan, rows] = await Promise.all([
+      roleSource(db, context.businessId).plan(),
+      // The inactive ones too: a removed role keeps its code, so its profile is not offered again.
+      db.rolNegocio.findMany({
+        where: { businessId: context.businessId },
+        orderBy: [{ plantilla: 'desc' }, { nombre: 'asc' }],
+        select: ROLE_FOR_GRANT,
+      }),
+    ]);
+    const used = new Set(rows.map((row) => row.codigo));
+    return [
+      ...rows.map((row) => ({ ...row, permisos: row.Permisos.map((p) => p.permiso) })),
+      ...ROLE_LIBRARY.filter((p) => !used.has(p.codigo)).map((p) => ({
+        ...p,
+        id: null as string | null,
+        plantilla: true,
+        activo: true,
+      })),
+    ]
+      .filter((role) => storedGrantRefusal(granter, role) === null && planOffers(plan, role))
+      .map((role) => ({
+        id: role.id,
+        codigo: role.codigo,
+        nombre: role.nombre,
+        descripcion: role.descripcion,
+        familia: role.plantilla ? (profileOf(role.codigo)?.familia ?? null) : null,
+        base: role.base,
+        permisos: role.permisos,
+      }));
   }
 
   /**
@@ -151,11 +177,10 @@ export class TeamManagementService {
     }
     // OR-B4-060 C2: the Owner, or an Administrador the Owner let assign (lesser roles only).
     const db = this.prismaFactory.forCompany(context.businessId);
-    const granted = await resolveGrant(await this.granter(context), choice, (id) =>
-      db.rolNegocio.findFirst({
-        where: { id, businessId: context.businessId },
-        select: ROLE_FOR_GRANT,
-      }),
+    const granted = await resolveGrant(
+      await this.granter(context),
+      choice,
+      roleSource(db, context.businessId),
     );
     const { role, rolNegocioId } = granted;
     if (managesTeam(holderOf(member)) && context.role !== 'OWNER') {
