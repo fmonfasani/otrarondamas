@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { hasCanonicalPermission, type RoleHolder } from '../authorization/canonical-permissions';
 import { defaultExpiryNoticeDays, inventorySettingsOf } from '../inventory/inventory-settings';
+import { visibleBranchIds } from '../branches/branch-scope';
 import { reservedByProduct } from '../inventory/reservations';
 import { offerState } from '../offers/offer-price';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
@@ -35,6 +37,18 @@ const namesById = (list: Named[]) =>
   new Map(list.map((x) => [x.id, x.prefijo === 'GEN' ? '' : x.nombre]));
 
 /**
+ * SSD-SUC-001 E3: the deposits of the branches the request looks at, for the SQL of this file, which
+ * the business client does not limit. Empty without a branch limit.
+ */
+function inVisibleDeposits(businessId: string, column: Prisma.Sql): Prisma.Sql {
+  const ids = visibleBranchIds(businessId);
+  return ids
+    ? Prisma.sql`AND ${column} IN (SELECT u."id" FROM "Ubicacion" u
+        WHERE u."businessId" = ${businessId} AND u."sucursalId" = ANY(${ids}::text[]))`
+    : Prisma.empty;
+}
+
+/**
  * SSD-SRC-001 stage 1 — «buscar» for the Business's products. It reads a light row of every
  * product of the Business, applies the pure rules (product-search.ts), and then loads only the
  * page that is shown. Supplier data and costs are read only for who may see them.
@@ -49,7 +63,7 @@ export class ProductSearchService {
     const named = { id: true, nombre: true, prefijo: true } as const;
     const [products, reserved, extra, suppliers, ...levels] = await Promise.all([
       this.lightRows(db, companyId, purchases),
-      reservedByProduct(db),
+      reservedByProduct(db, 'VISIBLE'),
       this.viewData(db, companyId, view, purchases),
       purchases ? db.proveedor.findMany({ select: { id: true, nombre: true } }) : [],
       db.familia.findMany({ select: { id: true, nombre: true } }),
@@ -114,6 +128,7 @@ export class ProductSearchService {
         FROM "ConteoInventario" c
         JOIN "SesionInventario" s ON s."id" = c."sesionId" AND s."businessId" = c."businessId"
         WHERE c."businessId" = ${companyId} AND s."estado" = 'APROBADA'
+        ${inVisibleDeposits(companyId, Prisma.sql`s."ubicacionId"`)}
         GROUP BY 1`,
       db.empresa.findUnique({ where: { id: companyId }, select: { configuracion: true } }),
     ]);
@@ -221,7 +236,8 @@ export class ProductSearchService {
         FROM "Producto" p
         LEFT JOIN (
           SELECT "productoId", sum("cantidad")::float8 AS "stock" FROM "Lote"
-          WHERE "businessId" = ${companyId} GROUP BY 1
+          WHERE "businessId" = ${companyId}
+          ${inVisibleDeposits(companyId, Prisma.sql`"ubicacionId"`)} GROUP BY 1
         ) l ON l."productoId" = p."id"
         LEFT JOIN (
           SELECT "productoId", count(*)::int AS "fotos" FROM "ProductoFoto"

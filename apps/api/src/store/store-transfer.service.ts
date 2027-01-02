@@ -12,6 +12,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { recordAudit } from '../auditoria/audit-catalog';
+import { lotsOf, storeStock } from '../branches/branch-stock';
 import { checkoutUnits, reservedByProduct } from '../inventory/reservations';
 import { photoPath, PHOTO_MAX_BYTES, sniffPhoto } from '../catalog/product-photos';
 import { transferOf, transferReady, type TransferSettings } from '../negocio/transferencia';
@@ -209,15 +210,17 @@ export class StoreTransferService {
     const productIds = [...wanted.keys()];
     if (productIds.length === 0) return;
     const [lots, products, reserved] = await Promise.all([
-      tx.lote.findMany({
-        where: { businessId, productoId: { in: productIds } },
-        select: { productoId: true, cantidad: true },
-      }),
+      storeStock((of) =>
+        tx.lote.findMany({
+          where: { businessId, productoId: { in: productIds }, ...lotsOf(of) },
+          select: { productoId: true, cantidad: true },
+        }),
+      ),
       tx.producto.findMany({
         where: { id: { in: productIds } },
         select: { id: true, nombre: true },
       }),
-      reservedByProduct(tx, productIds),
+      storeStock((of) => reservedByProduct(tx, of, productIds)),
     ]);
     const stock = new Map<string, number>();
     for (const lot of lots) {

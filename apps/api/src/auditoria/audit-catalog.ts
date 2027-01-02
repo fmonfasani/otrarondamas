@@ -110,6 +110,15 @@ export type AuditAction =
   | 'INVENTARIO_SESION_REABIERTA'
   | 'INVENTARIO_SESION_APROBADA'
   | 'INVENTARIO_SESION_ANULADA'
+  // SSD-SUC-001 E3: goods between branches. «TRANSFERENCIA_…» alone is a customer's bank transfer.
+  | 'TRANSFERENCIA_STOCK_PEDIDA'
+  | 'TRANSFERENCIA_STOCK_APROBADA'
+  | 'TRANSFERENCIA_STOCK_RECHAZADA'
+  | 'TRANSFERENCIA_STOCK_PREPARANDO'
+  | 'TRANSFERENCIA_STOCK_DESPACHADA'
+  | 'TRANSFERENCIA_STOCK_RECIBIDA'
+  | 'TRANSFERENCIA_STOCK_RESUELTA'
+  | 'TRANSFERENCIA_STOCK_CANCELADA'
   | 'PEDIDO_CREADO'
   | 'TRANSFERENCIA_AVISADA'
   | 'TRANSFERENCIA_CONFIRMADA'
@@ -297,6 +306,20 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   INVENTARIO_SESION_REABIERTA: { tema: 'stock', nombre: 'Volvió a contar un inventario' },
   INVENTARIO_SESION_APROBADA: { tema: 'stock', nombre: 'Aprobó los ajustes de un inventario' },
   INVENTARIO_SESION_ANULADA: { tema: 'stock', nombre: 'Anuló un inventario' },
+  TRANSFERENCIA_STOCK_PEDIDA: { tema: 'stock', nombre: 'Pidió mercadería a otra sucursal' },
+  TRANSFERENCIA_STOCK_APROBADA: { tema: 'stock', nombre: 'Aprobó enviar mercadería' },
+  TRANSFERENCIA_STOCK_RECHAZADA: { tema: 'stock', nombre: 'Rechazó un pedido de mercadería' },
+  TRANSFERENCIA_STOCK_PREPARANDO: { tema: 'stock', nombre: 'Empezó a preparar mercadería' },
+  TRANSFERENCIA_STOCK_DESPACHADA: {
+    tema: 'stock',
+    nombre: 'Despachó mercadería a otra sucursal',
+  },
+  TRANSFERENCIA_STOCK_RECIBIDA: { tema: 'stock', nombre: 'Recibió mercadería de otra sucursal' },
+  TRANSFERENCIA_STOCK_RESUELTA: {
+    tema: 'stock',
+    nombre: 'Resolvió la diferencia de una transferencia',
+  },
+  TRANSFERENCIA_STOCK_CANCELADA: { tema: 'stock', nombre: 'Canceló un pedido de mercadería' },
   GASTO_ANOTADO: { tema: 'caja', nombre: 'Anotó un gasto' },
   GASTO_ANULADO: { tema: 'caja', nombre: 'Anuló un gasto' },
   PROVEEDOR_CREADO: { tema: 'compras', nombre: 'Agregó un proveedor' },

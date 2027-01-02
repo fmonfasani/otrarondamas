@@ -39,6 +39,7 @@ describe('InventoryService.deductStock', () => {
         'VENTA',
         'sale-a',
         'user-a',
+        'VISIBLE',
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
 
@@ -66,6 +67,7 @@ describe('InventoryService.deductStock', () => {
       'VENTA',
       'sale-a',
       'user-a',
+      'VISIBLE',
     );
 
     expect(tx.movimientoStock.create).toHaveBeenCalledTimes(1);

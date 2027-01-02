@@ -63,6 +63,10 @@ PURCHASES_VIEW | LEER | Ver compras y proveedores
 INVENTORY_MOVE | ESCRIBIR | Registrar entradas y salidas de stock
 PURCHASES_MANAGE | ESCRIBIR | Cargar compras y órdenes a proveedores
 INVENTORY_ADJUST | MODIFICAR | Ajustar el stock (conteos)
+STOCK_TRANSFER_REQUEST | ESCRIBIR | Pedir mercadería a otra sucursal
+STOCK_TRANSFER_DISPATCH | ESCRIBIR | Preparar y despachar mercadería a otra sucursal
+STOCK_TRANSFER_RECEIVE | ESCRIBIR | Recibir mercadería de otra sucursal
+STOCK_TRANSFER_APPROVE | MODIFICAR | Aprobar lo que piden otras sucursales y resolver diferencias
 # caja | Caja
 CASH_VIEW | LEER | Ver la caja
 CASH_OPEN | ESCRIBIR | Abrir la caja

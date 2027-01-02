@@ -4505,7 +4505,7 @@
         {
           "folder": "apps/api/src/inventory",
           "exists": true,
-          "unitSpecs": 5
+          "unitSpecs": 6
         }
       ],
       "processes": [
@@ -8038,7 +8038,7 @@
         {
           "folder": "apps/api/src/purchases",
           "exists": true,
-          "unitSpecs": 13
+          "unitSpecs": 14
         }
       ],
       "processes": [
@@ -14188,7 +14188,7 @@
         {
           "folder": "apps/api/src/purchases",
           "exists": true,
-          "unitSpecs": 13
+          "unitSpecs": 14
         }
       ],
       "processes": [
@@ -15058,7 +15058,7 @@
       "surface": "Ambos",
       "level": "🟧",
       "decisions": "APROBADAS D-SRC-01..07 (2026-12-30)",
-      "implementation": "IN_PROGRESS (etapa 1, base y Productos, en #850; corrección en #878)",
+      "implementation": "IN_PROGRESS (etapa 1, base y Productos, en #850, corrección en #878; etapa 2, resto de inventario, en #911; etapa 3, Compras y Ventas, escrita)",
       "priority": "P1",
       "sources": [
         "SSD-SRC-001 §6, §8 y §10 (buscador único, transversal; sin catálogo §13)"

@@ -16,6 +16,7 @@ import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { lockOpenRegisterForCash } from '../cash-register/cash-lock';
 import { InventoryService } from '../inventory/inventory.service';
+import { visibleLots } from '../branches/branch-stock';
 import { reservedByProduct } from '../inventory/reservations';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { CustomersService } from '../customers/customers.service';
@@ -549,8 +550,11 @@ export class SalesService {
       }
 
       // OR-B4-049: the counter cannot sell what confirmed orders reserved.
+      // BR-SUC-030: it leaves from the stock of the sale's branch.
+      const of = { sucursalId: sale.sucursalId };
       const reserved = await reservedByProduct(
         tx,
+        of,
         itemsWithPrice.map((item) => item.productoId),
       );
       const productsWithExpiredBatch = new Set<string>();
@@ -564,6 +568,7 @@ export class SalesService {
           'VENTA',
           sale.id,
           userId,
+          of,
           reserved.get(item.productoId) ?? 0,
         );
         if (hasExpiredBatchNow) {
@@ -1243,7 +1248,8 @@ export class SalesService {
         include: {
           Familia: { select: { id: true, nombre: true } },
           Subfamilia: { select: { id: true, nombre: true } },
-          Lote: { select: { cantidad: true } },
+          // A nested read does not go through the branch limit of the client: it is said here.
+          Lote: { where: visibleLots(companyId), select: { cantidad: true } },
           Presentacion: {
             where: { activo: true },
             orderBy: [{ orden: 'asc' }, { factorConversion: 'asc' }],

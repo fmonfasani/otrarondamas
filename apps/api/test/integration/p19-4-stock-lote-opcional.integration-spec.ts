@@ -186,7 +186,17 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
     await scoped
       .forCompany(company)
       .$transaction((tx) =>
-        inventory.deductStock(tx, company, plain, 3, 'Venta', 'VENTA', `p19-4-${suffix}`, user),
+        inventory.deductStock(
+          tx,
+          company,
+          plain,
+          3,
+          'Venta',
+          'VENTA',
+          `p19-4-${suffix}`,
+          user,
+          'VISIBLE',
+        ),
       );
     const plainLeft = await prisma.lote.findMany({
       where: { id: { in: [older.id, newer.id] } },
@@ -224,7 +234,17 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
     await scoped
       .forCompany(company)
       .$transaction((tx) =>
-        inventory.deductStock(tx, company, dated, 1, 'Venta', 'VENTA', `p19-4-d-${suffix}`, user),
+        inventory.deductStock(
+          tx,
+          company,
+          dated,
+          1,
+          'Venta',
+          'VENTA',
+          `p19-4-d-${suffix}`,
+          user,
+          'VISIBLE',
+        ),
       );
     const out = await prisma.movimientoStock.findFirstOrThrow({
       where: { referenciaId: `p19-4-d-${suffix}` },
