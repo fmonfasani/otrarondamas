@@ -139,6 +139,9 @@ describe('SSD-COL-001 — campañas, acuerdos y entregables', () => {
   /** Nothing of the earlier tests takes the days of the next. */
   const clear = async () => {
     const scope = { where: { businessId: { in: [bar, cafe] } } };
+    // SSD-STL-001: the API's own pass may have written what these agreements owe.
+    await prisma.settlementLine.deleteMany(scope);
+    await prisma.settlement.deleteMany(scope);
     await prisma.attributionRecord.deleteMany(scope);
     await prisma.venta.deleteMany(scope);
     await prisma.deliverable.deleteMany(scope);

@@ -204,7 +204,15 @@ export type AuditAction =
   | 'ENTREGABLE_APROBADO'
   | 'ENTREGABLE_CAMBIOS'
   | 'ENTREGABLE_EXTENDIDO'
-  | 'ENTREGABLE_VENCIDO';
+  | 'ENTREGABLE_VENCIDO'
+  // SSD-STL-001 §31: what is owed to the creators.
+  | 'LIQUIDACION_CERRADA'
+  | 'LIQUIDACION_AJUSTE'
+  | 'LIQUIDACION_AJUSTE_ANULADO'
+  | 'LIQUIDACION_MONTO_CARGADO'
+  | 'LIQUIDACION_PAGO_INFORMADO'
+  | 'LIQUIDACION_CONFIRMADA'
+  | 'LIQUIDACION_NO_RECIBIDA';
 
 export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   CUIT_CARGADO: { tema: 'negocio', nombre: 'Cargó el CUIT del negocio' },
@@ -347,6 +355,16 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   ENTREGABLE_CAMBIOS: { tema: 'negocio', nombre: 'Pidió cambios en una publicación' },
   ENTREGABLE_EXTENDIDO: { tema: 'negocio', nombre: 'Dio más plazo para una publicación' },
   ENTREGABLE_VENCIDO: { tema: 'negocio', nombre: 'Venció una publicación sin enviar' },
+  LIQUIDACION_CERRADA: { tema: 'negocio', nombre: 'Cerró el mes de la cuenta con un creador' },
+  LIQUIDACION_AJUSTE: { tema: 'negocio', nombre: 'Ajustó la cuenta con un creador' },
+  LIQUIDACION_AJUSTE_ANULADO: {
+    tema: 'negocio',
+    nombre: 'Anuló un ajuste de la cuenta con un creador',
+  },
+  LIQUIDACION_MONTO_CARGADO: { tema: 'negocio', nombre: 'Cargó un honorario a convenir' },
+  LIQUIDACION_PAGO_INFORMADO: { tema: 'negocio', nombre: 'Informó un pago a un creador' },
+  LIQUIDACION_CONFIRMADA: { tema: 'negocio', nombre: 'El creador confirmó que le pagaron' },
+  LIQUIDACION_NO_RECIBIDA: { tema: 'negocio', nombre: 'El creador avisó que no le llegó un pago' },
   CAJA_ABIERTA: { tema: 'caja', nombre: 'Abrió la caja' },
   CAJA_MOVIMIENTO: { tema: 'caja', nombre: 'Registró un movimiento de caja' },
   CAJA_ARQUEO: { tema: 'caja', nombre: 'Hizo un arqueo' },

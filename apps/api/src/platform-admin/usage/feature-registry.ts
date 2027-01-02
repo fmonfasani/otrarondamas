@@ -1076,6 +1076,30 @@ export const MODULES: readonly Modulo[] = [
           },
         ],
       },
+      {
+        clave: 'liquidaciones',
+        nombre: 'Liquidaciones con creadores',
+        // No screen yet: it becomes '/liquidaciones' with the panel's.
+        ruta: '#liquidaciones',
+        subfunciones: [
+          {
+            clave: 'liquidaciones.ajustar',
+            nombre: 'Ajustar la cuenta con un creador',
+            senales: [
+              audit(
+                'LIQUIDACION_AJUSTE',
+                'LIQUIDACION_AJUSTE_ANULADO',
+                'LIQUIDACION_MONTO_CARGADO',
+              ),
+            ],
+          },
+          {
+            clave: 'liquidaciones.pagar',
+            nombre: 'Informar pagos a creadores',
+            senales: [audit('LIQUIDACION_PAGO_INFORMADO')],
+          },
+        ],
+      },
     ],
   },
   {
@@ -1337,6 +1361,10 @@ export const NOT_USAGE_ACTIONS: readonly string[] = [
   'ENTREGABLE_VENCIDO',
   'CAMPANA_POR_CERRAR',
   'CAMPANA_CERRADA',
+  // SSD-STL-001: the calendar closes the month, and the creator answers from the App.
+  'LIQUIDACION_CERRADA',
+  'LIQUIDACION_CONFIRMADA',
+  'LIQUIDACION_NO_RECIBIDA',
   // OR-B4-074: Mercado Pago's notices and the hourly sweep write these, not a person.
   'SUSCRIPCION_ACTIVA',
   'SUSCRIPCION_EN_MORA',

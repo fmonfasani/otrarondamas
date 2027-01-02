@@ -69,6 +69,9 @@ export const PERMISSIONS = [
   'CAMPAIGNS_VIEW',
   'CAMPAIGNS_MANAGE',
   'CAMPAIGNS_APPROVE_DELIVERABLES',
+  // SSD-STL-001 §6 (D-STL-08 A): what each creator is owed. The Encargado only looks.
+  'SETTLEMENTS_VIEW',
+  'SETTLEMENTS_MANAGE',
   // SSD-SUC-001 §6: see the branches one works in (Owner and Admin); create, edit and close them,
   // and say who works in each (the Owner's alone for now).
   'BRANCHES_VIEW',
