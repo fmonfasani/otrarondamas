@@ -8,7 +8,14 @@ import { Subject } from 'rxjs';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { WITH_STORED_ROLE, hasCanonicalPermission } from '../authorization/canonical-permissions';
+import {
+  WITH_STORED_ROLE,
+  hasCanonicalPermission,
+  holderOf,
+  permissionsOf,
+  profilesInForce,
+} from '../authorization/canonical-permissions';
+import { risksOf } from '../authorization/risky-combinations';
 import { recordAudit } from '../auditoria/audit-catalog';
 
 export type MembershipStatusChangedEvent = {
@@ -107,6 +114,18 @@ export class MembershipRevocationService {
       rolNegocio: m.rolNegocioId
         ? { id: m.rolNegocioId, nombre: m.RolNegocio?.nombre ?? null }
         : null,
+      // OR-B4-088 D-PRO-03: the profiles added to it that count today.
+      perfiles: profilesInForce(m).map((p) => ({
+        id: p.id,
+        rolId: p.rolId,
+        codigo: p.Rol.codigo,
+        nombre: p.Rol.nombre,
+        hasta: p.hasta,
+      })),
+      // D-PRO-04: what is worth a second look, told to the Owner only.
+      ...(context.role === 'OWNER' && m.role !== 'OWNER'
+        ? { riesgos: risksOf(permissionsOf(holderOf(m))).map((r) => r.riesgo) }
+        : {}),
       status: m.status,
       estadoLegajo: m.User.usuarioId ? (dossierOf.get(m.User.usuarioId) ?? null) : null,
       ...(hasCanonicalPermission(context, 'USERS_MANAGE')

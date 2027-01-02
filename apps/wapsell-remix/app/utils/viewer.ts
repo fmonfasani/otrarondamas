@@ -7,6 +7,8 @@ export interface Viewer {
   rol?: string | null;
   /** The stored role, when they were given one. */
   rolNegocio?: { id: string; nombre: string | null } | null;
+  /** OR-B4-088: the profiles added to their role that count today. */
+  perfiles?: ReadonlyArray<{ id: string; nombre: string; hasta: string | null }>;
   /** Everything they hold, from GET /auth/me. */
   permisosRol?: readonly string[];
 }
@@ -16,15 +18,21 @@ export type ViewerLike = Viewer | string | null | undefined;
 
 const viewerOf = (viewer: ViewerLike): Viewer => (typeof viewer === 'string' ? { rol: viewer } : (viewer ?? {}));
 
-/** Whether they can do it: by permission with a stored role, by name with a fixed one. */
+/** Whether their permissions answer (a stored role or an added profile), not a fixed role's name. */
+export const byPermission = (viewer: Viewer): boolean => Boolean(viewer.rolNegocio) || Boolean(viewer.perfiles?.length);
+
+/** Whether they can do it: by permission with a stored role or added profiles, by name with a fixed one. */
 export function allows(viewer: ViewerLike, permission: string, roles: readonly string[]): boolean {
-  const { rol, rolNegocio, permisosRol } = viewerOf(viewer);
-  if (rolNegocio) return permisosRol?.includes(permission) ?? false;
+  const who = viewerOf(viewer);
+  const { rol, permisosRol } = who;
+  if (byPermission(who)) return permisosRol?.includes(permission) ?? false;
   return roles.includes(rol ?? '');
 }
 
 /** The name of their role as the team knows it. */
 export function roleName(viewer: Viewer, labels: Record<string, string>): string {
-  if (viewer.rolNegocio) return viewer.rolNegocio.nombre ?? 'Rol del negocio';
-  return labels[viewer.rol ?? ''] ?? viewer.rol ?? '';
+  const main = viewer.rolNegocio
+    ? (viewer.rolNegocio.nombre ?? 'Rol del negocio')
+    : (labels[viewer.rol ?? ''] ?? viewer.rol ?? '');
+  return [main, ...(viewer.perfiles ?? []).map((p) => p.nombre)].join(' + ');
 }

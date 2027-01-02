@@ -36,6 +36,7 @@ describe('resolveGrant with a ready-made profile', () => {
       role: 'GESTOR_DE_STOCK',
       rolNegocioId: 'row-GESTOR_DE_PRECIOS',
       nombre: 'Gestor de precios',
+      permisos: ['CATALOG_VIEW', 'PRICING_CHANGE', 'PROMOTIONS_MANAGE', 'AUDIT_VIEW_OWN'],
     });
     expect(first.create).toHaveBeenCalledTimes(1);
     const later = source('CADENA', rowOf('GESTOR_DE_PRECIOS'));

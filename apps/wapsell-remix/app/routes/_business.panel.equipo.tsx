@@ -12,6 +12,9 @@ import {
   invitationRoleLabel,
   ROLE_LABELS,
   memberRoleLabel,
+  profileEnd,
+  profileOptionsFor,
+  riskNote,
   roleChoice,
   roleGroups,
   storedRoleOptions,
@@ -186,12 +189,49 @@ export async function action({ request }: ActionFunctionArgs) {
       }
       await apiRequest(token, `/memberships/${id('membershipId')}/rol`, {
         method: 'PATCH',
-        body: JSON.stringify(choice),
+        body: JSON.stringify({ ...choice, ...optionalText(form, 'motivo') }),
       });
       return data<ActionData>({
         ok: true,
         intent,
         message: `Listo: ahora ${'rol' in choice ? `es ${ROLE_LABELS[choice.rol]}` : 'tiene el rol que elegiste'}. Ya puede hacer lo de su nuevo rol.`,
+      });
+    }
+    if (intent === 'add-profile') {
+      // OR-B4-088 — a profile besides the main role; the permissions add up.
+      const choice = roleChoice(String(form.get('rol') ?? ''));
+      if (!choice) {
+        return data<ActionData>({ ok: false, intent, message: 'Elegí un perfil.' }, { status: 400 });
+      }
+      const added = await apiRequest<{ nombre: string; hasta: string | null }>(
+        token,
+        `/memberships/${id('membershipId')}/perfiles`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            ...choice,
+            ...optionalText(form, 'motivo'),
+            ...optionalText(form, 'hasta'),
+          }),
+        },
+      );
+      const end = profileEnd(added);
+      return data<ActionData>({
+        ok: true,
+        intent,
+        message: `Listo: sumamos «${added.nombre}»${end ? ` hasta el ${end}` : ''}. Ya puede usarlo.`,
+      });
+    }
+    if (intent === 'remove-profile') {
+      await apiRequest(
+        token,
+        `/memberships/${id('membershipId')}/perfiles/${id('perfilId')}/baja`,
+        { method: 'POST' },
+      );
+      return data<ActionData>({
+        ok: true,
+        intent,
+        message: 'Perfil quitado: ya no puede hacer lo que le sumaba.',
       });
     }
     if (intent === 'handover') {
@@ -293,6 +333,12 @@ export async function action({ request }: ActionFunctionArgs) {
       );
     throw error;
   }
+}
+
+/** A field of the form when it was filled in. */
+function optionalText(form: FormData, name: string) {
+  const value = String(form.get(name) ?? '').trim();
+  return value ? { [name]: value } : {};
 }
 
 /** What a hand-over moved, in words. */
@@ -528,7 +574,15 @@ function TeamTable({
                       </span>
                     </span>
                   </td>
-                  <td>{memberRoleLabel(member)}</td>
+                  <td>
+                    {memberRoleLabel(member)}
+                    {(member.perfiles ?? []).map((p) => (
+                      <small key={p.id} className="ws-meta">
+                        + {p.nombre}
+                        {p.hasta ? ` (hasta el ${profileEnd(p)})` : ''}
+                      </small>
+                    ))}
+                  </td>
                   <td>
                     <span className="ws-team__chips">
                       <span className={`ws-chip ws-chip--${status.tone}`}>{status.label}</span>
@@ -620,6 +674,8 @@ function MemberTools({
 }>) {
   const fixedRoles = roleOptionsFor(member, viewerRole, viewerAssigns);
   const roles = fixedRoles.length > 0 ? [...fixedRoles, ...storedRoles] : [];
+  const addable = profileOptionsFor(member, viewerRole, viewerAssigns, storedRoles);
+  const added = fixedRoles.length > 0 ? (member.perfiles ?? []) : [];
   const canDelegate = canDelegateRoles(member, viewerRole);
   const targets = handOverTargets(team, member);
   const canHandOver = !member.isViewer && canChangeStatus(member, viewerRole) && targets.length > 0;
@@ -736,6 +792,7 @@ function MemberTools({
                 <RoleChoices roles={roles} />
               </select>
             </label>
+            {added.length > 0 && viewerRole === 'OWNER' && <ReasonField />}
             <button
               className="ws-button ws-button--outline ws-button--auto"
               type="submit"
@@ -745,6 +802,57 @@ function MemberTools({
             </button>
           </Form>
         )}
+        {added.map((profile) => (
+          <Form key={profile.id} method="post" className="ws-team__inline">
+            <input type="hidden" name="intent" value="remove-profile" />
+            <input type="hidden" name="membershipId" value={member.membershipId} />
+            <input type="hidden" name="perfilId" value={profile.id} />
+            <p className="ws-meta ws-team__grow">
+              También es {profile.nombre}
+              {profile.hasta ? `, hasta el ${profileEnd(profile)}` : ''}.
+            </p>
+            <button
+              className="ws-button ws-button--outline ws-button--auto"
+              type="submit"
+              disabled={busy}
+              aria-label={`Quitar el perfil ${profile.nombre} a ${member.nombre}`}
+            >
+              Quitar perfil
+            </button>
+          </Form>
+        ))}
+        {addable.length > 0 && (
+          <Form method="post" className="ws-team__inline">
+            <input type="hidden" name="intent" value="add-profile" />
+            <input type="hidden" name="membershipId" value={member.membershipId} />
+            <label>
+              <span>Sumarle un perfil</span>
+              <select name="rol" defaultValue="" required>
+                <option value="" disabled>
+                  Elegí un perfil
+                </option>
+                <RoleChoices roles={addable} />
+              </select>
+            </label>
+            {viewerRole === 'OWNER' && (
+              <>
+                <label>
+                  <span>Hasta (opcional)</span>
+                  <input type="date" name="hasta" />
+                </label>
+                <ReasonField />
+              </>
+            )}
+            <button
+              className="ws-button ws-button--outline ws-button--auto"
+              type="submit"
+              disabled={busy}
+            >
+              Sumar perfil
+            </button>
+          </Form>
+        )}
+        {riskNote(member) && <p className="ws-meta">{riskNote(member)}</p>}
         {canHandOver && (
           <Form
             method="post"
@@ -847,6 +955,16 @@ function MemberTools({
         )}
       </div>
     </details>
+  );
+}
+
+/** OR-B4-088 D-PRO-04: the API asks for it only when the sum is a risky combination. */
+function ReasonField() {
+  return (
+    <label className="ws-team__grow">
+      <span>Motivo (si la combinación es riesgosa)</span>
+      <input name="motivo" minLength={5} maxLength={500} placeholder="Ej.: somos dos en el local" />
+    </label>
   );
 }
 

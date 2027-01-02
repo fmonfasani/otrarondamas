@@ -1,4 +1,4 @@
-import { roleName, type Viewer } from '~/utils/viewer';
+import { byPermission, roleName, type Viewer } from '~/utils/viewer';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Form, Link, useLocation, useMatches } from 'react-router';
 import type { LucideIcon } from 'lucide-react';
@@ -277,7 +277,7 @@ export function navGroups(_lang: string, viewer?: Viewer | string): NavGroup[] {
   const groups = allGroups();
   if (viewer === undefined) return groups;
   const role = typeof viewer === 'string' ? viewer : (viewer.rol ?? '');
-  if (typeof viewer !== 'string' && viewer.rolNegocio) return storedRoleGroups(groups, viewer);
+  if (typeof viewer !== 'string' && byPermission(viewer)) return storedRoleGroups(groups, viewer);
   const canonical = CANONICAL_ROLE[role] ?? role;
   // Fase 5 (OR-B4-054): a courier only carries their own deliveries.
   if (canonical === 'REPARTIDOR') {
@@ -290,7 +290,7 @@ export function navGroups(_lang: string, viewer?: Viewer | string): NavGroup[] {
 
 const OWN_DELIVERIES: NavGroup = { key: 'entregas', label: 'Mis entregas', icon: Bike, tabs: [{ to: '/panel/entregas', label: 'Mis entregas', icon: Bike, end: true }] };
 
-/** OR-B4-084: the menu of a stored role, by its permissions. */
+/** OR-B4-084: the menu of a stored role or of several profiles, by their permissions. */
 function storedRoleGroups(groups: NavGroup[], viewer: Viewer): NavGroup[] {
   const can = (permission: string) => viewer.permisosRol?.includes(permission) ?? false;
   const own = groups

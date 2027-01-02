@@ -8,6 +8,7 @@ import { requireAuth, getCurrentUser, sessionDossierState } from '~/services/aut
 import { ensurePushSubscription, TEAM_PUSH_SETTINGS } from '~/utils/push';
 import { AlertsOffer } from '~/components/alerts/AlertsOffer';
 import { dossierStanding } from '~/utils/team';
+import { byPermission } from '~/utils/viewer';
 import { playChime, unlockSound } from '~/utils/chime';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 import { apiRequest, settle } from '~/services/api.server';
@@ -41,8 +42,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     empresaNombre: user.empresaNombre ?? '',
     rol: user.rol ?? '',
     rolNegocio: user.rolNegocio ?? null,
-    // Only asked with a stored role (utils/viewer): the fixed ones go by name.
-    permisosRol: user.rolNegocio ? (user.permisosRol ?? []) : undefined,
+    perfiles: user.perfiles,
+    // Only asked with a stored role or added profiles (utils/viewer): the fixed ones go by name.
+    permisosRol: byPermission(user) ? (user.permisosRol ?? []) : undefined,
     foto: user.foto ?? null,
     dossier: dossierStanding(user.rol ?? '', user.estadoLegajo, sessionDossierState(token)),
     suspension: user.suspension ?? null,

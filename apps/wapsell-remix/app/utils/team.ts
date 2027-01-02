@@ -9,6 +9,10 @@ export type TeamMember = {
   role: string;
   /** OR-B4-084: the stored role that decides for them; null with a fixed one. */
   rolNegocio?: { id: string; nombre: string | null } | null;
+  /** OR-B4-088: the profiles added to that role; the permissions add up. */
+  perfiles?: AddedProfile[];
+  /** What is worth a second look in what they can do; only sent to the Owner. */
+  riesgos?: string[];
   status: 'ACTIVE' | 'SUSPENDED' | 'INACTIVE' | string;
   estadoLegajo: 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | string | null;
   since: string;
@@ -22,6 +26,9 @@ export type TeamMember = {
   /** OR-B4-059: only sent to whoever approves dossiers. */
   identidad?: IdentityCheck | null;
 };
+
+/** A profile someone holds besides their main role, until `hasta` if it has an end. */
+export type AddedProfile = { id: string; rolId: string; codigo: string; nombre: string; hasta: string | null };
 
 /** OR-B4-059 — the dossier's DNI checked with ARCA (padrón A13). */
 export type IdentityCheck = {
@@ -165,6 +172,36 @@ export const currentChoice = (member: TeamMember) => (member.rolNegocio ? `${STO
 
 export const memberRoleLabel = (member: TeamMember) =>
   member.rolNegocio ? (member.rolNegocio.nombre ?? 'Rol del negocio') : (ROLE_LABELS[member.role] ?? member.role);
+
+/** The day an added profile ends, as the business writes it. */
+export const profileEnd = (profile: Pick<AddedProfile, 'hasta'>) =>
+  profile.hasta
+    ? new Date(profile.hasta).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: 'numeric', month: 'numeric', year: 'numeric' })
+    : null;
+
+/** D-PRO-04: what the Owner should know about what this person can do together; null when nothing. */
+export function riskNote(member: TeamMember): string | null {
+  if (!member.riesgos?.length) return null;
+  if (member.role === 'ADMIN' && !member.rolNegocio) return 'Para tener en cuenta: puede hacer casi todo, incluso aprobar lo que hizo.';
+  return `Para tener en cuenta: ${member.riesgos.join('; también ')}.`;
+}
+
+/** Whether the viewer may add profiles to this person (API rules mirrored): the Administrador already has it all. */
+export function profileOptionsFor(
+  member: TeamMember,
+  viewerRole: string | null,
+  viewerAssigns: boolean,
+  stored: readonly RoleOption[],
+): RoleOption[] {
+  if (member.status !== 'ACTIVE' || (member.role === 'ADMIN' && !member.rolNegocio)) return [];
+  const fixed = roleOptionsFor(member, viewerRole, viewerAssigns);
+  if (fixed.length === 0) return [];
+  const held = new Set([
+    currentChoice(member),
+    ...(member.perfiles ?? []).flatMap((p) => [`${STORED}${p.rolId}`, p.codigo]),
+  ]);
+  return [...fixed.filter((r) => r.value !== 'ADMIN'), ...stored].filter((r) => !held.has(r.value));
+}
 
 export const STATUS_INFO: Record<string, { label: string; tone: string }> = {
   ACTIVE: { label: 'Activo', tone: 'success' },

@@ -2078,3 +2078,25 @@ How the first one is built, 21 profiles that only use today's permissions:
 - If the plan is lowered, whoever has one keeps it; it is not given again.
 - They live in code (`role-library.ts`). The business gets the row the first time it gives one, so there is no migration.
 - Who may give them follows the rules of any stored role: never one with permissions the giver lacks.
+
+### OR-B4-088 — More than one profile per person — 2027-01-02
+
+**Status:** APPROVED — OWNER RULING, built in a draft PR; the production migration waits for its own authorization. It carries out
+D-PRO-03 A and D-PRO-04 A of OR-B4-087. Asked whether to start «varios perfiles por persona en un PR borrador, con el cambio de base
+de datos incluido pero sin aplicarlo en producción», the Owner answered: «sí, empezá con varios perfiles por persona en un borrador».
+
+How it is built (engineering choices within that ruling):
+
+- **The main role stays as it is.** A new table, `MembershipPerfil` (owner: Identity & Access), holds the profiles added to it. It
+  starts empty, so nobody's access changes. Row-level security and every reference carries the business.
+- **The sum is worked out in one place** (`storedPermissionsOf`), which every check already used: main role plus the added profiles in
+  force. An added fixed role gives what the approved matrix says, not what its row holds.
+- **An end date is optional** and only the Owner gives one; the last day counts whole, Argentine time. Nothing has to run to end it:
+  each request looks at the date.
+- **Who may add or take one** follows the rules of giving a role: never your own, never more than you hold, and only the Owner for
+  whoever manages the team. Owner and Administrador are not combined; making someone Administrador ends their added profiles.
+- **Risky combinations (05b §5)** that the sum creates ask for a reason, which goes to the audit log, and only the Owner can decide
+  them. Changing the main role of someone with added profiles follows the same rule. Roles given alone ask nothing new: the contract
+  of giving a role and of inviting does not change.
+- Leaving the team ends the added profiles. Suspending does not.
+- Left out: adding profiles in the invitation, and limiting one to a branch (D-PRO-06).

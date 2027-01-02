@@ -141,6 +141,7 @@ export class AuthService {
         UserEmpresa: { include: { Empresa: true } },
         // OR-B4-084: an authorization with the person's password asks for their permissions.
         RolNegocio: WITH_STORED_ROLE.RolNegocio,
+        Perfiles: WITH_STORED_ROLE.Perfiles,
       },
     });
 

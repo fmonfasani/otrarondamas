@@ -172,15 +172,23 @@ export class BusinessRolesDesignService {
     if (!rol.activo) throw new ConflictException('Ese rol ya está dado de baja');
     return db.$transaction(async (tx) => {
       // OR-B4-084: whoever holds it would be left with no permissions at all.
-      const [people, invited] = await Promise.all([
+      const [people, added, invited] = await Promise.all([
         tx.membership.count({
           where: { businessId, rolNegocioId: rol.id, status: { not: 'INACTIVE' } },
+        }),
+        tx.membershipPerfil.count({
+          where: {
+            businessId,
+            rolId: rol.id,
+            bajaAt: null,
+            OR: [{ hasta: null }, { hasta: { gt: new Date() } }],
+          },
         }),
         tx.invitacion.count({
           where: { businessId, rolNegocioId: rol.id, usadaEn: null, expiraEn: { gt: new Date() } },
         }),
       ]);
-      if (people + invited > 0) {
+      if (people + added + invited > 0) {
         throw new ConflictException(
           'Ese rol lo tiene gente del equipo o una invitación pendiente: cambiales el rol antes',
         );
