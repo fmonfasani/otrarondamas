@@ -224,7 +224,8 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
     // Venta → the order it was born from: + 1. Mercadería F1a: CartItem, PedidoItem and VentaItem →
     // the presentation chosen: + 3. D-FUL-01 A drops the unused Entrega table and its three: - 3.
     // SSD-CAT-COMBO-001: PedidoItem and VentaItem → the combo they were sold in: + 2.
-    expect(fks).toHaveLength(30);
+    // SSD-SUC-001: Venta, Pedido and DevolucionCliente → their branch: + 3.
+    expect(fks).toHaveLength(33);
     expect(fks.map((fk) => fk.name)).toEqual(
       expect.arrayContaining([
         'VentaItem_businessId_ofertaId_fkey',
@@ -237,6 +238,9 @@ describe('P18-4 — claves compuestas: ventas y pedidos (ADR-DAT-020)', () => {
         'VentaItem_businessId_presentacionId_fkey',
         'PedidoItem_businessId_comboId_fkey',
         'VentaItem_businessId_comboId_fkey',
+        'Venta_businessId_sucursalId_fkey',
+        'Pedido_businessId_sucursalId_fkey',
+        'DevolucionCliente_businessId_sucursalId_fkey',
       ]),
     );
     const wrong = fks

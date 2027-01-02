@@ -125,8 +125,8 @@ export class BranchesService {
 
   private async assertResponsible(tx: Tx, id: string | null | undefined) {
     if (!id) return;
-    const person = await tx.usuario.findFirst({
-      where: { id, activo: true },
+    const person = await tx.membership.findFirst({
+      where: { status: 'ACTIVE', User: { usuarioId: id } },
       select: { id: true },
     });
     if (!person) throw new BadRequestException('Esa persona no es parte del equipo.');

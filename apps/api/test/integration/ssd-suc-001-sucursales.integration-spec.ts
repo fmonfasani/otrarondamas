@@ -242,6 +242,23 @@ describe('SSD-SUC-001 E1 — sucursales', () => {
     );
   });
 
+  it('puts in charge somebody of the team, never somebody of another business', async () => {
+    const userOf = async (tag: string) =>
+      (
+        await prisma.usuario.findFirstOrThrow({
+          where: { email: `suc-${tag}-${suffix}@example.test` },
+          select: { id: true },
+        })
+      ).id;
+    const inCharge = (responsableId: string) =>
+      call('patch', `/sucursales/${centro}`, owner, undefined, { responsableId });
+    const mine = await userOf('seller');
+    const done = await inCharge(mine);
+    expect(done.status).toBe(200);
+    expect(done.body.responsable).toMatchObject({ id: mine });
+    expect((await inCharge(await userOf('owner-b'))).status).toBe(400);
+  });
+
   it('never moves a sale to another branch, not even in the database (BR-SUC-007)', async () => {
     await expect(
       prisma.venta.update({ where: { id: saleMain }, data: { sucursalId: centro } }),

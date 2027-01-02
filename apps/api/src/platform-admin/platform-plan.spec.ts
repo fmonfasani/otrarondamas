@@ -11,6 +11,8 @@ describe('PlatformAdminService.changePlan', () => {
         update: jest.fn(async ({ data }) => ({ plan: data.plan, planDesde: data.planDesde })),
       },
       auditLog: { create: jest.fn(async () => ({})) },
+      // SSD-SUC-001: the branches are fitted to the new plan in the same transaction.
+      sucursal: { findMany: jest.fn(async () => []) },
     };
     const prisma = {
       empresa: { findUnique: jest.fn(async () => row) },
@@ -51,6 +53,7 @@ describe('PlatformAdminService.changePlan', () => {
       id: 'FRANQUICIA',
       precioMensual: 499_000,
     });
+    expect(tx.sucursal.findMany).toHaveBeenCalledTimes(1);
     expect(tx.auditLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         businessId: 'b1',
