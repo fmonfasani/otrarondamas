@@ -1,4 +1,9 @@
-import { WITH_STORED_ROLE, holderOf, permissionsOf } from '../authorization/canonical-permissions';
+import {
+  WITH_STORED_ROLE,
+  holderOf,
+  permissionsOf,
+  profilesInForce,
+} from '../authorization/canonical-permissions';
 import {
   Optional,
   Body,
@@ -152,6 +157,7 @@ export class AuthController {
           include: { Permiso: { select: { nombre: true } } },
         },
         RolNegocio: WITH_STORED_ROLE.RolNegocio,
+        Perfiles: WITH_STORED_ROLE.Perfiles,
       },
     });
     if (!userRecord) {
@@ -180,6 +186,12 @@ export class AuthController {
       rolNegocio: userRecord.rolNegocioId
         ? { id: userRecord.rolNegocioId, nombre: userRecord.RolNegocio?.nombre ?? null }
         : null,
+      // OR-B4-088 D-PRO-03: the profiles added to it that count today.
+      perfiles: profilesInForce(userRecord).map((p) => ({
+        id: p.id,
+        nombre: p.Rol.nombre,
+        hasta: p.hasta?.toISOString() ?? null,
+      })),
       permisosRol: permissionsOf(holderOf(userRecord)),
       estadoLegajo: userRecord.estadoLegajo,
       type: 'usuario' as const,

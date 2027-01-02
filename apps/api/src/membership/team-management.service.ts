@@ -13,14 +13,24 @@ import {
   WITH_STORED_ROLE,
   hasCanonicalPermission,
   holderOf,
+  permissionsOf,
+  profilePermissions,
+  profilesInForce,
   storedRoleAllows,
   type RoleHolder,
 } from '../authorization/canonical-permissions';
 import { recordAudit } from '../auditoria/audit-catalog';
+import { closeProfiles, reasonForRisk } from './added-profiles';
 import { INVITABLE_ROLES } from '../invitations/dto/create-invitation.dto';
 import { managesTeam, storedGrantRefusal, type Granter } from './role-grants';
 import { ROLE_LIBRARY, planOffers, profileOf } from '../authorization/role-library';
-import { ROLE_FOR_GRANT, resolveGrant, roleSource, type RoleChoice } from './role-assignment';
+import {
+  ROLE_FOR_GRANT,
+  resolveGrant,
+  roleSource,
+  type GrantedRole,
+  type RoleChoice,
+} from './role-assignment';
 
 type ScopedDb = ReturnType<CompanyScopedPrismaService['forCompany']>;
 type Tx = Parameters<Parameters<ScopedDb['$transaction']>[0]>[0];
@@ -45,7 +55,7 @@ export class TeamManagementService {
     private readonly businessContext: BusinessContextService,
   ) {}
 
-  private async managerContext(auth: AuthenticatedUser) {
+  async managerContext(auth: AuthenticatedUser) {
     const context = await this.businessContext.resolveForAuthenticatedUser(auth);
     if (!hasCanonicalPermission(context, 'USERS_MANAGE')) {
       throw new ForbiddenException('Requiere el permiso USERS_MANAGE para gestionar el equipo');
@@ -54,7 +64,7 @@ export class TeamManagementService {
   }
 
   /** The acting manager, as grantRefusal needs them (role + Owner's delegation). */
-  private async granter(
+  async granter(
     context: RoleHolder & { businessId: string; membershipId: string | null },
   ): Promise<Granter> {
     const own = context.membershipId
@@ -145,8 +155,11 @@ export class TeamManagementService {
     });
   }
 
-  private async target(businessId: string, membershipId: string) {
-    const db = this.prismaFactory.forCompany(businessId);
+  async target(
+    businessId: string,
+    membershipId: string,
+    db: ScopedDb | Tx = this.prismaFactory.forCompany(businessId),
+  ) {
     const member = await db.membership.findFirst({
       where: { id: membershipId, businessId },
       select: {
@@ -163,7 +176,11 @@ export class TeamManagementService {
   }
 
   /** Changes the role of a team member (never to or from Owner). */
-  async changeRole(auth: AuthenticatedUser, membershipId: string, choice: RoleChoice) {
+  async changeRole(
+    auth: AuthenticatedUser,
+    membershipId: string,
+    choice: RoleChoice & { motivo?: string },
+  ) {
     const context = await this.managerContext(auth);
     if (choice.rol && !(INVITABLE_ROLES as readonly string[]).includes(choice.rol)) {
       throw new BadRequestException('Ese rol no se puede asignar desde el equipo');
@@ -208,6 +225,7 @@ export class TeamManagementService {
           'El rol cambió mientras lo editabas; recargá e intentá de nuevo',
         );
       }
+      const kept = await this.settleProfiles(tx, context, member, granted, choice.motivo);
       // The legacy account mirrors the role, as on activation (invitations.service).
       if (member.User.usuarioId) {
         await tx.usuario.updateMany({
@@ -228,10 +246,46 @@ export class TeamManagementService {
           nombre: member.User.nombre,
           email: member.User.email,
           rol: granted.nombre ?? role,
+          ...(kept.motivo ? { motivo: kept.motivo, riesgos: kept.riesgos } : {}),
+          ...(kept.cerrados.length ? { perfilesQuitados: kept.cerrados } : {}),
         },
       });
     });
     return { membershipId: member.id, role, rolNegocioId };
+  }
+
+  /**
+   * OR-B4-088 D-PRO-03 — what happens to the added profiles when the main role changes: all of them
+   * end when the new one is Administrador (it already includes the rest), and so does the one that
+   * becomes the main role. The others stay and keep adding up; if together with the new main role
+   * they make a risky combination the person did not have, it takes the Owner and a reason.
+   */
+  private async settleProfiles(
+    tx: Tx,
+    context: RoleHolder & { businessId: string },
+    before: Member,
+    granted: GrantedRole,
+    motivo?: string,
+  ) {
+    // Read again under the lock of the update above: a profile added meanwhile counts.
+    const added = (await this.target(context.businessId, before.id, tx)).Perfiles ?? [];
+    const ends = (p: (typeof added)[number]) =>
+      (granted.role === 'ADMIN' && !granted.rolNegocioId) ||
+      (granted.rolNegocioId ? p.rolId === granted.rolNegocioId : p.Rol.codigo === granted.role);
+    const ending = added.filter(ends);
+    if (ending.length) {
+      await closeProfiles(tx, context.businessId, { id: { in: ending.map((p) => p.id) } });
+    }
+    const kept = profilesInForce({ Perfiles: added.filter((p) => !ends(p)) });
+    const risk = kept.length
+      ? reasonForRisk(
+          context,
+          [...granted.permisos, ...kept.flatMap((p) => profilePermissions(p.Rol))],
+          [permissionsOf(holderOf(before)), granted.permisos],
+          motivo,
+        )
+      : { motivo: null, riesgos: [] };
+    return { ...risk, cerrados: ending.map((p) => p.Rol.nombre) };
   }
 
   /** What a person still has in their hands: chats assigned to them and deliveries. */
@@ -431,6 +485,7 @@ export class TeamManagementService {
       if (changed.count !== 1) {
         throw new ConflictException('La persona cambió mientras la dabas de baja; recargá');
       }
+      await closeProfiles(tx, context.businessId, { membershipId: from.id });
       // The legacy account stops working too (PermissionsGuard refuses inactive accounts).
       if (from.User.usuarioId) {
         await tx.usuario.updateMany({

@@ -1,4 +1,4 @@
-import { allows } from '~/utils/viewer';
+import { allows, byPermission } from '~/utils/viewer';
 import { data, type LoaderFunctionArgs, type MetaFunction, redirect } from 'react-router';
 import { Link, useLoaderData, useRouteLoaderData } from 'react-router';
 import { AlertTriangle, ImagePlus, ShoppingBag, Users, Wallet } from 'lucide-react';
@@ -46,7 +46,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const user = await getCurrentUser(token);
   // Fase 5: a courier's panel is their deliveries.
-  if (user?.rol === 'REPARTIDOR' && !user.rolNegocio) throw redirect('/panel/entregas');
+  if (user?.rol === 'REPARTIDOR' && !byPermission(user)) throw redirect('/panel/entregas');
   const owner = user?.rol === 'OWNER';
   const [orders, cash, alerts, customers, products, business, sales, mercadoPago, delivery, cuit, brand, codeAlerts] = await Promise.all([
     settle(apiRequest<Order[]>(token, '/pedidos')),

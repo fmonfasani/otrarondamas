@@ -772,6 +772,7 @@ model Empresa {
   Sucursal Sucursal[]
   PuntoDeVenta PuntoDeVenta[]
   MembershipSucursal MembershipSucursal[]
+  MembershipPerfil MembershipPerfil[]
   Oferta                  Oferta[]
   OfertaProducto          OfertaProducto[]
   /// SSD-CAT-COMBO-001: the combos it sells.
@@ -1176,6 +1177,8 @@ model Membership {
   MessagingReadPreference MessagingReadPreference[]
   RoleGrant               RoleGrant?
   MembershipSucursal MembershipSucursal[]
+  /// OR-B4-088 D-PRO-03: the profiles added to the main role.
+  Perfiles                MembershipPerfil[]
   PushSubscription        PushSubscription[]
   MessageStar             MessageStar[]
   ConversationPreference  ConversationPreference[]
@@ -2413,6 +2416,9 @@ model Usuario {
   /// OR-B4-084: mirrors Membership.rolNegocioId, as `rol` mirrors its role.
   rolNegocioId                                     String?
   RolNegocio                                       RolNegocio? @relation(fields: [businessId, rolNegocioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  /// OR-B4-088 D-PRO-03: the profiles added to their main role, and the ones they added to others.
+  Perfiles                                         MembershipPerfil[] @relation("PerfilesDeUsuario")
+  PerfilesAsignados                                MembershipPerfil[] @relation("PerfilesAsignados")
   /// D-CASH-05 (Owner, 2026-12-15): 4-digit PIN to receive the cash in a shift change (bcrypt hash).
   pinCajaHash                                      String?
   /// Failed PIN attempts in a row; at 5 the PIN locks for 15 minutes.
@@ -3586,9 +3592,39 @@ model RolNegocio {
   Memberships  Membership[]
   Usuarios     Usuario[]
   Invitaciones Invitacion[]
+  /// OR-B4-088 D-PRO-03: who holds it besides their main role.
+  Asignaciones MembershipPerfil[]
 
   @@unique([businessId, codigo])
   @@unique([businessId, id])
+}
+
+/// OR-B4-088 D-PRO-03 A — a profile a person holds besides their main role; the permissions add up.
+/// It counts while `bajaAt` is null and `hasta` has not passed. Only one in force per person and
+/// profile: partial unique index «MembershipPerfil_uno_vigente» (Prisma cannot express it).
+model MembershipPerfil {
+  id            String     @id @default(uuid())
+  businessId    String
+  membershipId  String
+  /// The same person's legacy account, which several checks read instead of the Membership.
+  usuarioId     String?
+  rolId         String
+  /// Last moment it counts (a holiday cover); null: no end.
+  hasta         DateTime?
+  /// Why, when it makes a risky combination (D-PRO-04 A).
+  motivo        String?
+  asignadoPorId String
+  bajaAt        DateTime?
+  createdAt     DateTime   @default(now())
+  Empresa       Empresa    @relation(fields: [businessId], references: [id])
+  Membership    Membership @relation(fields: [businessId, membershipId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario       Usuario?   @relation("PerfilesDeUsuario", fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Rol           RolNegocio @relation(fields: [businessId, rolId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  AsignadoPor   Usuario    @relation("PerfilesAsignados", fields: [businessId, asignadoPorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([businessId, membershipId])
+  @@index([businessId, usuarioId])
+  @@index([businessId, rolId])
 }
 
 /// OR-B4-060 stage C — one canonical permission (canonical-permissions.ts) held by a role.

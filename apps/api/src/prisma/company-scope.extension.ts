@@ -99,6 +99,7 @@ export const MODELS_WITH_BUSINESS_ID = [
   // RoleTemplate is in the same domain but stays in GLOBAL_MODELS.
   'RolNegocio', // OR-B4-060 stage C
   'RolNegocioPermiso',
+  'MembershipPerfil', // OR-B4-088 D-PRO-03
   'Autorizacion',
   'Invitacion',
   // INIT-019 PR 4, module 4c: dossiers, their documents and user permissions.

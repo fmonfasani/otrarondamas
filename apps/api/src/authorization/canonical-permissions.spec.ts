@@ -276,16 +276,69 @@ describe('stored roles decide for whoever holds one (OR-B4-084)', () => {
 
   it('without a stored role the fixed matrix decides, as before', () => {
     for (const role of ROLES) {
-      const holder = holderOf({ role, rolNegocioId: null, RolNegocio: null });
+      const holder = holderOf({ role, rolNegocioId: null, RolNegocio: null, Perfiles: [] });
       expect(permissionsOf(holder)).toEqual(
         PERMISSIONS.filter((p) => ROLE_PERMISSIONS[role].includes(p)),
       );
     }
   });
 
+  describe('with profiles added to the main role (OR-B4-088 D-PRO-03)', () => {
+    const added = (codigo: string, permisos: string[], over = {}) => ({
+      hasta: null as Date | null,
+      Rol: { codigo, activo: true, Permisos: permisos.map((permiso) => ({ permiso })) },
+      ...over,
+    });
+    const seller = (...Perfiles: ReturnType<typeof added>[]) =>
+      holderOf({ role: 'VENDEDOR', rolNegocioId: null, RolNegocio: null, Perfiles });
+
+    it('the permissions add up, over a fixed role and over a stored one', () => {
+      const withReports = seller(added('X', ['REPORTS_VIEW']));
+      expect(permissionsOf(withReports)).toEqual(
+        PERMISSIONS.filter((p) => p === 'REPORTS_VIEW' || ROLE_PERMISSIONS.VENDEDOR.includes(p)),
+      );
+      const stored = holderOf(row({ Perfiles: [added('X', ['REPORTS_VIEW'])] }));
+      expect([...permissionsOf(stored)].sort()).toEqual(
+        [...new Set([...cajero.permisos, 'REPORTS_VIEW'])].sort(),
+      );
+    });
+
+    it('an added fixed role gives what the matrix says, whatever its row holds', () => {
+      const holder = seller(added('GESTOR_DE_STOCK', ['PAYMENTS_CONFIGURE']));
+      expect(hasCanonicalPermission(holder, 'PURCHASES_MANAGE')).toBe(true);
+      expect(hasCanonicalPermission(holder, 'PAYMENTS_CONFIGURE')).toBe(false);
+    });
+
+    it('one that expired or was removed adds nothing', () => {
+      const past = added('X', ['REPORTS_VIEW'], { hasta: new Date(Date.now() - 1000) });
+      const later = added('X', ['REPORTS_VIEW'], { hasta: new Date(Date.now() + 60_000) });
+      const removed = added('X', ['REPORTS_VIEW']);
+      removed.Rol.activo = false;
+      expect(hasCanonicalPermission(seller(past), 'REPORTS_VIEW')).toBe(false);
+      expect(hasCanonicalPermission(seller(removed), 'REPORTS_VIEW')).toBe(false);
+      expect(hasCanonicalPermission(seller(later), 'REPORTS_VIEW')).toBe(true);
+      // And the main role is what it was.
+      expect(hasCanonicalPermission(seller(past), 'SALES_CREATE')).toBe(true);
+    });
+
+    it('a removed main role still holds nothing by itself, only what was added', () => {
+      const RolNegocio = { activo: false, Permisos: [{ permiso: 'SALES_CREATE' }] };
+      const holder = holderOf(row({ RolNegocio, Perfiles: [added('X', ['REPORTS_VIEW'])] }));
+      expect(permissionsOf(holder)).toEqual(['REPORTS_VIEW']);
+    });
+
+    it('carries deliveries when an added profile does', () => {
+      expect(storedRoleAllows(row(), 'DELIVERIES_OWN')).toBe(false);
+      const both = row({ Perfiles: [added('REPARTIDOR', [])] });
+      expect(storedRoleAllows(both, 'DELIVERIES_OWN')).toBe(true);
+    });
+  });
+
   it('a stored role receives chats and deliveries only when it holds them', () => {
     expect(storedRoleAllows(row(), 'DELIVERIES_OWN')).toBe(false);
-    expect(storedRoleAllows({ rolNegocioId: null, RolNegocio: null }, 'DELIVERIES_OWN')).toBe(true);
+    expect(
+      storedRoleAllows({ rolNegocioId: null, RolNegocio: null, Perfiles: [] }, 'DELIVERIES_OWN'),
+    ).toBe(true);
   });
 
   it('the route engine decides the same way', () => {

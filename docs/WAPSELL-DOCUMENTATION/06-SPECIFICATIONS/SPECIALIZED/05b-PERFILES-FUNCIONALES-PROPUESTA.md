@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Versión | 0.2, 2027-01-02 |
-| Estado | D-PRO-01 A aprobada en OR-B4-084 y **D-PRO-02..06 en OR-B4-087** (2027-01-02). P1 hecho para quien recibe un rol guardado; los 5 roles fijos siguen con la matriz. P2 programado. P3 y P4 aprobados como rumbo, sin programar: su cambio de base de datos pide autorización propia |
+| Estado | D-PRO-01 A aprobada en OR-B4-084 y **D-PRO-02..06 en OR-B4-087** (2027-01-02). P1 hecho para quien recibe un rol guardado; los 5 roles fijos siguen con la matriz. P2 publicado. P3 (varios perfiles por persona) programado en OR-B4-088, en borrador: su migración no se aplica en producción sin autorización. P4 aprobado como rumbo, sin programar |
 | Extiende | [05-AUTHORIZATION-SPEC.md](05-AUTHORIZATION-SPEC.md) v0.9 y las plantillas de rol de OR-B4-060 |
 | Código verificado | `apps/api/src/authorization/canonical-permissions.ts`, `role-templates.ts`, `business-roles.ts` en `d250615d` |
 
@@ -118,7 +118,9 @@ El Gestor de stock actual ya cumple SOD-03 y el Administrador cumple todas. No s
 | Revocación | Inmediata; se cierra también lo delegado | Nada nuevo |
 | Auditoría | Quién asignó, a quién, qué perfil, dónde, hasta cuándo y por qué | Acciones nuevas en el catálogo de auditoría |
 
-## 7. Modelo de datos (P3 y P4, sin aprobar)
+## 7. Modelo de datos (P3 en OR-B4-088; P4 sin aprobar)
+
+`MembershipPerfil` guarda los perfiles que se **suman** al rol principal, que sigue en `Membership.role` y `rolNegocioId`. Lleva además `usuarioId`, la cuenta anterior de la misma persona, porque varios controles todavía leen esa, y `motivo` (D-PRO-04).
 
 ```mermaid
 erDiagram

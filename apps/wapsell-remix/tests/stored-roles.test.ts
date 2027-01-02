@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { navGroups, navItems } from '~/components/panel/AppShell';
 import { orderAbilities } from '~/utils/orders';
 import { canVoidSales } from '~/utils/sales';
-import { roleName } from '~/utils/viewer';
+import { allows, roleName } from '~/utils/viewer';
 import { profilesByFamily, withStoredRoles, type RoleCatalog } from '~/utils/roles';
 import {
   ROLE_LABELS,
   currentChoice,
   invitationRoleLabel,
   memberRoleLabel,
+  profileEnd,
+  profileOptionsFor,
+  riskNote,
   roleChoice,
   roleGroups,
   storedRoleOptions,
@@ -125,5 +128,61 @@ describe('giving a stored role', () => {
         ],
       },
     ]);
+  });
+});
+
+/** OR-B4-088 D-PRO-03 — profiles added to the main role. */
+describe('several profiles per person', () => {
+  const both = {
+    rol: 'VENDEDOR',
+    rolNegocio: null,
+    perfiles: [{ id: 'p1', nombre: 'Gestor de stock', hasta: null }],
+    permisosRol: ['SALES_VIEW', 'SALES_CREATE', 'PURCHASES_VIEW', 'INVENTORY_VIEW', 'CATALOG_VIEW'],
+  };
+
+  it('a fixed role with an added profile goes by its permissions, not by its name', () => {
+    expect(allows(both, 'PURCHASES_VIEW', ['OWNER'])).toBe(true);
+    expect(allows({ ...both, perfiles: [] }, 'PURCHASES_VIEW', ['OWNER'])).toBe(false);
+    const paths = navItems('es', both).map((t) => t.to);
+    expect(paths).toContain('/panel/ventas');
+    expect(paths.some((p) => p.startsWith('/panel/compras'))).toBe(true);
+    expect(roleName(both, ROLE_LABELS)).toBe('Vendedor + Gestor de stock');
+  });
+
+  it('a courier with another profile is no longer sent only to their deliveries', () => {
+    const keys = navGroups('es', { ...both, rol: 'REPARTIDOR', permisosRol: ['DELIVERIES_OWN', 'SALES_VIEW'] }).map((g) => g.key);
+    expect(keys).toContain('entregas');
+    expect(keys.length).toBeGreaterThan(1);
+  });
+
+  const person = {
+    role: 'VENDEDOR',
+    status: 'ACTIVE',
+    rolNegocio: null,
+    perfiles: [{ id: 'p1', rolId: 'r1', codigo: 'CAJERO', nombre: 'Cajero', hasta: '2027-02-01T02:59:59.999Z' }],
+  } as unknown as TeamMember;
+  const stored = storedRoleOptions([
+    { id: 'r1', codigo: 'CAJERO', nombre: 'Cajero', permisos: [] },
+    { id: 'r2', codigo: 'GERENTE_COMPRAS', nombre: 'Gerente de compras', permisos: [] },
+  ]);
+
+  it('offers what the person does not have yet, and never the Administrador', () => {
+    expect(profileOptionsFor(person, 'OWNER', true, stored).map((o) => o.label)).toEqual([
+      'Gestor de stock',
+      'Repartidor',
+      'Gerente de compras',
+    ]);
+    expect(profileOptionsFor({ ...person, role: 'ADMIN' }, 'OWNER', true, stored)).toEqual([]);
+    expect(profileOptionsFor({ ...person, status: 'SUSPENDED' }, 'OWNER', true, stored)).toEqual([]);
+    expect(profileOptionsFor({ ...person, isViewer: true }, 'OWNER', true, stored)).toEqual([]);
+    expect(profileOptionsFor(person, 'ADMIN', false, stored)).toEqual([]);
+  });
+
+  it('writes the last day in Argentina and the warning only when there is one', () => {
+    expect(profileEnd(person.perfiles![0])).toBe('31/1/2027');
+    expect(profileEnd({ hasta: null })).toBeNull();
+    expect(riskNote(person)).toBeNull();
+    expect(riskNote({ ...person, riesgos: ['puede A', 'puede B'] })).toBe('Para tener en cuenta: puede A; también puede B.');
+    expect(riskNote({ ...person, role: 'ADMIN', riesgos: ['puede A'] })).toContain('casi todo');
   });
 });

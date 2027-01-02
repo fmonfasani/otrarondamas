@@ -34,6 +34,7 @@ export class MembershipService {
       include: {
         Empresa: { select: { id: true, nombre: true } },
         RolNegocio: WITH_STORED_ROLE.RolNegocio,
+        Perfiles: WITH_STORED_ROLE.Perfiles,
       },
       orderBy: { createdAt: 'asc' },
     });
