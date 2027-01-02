@@ -1640,6 +1640,10 @@ model Producto {
   /// OR-B4-046 rule 9 (D9): lots with an expiry date only for products that control expiry (they
   /// leave FEFO); the rest enter without a date and leave in arrival order (FIFO).
   controlaVencimiento     Boolean                   @default(false)
+  /// D-CAT-01 A (Owner 2026-12-21): the IVA rate Billing invoices it with. 21 % by default until
+  /// the business reviews it; `alicuotaIvaRevisada` says whether a person chose or confirmed it.
+  alicuotaIva             AlicuotaIva               @default(IVA_21)
+  alicuotaIvaRevisada     Boolean                   @default(false)
   /// F1e E2: the base catalog item it was copied from (no FK: that table belongs to no business),
   /// and the catalog version copied, to tell the business when the base changed (E4).
   catalogoBaseItemId      String?
@@ -2916,6 +2920,19 @@ enum OrigenPrecio {
 enum TipoOferta {
   PORCENTAJE
   PRECIO
+}
+
+/// D-CAT-01 A: the IVA rates of ARCA's invoices (WSFEv1 AlicIva 3, 9, 8, 4, 5, 6), plus the
+/// operations outside IVA: EXENTO and NO_GRAVADO.
+enum AlicuotaIva {
+  IVA_0
+  IVA_2_5
+  IVA_5
+  IVA_10_5
+  IVA_21
+  IVA_27
+  EXENTO
+  NO_GRAVADO
 }
 
 enum UnidadBase {

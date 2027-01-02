@@ -1,4 +1,5 @@
 const money = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 });
+const pesos = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
 const dateTime = new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires' });
 const time = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
 
@@ -6,6 +7,11 @@ const time = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digi
 export function formatMoney(value: string | number | null | undefined): string {
   const amount = typeof value === 'string' ? Number(value) : value ?? 0;
   return money.format(Number.isFinite(amount) ? amount : 0);
+}
+
+/** «$ 1.319.500»: whole pesos, for totals where the cents only take room. */
+export function formatPesos(value: number): string {
+  return pesos.format(value);
 }
 
 export function formatDateTime(value: string | Date): string {

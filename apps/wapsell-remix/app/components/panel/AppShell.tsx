@@ -35,6 +35,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   Tag,
+  TrendingUp,
   Truck,
   UserCog,
   Users,
@@ -227,6 +228,8 @@ function allGroups(): NavGroup[] {
       tabs: [
         { to: `${base}/reportes`, label: 'Reportes', icon: BarChart3, roles: MANAGERS },
         { to: `${base}/auditoria`, label: 'Auditoría', icon: History },
+        // SSD-RNT-001: what the business earns is the Owner's alone (D-FIN-16 C).
+        { to: `${base}/reportes/rentabilidad`, label: 'Rentabilidad', icon: TrendingUp, roles: ['OWNER'] },
       ],
     },
     {

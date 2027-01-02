@@ -23,6 +23,7 @@ const OTHER_FIELDS = [
   'destacado',
   'descripcion',
   'controlaVencimiento',
+  'alicuotaIva',
 ] as const;
 
 /** Prisma Decimals compare and store as plain numbers; empty is null. */

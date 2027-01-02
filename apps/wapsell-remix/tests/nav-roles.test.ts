@@ -29,6 +29,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(labels('ADMIN')).not.toContain('Pedidos a Wapsell'); // OR-B4-060 C3: Owner only
     expect(labels('ADMIN')).toContain('Equipo');
     expect(labels('ADMIN')).toContain('Reportes'); // OR-B4-036: REPORTS_VIEW
+    expect(labels('ADMIN')).not.toContain('Rentabilidad'); // D-FIN-16 C: Owner only
   });
 
   it('shows the Vendedor selling screens and the payments list, not purchases, team, prices or the payment account', () => {
@@ -97,6 +98,7 @@ describe('active section and tab', () => {
     expect(at('/panel/inventario/sesiones/s-1/diferencias')).toEqual(['Inventario', 'Inventarios']);
     expect(at('/panel/inventario/conteo')).toEqual(['Inventario', 'Conteo']);
     expect(at('/panel/auditoria/xyz')).toEqual(['Reportes', 'Auditoría']);
+    expect(at('/panel/reportes/rentabilidad')).toEqual(['Reportes', 'Rentabilidad']);
     expect(at('/panel/caja')).toEqual(['Caja', 'Caja']);
     expect(at('/panel/caja/movimientos')).toEqual(['Caja', 'Movimientos']);
     expect(at('/panel/caja/arqueo')).toEqual(['Caja', 'Arqueo']);

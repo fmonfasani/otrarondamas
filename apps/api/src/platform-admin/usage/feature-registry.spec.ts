@@ -92,7 +92,7 @@ describe('feature registry', () => {
     for (const { funcion, subfuncion } of flatSubfunctions())
       for (const s of subfuncion.senales)
         if (s.tipo === 'pantalla') expect(s.ruta).toBe(funcion.ruta || '/');
-    expect(SCREEN_PATHS.size).toBe(11);
+    expect(SCREEN_PATHS.size).toBe(12);
     const routes = join(process.cwd(), '..', 'wapsell-remix', 'app');
     const tagged = new Set(
       ['routes', 'services']
