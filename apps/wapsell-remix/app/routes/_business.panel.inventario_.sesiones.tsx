@@ -71,7 +71,7 @@ export default function InventorySessionsPage() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow={layout?.user.empresaNombre}
+        eyebrow="Inventario"
         title="Inventarios por escaneo"
         lead="Escaneá los productos con el celular o la pistola, revisá las diferencias con el sistema y aprobá los ajustes. Mientras contás, el stock no cambia."
         action={

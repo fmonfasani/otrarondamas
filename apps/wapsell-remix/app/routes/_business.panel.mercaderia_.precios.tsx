@@ -113,7 +113,7 @@ export default function BulkPricesPage() {
   const head = (
     <>
     <PageHeader
-      eyebrow={layout?.user.empresaNombre}
+      eyebrow="Productos"
       title="Actualizar precios"
       lead="Cambiá muchos precios de una vez: subilos o bajalos un porcentaje, o ponelos en el costo más tu ganancia. Primero ves cada cambio; nada cambia hasta que lo apliques."
       action={

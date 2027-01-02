@@ -66,7 +66,7 @@ export default function BaseUpdatesPage() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow="MERCADERÍA"
+        eyebrow="Productos"
         title="Actualizaciones del catálogo base"
         lead="Wapsell cambió productos que copiaste. Elegí si los actualizás; tu precio y tu costo no cambian."
         action={

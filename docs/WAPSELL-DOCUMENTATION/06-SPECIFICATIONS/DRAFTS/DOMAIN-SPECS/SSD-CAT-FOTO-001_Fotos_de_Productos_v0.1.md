@@ -11,7 +11,7 @@
 | Estado | **DRAFT**. D-FOTO-01..04 **APROBADAS** (Owner, 2026-12-30); D-FOTO-05 y D-FOTO-06 **APROBADAS** (Owner, 2026-12-31). PR 2 (galería y etiquetas), PR 3 (sacar fondo), PR 4 (ajuste manual y con IA) y PR 5 (versión con estilo) **IMPLEMENTADOS**; pendientes: encuadre, quitar fondo en lote, llenar agujeros, «Borrar zona» y eventos §25 |
 | Fecha | 2026-12-30 |
 | Dominio | Catálogo (Mercadería). Extiende SSD-CAT-001 P-CAT-09 y usa la marca (OR-B4-072, Marca › Publicaciones) y la IA (`apps/api/src/ai/`) |
-| Se usa en | **Panel del negocio**: Gestión de Inventario › Fotos; Ajustes › Tu marca › Publicaciones. **App Cliente**: tienda y página de producto. Chat (tarjeta de producto) |
+| Se usa en | **Panel del negocio**: Productos › Fotos; Ajustes › Tu marca › Publicaciones. **App Cliente**: tienda y página de producto. Chat (tarjeta de producto) |
 | AS-IS verificado | `origin/main` `07b3af2` (merge de #857), 2026-12-31 UTC |
 | BPMN | [`SSD-CAT-FOTO-001-bpmn/`](SSD-CAT-FOTO-001-bpmn/) |
 
@@ -456,7 +456,7 @@ Detección de fondo difícil: si los colores del borde tienen mucha dispersión 
 
 ```mermaid
 flowchart LR
-  M[Menú: Gestión de Inventario › Fotos] --> V01[FOTO-V01 Galería]
+  M[Menú: Productos › Fotos] --> V01[FOTO-V01 Galería]
   V01 --> V02[FOTO-V02 Detalle de la foto]
   V02 --> V03[FOTO-V03 Sacar fondo]
   V02 --> V04[FOTO-V04 Ajustar / IA]

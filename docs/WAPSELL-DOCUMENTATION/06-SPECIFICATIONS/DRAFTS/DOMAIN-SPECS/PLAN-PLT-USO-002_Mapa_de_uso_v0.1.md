@@ -79,19 +79,25 @@ Además hay subfunciones que no se auditan pero quedan en tablas (mensajería, c
 |---|---|---|
 | Clientes | Alta (`Cliente`) · mayorista (`CLIENTE_MAYORISTA`) · baja y reactivación (`CLIENTE_BAJA`, `CLIENTE_REACTIVADO`) | A, B |
 
-### Gestión de Inventario
+### Productos
 | Función | Subfunciones | Hoy |
 |---|---|---|
 | Productos | Crear, editar, activar, desactivar (`PRODUCTO_*`) · publicar en la tienda (`PRODUCTO_PUBLICADO`, `_DESPUBLICADO`) · presentaciones (`PRESENTACION_*`) · alta con IA (`LecturaIA`, `Empresa.iaHabilitada`) · adoptar catálogo base (`Producto.catalogoBaseItemId`) | A, B |
-| Stock | Ajuste (`STOCK_AJUSTE`) · carga inicial (`STOCK_CARGA_INICIAL`) · conteo (`STOCK_CONTEO`) | A, B |
 | Etiquetas y QR | Generar QR (`PRODUCTO_QR_GENERADO`) · asociar códigos (`PRODUCTO_IDENTIFICADOR_*`) · imprimir (`ETIQUETAS_IMPRESION`, `TrabajoImpresion`) | A, B |
-| Inventarios | Iniciar, cerrar, reabrir, aprobar, anular (`INVENTARIO_SESION_*`) · lecturas por escaneo (`LecturaInventario`) | A, B |
 | Categorías | Editar, activar, mover productos (`CATEGORIA_*`, `PRODUCTOS_MOVIDOS`) | B |
 | Ofertas | Crear y terminar (`OFERTA_CREADA`, `OFERTA_TERMINADA`) | A, B |
+| Combos | Armar, editar, pausar, publicar y terminar (`COMBO_*`, `Combo`) | A, B |
 | Precios | Cambiar precio y costo (`PRODUCTO_PRECIO_CAMBIADO`, `_COSTO_CAMBIADO`) · descartar sugerido (`PRODUCTO_PRECIO_SUGERIDO_DESCARTADO`) | B |
-| Importar | Importar catálogo (`ImportacionCatalogo`) · usar plantilla | A, D |
 | Fotos | Cargar fotos (`ProductoFoto`) | A |
+| Importar | Importar catálogo (`ImportacionCatalogo`) · usar plantilla | A, D |
 | Actividad | Consultar | D |
+
+### Inventario
+| Función | Subfunciones | Hoy |
+|---|---|---|
+| Stock | Ajuste (`STOCK_AJUSTE`) · carga inicial (`STOCK_CARGA_INICIAL`) | A, B |
+| Conteo | Contar stock (`STOCK_CONTEO`) | B |
+| Inventarios | Iniciar, cerrar, reabrir, aprobar, anular (`INVENTARIO_SESION_*`) · lecturas por escaneo (`LecturaInventario`) | A, B |
 
 ### Compras
 | Función | Subfunciones | Hoy |

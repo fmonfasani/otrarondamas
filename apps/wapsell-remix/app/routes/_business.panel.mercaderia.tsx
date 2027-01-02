@@ -244,7 +244,7 @@ export default function MercaderiaPage() {
   if (!data.available) {
     return (
       <div className="ws-page ws-page--wide">
-        <PageHeader eyebrow={layout?.user.empresaNombre} title="Productos" />
+        <PageHeader eyebrow="Productos" title="Productos" />
         <p className="ws-alert" role="alert">No pudimos cargar la mercadería. Puede que tu rol no tenga acceso.</p>
       </div>
     );
@@ -280,7 +280,7 @@ export default function MercaderiaPage() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow={layout?.user.empresaNombre}
+        eyebrow="Productos"
         title="Productos"
         lead={
           <>

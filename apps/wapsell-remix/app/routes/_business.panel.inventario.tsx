@@ -145,7 +145,7 @@ export default function InventoryPage() {
 
   const header = (actions?: ReactNode) => (
     <PageHeader
-      eyebrow={layout?.user.empresaNombre}
+      eyebrow="Inventario"
       title="Stock"
       lead="Stock por producto, sumando todos sus lotes. La mercadería entra con una compra, con la carga inicial o con un conteo."
       action={actions}

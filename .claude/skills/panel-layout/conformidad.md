@@ -7,7 +7,7 @@
 | Punto | Cumplen | No cumplen o a revisar |
 |---|---|---|
 | Encabezado con `PageHeader` (L2) | 60 de 65 | `mercaderia/nuevo` y `ventas/$id` con encabezado propio; `mensajes` y `entregas` exentos; `negocios` con Tailwind suelto |
-| Eyebrow según §6.1 (DL-07) | 23 usan la sección | 19 usan el nombre del negocio, 6 la entidad, 12 otros textos, 5 sin eyebrow |
+| Eyebrow según §6.1 (DL-07) | 39 usan la sección (23 en la medición; 16 más en Productos e Inventario con SSD-PINV-001 fase 1) | 7 usan el nombre del negocio, 6 la entidad, 8 otros textos, 5 sin eyebrow |
 | KPIs con `KpiCards` (L5) | 27 vistas los tienen, casi todas con 4 o 5 | Caja muestra 6 cuando el turno tiene ventas; tonos distintos para «Ticket promedio» (N-05) |
 | Filtros con `FilterBar` (L7) | 9 | 7 con filtros propios: `auditoria`, `caja/cierres`, `cobros/movimientos`, `cobros/reembolsos`, `reportes`, `ventas`, `ventas/historial` (N-03) |
 | Listado + detalle en `.ws-workspace` (L8) | 10 (Caja e Inventario) | 11 con `.ws-columns`, 8 con contenedores propios (`.ws-catalog`, `.ws-team`, `.ws-pos`, `.ws-inbox`) (N-11) |
@@ -48,25 +48,25 @@ Leyenda: **Eyebrow** `sección` = la etiqueta de la sidebar o del módulo; `nego
 | Compras | /panel/compras/proveedores (PurchasesPage) | PageHeader | negocio | sí | — | ws-columns | sí | — | pill+chip | wide |
 | Compras | /panel/compras/sugerencia (PurchasesPage) | PageHeader | negocio | sí | — | ws-columns | sí | — | pill+chip | wide |
 | Cuenta | /panel/perfil | PageHeader | otro («Mi cuenta») | — | — | ws-columns | — | — | — | normal |
-| Gestión de Inventario | /panel/inventario | PageHeader | negocio | sí | FilterBar | ws-workspace | sí | Pagination | chip | wide |
-| Gestión de Inventario | /panel/inventario/carga-inicial | PageHeader | negocio | — | — | — | sí | — | — | wide |
-| Gestión de Inventario | /panel/inventario/conteo | PageHeader | negocio | — | — | — | sí | — | chip | wide |
-| Gestión de Inventario | /panel/inventario/etiquetas | PageHeader | negocio | sí | FilterBar | ws-workspace | sí | Pagination | pill | wide |
-| Gestión de Inventario | /panel/inventario/etiquetas/$productoId | PageHeader | otro («Etiquetas y QR») | — | — | ws-workspace | sí | — | pill | wide |
-| Gestión de Inventario | /panel/inventario/etiquetas/imprimir/$trabajoId | PageHeader | otro («Etiquetas y QR») | — | — | ws-workspace | — | — | pill | wide |
-| Gestión de Inventario | /panel/inventario/sesiones | PageHeader | negocio | sí | FilterBar | ws-workspace | sí | Pagination | pill | wide |
-| Gestión de Inventario | /panel/inventario/sesiones/$sesionId | PageHeader | otro («Inventario por escaneo») | sí | — | ws-workspace | sí | — | pill | wide |
-| Gestión de Inventario | /panel/inventario/sesiones/$sesionId/diferencias | PageHeader | otro («Inventario por escaneo») | sí | — | ws-workspace | sí | — | pill | wide |
-| Gestión de Inventario | /panel/mercaderia | PageHeader | negocio | sí | — | específico | sí | — | chip | wide |
-| Gestión de Inventario | /panel/mercaderia/actividad | PageHeader | sección | — | — | — | — | propia | — | wide |
-| Gestión de Inventario | /panel/mercaderia/actualizaciones | PageHeader | sección | — | — | — | — | — | — | wide |
-| Gestión de Inventario | /panel/mercaderia/catalogo-base | PageHeader | negocio | — | — | — | sí | — | chip | wide |
-| Gestión de Inventario | /panel/mercaderia/categorias | PageHeader | negocio | — | — | — | sí | — | chip | wide |
-| Gestión de Inventario | /panel/mercaderia/importar | PageHeader | negocio | — | — | — | sí | — | — | wide |
-| Gestión de Inventario | /panel/mercaderia/nuevo | propio | — | — | — | — | — | — | pill | normal |
-| Gestión de Inventario | /panel/mercaderia/ofertas | PageHeader | negocio | — | — | — | sí | — | chip | wide |
-| Gestión de Inventario | /panel/mercaderia/precios | PageHeader | negocio | — | — | — | sí | — | — | wide |
-| Gestión de Inventario | /panel/mercaderia/propuestas | PageHeader | negocio | — | — | — | — | — | pill | wide |
+| Inventario | /panel/inventario | PageHeader | sección | sí | FilterBar | ws-workspace | sí | Pagination | chip | wide |
+| Inventario | /panel/inventario/carga-inicial | PageHeader | sección | — | — | — | sí | — | — | wide |
+| Inventario | /panel/inventario/conteo | PageHeader | sección | — | — | — | sí | — | chip | wide |
+| Productos | /panel/inventario/etiquetas | PageHeader | sección | sí | FilterBar | ws-workspace | sí | Pagination | pill | wide |
+| Productos | /panel/inventario/etiquetas/$productoId | PageHeader | sección (+ «Etiquetas y QR») | — | — | ws-workspace | sí | — | pill | wide |
+| Productos | /panel/inventario/etiquetas/imprimir/$trabajoId | PageHeader | sección (+ «Etiquetas y QR») | — | — | ws-workspace | — | — | pill | wide |
+| Inventario | /panel/inventario/sesiones | PageHeader | sección | sí | FilterBar | ws-workspace | sí | Pagination | pill | wide |
+| Inventario | /panel/inventario/sesiones/$sesionId | PageHeader | sección (+ «Escaneo») | sí | — | ws-workspace | sí | — | pill | wide |
+| Inventario | /panel/inventario/sesiones/$sesionId/diferencias | PageHeader | sección (+ «Escaneo») | sí | — | ws-workspace | sí | — | pill | wide |
+| Productos | /panel/mercaderia | PageHeader | sección | sí | — | específico | sí | — | chip | wide |
+| Productos | /panel/mercaderia/actividad | PageHeader | sección | — | — | — | — | propia | — | wide |
+| Productos | /panel/mercaderia/actualizaciones | PageHeader | sección | — | — | — | — | — | — | wide |
+| Productos | /panel/mercaderia/catalogo-base | PageHeader | sección | — | — | — | sí | — | chip | wide |
+| Productos | /panel/mercaderia/categorias | PageHeader | sección | — | — | — | sí | — | chip | wide |
+| Productos | /panel/mercaderia/importar | PageHeader | sección | — | — | — | sí | — | — | wide |
+| Productos | /panel/mercaderia/nuevo | propio | — | — | — | — | — | — | pill | normal |
+| Productos | /panel/mercaderia/ofertas | PageHeader | sección | — | — | — | sí | — | chip | wide |
+| Productos | /panel/mercaderia/precios | PageHeader | sección | — | — | — | sí | — | — | wide |
+| Productos | /panel/mercaderia/propuestas | PageHeader | sección | — | — | — | — | — | pill | wide |
 | Inicio | /panel/ | PageHeader | negocio | sí | — | — | — | — | pill+chip | normal |
 | Mensajería | /panel/mensajes | propio | — | — | — | específico | — | — | chip | normal |
 | Mensajería | /panel/mensajes/persona | PageHeader | sección | — | — | — | — | — | chip | normal |
@@ -96,7 +96,7 @@ Leyenda: **Eyebrow** `sección` = la etiqueta de la sidebar o del módulo; `nego
 ## Notas por sección
 
 - **Caja:** es la referencia del marco (`.ws-workspace`, `KpiCards`, `FilterBar`, `Pagination`). Pendiente: `caja/cierres` filtra con `.ws-audit-filters` y el turno con ventas muestra 6 KPIs.
-- **Gestión de Inventario:** Stock, Etiquetas y QR e Inventarios ya siguen el marco completo. Productos (`mercaderia`) es un editor de 3 columnas exento de estructura, pero usa `.ws-chip` para estados y para filtros, y carga la lista sin paginar. Las tabs de Mercadería usan el nombre del negocio como eyebrow y dos de ellas escriben «MERCADERÍA», que es el nombre viejo de la sección.
+- **Productos e Inventario:** eran una sola sección, «Gestión de Inventario», hasta SSD-PINV-001 fase 1. Stock, Etiquetas y QR e Inventarios ya siguen el marco completo. Productos (`mercaderia`) es un editor de 3 columnas exento de estructura, pero usa `.ws-chip` para estados y para filtros, y carga la lista sin paginar. El eyebrow de todas sus vistas ya es el nombre de la sección (DL-07).
 - **Compras:** todas las tabs salen de `PurchasesPage`, con `.ws-columns` y eyebrow con el nombre del negocio. `compras/listas` usa eyebrow de sección.
 - **Pedidos y Ventas:** encabezados y filtros alineados en Pedidos, Entregas y Devoluciones. El POS y el comprobante quedan congelados hasta después del 1/1.
 - **Pasarelas de pago:** el eyebrow dice «Pasarela de pagos» en una tab y «Cobros» en otras, y la sección de la sidebar se llama «Pasarelas de pago». Movimientos arma a mano un filtro de 3 selects que `FilterBar` ya resuelve; Reembolsos usa la clase `.ws-filters` para dos links de filtro rápido, que son chips (§5).

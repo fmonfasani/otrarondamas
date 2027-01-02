@@ -137,10 +137,12 @@ describe('inventario por escaneo', () => {
 });
 
 describe('panel', () => {
-  it('shows Etiquetas y QR and Inventarios as tabs of the inventory section, for stock roles only', () => {
-    const tabs = (role: string) => navGroups('es', role).find((g) => g.key === 'inventario')?.tabs.map((t) => t.label) ?? [];
-    expect(tabs('GESTOR_DE_STOCK')).toEqual(expect.arrayContaining(['Etiquetas y QR', 'Inventarios']));
-    expect(tabs('VENDEDOR')).not.toContain('Inventarios');
+  it('shows Etiquetas y QR in Productos and Inventarios in Inventario, for stock roles only (SSD-PINV-001)', () => {
+    const tabs = (role: string, key: string) => navGroups('es', role).find((g) => g.key === key)?.tabs.map((t) => t.label) ?? [];
+    expect(tabs('GESTOR_DE_STOCK', 'productos')).toContain('Etiquetas y QR');
+    expect(tabs('GESTOR_DE_STOCK', 'inventario')).toContain('Inventarios');
+    expect(tabs('VENDEDOR', 'productos')).not.toContain('Etiquetas y QR');
+    expect(tabs('VENDEDOR', 'inventario')).not.toContain('Inventarios');
     const active = activeNav(navGroups('es', 'OWNER'), '/panel/inventario/sesiones/abc/diferencias');
     expect(active.tab?.label).toBe('Inventarios');
   });

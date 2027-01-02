@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-PINV-001 |
-| Versión | 0.1 |
-| Estado | **DRAFT**. D-PINV-01 **APROBADA B** por el Owner el 2026-12-31 15:08 UTC («van en producto»): Precios y Ofertas van en la sección Productos. El Owner definió el arqueo de inventario el 2026-12-31 15:11 UTC: un conteo de stock **todos los días, en cada cambio de turno** (§12.4). D-PINV-03 A, D-PINV-04 B y D-PINV-05 B **APROBADAS** por el Owner el 2027-01-02 00:03 UTC («Aprobar las tres»). D-PINV-02, 06..12 **PENDIENTES** (§37.2). Nada implementado |
+| Versión | 0.2 |
+| Estado | **DRAFT**. D-PINV-01 **APROBADA B** por el Owner el 2026-12-31 15:08 UTC («van en producto»): Precios y Ofertas van en la sección Productos. El Owner definió el arqueo de inventario el 2026-12-31 15:11 UTC: un conteo de stock **todos los días, en cada cambio de turno** (§12.4). D-PINV-03 A, D-PINV-04 B y D-PINV-05 B **APROBADAS** por el Owner el 2027-01-02 00:03 UTC («Aprobar las tres»). D-PINV-02, 06..12 **PENDIENTES** (§37.2). Fase 1 implementada en el PR #887; fases 2 y 3 sin implementar |
 | Fecha | 2026-12-31 |
 | Dominio | Navegación del panel sobre dos dominios que ya existen: Catálogo (SSD-CAT-001) e Inventario (SSD-INV-001). No crea un dominio nuevo ni mueve responsabilidades entre dominios |
 | Se usa en | **Panel del negocio**: la sección «Gestión de Inventario» pasa a ser dos secciones, «Productos» e «Inventario» |
@@ -30,6 +30,7 @@ Pedido del Owner, en sus palabras:
 |---|---|---|
 | 0.1 | 2026-12-31 | Primera versión: AS-IS verificado contra el código, propuesta de los dos módulos, vistas medidas con `panel-layout`, plan por fases y decisiones D-PINV-01..12. D-PINV-01 aprobada B (Precios y Ofertas en Productos). Arqueo de inventario por cambio de turno (INV-V09, P-PINV-07, D-PINV-06 y D-PINV-09..12) |
 | 0.1.1 | 2027-01-02 | El Owner aprueba D-PINV-03 A (la sección se llama Productos), D-PINV-04 B (Importar de productos queda en Productos; Inventario suma Exportar stock e Importar stock) y D-PINV-05 B (una Actividad por sección). Se quitan las variantes descartadas. Sin cambios de código |
+| 0.2 | 2027-01-02 | Fase 1 implementada (PR #887): grupos `productos` e `inventario` en `AppShell.tsx`, pestaña Conteo, eyebrows con la sección (DL-07 A) y registro de uso con los dos módulos. Combos (SSD-CAT-COMBO-001, posterior a la v0.1) queda en Productos, al lado de Ofertas |
 
 ## 2. Resumen ejecutivo
 
@@ -1084,7 +1085,7 @@ Cada fase en su PR desde `origin/main`. **Mergear a `main` despliega a producci�
 | Fase | Qué | Archivos | Tests | Riesgo |
 |---|---|---|---|---|
 | **0 · Docs** | Este SSD aprobado; navegación actualizada en SSD-CAT-ALTA-001, SSD-INV-QR-001, SSD-CAT-FOTO-001, SSD-SRC-001 §7.2 y PLAN-PLT-USO-002; en `panel-layout`: §6.2 (tabla de tabs), `conformidad.md` (columna Sección) y DL-13 cerrada | Solo `docs/` y `.claude/skills/panel-layout/` | Ninguno | Nulo (no despliega código) |
-| **1 · Menú en dos** | `allGroups` con los grupos `productos` e `inventario`; pestaña Conteo; eyebrows (BR-PINV-011, si DL-07 = A); registro de uso con los dos módulos y la función Conteo | `components/panel/AppShell.tsx`, las rutas de las dos secciones (solo el eyebrow), `platform-admin/usage/feature-registry.ts` | `nav-roles.test.ts`, `feature-registry.spec.ts` | Bajo: sin cambio de URLs ni de API |
+| **1 · Menú en dos** (implementada, PR #887) | `allGroups` con los grupos `productos` e `inventario`; pestaña Conteo; eyebrows (BR-PINV-011, si DL-07 = A); registro de uso con los dos módulos y la función Conteo | `components/panel/AppShell.tsx`, las rutas de las dos secciones (solo el eyebrow), `platform-admin/usage/feature-registry.ts` | `nav-roles.test.ts`, `feature-registry.spec.ts` | Bajo: sin cambio de URLs ni de API |
 | **2 · URLs** | Mover Etiquetas a `/mercaderia/etiquetas*` ; rutas viejas con 301; enlaces internos; registro de uso con rutas nuevas | Archivos de `app/routes/` (renombre + redirección), `inventario_.sesiones.tsx`, `mercaderia.tsx`, `mercaderia_.nuevo.tsx`, `feature-registry.ts` | `identification`, `nav-roles`, `feature-registry.spec`, tests de redirección | Bajo a medio: con D-PINV-01 B se mueven 3 rutas, todas de Etiquetas |
 | **3 · Vistas nuevas** | INV-V06; INV-V07 con su endpoint y `STOCK_EXPORTADO`; INV-V08 si se aprueba; **INV-V09 arqueo de turno** con su migración aditiva (D-PINV-10) y el permiso de D-PINV-12; cada una especificada antes en SSD-INV-001 | Rutas nuevas, `inventory/`, `audit-catalog.ts`, `feature-registry.ts`, `schema.prisma` y una migración (arqueo), `canonical-permissions.ts` (D-PINV-12) | Tests nuevos de §34 | Medio a alto: endpoints nuevos, migración y permiso |
 

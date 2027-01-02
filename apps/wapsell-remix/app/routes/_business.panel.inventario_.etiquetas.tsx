@@ -94,7 +94,7 @@ export default function LabelsPage() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow={layout?.user.empresaNombre}
+        eyebrow="Productos"
         title="Etiquetas y QR"
         lead="Cada producto tiene su QR de Wapsell, aunque ya traiga código de barras. Elegí productos e imprimí sus etiquetas en la ticketera."
         action={

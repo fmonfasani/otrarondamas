@@ -112,7 +112,7 @@ export default function BaseCatalogPage() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow={layout?.user.empresaNombre}
+        eyebrow="Productos"
         title="Catálogos base"
         lead="Productos ya cargados por Wapsell (marcas y plantillas por rubro). Elegí los que vendés, poné tu costo y tu precio, y se copian a tu Mercadería."
         action={

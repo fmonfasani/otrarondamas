@@ -180,7 +180,7 @@ export default function PhotosPage() {
 
   const header = (
     <PageHeader
-      eyebrow="Gestión de Inventario"
+      eyebrow="Productos"
       title="Fotos de tus productos"
       lead="Todas las fotos juntas: buscalas con los mismos filtros de Productos y ordenalas con etiquetas."
     />

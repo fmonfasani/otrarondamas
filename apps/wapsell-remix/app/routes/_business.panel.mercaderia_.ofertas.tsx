@@ -86,7 +86,7 @@ export default function OffersPage() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow={layout?.user.empresaNombre}
+        eyebrow="Productos"
         title="Ofertas"
         lead="Un precio especial entre dos fechas, que el cliente ve como «Oferta». Cuando termina, cada producto vuelve solo a su precio. Si un producto tiene su propio descuento, se cobra el más bajo de los dos: nunca se suman."
         action={

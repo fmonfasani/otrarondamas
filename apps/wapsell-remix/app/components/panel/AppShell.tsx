@@ -15,6 +15,7 @@ import {
   Banknote,
   ChevronDown,
   ChevronsLeft,
+  ClipboardCheck,
   CreditCard,
   FileSpreadsheet,
   FolderTree,
@@ -144,23 +145,36 @@ function allGroups(): NavGroup[] {
       ],
     },
     {
-      key: 'inventario',
-      label: 'Gestión de Inventario',
-      icon: Warehouse,
+      // SSD-PINV-001 (fase 1): what is sold and at what price, apart from how much there is. The menu
+      // only places each screen; its domain, permission and URL stay the same (BR-PINV-002).
+      key: 'productos',
+      label: 'Productos',
+      icon: Package,
       tabs: [
         { to: `${base}/mercaderia`, permission: 'CATALOG_VIEW', label: 'Productos', icon: Package },
-        { to: `${base}/inventario`, permission: 'INVENTORY_VIEW', label: 'Stock', icon: Warehouse },
-        // SSD-INV-QR-001: product QR and labels, and inventory by scanning.
+        // SSD-INV-QR-001: product QR and labels (its URL moves in fase 2, D-PINV-02).
         { to: `${base}/inventario/etiquetas`, permission: 'CATALOG_MANAGE', label: 'Etiquetas y QR', icon: QrCode, roles: STOCK },
-        { to: `${base}/inventario/sesiones`, permission: 'INVENTORY_ADJUST', label: 'Inventarios', icon: ScanLine, roles: STOCK },
         { to: `${base}/mercaderia/categorias`, permission: 'CATALOG_MANAGE', label: 'Categorías', icon: FolderTree, roles: STOCK },
+        // D-PINV-01 B (Owner, 2026-12-31): prices and offers go with the products.
         { to: `${base}/mercaderia/ofertas`, permission: 'CATALOG_VIEW', label: 'Ofertas', icon: Tag },
         // SSD-CAT-COMBO-001: several products sold together at one price, apart from Ofertas.
         { to: `${base}/mercaderia/combos`, permission: 'CATALOG_VIEW', label: 'Combos', icon: Boxes },
         { to: `${base}/mercaderia/precios`, permission: 'PRICING_CHANGE', label: 'Precios', icon: Percent, roles: MANAGERS },
-        { to: `${base}/mercaderia/importar`, permission: 'PRICING_CHANGE', label: 'Importar', icon: FileSpreadsheet, roles: MANAGERS },
         { to: `${base}/mercaderia/fotos`, permission: 'CATALOG_VIEW', label: 'Fotos', icon: Image, roles: PHOTO_VIEWERS },
+        { to: `${base}/mercaderia/importar`, permission: 'PRICING_CHANGE', label: 'Importar', icon: FileSpreadsheet, roles: MANAGERS },
         { to: `${base}/mercaderia/actividad`, permission: 'CATALOG_MANAGE', label: 'Actividad', icon: History, roles: STOCK },
+      ],
+    },
+    {
+      // SSD-PINV-001 (fase 1): how much there is and what happened to it.
+      key: 'inventario',
+      label: 'Inventario',
+      icon: Warehouse,
+      tabs: [
+        { to: `${base}/inventario`, permission: 'INVENTORY_VIEW', label: 'Stock', icon: Warehouse },
+        { to: `${base}/inventario/conteo`, permission: 'INVENTORY_ADJUST', label: 'Conteo', icon: ClipboardCheck, roles: STOCK },
+        // SSD-INV-QR-001: inventory by scanning.
+        { to: `${base}/inventario/sesiones`, permission: 'INVENTORY_ADJUST', label: 'Inventarios', icon: ScanLine, roles: STOCK },
       ],
     },
     {
