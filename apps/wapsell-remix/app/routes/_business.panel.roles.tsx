@@ -7,6 +7,7 @@ import {
   LEVEL_LABELS,
   areaCount,
   areaLevel,
+  profilesByFamily,
   withStoredRoles,
   type Level,
   type RoleCatalog,
@@ -27,7 +28,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
     // OR-B4-084: the roles this person may give, next to the fixed ones.
     settle(apiRequest<StoredRole[]>(token, '/memberships/roles-asignables')),
   ]);
-  return data({ catalog: withStoredRoles(catalog, stored ?? []) });
+  return data({
+    catalog: withStoredRoles(catalog, stored ?? []),
+    profiles: profilesByFamily(catalog, stored ?? []),
+  });
 }
 
 type Catalog = RoleCatalog;
@@ -86,7 +90,7 @@ function RoleTable<T extends { key: string; label: React.ReactNode }>(props: {
 const NONE = <span className="ws-meta">—</span>;
 
 export default function RolesPage() {
-  const { catalog } = useLoaderData<typeof loader>();
+  const { catalog, profiles } = useLoaderData<typeof loader>();
   const { roles, areas } = catalog;
   return (
     <>
@@ -123,6 +127,36 @@ export default function RolesPage() {
           );
         }}
       />
+
+      {profiles.length > 0 && (
+        <section className="ws-card" aria-labelledby="profiles-title">
+          <h2 id="profiles-title" className="ws-card__title">
+            Perfiles listos para usar
+          </h2>
+          <p className="ws-meta">
+            Vienen con tu plan. Los das desde Equipo, igual que los demás roles.
+          </p>
+          {profiles.map((group) => (
+            <div key={group.familia}>
+              <h3>{group.familia}</h3>
+              {group.perfiles.map((p) => (
+                <details key={p.codigo}>
+                  <summary>
+                    <strong>{p.nombre}</strong> <span className="ws-meta">{p.descripcion}</span>
+                  </summary>
+                  <ul>
+                    {p.areas.map((area) => (
+                      <li key={area.nombre}>
+                        <strong>{area.nombre}:</strong> {area.permisos.join(', ')}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ))}
+            </div>
+          ))}
+        </section>
+      )}
 
       {areas.map((area) => (
         <RoleTable

@@ -2045,3 +2045,26 @@ How it is built (engineering choices within that ruling):
 - `FacturaWapsell`, private files next to the supplier documents, PDF only, up to 10 MB. Uploading and taking one back are written
   to the Business's audit log. One taken back is hidden, not deleted, and its number can be uploaded again.
 - An invoice is not matched with its charge (`PagoSuscripcion`), and no notice is sent when it is uploaded.
+
+### OR-B4-087 — Ready-made profiles by area, offered by plan — 2027-01-02
+
+**Status:** APPROVED — OWNER RULING. The Owner was shown D-PRO-02..06 of the profiles proposal (05b §9), each with a suggested
+option, and answered: «sí, apruebo las cinco, empezá con los perfiles nuevos».
+
+- **D-PRO-02 C:** how many profiles a business sees depends on its plan.
+- **D-PRO-03 A:** a person may hold more than one profile, and their permissions add up. Not built yet: it needs new tables.
+- **D-PRO-04 A:** risky combinations (05b §5) warn and ask for a reason; they are not forbidden. Comes with D-PRO-03.
+- **D-PRO-05 A:** no new permissions for now.
+- **D-PRO-06 A:** limiting a profile to a branch comes with branches (SSD-SUC-001).
+
+The same day the Owner asked «No hay más perfiles o roles que se podrían hacer ?», was shown six more that today's permissions allow,
+and answered: «sí, sumá los seis perfiles al mismo borrador». They are Responsable de cobranzas, Encargado de devoluciones,
+Coordinador de entregas, Responsable de inventario, Responsable de creadores and Contador externo.
+
+How the first one is built, 21 profiles that only use today's permissions:
+
+- **Franquicia and Holding** offer them, since Franquicia already promises «Roles a medida». Negocio and Cadena keep the 8
+  templates. This mapping is the implementer's reading of D-PRO-02 C and the Owner can change it.
+- If the plan is lowered, whoever has one keeps it; it is not given again.
+- They live in code (`role-library.ts`). The business gets the row the first time it gives one, so there is no migration.
+- Who may give them follows the rules of any stored role: never one with permissions the giver lacks.
