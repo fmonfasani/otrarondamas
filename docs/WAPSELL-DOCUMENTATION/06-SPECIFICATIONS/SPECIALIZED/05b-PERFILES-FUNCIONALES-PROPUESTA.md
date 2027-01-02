@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Versión | 0.1, 2027-01-01 |
-| Estado | **PROPUESTA, sin aprobar.** No cambia código, permisos ni roles de nadie |
+| Estado | **PROPUESTA.** Aprobada solo D-PRO-01 A (OR-B4-084, 2027-01-01): se empieza por poder asignar los roles guardados. D-PRO-02..06 siguen pendientes |
 | Extiende | [05-AUTHORIZATION-SPEC.md](05-AUTHORIZATION-SPEC.md) v0.9 y las plantillas de rol de OR-B4-060 |
 | Código verificado | `apps/api/src/authorization/canonical-permissions.ts`, `role-templates.ts`, `business-roles.ts` en `d250615d` |
 

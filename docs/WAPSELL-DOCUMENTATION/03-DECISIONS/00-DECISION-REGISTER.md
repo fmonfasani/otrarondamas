@@ -1969,3 +1969,25 @@ No debt from the notebooks is loaded by this ruling.
 **Update 2027-01-01:** the Owner confirmed D-CTA-01..04 with option A («Confirmo las 4»): the automatic rules start off, as
 advice, until each business turns them on; a customer is judged after 5 counted debts, and an unpaid one counts after 30 days;
 installments carry no interest; a suspension is lifted by hand only. The code already worked this way, so nothing changed in it.
+
+### OR-B4-084 — Branches: several tills, warehouses and one set of books, and the stored roles start to be assigned — 2027-01-01
+
+**Status:** APPROVED — OWNER RULING. The Owner was shown the 14 decisions of SSD-SUC-001 §20, each with a suggested option, and
+answered: «sí, apruebo las 14, subí el borrador y empezá con los roles».
+
+What was approved (D-SUC-01..14, option A in all):
+
+- The plan for several branches is **Cadena**; no new plan. Today's business is still one legal company with one CUIT.
+- **Several tills**, one or more per point of sale. This amends D-CASH-01 A (one till per business).
+- **Several warehouses and transfers** of goods. This moves D-INV-03 from A to B.
+- One average cost per product for the whole company. Goods in transit belong to the branch that sent them until received.
+- A person is limited by a **profile with a scope**; no scope means every branch. Results stay for the Owner only (D-FIN-16 C).
+- One online store; the nearest branch that has everything prepares a delivery; a branch may have its own price.
+- Sharing out central expenses is optional and always shown before and after. `BRANCHES_MANAGE` is a new, Owner-only permission.
+- Migrations that only add, in a draft PR. Applying them in production needs its own authorization.
+
+**Roles first (D-PRO-01 A):** the roles stored per business decide for whoever is given one, starting with Encargado de local,
+Cajero and Gerente de compras. The five roles of today keep being decided by the fixed matrix until the shadow comparison
+shows no differences for 14 days. D-PRO-02..06 stay open.
+
+OR-B4-060 is cited by the code and the specifications but has no entry of its own in this register. That gap is still open.
