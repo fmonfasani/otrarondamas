@@ -757,6 +757,11 @@ model Empresa {
   /// SSD-CAT-COMBO-001: the combos it sells.
   Combo                   Combo[]
   ComboComponente         ComboComponente[]
+  /// SSD-ATR-001: the codes of its creators, and the sales they brought.
+  AttributionCode         AttributionCode[]
+  AttributionCapture      AttributionCapture[]
+  AttributionRecord       AttributionRecord[]
+  AttributionAdjustment   AttributionAdjustment[]
   Usuario                 Usuario[]
   UserEmpresa             UserEmpresa[]
   Venta                   Venta[]
@@ -2302,6 +2307,9 @@ model User {
   MessagingReactions      Reaction[]                @relation("ReactionExternal")
   /// OR-B4-067 — the businesses that blocked this person as a creator.
   PersonaBloqueada PersonaBloqueada[]
+  /// SSD-ATR-001: this creator's codes, and the sales they brought.
+  AttributionCode         AttributionCode[]
+  AttributionRecord       AttributionRecord[]
 }
 
 model Usuario {
@@ -2327,6 +2335,7 @@ model Usuario {
   ArqueoCaja_ArqueoCaja_rechazadoPorIdToUsuario    ArqueoCaja[]             @relation("ArqueoCaja_rechazadoPorIdToUsuario")
   ArqueoCaja_ArqueoCaja_usuarioIdToUsuario         ArqueoCaja[]             @relation("ArqueoCaja_usuarioIdToUsuario")
   AuditLog                                         AuditLog[]
+  AttributionCode                                  AttributionCode[]
   Autorizacion                                     Autorizacion[]
   CierreCaja                                       CierreCaja[]
   Compra                                           Compra[]
@@ -2519,6 +2528,7 @@ model Venta {
   Empresa            Empresa             @relation(fields: [businessId], references: [id])
   Usuario            Usuario             @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Pedido             Pedido?             @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  AttributionRecord  AttributionRecord?
   VentaItem          VentaItem[]
 
   @@unique([businessId, id])
@@ -5210,4 +5220,101 @@ model CorreoPlataformaDescarte {
   de               String
   para             Json
   recibidoEn       DateTime @default(now())
+}
+
+/// SSD-ATR-001 (Wapsell Red, N4) — a business's code for one creator. The business proposes it and it
+/// only works once the creator accepts (D-ATR-01 A). At most one not in BAJA per creator and business
+/// (D-ATR-02 A, partial unique index in the migration). Owner type C: written under the business.
+model AttributionCode {
+  id                 String               @id @default(uuid())
+  businessId         String
+  creadorUserId      String
+  /// 3-20 of [A-Z0-9], unique in the business, even after BAJA.
+  codigo             String
+  /// PROPUESTO | ACTIVO | PAUSADO | BAJA.
+  estado             String               @default("PROPUESTO")
+  aceptadoAt         DateTime?
+  creadoPorUsuarioId String
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  Empresa            Empresa              @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  Creador            User                 @relation(fields: [creadorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  CreadoPor          Usuario              @relation(fields: [businessId, creadoPorUsuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  AttributionCapture AttributionCapture[]
+  AttributionRecord  AttributionRecord[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, codigo])
+  @@index([creadorUserId])
+}
+
+/// SSD-ATR-001 (D-RED-15) — the code an operation came with, written in the operation's own
+/// transaction. It is a fact: never edited. One per operation. origenId has no foreign key because it
+/// points at one of three tables (origenTipo).
+model AttributionCapture {
+  id              String          @id @default(uuid())
+  businessId      String
+  /// CHECKOUT | PEDIDO | VENTA.
+  origenTipo      String
+  origenId        String
+  codeId          String
+  /// LINK | CODIGO_MOSTRADOR | CODIGO_CHECKOUT.
+  via             String
+  capturadoAt     DateTime        @default(now())
+  /// When the buyer opened the link; only with via LINK.
+  linkVistoAt     DateTime?
+  Empresa         Empresa         @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  AttributionCode AttributionCode @relation(fields: [businessId, codeId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, origenTipo, origenId])
+  @@index([businessId, codeId])
+}
+
+/// SSD-ATR-001 — a sale a creator brought: at most one per sale. Written by the consumer (next stage).
+model AttributionRecord {
+  id                    String                  @id @default(uuid())
+  businessId            String
+  ventaId               String
+  codeId                String
+  creadorUserId         String
+  /// Products of the sale, without the delivery fee (D-ATR-04 A).
+  montoAtribuido        Decimal                 @db.Decimal(18, 2)
+  /// VIGENTE | REVERTIDA.
+  estado                String                  @default("VIGENTE")
+  /// What created it, so the same event twice attributes once.
+  eventId               String
+  createdAt             DateTime                @default(now())
+  Empresa               Empresa                 @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  Venta                 Venta                   @relation(fields: [businessId, ventaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  AttributionCode       AttributionCode         @relation(fields: [businessId, codeId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Creador               User                    @relation(fields: [creadorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  AttributionAdjustment AttributionAdjustment[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, ventaId])
+  @@unique([businessId, eventId])
+  @@index([businessId, codeId, createdAt])
+  @@index([creadorUserId, createdAt])
+}
+
+/// SSD-ATR-001 — what a voided or returned sale takes off its attribution.
+model AttributionAdjustment {
+  id                String            @id @default(uuid())
+  businessId        String
+  recordId          String
+  /// ANULACION | DEVOLUCION.
+  motivo            String
+  /// The sale or the return it comes from.
+  origenId          String
+  /// Always negative.
+  monto             Decimal           @db.Decimal(18, 2)
+  eventId           String
+  createdAt         DateTime          @default(now())
+  Empresa           Empresa           @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  AttributionRecord AttributionRecord @relation(fields: [businessId, recordId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, eventId])
+  @@index([businessId, recordId])
 }

@@ -6,6 +6,7 @@ import {
   IsBoolean,
   IsIn,
   IsOptional,
+  IsString,
   IsUUID,
   ValidateNested,
 } from 'class-validator';
@@ -73,4 +74,12 @@ export class CreateSaleDto {
   @IsOptional()
   @IsBoolean()
   autorizarFiado?: boolean;
+
+  /**
+   * SSD-ATR-001: the creator's code the customer says. A bad one never stops the sale (BR-ATR-005),
+   * so its format is not checked here: the answer says NO_VALIDA.
+   */
+  @IsOptional()
+  @IsString()
+  codigoAtribucion?: string;
 }

@@ -26,6 +26,7 @@ import { lineInBaseUnits, unitListPrice } from '../catalog/presentations';
 import { CreateSalePaymentDto } from './dto/create-sale-payment.dto';
 import { ListSalesDto } from './dto/list-sales.dto';
 import { AuthorizationsService } from '../authorizations/authorizations.service';
+import { captureAttribution } from '../attribution/attribution-capture';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { hasCardCoupon, isCardMethod } from '../payments/payment-methods';
 
@@ -577,9 +578,18 @@ export class SalesService {
         paid = paid.plus(amount);
       }
 
+      // D-RED-15: the creator's code is written with the sale; a bad one never stops it.
+      const atribucion = await captureAttribution(
+        tx,
+        companyId,
+        { tipo: 'VENTA', id: sale.id },
+        { codigo: dto.codigoAtribucion, via: 'CODIGO_MOSTRADOR' },
+      );
+
       return {
         ...sale,
         pagos: recorded,
+        ...(atribucion ? { atribucion } : {}),
         saldo: total.minus(paid).toDecimalPlaces(2).toString(),
         advertenciasStockVencido: [...productsWithExpiredBatch],
       };
