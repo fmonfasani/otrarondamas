@@ -95,7 +95,13 @@ export class SuscripcionController {
   @HttpCode(200)
   async changePlan(@CurrentUser() user: AuthenticatedUser, @Body() body: ChangePlanDto) {
     const context = await this.ownerBusiness(user);
-    return this.subscriptions.changePlan(context.businessId, context.userId ?? null, body.plan);
+    return this.subscriptions.changePlan(
+      context.businessId,
+      context.userId ?? null,
+      body.plan,
+      new Date(),
+      body.sucursales,
+    );
   }
 
   @CanonicalPermission('PAYMENTS_CONFIGURE')

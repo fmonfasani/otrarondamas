@@ -332,4 +332,51 @@ describe('SSD-SUC-001 E1 — sucursales', () => {
     ]);
     expect(rows.every((row) => row.usuarioId)).toBe(true);
   });
+
+  it('the Owner chooses which branches go on with a smaller plan (§36.4)', async () => {
+    // Four branches with Franquicia; Cadena includes three.
+    await prisma.empresa.update({ where: { id: shop }, data: { plan: 'FRANQUICIA' } });
+    const last = await prisma.sucursal.create({
+      data: { businessId: shop, codigo: 'ULT', nombre: 'La última' },
+      select: { id: true },
+    });
+    const foreign = await prisma.sucursal.findFirstOrThrow({
+      where: { businessId: other, principal: true },
+      select: { id: true },
+    });
+    const schedule = (sucursales: string[]) =>
+      call('post', '/suscripcion/plan', owner, undefined, { plan: 'CADENA', sucursales });
+    const marked = () => prisma.sucursal.count({ where: { businessId: shop, sigueAlBajar: true } });
+
+    const rest = await prisma.sucursal.findMany({
+      where: { businessId: shop, principal: false },
+      select: { id: true },
+    });
+    expect(rest).toHaveLength(3);
+    // The main one always goes on, so three more do not fit; and another business's is not there.
+    expect((await schedule(rest.map((branch) => branch.id))).status).toBe(400);
+    expect((await schedule([foreign.id])).status).toBe(400);
+    expect(await marked()).toBe(0);
+
+    expect((await schedule([last.id])).status).toBe(200);
+    const status = await call('get', '/suscripcion', owner);
+    expect(status.body.planSiguiente.siguen).toHaveLength(3);
+    expect(status.body.planSiguiente.siguen).toContain('La última');
+    expect(status.body.sucursales.filter((b: { elegida: boolean }) => b.elegida)).toEqual([
+      expect.objectContaining({ id: last.id }),
+    ]);
+
+    await prisma.$transaction((tx) =>
+      fitBranchesToPlan(tx as unknown as BranchDb, shop, 'CADENA', null),
+    );
+    const states = await prisma.sucursal.findMany({
+      where: { businessId: shop },
+      select: { id: true, principal: true, estado: true },
+    });
+    expect(states.filter((branch) => branch.estado === 'ACTIVA')).toHaveLength(3);
+    expect(states.find((branch) => branch.id === last.id)?.estado).toBe('ACTIVA');
+    expect(states.find((branch) => branch.principal)?.estado).toBe('ACTIVA');
+    // The choice was for this change only.
+    expect(await marked()).toBe(0);
+  });
 });

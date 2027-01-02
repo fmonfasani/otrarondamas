@@ -5538,6 +5538,8 @@ model Sucursal {
   principal     Boolean        @default(false)
   atiendeTienda Boolean        @default(false)
   estado        EstadoSucursal @default(ACTIVA)
+  /// §36.4: the Owner chose that it goes on when the smaller plan starts. Cleared once it did.
+  sigueAlBajar  Boolean        @default(false)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 

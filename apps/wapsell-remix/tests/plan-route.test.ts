@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ok, postTo, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
-import { action, loader, planName, planPrice, type PlanStatus } from '../app/routes/_business.panel.plan';
+import { action, branchChoice, loader, planName, planPrice, type PlanStatus } from '../app/routes/_business.panel.plan';
 
 const status: PlanStatus = {
   disponible: true,
@@ -75,6 +75,32 @@ describe('Tu plan route (OR-B4-074)', () => {
     const [url, init] = api.mock.calls[0];
     expect(url).toMatch(/\/suscripcion\/plan$/);
     expect(JSON.parse(String(init?.body))).toEqual({ plan: 'CADENA' });
+  });
+
+  it('SSD-SUC-001 §36.4: a smaller plan sends the branches that go on', async () => {
+    api.mockResolvedValueOnce(ok({ planSiguiente: 'CADENA', desde: '2027-02-01T03:00:00.000Z' }));
+    await postTo(action, 'plan', [['intent', 'change-plan'], ['plan', 'CADENA'], ['sucursal', 's2'], ['sucursal', 's4']]);
+    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ plan: 'CADENA', sucursales: ['s2', 's4'] });
+  });
+
+  it('SSD-SUC-001 §36.4: asks which ones only when they do not fit', () => {
+    const branch = (id: string, principal = false) => ({ id, nombre: id, principal, elegida: false });
+    const four = {
+      ...status,
+      plan: 'FRANQUICIA' as const,
+      planes: [
+        { id: 'NEGOCIO' as const, nombre: 'Negocio', precioMensual: 39000, locales: 1 },
+        { id: 'CADENA' as const, nombre: 'Cadena', precioMensual: 89000, locales: 3 },
+        { id: 'FRANQUICIA' as const, nombre: 'Franquicia', precioMensual: 499000, locales: 10 },
+      ],
+      sucursales: [branch('Casa central', true), branch('s2'), branch('s3'), branch('s4')],
+    };
+    expect(branchChoice(four, 'CADENA')).toMatchObject({ main: 'Casa central', room: 2 });
+    expect(branchChoice(four, 'CADENA')?.others.map((b) => b.id)).toEqual(['s2', 's3', 's4']);
+    expect(branchChoice(four, 'NEGOCIO')?.room).toBe(0);
+    expect(branchChoice(four, 'FRANQUICIA')).toBeNull();
+    expect(branchChoice({ ...four, sucursales: four.sucursales.slice(0, 3) }, 'CADENA')).toBeNull();
+    expect(branchChoice(status, 'CADENA')).toBeNull();
   });
 
   it('OR-B4-076: prices show Wapsell’s share', () => {
