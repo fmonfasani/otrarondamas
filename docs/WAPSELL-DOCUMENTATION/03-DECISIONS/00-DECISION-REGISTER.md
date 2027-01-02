@@ -1969,3 +1969,26 @@ No debt from the notebooks is loaded by this ruling.
 **Update 2027-01-01:** the Owner confirmed D-CTA-01..04 with option A («Confirmo las 4»): the automatic rules start off, as
 advice, until each business turns them on; a customer is judged after 5 counted debts, and an unpaid one counts after 30 days;
 installments carry no interest; a suspension is lifted by hand only. The code already worked this way, so nothing changed in it.
+
+### OR-B4-083 — Ingresos y gastos: the money that came in and went out, in one screen — 2027-01-01
+
+**Status:** APPROVED — OWNER RULING. The proposal was shown with its rules; the Owner's answer: «si, acordate que de ahora en mas
+las compras y los ingresos deben impacrat en la misma pantalla».
+
+- **Income is money that came in:** sales collected and debts paid. What is sold on credit counts when it is paid. Returns are
+  taken off.
+- **An expense is money that went out:** payments to suppliers, couriers, expenses from the cash register, and those written by
+  hand (rent, services, wages, taxes, goods without an invoice, others).
+- **Money the owner takes out of the register** (or puts in) is shown apart: it is not an expense of the business.
+- **Nothing is typed twice:** the screen reads what sales, collections, purchases and the register already wrote. A purchase not
+  paid yet shows as «Compras sin pagar» and becomes an expense when it is paid.
+- **Days kept on paper before Wapsell** count only what the paper says; debts copied from the notebooks are not added again.
+- **Only the Owner** sees it and writes expenses, with no new permission, as D-FIN-16 C rules for Finanzas. The first proposal
+  included the Admin; the Owner's ruling after seeing both: «si, dejala solo para el dueño y subila a github».
+
+The difference is not called profit: it is one only when every expense is written. New tables `Gasto` and `IngresoAnotado`; they
+touch neither the register, the stock nor the sales. This adds tables to Reportes, which D-RPT-06 kept calculated only: the sums
+still are, and the tables hold what no other module records. Loading the paper sheets is a separate step, after release.
+
+This is a first step before SSD-FIN-001, which stays as approved. When its phases F1 and F2 are built, the rows of both tables
+move to `MovimientoFondos` (D-FIN-02, D-FIN-04) and the tables are retired.

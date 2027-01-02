@@ -376,6 +376,9 @@ C4Component
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
 | GET | `/reportes/resumen?desde&hasta` | `REPORTS_VIEW` (`metrics.read`) | `desde`, `hasta`, `vendido`, `devoluciones`, `neto`, `operaciones`, `ticketPromedio`, `anterior{neto, operaciones, variacion}`, `porDia[]`, `porCanal[]`, `porMedio[]`, `productos[10]`, `porHora[24]`, `proceso`, `alertas[]` |
+| GET | `/reportes/ingresos-y-gastos?desde&hasta` | Rol `OWNER` | OR-B4-083: `ingresos`, `gastos`, `diferencia`, `porDia`, `ingresosPor`, `gastosPor`, `salidas`, `aparte{puesto, retirado}`, `comprasSinPagar`, `diasDePlanilla` |
+| POST | `/reportes/ingresos-y-gastos/gastos` | Rol `OWNER` | OR-B4-083: `categoria`, `monto`, `fecha?`, `nota?`, `idempotencyKey?`. Errores `FECHA_INVALIDA`, `FECHA_FUTURA` |
+| POST | `/reportes/ingresos-y-gastos/gastos/:id/anular` | Rol `OWNER` | OR-B4-083: `motivo`. Errores `GASTO_NO_ENCONTRADO`, `GASTO_YA_ANULADO` |
 | GET | `/auditoria?desde&hasta&usuarioId&tema&page` | `AUDIT_VIEW_OWN` (persona: `AUDIT_VIEW_ALL`) | Página de 50, total, personas para el filtro |
 | GET | `/auditoria/exportar` | `AUDIT_VIEW_ALL` | CSV con cabeceras `X-Filas` y `X-Recortado` |
 | GET | `/auditoria/:id` | `AUDIT_VIEW_OWN` | Entrada con cambios, secretos ocultos |

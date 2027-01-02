@@ -13,7 +13,7 @@ const TZ = 'America/Argentina/Buenos_Aires';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_DAYS = 366;
 /** OR-B4-035 rule 2: credit from a return used on an exchange sale; not money coming in. */
-const EXCHANGE_METHOD = 'cambio';
+export const EXCHANGE_METHOD = 'cambio';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 

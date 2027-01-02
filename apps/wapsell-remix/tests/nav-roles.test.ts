@@ -12,8 +12,8 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
       'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Transferencias', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes', 'Cuenta corriente',
-      'Productos', 'Etiquetas y QR', 'Categorías', 'Ofertas', 'Combos', 'Precios', 'Fotos', 'Importar', 'Actividad', 'Stock', 'Conteo', 'Inventarios', 'Compras', 'Proveedores', 'Sugerencia', 'Comparar', 'A pagar', 'Facturas y remitos', 'Equipo', 'Mi legajo', 'Roles y permisos',
-      'Cobros', 'Reembolsos', 'Configuración · Mercado Pago y CUIT', 'Creadores', 'Favoritos', 'Atribución', 'Reportes', 'Auditoría', 'Rentabilidad', 'Ajustes', 'Tu marca', 'Tu plan', 'Pedidos a Wapsell',
+      'Productos', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Combos', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Proveedores', 'Sugerencia', 'Comparar', 'A pagar', 'Facturas y remitos', 'Equipo', 'Mi legajo', 'Roles y permisos',
+      'Cobros', 'Reembolsos', 'Configuración · Mercado Pago y CUIT', 'Creadores', 'Favoritos', 'Atribución', 'Reportes', 'Ingresos y gastos', 'Auditoría', 'Rentabilidad', 'Ajustes', 'Tu marca', 'Tu plan', 'Pedidos a Wapsell',
 
     ]);
   });
@@ -29,6 +29,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(labels('ADMIN')).not.toContain('Pedidos a Wapsell'); // OR-B4-060 C3: Owner only
     expect(labels('ADMIN')).toContain('Equipo');
     expect(labels('ADMIN')).toContain('Reportes'); // OR-B4-036: REPORTS_VIEW
+    expect(labels('ADMIN')).not.toContain('Ingresos y gastos'); // D-FIN-16 C: Owner only
     expect(labels('ADMIN')).not.toContain('Rentabilidad'); // D-FIN-16 C: Owner only
   });
 

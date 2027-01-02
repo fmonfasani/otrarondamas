@@ -5,13 +5,15 @@ import { BusinessContextModule } from '../business-context/business-context.modu
 import { ProfitabilityController } from './profitability.controller';
 import { ProfitabilityService } from './profitability.service';
 import { ReportsController } from './reports.controller';
+import { MoneyController } from './money.controller';
+import { MoneyService } from './money.service';
 import { ReportsService } from './reports.service';
 
 /* eslint-disable indent */
 
 @Module({
   imports: [PrismaModule, AuthModule, BusinessContextModule],
-  controllers: [ReportsController, ProfitabilityController],
-  providers: [ReportsService, ProfitabilityService],
+  controllers: [ReportsController, MoneyController, ProfitabilityController],
+  providers: [ReportsService, MoneyService, ProfitabilityService],
 })
 export class ReportsModule {}
