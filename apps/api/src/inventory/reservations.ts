@@ -1,4 +1,5 @@
 import { EstadoPedido } from '@prisma/client';
+import { checkoutsOf, ordersOf, type StockOf } from '../branches/branch-stock';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 
 // Same pattern as inventory.service.ts: the real types of the company-scoped client.
@@ -25,10 +26,12 @@ export const RESERVING_STATES: EstadoPedido[] = [
 /**
  * The reservation is computed from the orders themselves (no table of its own): each transition
  * moves it, so it cannot drift from the order states. `excludeOrderId` leaves out one order (the one
- * being confirmed, which checks the stock the others leave free).
+ * being confirmed, which checks the stock the others leave free). An order holds units only in the
+ * branch that prepares it (BR-SUC-031): `of` says whose reservations are read.
  */
 export async function reservedByProduct(
   db: ItemReader,
+  of: StockOf,
   productIds?: string[],
   excludeOrderId?: string,
 ): Promise<Map<string, number>> {
@@ -38,14 +41,14 @@ export async function reservedByProduct(
     where: {
       ...(productIds ? { productoId: { in: productIds } } : {}),
       ...(excludeOrderId ? { pedidoId: { not: excludeOrderId } } : {}),
-      Pedido: { estado: { in: RESERVING_STATES } },
+      Pedido: { estado: { in: RESERVING_STATES }, ...ordersOf(of) },
     },
     select: { productoId: true, cantidad: true },
   });
   for (const row of rows) {
     reserved.set(row.productoId, (reserved.get(row.productoId) ?? 0) + Number(row.cantidad));
   }
-  await addWaitingTransfers(db, reserved, productIds);
+  await addWaitingTransfers(db, of, reserved, productIds);
   return reserved;
 }
 
@@ -56,12 +59,17 @@ export async function reservedByProduct(
  */
 async function addWaitingTransfers(
   db: ItemReader,
+  of: StockOf,
   reserved: Map<string, number>,
   productIds?: string[],
 ) {
   if (!db.checkoutPedido) return;
   const waiting = await db.checkoutPedido.findMany({
-    where: { estado: 'ESPERA_TRANSFERENCIA', confirmarAntes: { gt: new Date() } },
+    where: {
+      estado: 'ESPERA_TRANSFERENCIA',
+      confirmarAntes: { gt: new Date() },
+      ...checkoutsOf(of),
+    },
     select: { lineas: true },
   });
   const wanted = productIds ? new Set(productIds) : null;

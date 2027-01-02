@@ -19,6 +19,7 @@ import {
   type SupplierPaymentMethod,
 } from './dto/create-supplier-payment.dto';
 import { CreateSupplierReturnDto } from './dto/create-supplier-return.dto';
+import { depositOf, lotsOf } from '../branches/branch-stock';
 import { applyEntryCosts } from '../catalog/product-cost';
 import { isValidCuit, normalizeCuit } from './cuit';
 import { recordAudit, recordAuditMany } from '../auditoria/audit-catalog';
@@ -801,6 +802,7 @@ export class PurchasesService {
       where: { id: purchaseId },
       select: {
         estado: true,
+        sucursalId: true,
         CompraItem: { select: { id: true, cantidadPedida: true, cantidadRecibida: true } },
       },
     });
@@ -854,6 +856,8 @@ export class PurchasesService {
       dto.items.map((receipt) => itemsById.get(receipt.compraItemId)!),
     );
 
+    // SSD-SUC-001 E3: what is bought for a branch enters its deposit, whoever receives it.
+    const locationId = await depositOf(tx, companyId, current.sucursalId);
     for (const receipt of dto.items) {
       const item = itemsById.get(receipt.compraItemId)!;
 
@@ -870,6 +874,7 @@ export class PurchasesService {
           // ADR-DAT-009: what enters keeps the cost of the purchase line.
           unitCost: item.costoUnitario,
           receptionId: reception.id,
+          locationId,
         },
         { cause: 'COMPRA', reason: 'Compra', referenceId: purchaseId, userId },
       );
@@ -1147,6 +1152,8 @@ export class PurchasesService {
                 id: item.loteId,
                 businessId: companyId,
                 productoId: item.productoId,
+                // It goes back from the branch that bought it, never from another one's stock.
+                ...lotsOf({ sucursalId: purchase.sucursalId }),
               },
               select: { id: true, cantidad: true },
             });

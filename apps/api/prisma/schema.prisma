@@ -1144,9 +1144,11 @@ model Lote {
   Ubicacion               Ubicacion                 @relation(fields: [businessId, ubicacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   MovimientoStock         MovimientoStock[]
 
-  @@unique([productoId, numeroLote, businessId])
+  /// SSD-SUC-001 E3: the same lot may be in two deposits, after a transfer.
+  @@unique([productoId, numeroLote, businessId, ubicacionId])
   @@unique([businessId, id])
   @@index([ubicacionId])
+  @@index([businessId, ubicacionId, productoId])
 }
 
 model Membership {
@@ -2349,7 +2351,7 @@ model Ubicacion {
   Empresa          Empresa            @relation(fields: [businessId], references: [id], onDelete: Cascade)
   Sucursal Sucursal? @relation(fields: [businessId, sucursalId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Lote             Lote[]
-  /// SSD-INV-QR-001: inventory sessions counted here (D-INV-03 A: only the main one for now).
+  /// SSD-INV-QR-001: inventory sessions counted here.
   SesionInventario SesionInventario[]
 
   @@unique([businessId, id])
@@ -4611,7 +4613,7 @@ enum EstadoSesionInventario {
 model SesionInventario {
   id               String                 @id @default(uuid())
   businessId       String
-  /// D-INV-03 A: the business's main location for now.
+  /// The deposit that is counted: the one of the branch the person works in (D-SUC-08 A).
   ubicacionId      String
   estado           EstadoSesionInventario @default(ABIERTA)
   nota             String?

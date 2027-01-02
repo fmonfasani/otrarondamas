@@ -166,6 +166,17 @@ describe('SSD-SUC-001 E1 — sucursales', () => {
     expect(res.body).toMatchObject({ codigo: 'CENTRO', principal: false, atiendeTienda: false });
     expect(res.body.puntosDeVenta).toHaveLength(1);
     centro = res.body.id;
+    // Since stage E3 a branch sells its own stock.
+    const deposit = await prisma.ubicacion.findFirstOrThrow({ where: { sucursalId: centro } });
+    await prisma.lote.create({
+      data: {
+        businessId: shop,
+        productoId: product,
+        numeroLote: `CENTRO-${suffix}`,
+        cantidad: 50,
+        ubicacionId: deposit.id,
+      },
+    });
     const repeated = await call('post', '/sucursales', owner, undefined, {
       ...dto,
       nombre: 'Otra',

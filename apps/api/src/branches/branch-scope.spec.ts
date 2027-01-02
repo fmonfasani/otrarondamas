@@ -108,7 +108,16 @@ describe('the branch of a new row', () => {
 
   it('refuses to operate in a read-only or closed branch', () => {
     runInBranchScope(scope('c', [A, C]), () =>
-      expect(() => withBranchStamp('Pedido', 'n', {})).toThrow('solo lectura'),
+      expect(() => withBranchStamp('Venta', 'n', {})).toThrow('solo lectura'),
+    );
+  });
+
+  it('leaves the branch of an order to the database: the one that serves the store', () => {
+    runInBranchScope(scope(null), () =>
+      expect(withBranchStamp('Pedido', 'n', { total: 1 })).toEqual({ total: 1 }),
+    );
+    runInBranchScope(scope('b'), () =>
+      expect(withBranchStamp('Pedido', 'n', { total: 1 })).toEqual({ total: 1 }),
     );
   });
 
@@ -164,7 +173,7 @@ describe('coverage of the branch limit', () => {
   });
 
   /**
-   * Files that read sales, orders or purchases with the system client, which has no limit. Each one
+   * Files that read sales, orders, purchases or stock with the system client, which has no limit. Each one
    * either uses branchWhere, or is here with the reason it must not. A new one fails this test.
    */
   const WITHOUT_LIMIT: Record<string, string> = {
@@ -187,7 +196,7 @@ describe('coverage of the branch limit', () => {
   it('has no reader outside the business client without a decision', () => {
     const root = join(process.cwd(), 'src');
     const reads =
-      /this\.prisma\s*\.(venta|pedido|compra|devolucionCliente|ventaItem|pedidoItem|reembolso)\./;
+      /this\.prisma\s*\.(venta|pedido|compra|devolucionCliente|ventaItem|pedidoItem|reembolso|lote|movimientoStock)\./;
     const files = (readdirSync(root, { recursive: true }) as string[])
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
       .map((file) => ({

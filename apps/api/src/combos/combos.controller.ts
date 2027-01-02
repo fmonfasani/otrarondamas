@@ -61,7 +61,7 @@ export class CombosController {
     holder: RoleHolder,
   ) {
     const ids = [...new Set(combos.flatMap((c) => c.ComboComponente.map((p) => p.productoId)))];
-    const available = await availableUnits(db, ids);
+    const available = await availableUnits(db, 'VISIBLE', ids);
     const now = new Date();
     return combos.map((c) => comboRow(c, available, now, canSeeCost(holder)));
   }

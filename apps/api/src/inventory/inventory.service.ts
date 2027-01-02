@@ -5,6 +5,12 @@ import { variantOf } from '../catalog/product-variant';
 import { valuationCost } from '../catalog/product-cost';
 import { quantityProblem } from '../catalog/quantities';
 import { recordAudit } from '../auditoria/audit-catalog';
+import {
+  acrossBranches,
+  currentBranchScope,
+  requireOperatingBranchId,
+} from '../branches/branch-scope';
+import { lotsOf, storeStock, type StockOf } from '../branches/branch-stock';
 import { reservedByProduct } from './reservations';
 import { RegisterAdjustmentDto } from './dto/register-adjustment.dto';
 import { CAUSE_LABEL } from './movement-causes';
@@ -68,9 +74,11 @@ export class InventoryService {
     subfamilyId?: string,
     // OR-B4-046: the public store lists only the Catálogo (published products), featured first.
     // The panel, the counter and the chat keep seeing every active product.
-    options: { publishedOnly?: boolean } = {},
+    // SSD-SUC-001 E3: whose stock; the store and its carts pass TIENDA, through storeStock().
+    options: { publishedOnly?: boolean; of?: StockOf } = {},
   ) {
     const db = this.prismaFactory.forCompany(companyId);
+    const of = options.of ?? 'VISIBLE';
 
     const whereProduct: Prisma.ProductoWhereInput = {
       activo: true,
@@ -105,7 +113,7 @@ export class InventoryService {
 
     const productIds = products.map((p) => p.id);
     const batches = await db.lote.findMany({
-      where: { productoId: { in: productIds } },
+      where: { productoId: { in: productIds }, ...lotsOf(of) },
       select: { productoId: true, cantidad: true },
     });
 
@@ -116,7 +124,7 @@ export class InventoryService {
     }
 
     // OR-B4-049: what confirmed orders hold is not available to anyone else.
-    const reserved = await reservedByProduct(db, productIds);
+    const reserved = await reservedByProduct(db, of, productIds);
 
     const result = products.map((product) => {
       const stockTotal = stockByProduct.get(product.id) ?? 0;
@@ -154,6 +162,16 @@ export class InventoryService {
   }
 
   /**
+   * What the online store can sell of each product: the stock of the branch that prepares its
+   * orders (SSD-SUC-001 D-SUC-10 A), for its checkout and its carts, the ones of the chat included.
+   */
+  storeStockOf(companyId: string) {
+    return storeStock((of) =>
+      this.consolidatedStock(companyId, undefined, undefined, undefined, undefined, { of }),
+    );
+  }
+
+  /**
    * INV-AL-01/02/03: products with stock below their configured minimum,
    * and batches that expire within the lookahead window (7 days by default
    * — D-09 of the SDD left it as 'initial proposal, pending confirmation';
@@ -185,7 +203,7 @@ export class InventoryService {
       stockByProduct.set(batch.productoId, current + Number(batch.cantidad));
     }
 
-    const reserved = await reservedByProduct(db, productIds);
+    const reserved = await reservedByProduct(db, 'VISIBLE', productIds);
     const lowStock = products
       .map((product) => {
         const stockTotal = stockByProduct.get(product.id) ?? 0;
@@ -285,9 +303,11 @@ export class InventoryService {
    */
   async registerAdjustment(companyId: string, dto: RegisterAdjustmentDto, userId: string) {
     const db = this.prismaFactory.forCompany(companyId);
+    // BR-SUC-010: stock is moved in one branch, and only the lots of that one.
+    const branchId = requireOperatingBranchId(companyId);
 
     const batch = await db.lote.findUnique({
-      where: { id: dto.loteId },
+      where: { id: dto.loteId, ...lotsOf({ sucursalId: branchId }) },
       include: {
         Producto: {
           select: { nombre: true, costo: true, costoPromedio: true, unidadBase: true },
@@ -405,6 +425,9 @@ export class InventoryService {
    * D-09 left this unchanged: insufficient stock is still always rejected,
    * it has no exception/authorization mechanism.
    *
+   * SSD-SUC-001 BR-SUC-030: `of` is the stock it leaves from, the branch of the sale or the order.
+   * What another branch has is never taken: it comes with a transfer.
+   *
    * OR-B4-049: `reservedByOthers` is what confirmed orders hold of this product. A counter sale
    * passes it, so it cannot sell reserved units; an order leaving the business passes 0 (its own
    * reserved units are the ones that leave).
@@ -418,12 +441,13 @@ export class InventoryService {
     cause: CausaMovimiento,
     referenceId: string,
     userId: string | null,
+    of: StockOf,
     reservedByOthers = 0,
   ): Promise<boolean> {
     // OR-B4-046 rule 9: lots with a date leave first expiring first (FEFO); lots without a date
     // (products that do not control expiry) leave in arrival order (FIFO).
     const batches = await tx.lote.findMany({
-      where: { businessId: companyId, productoId: productId, cantidad: { gt: 0 } },
+      where: { businessId: companyId, productoId: productId, cantidad: { gt: 0 }, ...lotsOf(of) },
       orderBy: [{ vencimiento: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
     });
     // ADR-DAT-009: each movement keeps the cost of what leaves (the product's average cost).
@@ -435,10 +459,12 @@ export class InventoryService {
     const stockTotal = batches.reduce((acc, l) => acc + Number(l.cantidad), 0);
     const available = stockTotal - reservedByOthers;
     if (available < requiredQuantity) {
+      const elsewhere = await this.inOtherBranches(tx, companyId, productId, of);
       throw new BadRequestException(
-        reservedByOthers > 0
+        (reservedByOthers > 0
           ? `Stock insuficiente para el producto ${productId}: disponible ${Math.max(0, available)} (${reservedByOthers} reservado para pedidos), requerido ${requiredQuantity}`
-          : `Stock insuficiente para el producto ${productId}: disponible ${stockTotal}, requerido ${requiredQuantity}`,
+          : `Stock insuficiente para el producto ${productId}: disponible ${stockTotal}, requerido ${requiredQuantity}`) +
+          elsewhere,
       );
     }
 
@@ -496,6 +522,46 @@ export class InventoryService {
   }
 
   /**
+   * SSD-SUC-001 §17: where there is more, for whoever runs out of it. Only names branches the person
+   * reaches; without a branch limit there is nothing to add.
+   */
+  private async inOtherBranches(
+    tx: CompanyScopedTx,
+    companyId: string,
+    productId: string,
+    of: StockOf,
+  ): Promise<string> {
+    const scope = currentBranchScope(companyId);
+    if (!scope || typeof of === 'string' || !('sucursalId' in of) || !of.sucursalId) return '';
+    const others = scope.allowed.map((branch) => branch.id).filter((id) => id !== of.sucursalId);
+    if (others.length === 0) return '';
+    const lots = await acrossBranches(() =>
+      tx.lote.findMany({
+        where: {
+          businessId: companyId,
+          productoId: productId,
+          cantidad: { gt: 0 },
+          Ubicacion: { sucursalId: { in: others } },
+        },
+        select: {
+          cantidad: true,
+          Ubicacion: { select: { Sucursal: { select: { nombre: true } } } },
+        },
+      }),
+    );
+    const byBranch = new Map<string, Prisma.Decimal>();
+    for (const lot of lots) {
+      const name = lot.Ubicacion.Sucursal?.nombre;
+      if (name) {
+        byBranch.set(name, (byBranch.get(name) ?? new Prisma.Decimal(0)).plus(lot.cantidad));
+      }
+    }
+    return [...byBranch]
+      .map(([name, quantity]) => `. En ${name} hay ${quantity.toString()}`)
+      .join('');
+  }
+
+  /**
    * D-INV-01 A: the one way stock goes back into lots it already has (a return, and later the void
    * of a sale and the cancellation of an order). The caller chooses the lots; this adds each
    * quantity to its lot and writes its ENTRADA movement, in the caller's transaction. A lot that
@@ -550,6 +616,8 @@ export class InventoryService {
       quantity: Prisma.Decimal | number | string;
       unitCost: Prisma.Decimal | number | string | null;
       receptionId: string | null;
+      /** SSD-SUC-001 E3: the deposit it enters; without one, the database uses the main one. */
+      locationId?: string;
     },
     movement: MovementNote,
   ): Promise<{ id: string }> {
@@ -560,6 +628,7 @@ export class InventoryService {
         numeroLote: entry.lotNumber,
         vencimiento: entry.expiry,
         cantidad: entry.quantity,
+        ...(entry.locationId ? { ubicacionId: entry.locationId } : {}),
       },
     });
     await tx.movimientoStock.create({

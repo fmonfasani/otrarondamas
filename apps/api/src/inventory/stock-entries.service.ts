@@ -8,6 +8,8 @@ import {
 import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { recordAuditMany, type AuditEntry } from '../auditoria/audit-catalog';
+import { requireOperatingBranchId } from '../branches/branch-scope';
+import { depositOf, lotsOf, type StockOf } from '../branches/branch-stock';
 import { applyEntryCosts, valuationCost } from '../catalog/product-cost';
 import { variantOf } from '../catalog/product-variant';
 import { InventoryService } from './inventory.service';
@@ -19,6 +21,10 @@ import { DIFFERENCE_DAYS, PURCHASE_DAYS, pickDailyCount, type CountCandidate } f
 type CompanyScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
 type CompanyScopedTx = Parameters<Parameters<CompanyScopedClient['$transaction']>[0]>[0];
 type Reader = Pick<CompanyScopedTx, 'lote' | 'movimientoStock'>;
+
+/** The stock of the deposit that is loaded or counted; without one, the business's only one. */
+const inDeposit = (depositId: string | undefined): StockOf =>
+  depositId ? { ubicacionId: depositId } : 'VISIBLE';
 
 type ProductRow = {
   id: string;
@@ -125,7 +131,18 @@ export class StockEntriesService {
     private readonly inventory: InventoryService,
   ) {}
 
-  /** Active products that can still take an opening stock (no other stock operation yet). */
+  /**
+   * SSD-SUC-001 BR-SUC-010: stock is loaded and counted in one branch, the one the person works in.
+   * Undefined with a single branch: the lots stay in the main deposit, as always.
+   */
+  private depositToWrite(tx: CompanyScopedTx, companyId: string) {
+    return depositOf(tx, companyId, requireOperatingBranchId(companyId));
+  }
+
+  /**
+   * Active products that can still take an opening stock (no other stock operation yet). In the
+   * branch the person looks at: one just opened loads what it already has, whatever the others sold.
+   */
   async openingSheet(companyId: string, search?: string) {
     const db = this.prismaFactory.forCompany(companyId);
     const products = await db.producto.findMany({
@@ -294,6 +311,7 @@ export class StockEntriesService {
     try {
       return await db.$transaction(
         async (tx) => {
+          const depositId = await this.depositToWrite(tx, companyId);
           const products = await this.productsOf(
             tx,
             dto.items.map((i) => i.productoId),
@@ -320,7 +338,7 @@ export class StockEntriesService {
           }
 
           const ids = [...products.keys()];
-          const operated = await this.withOperations(tx, ids);
+          const operated = await this.withOperations(tx, ids, inDeposit(depositId));
           const blocked = [...products.values()].filter((p) => operated.has(p.id));
           if (blocked.length > 0) {
             throw new ConflictException(
@@ -330,7 +348,7 @@ export class StockEntriesService {
             );
           }
 
-          const stock = await this.stockOf(tx, ids);
+          const stock = await this.stockOf(tx, ids, inDeposit(depositId));
           const now = new Date();
           const rows = new Map<string, number>();
           // OR-B4-046 stage C1: what enters with a cost updates the product's cost (ADR-DAT-009).
@@ -354,6 +372,7 @@ export class StockEntriesService {
                 numeroLote: item.numeroLote?.trim() || lotName('INI', loadId, row, now),
                 vencimiento: item.vencimiento ? new Date(item.vencimiento) : null,
                 cantidad: item.cantidad,
+                ...(depositId ? { ubicacionId: depositId } : {}),
               },
             });
             await tx.movimientoStock.create({
@@ -411,9 +430,11 @@ export class StockEntriesService {
   async count(companyId: string, dto: StockCountDto, userId: string) {
     const db = this.prismaFactory.forCompany(companyId);
     try {
-      return await db.$transaction((tx) => this.countIn(tx, companyId, dto, userId), {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
+      return await db.$transaction(
+        async (tx) =>
+          this.countIn(tx, companyId, dto, userId, await this.depositToWrite(tx, companyId)),
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
     } catch (error) {
       rethrowAsConflict(error);
     }
@@ -422,9 +443,18 @@ export class StockEntriesService {
   /**
    * The count itself, inside the caller's transaction (which must be SERIALIZABLE). SSD-INV-QR-001:
    * approving an inventory session applies its counts through here, in the same transaction that
-   * marks the session approved, so a session never adjusts the stock twice.
+   * marks the session approved, so a session never adjusts the stock twice. `depositId` is the
+   * deposit that was counted: only its lots are compared and changed.
    */
-  async countIn(tx: CompanyScopedTx, companyId: string, dto: StockCountDto, userId: string) {
+  async countIn(
+    tx: CompanyScopedTx,
+    companyId: string,
+    dto: StockCountDto,
+    userId: string,
+    depositId: string | undefined,
+  ) {
+    const of = inDeposit(depositId);
+    const placed = depositId ? { ubicacionId: depositId } : {};
     const countId = randomUUID();
     const note = dto.nota?.trim();
     const reason = note ? `${COUNT_REASON}: ${note}` : COUNT_REASON;
@@ -433,7 +463,7 @@ export class StockEntriesService {
       dto.items.map((i) => i.productoId),
     );
     const lots: LotRow[] = await tx.lote.findMany({
-      where: { productoId: { in: [...products.keys()] } },
+      where: { productoId: { in: [...products.keys()] }, ...lotsOf(of) },
       select: {
         id: true,
         productoId: true,
@@ -502,6 +532,7 @@ export class StockEntriesService {
             numeroLote: item.numeroLote?.trim() || lotName('CONTEO', countId, row, now),
             vencimiento: new Date(item.vencimiento),
             cantidad: counted,
+            ...placed,
           },
         });
         lotLabel = lot.numeroLote;
@@ -519,6 +550,7 @@ export class StockEntriesService {
           'CONTEO',
           countId,
           userId,
+          of,
         );
       } else {
         // What appeared goes to the newest lot; a product without lots gets its first one.
@@ -545,6 +577,7 @@ export class StockEntriesService {
               numeroLote: lotName('CONTEO', countId, 1, now),
               vencimiento: null,
               cantidad: difference,
+              ...placed,
             },
           });
           lotId = lot.id;
@@ -686,21 +719,25 @@ export class StockEntriesService {
   }
 
   /** Products that already had a stock operation other than an opening load. */
-  private async withOperations(reader: Reader, ids: string[]) {
+  private async withOperations(reader: Reader, ids: string[], of: StockOf = 'VISIBLE') {
     if (ids.length === 0) return new Set<string>();
     const moved = await reader.movimientoStock.findMany({
-      where: { productoId: { in: ids }, causa: { not: 'CARGA_INICIAL' } },
+      where: {
+        productoId: { in: ids },
+        causa: { not: 'CARGA_INICIAL' },
+        ...(of === 'VISIBLE' ? {} : { Lote: lotsOf(of) }),
+      },
       select: { productoId: true },
       distinct: ['productoId'],
     });
     return new Set(moved.map((m) => m.productoId));
   }
 
-  private async stockOf(reader: Reader, ids: string[]) {
+  private async stockOf(reader: Reader, ids: string[], of: StockOf = 'VISIBLE') {
     const stock = new Map<string, Prisma.Decimal>();
     if (ids.length === 0) return stock;
     const lots = await reader.lote.findMany({
-      where: { productoId: { in: ids } },
+      where: { productoId: { in: ids }, ...lotsOf(of) },
       select: { productoId: true, cantidad: true },
     });
     for (const lot of lots) {
