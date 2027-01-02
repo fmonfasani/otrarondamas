@@ -821,6 +821,7 @@ model Empresa {
   SuscripcionWapsell      SuscripcionWapsell[]
   GratificacionPlan       GratificacionPlan[]
   PagoSuscripcion         PagoSuscripcion[]
+  FacturaWapsell          FacturaWapsell[]
   /// OR-B4-081: what customers owed before Wapsell, and what was collected of it.
   DeudaAnterior           DeudaAnterior[]
   CobroDeudaAnterior      CobroDeudaAnterior[]
@@ -905,6 +906,28 @@ model PagoSuscripcion {
   @@unique([proveedor, referenciaProveedor])
   @@index([businessId])
   @@index([suscripcionId])
+}
+
+/// OR-B4-086 (Owner 2027-01-02): an invoice Wapsell made to the Business for its plan, as the PDF
+/// ARCA gives; Wapsell uploads it and the Owner downloads it in «Tu plan». One per number while it is
+/// not taken back (partial unique index in the migration).
+model FacturaWapsell {
+  id         String    @id @default(uuid())
+  businessId String
+  /// As printed: «C 00001-00000012».
+  numero     String
+  fecha      DateTime  @db.Date
+  monto      Decimal   @db.Decimal(18, 2)
+  storageKey String
+  sizeBytes  Int
+  /// SHA-256 of the file.
+  hash       String
+  /// Uploaded by mistake: the Business no longer sees it. The file stays.
+  quitadaAt  DateTime?
+  createdAt  DateTime  @default(now())
+  Empresa    Empresa   @relation(fields: [businessId], references: [id])
+
+  @@index([businessId, fecha])
 }
 
 /// OR-B4-074: who charges the subscription.
@@ -1277,10 +1300,15 @@ model MovimientoStock {
   businessId           String
   productoId           String
   loteId               String?
-  tipoMovimiento       String
+  /// D-INV-04 A (Owner 2026-12-21): ENTRADA adds to the lot, SALIDA takes from it.
+  tipoMovimiento       TipoMovimiento
   cantidad             Decimal          @db.Decimal(18, 4)
   /// ADR-DAT-009: the unit cost of this movement, so the stock is valued at weighted average cost.
   costoUnitario        Decimal?         @db.Decimal(18, 4)
+  /// D-INV-04 A: why, as a fixed cause, so shrinkage can be measured by cause (Owner 2027-01-01:
+  /// the approved list plus the causes the panel already offered).
+  causa                CausaMovimiento
+  /// The detail in words: «Devolución #12», the note of a count, what the person wrote.
   motivo               String
   referenciaId         String?
   usuarioId            String?
@@ -3032,6 +3060,28 @@ enum AlicuotaIva {
   IVA_27
   EXENTO
   NO_GRAVADO
+}
+
+/// D-INV-04 A: the direction of a stock movement.
+enum TipoMovimiento {
+  ENTRADA
+  SALIDA
+}
+
+/// D-INV-04 A (Owner 2027-01-01): why the stock moved. A failed delivery is an ANULACION.
+enum CausaMovimiento {
+  VENTA
+  COMPRA
+  DEVOLUCION
+  ANULACION
+  CARGA_INICIAL
+  CONTEO
+  ROTURA
+  VENCIMIENTO
+  ROBO_PERDIDA
+  CONSUMO_INTERNO
+  ERROR
+  OTRO
 }
 
 enum UnidadBase {

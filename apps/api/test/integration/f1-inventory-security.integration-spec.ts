@@ -87,6 +87,7 @@ describe('F1: Inventory Security & Integrity', () => {
             testProductId,
             1,
             'Test Concurrent 1',
+            'VENTA',
             'ref-1',
             null, // userId can be null
           );
@@ -107,6 +108,7 @@ describe('F1: Inventory Security & Integrity', () => {
             testProductId,
             1,
             'Test Concurrent 2',
+            'VENTA',
             'ref-2',
             null,
           );
@@ -183,6 +185,7 @@ describe('F1: Inventory Security & Integrity', () => {
             testProductId,
             25,
             'Atomicity Test',
+            'VENTA',
             'ref-atom',
             'user-atom',
           );
@@ -233,6 +236,7 @@ describe('F1: Inventory Security & Integrity', () => {
           testProductId,
           10,
           'Idem Test',
+          'VENTA',
           'ref-idem',
           null, // userId can be null
         );
@@ -346,6 +350,7 @@ describe('F1: Inventory Security & Integrity', () => {
             otherProduct.id, // Other company's product
             10,
             'Cross Tenant Attack',
+            'VENTA',
             'ref-xtenant',
             null,
           );

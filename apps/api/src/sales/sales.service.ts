@@ -550,6 +550,7 @@ export class SalesService {
           item.productoId,
           item.cantidad,
           'Venta',
+          'VENTA',
           sale.id,
           userId,
           reserved.get(item.productoId) ?? 0,
@@ -846,7 +847,7 @@ export class SalesService {
 
       // Stock: each unit back to the lot it left, valued as it left.
       const outflows = await tx.movimientoStock.findMany({
-        where: { businessId: companyId, referenciaId: saleId, tipoMovimiento: 'Salida' },
+        where: { businessId: companyId, referenciaId: saleId, tipoMovimiento: 'SALIDA' },
       });
       for (const out of outflows) {
         if (out.loteId) {
@@ -860,7 +861,8 @@ export class SalesService {
             businessId: companyId,
             productoId: out.productoId,
             loteId: out.loteId,
-            tipoMovimiento: 'Entrada',
+            tipoMovimiento: 'ENTRADA',
+            causa: 'ANULACION',
             cantidad: out.cantidad,
             motivo: 'Anulación venta',
             referenciaId: saleId,

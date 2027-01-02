@@ -66,9 +66,9 @@ export function appOf(pathname: string, sitio: Sitio | null) {
     : { manifest: "/manifest-cliente.webmanifest", icon: "/icons/cliente-azul-192.png", apple: "/icons/cliente-azul-apple-touch-icon.png", title: "Wapsell" };
 }
 
-/** Which app's site this is, or null with a single site. */
+/** Which app's site this is, or null with a single site; and whether an Android app opened it. */
 export function loader({ request }: LoaderFunctionArgs) {
-  return { sitio: separated() ? sitioOf(request) : null };
+  return { sitio: separated() ? sitioOf(request) : null, android: fromApp(request) };
 }
 
 /** The site does not change while browsing it. */

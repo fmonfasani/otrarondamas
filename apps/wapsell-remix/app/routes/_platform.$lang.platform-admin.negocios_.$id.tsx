@@ -7,6 +7,8 @@ import { planLimits, planName, planPrice } from '~/utils/planes';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
 import { GRATIFICACION_ESTADOS, ROLE_NAMES, activityLabel, numberText, type BusinessDetail } from '~/utils/platform';
 import { formatMoney } from '~/utils/format';
+import { readInvoiceForm, saveInvoice } from '~/services/facturas-wapsell.server';
+import { WapsellInvoices } from '~/components/platform/WapsellInvoices';
 
 export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [{ title: `${loaderData?.business.nombre ?? 'Negocio'} · Plataforma · Wapsell` }];
 
@@ -20,12 +22,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return data({ business, origin: new URL(request.url).origin });
 }
 
-type ActionData = { ok: boolean; message: string; intent?: 'guia' | 'gratificacion' };
+type ActionData = { ok: boolean; message: string; intent?: 'guia' | 'gratificacion' | 'factura' };
 
 /** D-PLT-03 — Wapsell gives the Business a plan (audited in the Business's log by the API). */
 export async function action({ request, params }: ActionFunctionArgs) {
   const token = await requireAuth(request);
-  const form = await request.formData();
+  const form = await readInvoiceForm(request);
+  if (!form) return data<ActionData>({ ok: false, message: 'La factura puede pesar hasta 10 MB.', intent: 'factura' }, { status: 413 });
+  // OR-B4-086: the PDF of an invoice of the plan, or taking one back.
+  if (form.get('intent') === 'factura' || form.get('intent') === 'factura-quitar') {
+    const { status, ...saved } = await saveInvoice(token, params.id ?? '', form);
+    return data<ActionData>({ ...saved, intent: 'factura' }, { status });
+  }
   const plan = String(form.get('plan') ?? '');
   const answer = (ok: boolean, message: string, status = ok ? 200 : 400) => data<ActionData>({ ok, message }, { status });
   // PLAN-PLT-USO-002 fase 5: the fixed guide of a función it did not use, as a draft for its Owner.
@@ -205,6 +213,12 @@ export default function PlatformBusiness() {
           Con el mismo porcentaje, los meses se suman al final de la actual. Si baja o se saca y el negocio no tiene tarjeta, tiene 7 días para cargarla.
         </p>
       </section>
+      <WapsellInvoices
+        invoices={b.facturas ?? []}
+        base={`/${lang}/platform-admin/negocios/${b.id}`}
+        busy={busy}
+        result={result?.intent === 'factura' ? result : null}
+      />
       {b.uso ? (
         <section className="rounded-2xl border border-[color:var(--border-default)] bg-[color:var(--surface-card)] p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-3">

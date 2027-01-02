@@ -815,6 +815,7 @@ export class OrdersService {
           productId,
           pending,
           'Venta',
+          'VENTA',
           orderId,
           userId,
         );
@@ -830,7 +831,7 @@ export class OrdersService {
     });
     const out = new Map<string, number>();
     for (const m of movements) {
-      const sign = m.tipoMovimiento === 'Salida' ? 1 : -1;
+      const sign = m.tipoMovimiento === 'SALIDA' ? 1 : -1;
       out.set(m.productoId, round4((out.get(m.productoId) ?? 0) + sign * Number(m.cantidad)));
     }
     return out;
@@ -865,7 +866,7 @@ export class OrdersService {
     for (const m of movements) {
       if (!m.loteId) continue;
       const entry = byLot.get(m.loteId) ?? { productoId: m.productoId, net: 0, costo: null };
-      if (m.tipoMovimiento === 'Salida') {
+      if (m.tipoMovimiento === 'SALIDA') {
         entry.net = round4(entry.net + Number(m.cantidad));
         entry.costo = entry.costo ?? m.costoUnitario;
       } else {
@@ -882,7 +883,9 @@ export class OrdersService {
           businessId: companyId,
           productoId: entry.productoId,
           loteId,
-          tipoMovimiento: 'Entrada',
+          tipoMovimiento: 'ENTRADA',
+          // D-INV-04 A (Owner 2027-01-01): a cancelled order and a failed delivery are annulments.
+          causa: 'ANULACION',
           cantidad: entry.net,
           motivo: reason,
           referenciaId: orderId,

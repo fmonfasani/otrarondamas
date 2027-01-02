@@ -453,7 +453,21 @@ export interface MovimientoStock {
   businessId: string;
   productoId: string;
   loteId: string | null;
-  tipoMovimiento: string; // 'Entrada' | 'Salida' | 'Ajuste'
+  tipoMovimiento: 'ENTRADA' | 'SALIDA';
+  // D-INV-04: why the stock moved. motivo keeps the free-text detail.
+  causa:
+    | 'VENTA'
+    | 'COMPRA'
+    | 'DEVOLUCION'
+    | 'ANULACION'
+    | 'CARGA_INICIAL'
+    | 'CONTEO'
+    | 'ROTURA'
+    | 'VENCIMIENTO'
+    | 'ROBO_PERDIDA'
+    | 'CONSUMO_INTERNO'
+    | 'ERROR'
+    | 'OTRO';
   cantidad: string;
   motivo: string; // 'Venta' | 'Compra' | 'AjusteManual' | 'Devolucion'
   referenciaId: string | null;
