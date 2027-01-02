@@ -164,6 +164,11 @@ export const MODELS_WITH_BUSINESS_ID = [
   'Cliente',
   // SSD-CRE-001: creators a business saved (owner type N).
   'CreatorBookmark',
+  // SSD-ATR-001: creators' codes, where they were used and the sales they brought.
+  'AttributionCode',
+  'AttributionCapture',
+  'AttributionRecord',
+  'AttributionAdjustment',
   'Pedido',
   // ADR-DAT-020 (INIT-019 PR 4): lines that carry their business.
   'PedidoItem',

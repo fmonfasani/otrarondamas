@@ -1,3 +1,5 @@
+import { normalizeCode } from '../attribution/attribution-capture';
+import { hit } from '../common/rate-limit/rate-limit';
 import {
   BadRequestException,
   Body,
@@ -60,6 +62,10 @@ import { insideArgentina, locationOf, publicLocation } from '../negocio/ubicacio
 import { CustomerReturnDto } from '../devoluciones/dto';
 import { STORE_ON, STORE_SUSPENDED } from '../moderation/suspension';
 import { parseStorePhotoRef } from '../catalog/product-photos';
+
+/** SSD-ATR-001 §29: checkouts with a creator's code one customer may open per window. */
+const CODES_TRIED = 10;
+const CODES_WINDOW_MS = 10 * 60_000;
 
 /**
  * STORE-V1-02 — slug-scoped public Store surface.
@@ -413,11 +419,26 @@ export class PublicStoreController {
       throw new ConflictException(NO_ONLINE_PAYMENTS);
     }
     const delivery = dto.entrega ? await this.deliveryFor(businessId, dto.entrega) : undefined;
+    const code = normalizeCode(dto.codigoAtribucion);
+    const tooManyCodes =
+      code !== '' && hit(`atribucion-codigo:${customerId}`, CODES_TRIED, CODES_WINDOW_MS) > 0;
     const checkout = await this.storeService.openCheckout(customerId, dto.items, businessId, {
       delivery,
       observaciones: dto.observaciones?.trim() || null,
       medioPago: medio,
+      // SSD-ATR-001 §29: nobody finds codes by trying; past the limit they are not even looked up.
+      atribucion: tooManyCodes
+        ? undefined
+        : {
+            codigo: dto.codigoAtribucion,
+            via: dto.codigoVia ?? 'CODIGO_CHECKOUT',
+            linkVistoAt: dto.linkVistoAt ? new Date(dto.linkVistoAt) : undefined,
+          },
     });
+    const captured = tooManyCodes
+      ? { codigo: code.slice(0, 20), estado: 'NO_VALIDA' as const }
+      : checkout.atribucion;
+    const atribucion = captured ? { atribucion: captured } : {};
     if (medio === 'transferencia') {
       // Where to transfer, and the exact amount, come with the checkout's own page.
       return {
@@ -425,6 +446,7 @@ export class PublicStoreController {
         total: checkout.total,
         costoEnvio: checkout.costoEnvio,
         medio,
+        ...atribucion,
         ...(await this.transfers.status(businessId, customerId, checkout.id)),
       };
     }
@@ -439,6 +461,7 @@ export class PublicStoreController {
       total: checkout.total,
       costoEnvio: checkout.costoEnvio,
       pagar: url,
+      ...atribucion,
     };
   }
 

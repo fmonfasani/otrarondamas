@@ -695,6 +695,14 @@ AuditLog: `ATRIBUCION_CODIGO_PROPUESTO`, `ATRIBUCION_CODIGO_ACEPTADO`, `ATRIBUCI
 3. **PR C:** consumidor, endpoints, panel (tab Atribución, campo en Ventas, acción en Creadores) y tienda (`?ref=`).
 4. **PR D:** PWA de la persona (modo creador) y PI.
 
+**Estado de PR B (2027-01-01), implementado:** migración `20270120010000_atribucion` y `apps/api/src/attribution/attribution-capture.ts`. Precisiones al programarlo, a confirmar por el Owner al revisar el PR:
+
+- El puerto son funciones que reciben la transacción, como `recordAudit`, y no un servicio inyectado.
+- Un código mal escrito responde `NO_VALIDA` también en la venta y en el checkout (§17, BR-ATR-005). La adenda ORD/SAL §3.2 pedía validarlo en el DTO, lo que habría frenado la venta con un 400.
+- Un link con fecha futura (más de 5 minutos) cuenta como sin código, en vez de rechazar la compra.
+- «Un código por creador» (D-ATR-02) se aplica a todo código que no esté en `BAJA`, también propuestos y pausados.
+- Límite contra adivinar códigos (§29): 10 checkouts con código cada 10 minutos por cliente; pasado el límite la compra sigue y el código responde `NO_VALIDA`.
+
 **Plan B si D2 se demora** (SSD-RED-000 §19): el consumidor de PR C lee las ventas nuevas desde la tabla, con una marca de agua por `createdAt` e id. Se cambia a eventos cuando exista el outbox, sin cambiar las tablas.
 
 Todos los campos nuevos son opcionales: ninguna pantalla ni cliente actual se rompe.
