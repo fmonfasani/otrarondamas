@@ -39,7 +39,7 @@ type Line = {
 };
 
 /** Amount of one line after the customer's discount and the line discount. */
-const lineAmount = (l: Line) =>
+export const lineAmount = (l: Line) =>
   Number(l.precioUnitario) *
     Number(l.cantidad) *
     (1 -
@@ -85,7 +85,8 @@ export class ReportsService {
     return { from, to };
   }
 
-  private async totals(companyId: string, from: Date, to: Date) {
+  /** What counts as sold and returned in [from, to): the one definition (BR-FIN-023). */
+  async totals(companyId: string, from: Date, to: Date) {
     const lineSelect = {
       productoId: true,
       cantidad: true,
@@ -105,6 +106,7 @@ export class ReportsService {
           createdAt: { gte: from, lt: to },
         },
         select: {
+          id: true,
           total: true,
           canal: true,
           createdAt: true,
@@ -121,6 +123,7 @@ export class ReportsService {
           OR: [{ estado: 'ENTREGADO' }, { Pago: { some: { estado: 'APROBADO' } } }],
         },
         select: {
+          id: true,
           total: true,
           canalOrigen: true,
           createdAt: true,
@@ -140,6 +143,7 @@ export class ReportsService {
 
     const tx = [
       ...sales.map((s) => ({
+        id: s.id,
         total: Number(s.total),
         canal: SALE_CHANNELS[s.canal] ?? s.canal,
         createdAt: s.createdAt,
@@ -147,6 +151,7 @@ export class ReportsService {
         pagos: s.Pago,
       })),
       ...orders.map((o) => ({
+        id: o.id,
         total: Number(o.total),
         canal: ORDER_CHANNELS[o.canalOrigen] ?? o.canalOrigen,
         createdAt: o.createdAt,

@@ -153,6 +153,31 @@ export type ActivityMonth = {
   mensajes: number;
 };
 
+/** SSD-RNT-001 — /platform-admin/revenue: what Wapsell charges for its plans. */
+export type PlatformRevenue = {
+  mrr: number;
+  arr: number;
+  negocios: number;
+  pagan: number;
+  arpa: number | null;
+  enPrueba: { negocios: number; mrr: number };
+  enRiesgo: { negocios: number; mrr: number };
+  bonificado: { negocios: number; monto: number };
+  meses: Array<{
+    mes: string;
+    mrr: number;
+    pagan: number;
+    cobrado: number;
+    nuevo: number;
+    expansion: number;
+    contraccion: number;
+    perdido: number;
+    bajas: number;
+    churn: number | null;
+    nrr: number | null;
+  }>;
+};
+
 export type AdoptionReport = {
   negocios: number;
   funciones: Array<{

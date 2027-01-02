@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { MembershipStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NEGOCIO_REAL, SIN_DATOS_DE_PRUEBA_SQL } from '../common/datos-de-prueba';
+import { lastMonths, saasRevenue } from './saas-revenue';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TZ = 'America/Argentina/Buenos_Aires';
@@ -360,6 +361,56 @@ export class PlatformInsightsService {
       },
     ].map((f) => ({ ...f, porcentaje: pct(f.negocios) }));
     return { negocios: total, funciones };
+  }
+
+  /**
+   * SSD-RNT-001: what Wapsell charges for its plans — MRR, ARR, ARPA, and month by month what came
+   * in, grew and was lost. The internal and the test Businesses never count.
+   */
+  async revenue(months = 6, now = new Date()) {
+    const span = Math.min(Math.max(Math.floor(months) || 6, 1), 24);
+    const real = { Empresa: { interno: false, ...NEGOCIO_REAL } };
+    const [charges, subscriptions, grants, negocios] = await Promise.all([
+      this.prisma.pagoSuscripcion.findMany({
+        where: { ...real, aprobado: true },
+        select: {
+          businessId: true,
+          monto: true,
+          meses: true,
+          createdAt: true,
+          SuscripcionWapsell: { select: { canceladaAt: true } },
+        },
+      }),
+      this.prisma.suscripcionWapsell.findMany({
+        where: { ...real, estado: { in: ['ACTIVA', 'EN_MORA'] } },
+        select: { businessId: true, estado: true, montoMensual: true },
+      }),
+      this.prisma.gratificacionPlan.findMany({
+        where: { ...real, finalizadaAt: null },
+        select: { porcentaje: true, Empresa: { select: { plan: true } } },
+      }),
+      this.prisma.empresa.count({ where: { interno: false, ...NEGOCIO_REAL } }),
+    ]);
+    return saasRevenue(
+      {
+        cobros: charges.map((c) => ({
+          businessId: c.businessId,
+          monto: Number(c.monto),
+          meses: Math.max(1, c.meses),
+          createdAt: c.createdAt,
+          canceladaAt: c.SuscripcionWapsell.canceladaAt,
+        })),
+        suscripciones: subscriptions.map((s) => ({
+          businessId: s.businessId,
+          estado: s.estado,
+          montoMensual: Number(s.montoMensual),
+        })),
+        gratificaciones: grants.map((g) => ({ plan: g.Empresa.plan, porcentaje: g.porcentaje })),
+        negocios,
+      },
+      lastMonths(span, now),
+      now,
+    );
   }
 
   /** What the Wapsell team did in the platform: views and creations, newest first. */
