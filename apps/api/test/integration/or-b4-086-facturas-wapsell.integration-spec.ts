@@ -139,7 +139,7 @@ describe('OR-B4-086 — Wapsell invoices', () => {
     await get(`/suscripcion/facturas/${id}`, auth.owner).expect(404);
     await upload().expect(201);
     const actions = await prisma.auditLog.findMany({
-      where: { businessId: shop, entidad: 'FacturaWapsell' },
+      where: { businessId: shop, entidadAfectada: 'FacturaWapsell' },
       select: { accion: true },
     });
     expect(actions.map((a) => a.accion).sort()).toEqual([
