@@ -117,7 +117,7 @@ describe('P69 — roles asignables', () => {
     const mine = await get('/memberships/roles-asignables', owner).expect(200);
     type Offered = { codigo: string; familia: string | null };
     const templates = (mine.body as Offered[]).filter((r) => !r.familia);
-    expect(templates.map((r) => r.codigo).sort()).toEqual([
+    expect(templates.map((r) => r.codigo).sort((a, b) => a.localeCompare(b))).toEqual([
       'CAJERO',
       'ENCARGADO_LOCAL',
       'GERENTE_COMPRAS',
