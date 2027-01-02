@@ -7,9 +7,9 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-BIL-001. El archivo conserva el nombre `SPEC-BIL-001_Billing_Fiscal_Documents_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.2 (SSD integral, esqueleto `ssd-modulo`) — sucede a 0.1 |
-| Estado | **DRAFT**. Decisiones nuevas D-BIL-01..09 **PENDIENTES** (§37.2). Heredadas como aprobadas: ADR-015 (2026-12-14: facturación electrónica en el MVP, dominio Billing, adaptador ARCA en Integraciones, PDF con QR, etapa previa no fiscal, plan de cuentas único), ADR-006 (instantánea fija de la venta), ADR-009, ADR-012, D-SAL-08 **B** (2026-12-15: marcar ventas sin comprobante y emitir en lote cuando exista Billing) |
-| Fecha | 2026-12-19 |
+| Versión | 0.3 — sucede a 0.2 |
+| Estado | **DRAFT**. Decisiones nuevas D-BIL-01..09 **APROBADAS** por el Owner el 2027-01-02, todas en la opción A (§37.2); quedan a confirmar con el contador, en especial D-BIL-02. Heredadas como aprobadas: ADR-015 (2026-12-14: facturación electrónica en el MVP, dominio Billing, adaptador ARCA en Integraciones, PDF con QR, etapa previa no fiscal, plan de cuentas único), ADR-006 (instantánea fija de la venta), ADR-009, ADR-012, D-SAL-08 **B** (2026-12-15: marcar ventas sin comprobante y emitir en lote cuando exista Billing) |
+| Fecha | 2027-01-02 |
 | Dominio | Billing & Fiscal Documents (dominio 21) |
 | Se usa en | **Panel** del negocio (PROPUESTO); hoy solo el contador «sin comprobante» en Ventas |
 | Patrón | Skill `ssd-modulo` (40 secciones). Modelos: SSD-CASH-001, SSD-PRF-001 |
@@ -21,6 +21,7 @@
 |---|---|---|
 | 0.1 | 2026-12-14 | SPEC del dominio 21 (ADR-015): reglas fiscales (clase A, B o C, RG 5616, umbral de RG 5700, numeración bajo bloqueo, autorización incierta, NC y ND, PDF con QR y RG 5614), estados y endpoints candidatos |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (no hay comprobantes; existe el puente de D-SAL-08 en `Venta.estadoComprobante`, el CUIT del negocio validado con ARCA y el inicio de sesión WSAA reutilizable), las reglas de v0.1 como `BR-BIL`, 4 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-BIL-01..09` |
+| 0.3 | 2027-01-02 | El Owner aprueba D-BIL-01..09 en la opción A. D-BIL-06 se apoya en `CondicionIvaReceptor`, que D-CUS-03 ya guarda en `Cliente` |
 
 ## 2. Resumen ejecutivo
 
@@ -642,19 +643,21 @@ Hoy se audita `CUIT_CARGADO` y `CUIT_VERIFICADO`. Propuesto: alta, conversión y
 
 Heredadas: ADR-006, 009, 012, 015; D-SAL-08 B. Siguen OPEN desde v0.1 y se reparten abajo: credenciales, momento de emisión, envío, proveedor externo, alcance de RG 5614 en clase C, lista de condiciones del receptor, emisor de la suscripción.
 
-Nuevas, **PENDIENTES** (todas a validar con el contador):
+Nuevas, **APROBADAS** por el Owner el 2027-01-02, todas en la opción A. Quedan a confirmar con el contador antes de emitir en producción; D-BIL-02 choca con CON-015 y es la primera a confirmar:
 
-| ID | Pregunta | A | B | C | Sugerida |
+| ID | Pregunta | A | B | C | Decisión |
 |---|---|---|---|---|---|
-| D-BIL-01 | ¿Con qué credenciales se habla con ARCA? | Delegación del servicio de factura electrónica al CUIT de Wapsell, con el certificado que `ArcaWsaa` ya usa | Certificado propio de cada negocio | Proveedor externo de facturación | **A** |
-| D-BIL-02 | ¿Cuándo se emite la factura de lo vendido online, que se paga antes? | Al aprobarse el pago | Al entregarse, cuando nace la venta (OR-B4-056) | Al confirmar el pedido | **A** (a confirmar con el contador; choca con CON-015) |
-| D-BIL-03 | ¿Quién factura el envío (`costoEnvio`)? | El negocio, como línea del mismo comprobante, cuando el envío lo presta el negocio | Lo factura quien presta el envío | No se factura | **A** |
-| D-BIL-04 | ¿Qué pasa con las ventas `PENDIENTE` de antes de Billing? | Bandeja: el negocio emite en lote lo que ARCA acepte por fecha y marca `NO_CORRESPONDE` con motivo lo que no lleva factura | Emitir todo en automático | Dejarlas sin factura | **A** |
-| D-BIL-05 | ¿De dónde sale el perfil fiscal del emisor? | Lo guarda Billing, precargado desde la constancia de ARCA, y el Owner lo confirma | El legajo del Owner | A mano | **A** (hoy la constancia no lee la condición frente al IVA) |
-| D-BIL-06 | ¿Cómo se guarda la condición de IVA del receptor? | Con el código de la tabla de ARCA (RG 5616) sincronizada; Clientes guarda el código | Mapear el enum de 4 valores de Proveedor | Texto libre como hoy | **A** (alineada con D-CUS-03) |
-| D-BIL-07 | ¿Cómo se reparten los permisos? | Owner configura y hace NC; Owner y Admin emiten y ven; Vendedor emite su venta y crea previos | Un solo permiso de facturación | Solo el Owner | **A** |
-| D-BIL-08 | ¿Los documentos previos vencen? | Plazo por negocio, 30 días por defecto, con alerta; nunca se anulan con venta o pago | Sin plazo | Se anulan solos | **A** |
-| D-BIL-09 | ¿Cómo recibe el cliente su comprobante? | PDF con QR guardado al autorizar y enviado por el canal de la venta (mail o chat), con link | Se genera al pedirlo | Solo descarga en el panel | **A** |
+| D-BIL-01 | ¿Con qué credenciales se habla con ARCA? | Delegación del servicio de factura electrónica al CUIT de Wapsell, con el certificado que `ArcaWsaa` ya usa | Certificado propio de cada negocio | Proveedor externo de facturación | **A** (Owner, 2027-01-02) |
+| D-BIL-02 | ¿Cuándo se emite la factura de lo vendido online, que se paga antes? | Al aprobarse el pago | Al entregarse, cuando nace la venta (OR-B4-056) | Al confirmar el pedido | **A** (Owner, 2027-01-02) |
+| D-BIL-03 | ¿Quién factura el envío (`costoEnvio`)? | El negocio, como línea del mismo comprobante, cuando el envío lo presta el negocio | Lo factura quien presta el envío | No se factura | **A** (Owner, 2027-01-02) |
+| D-BIL-04 | ¿Qué pasa con las ventas `PENDIENTE` de antes de Billing? | Bandeja: el negocio emite en lote lo que ARCA acepte por fecha y marca `NO_CORRESPONDE` con motivo lo que no lleva factura | Emitir todo en automático | Dejarlas sin factura | **A** (Owner, 2027-01-02) |
+| D-BIL-05 | ¿De dónde sale el perfil fiscal del emisor? | Lo guarda Billing, precargado desde la constancia de ARCA, y el Owner lo confirma | El legajo del Owner | A mano | **A** (Owner, 2027-01-02) |
+| D-BIL-06 | ¿Cómo se guarda la condición de IVA del receptor? | Con el código de la tabla de ARCA (RG 5616) sincronizada; Clientes guarda el código | Mapear el enum de 4 valores de Proveedor | Texto libre como hoy | **A** (Owner, 2027-01-02) |
+| D-BIL-07 | ¿Cómo se reparten los permisos? | Owner configura y hace NC; Owner y Admin emiten y ven; Vendedor emite su venta y crea previos | Un solo permiso de facturación | Solo el Owner | **A** (Owner, 2027-01-02) |
+| D-BIL-08 | ¿Los documentos previos vencen? | Plazo por negocio, 30 días por defecto, con alerta; nunca se anulan con venta o pago | Sin plazo | Se anulan solos | **A** (Owner, 2027-01-02) |
+| D-BIL-09 | ¿Cómo recibe el cliente su comprobante? | PDF con QR guardado al autorizar y enviado por el canal de la venta (mail o chat), con link | Se genera al pedirlo | Solo descarga en el panel | **A** (Owner, 2027-01-02) |
+
+Notas: D-BIL-05 — la constancia de ARCA hoy no trae la condición frente al IVA del emisor, así que ese dato lo elige el Owner al confirmar. D-BIL-06 — queda alineada con D-CUS-03, que ya guarda `CondicionIvaReceptor` en `Cliente`; falta sincronizar la tabla de ARCA (RG 5616).
 
 ## 38. Matriz de trazabilidad
 
