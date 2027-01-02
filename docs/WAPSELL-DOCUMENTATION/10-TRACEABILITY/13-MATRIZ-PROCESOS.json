@@ -2255,7 +2255,7 @@
       "surface": "Ambos",
       "level": "🟩",
       "decisions": "APROBADAS 2026-12-17 (01-11 A, 12 B)",
-      "implementation": "IN_PROGRESS (tablas con RLS, API de los dos lados, pantallas del panel y de la App Cliente, avisos y chat del acuerdo)",
+      "implementation": "IN_PROGRESS (tablas con RLS, API de los dos lados, pantallas del panel y de la App Cliente, avisos, chat del acuerdo y Process Intelligence)",
       "priority": "P0",
       "sources": [
         "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-COL-001_Colaboraciones_v0.1.md"
@@ -10509,7 +10509,7 @@
         {
           "folder": "apps/api/src/process-intelligence",
           "exists": true,
-          "unitSpecs": 6
+          "unitSpecs": 7
         }
       ],
       "processes": [
@@ -13577,7 +13577,7 @@
       "surface": "Panel",
       "level": "↪",
       "decisions": "APROBADA 2026-12-28: D-PI-09 A en SPEC-PI-001 (sin adenda aparte)",
-      "implementation": "NOT_STARTED (ningún módulo de la Red emite event log todavía)",
+      "implementation": "IN_PROGRESS (Atribución y Colaboraciones ya tienen su registro)",
       "priority": "P3",
       "sources": [
         "SPEC-PI-001 (P-PI-05, D-PI-09 A) y la §28 de cada SSD de la Red"
@@ -13586,7 +13586,7 @@
         {
           "folder": "apps/api/src/process-intelligence",
           "exists": true,
-          "unitSpecs": 6
+          "unitSpecs": 7
         }
       ],
       "processes": [

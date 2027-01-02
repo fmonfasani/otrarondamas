@@ -64,7 +64,7 @@ export class BranchesService {
   /** The acting person, checked here too and not only by the guard. */
   private async actor(user: AuthenticatedUser, permission: Permission) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    // D-SUC-13: only the Owner changes them, even if a stored role (OR-B4-084) lists the permission.
+    // D-SUC-15: only the Owner changes them, even if a stored role (OR-B4-084) lists the permission.
     const allowed = permission === 'BRANCHES_VIEW' || context.role === 'OWNER';
     if (!allowed || !hasCanonicalPermission(context, permission)) {
       throw new ForbiddenException('Solo el Owner administra las sucursales');
