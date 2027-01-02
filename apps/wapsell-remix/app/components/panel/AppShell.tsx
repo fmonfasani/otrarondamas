@@ -24,6 +24,7 @@ import {
   House,
   Image,
   LogOut,
+  Megaphone,
   Menu,
   MessageSquare,
   NotebookPen,
@@ -227,6 +228,7 @@ function allGroups(): NavGroup[] {
         { to: `${base}/creadores`, permission: 'CREATORS_VIEW', label: 'Creadores', icon: Sparkles, roles: SELLING, end: true },
         { to: `${base}/creadores/favoritos`, permission: 'CREATORS_VIEW', label: 'Favoritos', icon: Heart, roles: SELLING },
         { to: `${base}/atribucion`, permission: 'ATTRIBUTION_VIEW', label: 'Atribución', icon: TicketPercent, roles: MANAGERS },
+        { to: `${base}/campanas`, permission: 'CAMPAIGNS_VIEW', label: 'Campañas', icon: Megaphone, roles: MANAGERS },
       ],
     },
     {

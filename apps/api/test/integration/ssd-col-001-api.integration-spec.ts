@@ -310,7 +310,14 @@ describe('SSD-COL-001 — campañas, acuerdos y entregables', () => {
     const { body: list } = await as('owner', 'get', '/campanas?q=cerveza').expect(200);
     expect(list).toMatchObject({
       total: 1,
-      resumen: { activas: 1, enCurso: 1, porRevisar: 0 },
+      resumen: {
+        activas: 1,
+        enCurso: 1,
+        porRevisar: 0,
+        porResponder: 0,
+        ventasDelMes: 1,
+        netoDelMes: '100.00',
+      },
       campanas: [{ acuerdos: 1, ventas: 1, neto: '100.00' }],
     });
   });

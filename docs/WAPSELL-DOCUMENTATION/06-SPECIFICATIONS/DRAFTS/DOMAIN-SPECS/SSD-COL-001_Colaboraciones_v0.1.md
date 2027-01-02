@@ -896,7 +896,7 @@ Las versiones de `AgreementTerms` son inmutables: son el historial de «quién p
 - Rollback: borrar las tablas nuevas y los permisos. No hay datos previos.
 - Se lanza detrás de un flag por negocio (`red.campanas`) hasta la UAT.
 
-**Estado (2027-01-02): tablas implementadas** (`20270123010000_colaboraciones`) **y API implementada** (`apps/api/src/collaborations/`), sin pantallas todavía. Precisiones al programarlo, a confirmar por el Owner al revisar el PR:
+**Estado (2027-01-02): tablas implementadas** (`20270123010000_colaboraciones`) **y API implementada** (`apps/api/src/collaborations/`)**, y pantallas del panel y de la App Cliente implementadas**. Precisiones al programarlo, a confirmar por el Owner al revisar el PR:
 
 - La clave de cada tabla es `id`, con único `(businessId, id)` para las FKs compuestas, como en Atribución. `AgreementTerms` usa `(businessId, agreementId, version)`.
 - D-COL-11 A se aplica con políticas separadas: el creador **lee y responde** sus acuerdos, agrega versiones con autor `CREADOR` y envía sus entregables. No puede crear acuerdos ni entregables, borrar nada, ni leer la campaña: el servicio le muestra solo lo que dice BR-COL-014.
@@ -920,7 +920,16 @@ Las versiones de `AgreementTerms` son inmutables: son el historial de «quién p
 - El control del calendario corre cada 10 minutos en lugar de una vez por día. No se guarda ninguna marca: busca lo que falta hacer.
 - Los eventos de §25 y las métricas de §32 esperan el paso D; mientras tanto, cada transición queda en AuditLog.
 
-**Orden de lo que sigue:** (C) pantallas del panel y de la App Cliente; (D) chat del acuerdo, avisos y Process Intelligence. El flag `red.campanas` se decide con las pantallas: sin ellas nadie llega a la función.
+**Precisiones de las pantallas**, también a confirmar por el Owner:
+
+- Rutas: `/panel/campanas` y `/panel/campanas/:id` en el panel; `/cuenta/red/colaboraciones` y `/cuenta/red/colaboraciones/:id` en la App Cliente, junto a «Mis códigos y ventas». El acuerdo (COL-V05) y la revisión (COL-V06) se abren al costado del detalle de la campaña, no en un drawer.
+- COL-V01 suma un quinto indicador, «Propuestas por responder», porque todavía no hay avisos.
+- Las acciones que no se deshacen se confirman en la página, desplegando la acción.
+- COL-V04 es un solo formulario: el creador se elige por alias, con los favoritos que aceptan propuestas como sugerencia. Falta la foto del creador en la tabla de COL-V03.
+- En el celular, la tabla se desliza de costado, como en el resto del panel.
+- **Sin flag `red.campanas`:** publicar las pantallas las habilita para todos los negocios.
+
+**Lo que sigue:** (D) chat del acuerdo, avisos y Process Intelligence.
 
 ## 37. Riesgos y decisiones
 
