@@ -9,7 +9,7 @@ import {
   useRouteLoaderData,
   useSearchParams,
 } from 'react-router';
-import { AlertTriangle, Boxes, CalendarClock, ClipboardCheck, Filter, PackageX, PackagePlus, Truck, X } from 'lucide-react';
+import { AlertTriangle, Boxes, CalendarClock, ClipboardCheck, Filter, Layers, PackageX, PackagePlus, Truck, X } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, parseArsNumber } from '~/utils/format';
@@ -59,6 +59,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const page = paginate(stock ?? [], url.searchParams.get('pagina'), PAGE_SIZE);
   return data({
     available: stock !== null,
+    /** Whether it sells by size, to offer the stock by model. */
+    bySize: (stock ?? []).some((row) => row.variante),
     page,
     counts: stockCounts(stock ?? []),
     alerts,
@@ -168,6 +170,11 @@ export default function InventoryPage() {
     <div className="ws-page ws-page--wide">
       {header(
         <>
+          {data.bySize && (
+            <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/inventario/modelos">
+              <Layers size={16} aria-hidden="true" /> Ver por modelo
+            </Link>
+          )}
           {can.adjust && (
             <>
               <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/inventario/conteo">
