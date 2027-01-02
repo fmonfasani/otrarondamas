@@ -12,7 +12,7 @@
   --wc-accent: #f68677;
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - var(--panel-toolbar-h, 64px));
+  min-height: calc(100vh - var(--panel-toolbar-h, 68px));
   background: var(--wc-bg);
   color: var(--wc-text);
 }
