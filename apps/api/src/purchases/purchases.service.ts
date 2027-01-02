@@ -4,9 +4,11 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
+import { InventoryService } from '../inventory/inventory.service';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
@@ -237,7 +239,15 @@ type CompanyScopedTx = Parameters<Parameters<CompanyScopedClient['$transaction']
  */
 @Injectable()
 export class PurchasesService {
-  constructor(private readonly prismaFactory: CompanyScopedPrismaService) {}
+  private readonly inventory: InventoryService;
+
+  constructor(
+    private readonly prismaFactory: CompanyScopedPrismaService,
+    // D-INV-01: Nest injects it; code that builds the service by hand gets one on the same client.
+    @Optional() inventory?: InventoryService,
+  ) {
+    this.inventory = inventory ?? new InventoryService(prismaFactory);
+  }
 
   // --- Proveedores -------------------------------------------------
 
@@ -847,32 +857,22 @@ export class PurchasesService {
     for (const receipt of dto.items) {
       const item = itemsById.get(receipt.compraItemId)!;
 
-      const batchPayload: Prisma.LoteUncheckedCreateInput = {
-        businessId: companyId,
-        productoId: item.productoId,
-        // Without a number, the reception names the lot (one line per product per reception).
-        numeroLote: receipt.numeroLote?.trim() || receptionLotNumber(reception),
-        vencimiento: receipt.vencimiento ? new Date(receipt.vencimiento) : null,
-        cantidad: receipt.cantidadRecibida,
-      };
-      const batch = await tx.lote.create({ data: batchPayload });
-
-      await tx.movimientoStock.create({
-        data: {
-          businessId: companyId,
-          productoId: item.productoId,
-          loteId: batch.id,
-          tipoMovimiento: 'ENTRADA',
-          causa: 'COMPRA',
-          cantidad: receipt.cantidadRecibida,
-          motivo: 'Compra',
-          referenciaId: purchaseId,
-          usuarioId: userId,
-          recepcionCompraId: reception.id,
+      // D-PROC-19 A / D-INV-01 A: the reception stays here; Inventory writes the lot and movement.
+      await this.inventory.receiveIntoNewLot(
+        tx,
+        companyId,
+        {
+          productId: item.productoId,
+          // Without a number, the reception names the lot (one line per product per reception).
+          lotNumber: receipt.numeroLote?.trim() || receptionLotNumber(reception),
+          expiry: receipt.vencimiento ? new Date(receipt.vencimiento) : null,
+          quantity: receipt.cantidadRecibida,
           // ADR-DAT-009: what enters keeps the cost of the purchase line.
-          costoUnitario: item.costoUnitario,
+          unitCost: item.costoUnitario,
+          receptionId: reception.id,
         },
-      });
+        { cause: 'COMPRA', reason: 'Compra', referenceId: purchaseId, userId },
+      );
 
       await tx.compraItem.update({
         where: { id: item.id },
@@ -1250,37 +1250,18 @@ export class PurchasesService {
           include: { DevolucionProveedorItem: true },
         });
 
-        for (const item of resolvedItems) {
-          const deduction = await tx.lote.updateMany({
-            where: {
-              id: item.loteId,
-              businessId: companyId,
-              productoId: item.productoId,
-              cantidad: { gte: item.cantidad },
-            },
-            data: { cantidad: { decrement: item.cantidad } },
-          });
-          if (deduction.count !== 1) {
-            throw new BadRequestException(
-              `Stock insuficiente o lote inválido para el producto ${item.productoId}; corregí manualmente el lote o la cantidad.`,
-            );
-          }
-
-          await tx.movimientoStock.create({
-            data: {
-              businessId: companyId,
-              productoId: item.productoId,
-              loteId: item.loteId,
-              tipoMovimiento: 'SALIDA',
-              causa: 'DEVOLUCION',
-              cantidad: item.cantidad,
-              motivo: 'Devolucion',
-              referenciaId: returnRecord.id,
-              usuarioId: userId,
-              costoUnitario: item.costoUnitario,
-            },
-          });
-        }
+        // D-PROC-19 A / D-INV-01 A: Inventory takes the units out of the chosen lots.
+        await this.inventory.takeFromLots(
+          tx,
+          companyId,
+          resolvedItems.map((item) => ({
+            productId: item.productoId,
+            lotId: item.loteId,
+            quantity: item.cantidad,
+            unitCost: item.costoUnitario,
+          })),
+          { cause: 'DEVOLUCION', reason: 'Devolucion', referenceId: returnRecord.id, userId },
+        );
 
         const current = await tx.compra.findUniqueOrThrow({
           where: { id: purchaseId },

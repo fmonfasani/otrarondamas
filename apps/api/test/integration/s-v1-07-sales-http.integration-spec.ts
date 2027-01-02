@@ -1255,6 +1255,18 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
         expect.objectContaining({ medio: 'transferencia', monto: '10', referencia: 'op-7' }),
       ]);
       expect(await batchQuantity(batchA.id)).toBe(10);
+      // D-INV-01: Inventory writes the entry, with the cause and the lot it left.
+      const entries = await prisma.movimientoStock.findMany({
+        where: { referenciaId: sale.body.id, tipoMovimiento: 'ENTRADA' },
+      });
+      expect(entries).toEqual([
+        expect.objectContaining({
+          causa: 'ANULACION',
+          loteId: batchA.id,
+          motivo: 'Anulación venta',
+        }),
+      ]);
+      expect(Number(entries[0].cantidad)).toBe(3);
       const back = await prisma.movimientoCaja.findMany({ where: { referenciaId: sale.body.id } });
       expect(back).toHaveLength(1);
       expect(back[0]).toMatchObject({ tipo: 'Devolucion', aperturaCajaId: openingA.id });

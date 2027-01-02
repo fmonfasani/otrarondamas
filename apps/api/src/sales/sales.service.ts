@@ -860,28 +860,18 @@ export class SalesService {
       const outflows = await tx.movimientoStock.findMany({
         where: { businessId: companyId, referenciaId: saleId, tipoMovimiento: 'SALIDA' },
       });
-      for (const out of outflows) {
-        if (out.loteId) {
-          await tx.lote.updateMany({
-            where: { id: out.loteId, businessId: companyId },
-            data: { cantidad: { increment: out.cantidad } },
-          });
-        }
-        await tx.movimientoStock.create({
-          data: {
-            businessId: companyId,
-            productoId: out.productoId,
-            loteId: out.loteId,
-            tipoMovimiento: 'ENTRADA',
-            causa: 'ANULACION',
-            cantidad: out.cantidad,
-            motivo: 'Anulación venta',
-            referenciaId: saleId,
-            usuarioId: userId,
-            costoUnitario: out.costoUnitario,
-          },
-        });
-      }
+      // D-INV-01 A: Inventory writes the lots and the movements.
+      await this.inventoryService.returnToLots(
+        tx,
+        companyId,
+        outflows.map((out) => ({
+          productId: out.productoId,
+          lotId: out.loteId,
+          quantity: Number(out.cantidad),
+          unitCost: out.costoUnitario,
+        })),
+        { cause: 'ANULACION', reason: 'Anulación venta', referenceId: saleId, userId },
+      );
 
       // Cash collected goes back out of the open register; other methods are refunded by hand.
       const cash = sale.Pago.filter((p) => p.medio === 'efectivo').reduce(
