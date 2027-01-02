@@ -35,6 +35,7 @@ enum BusinessMove {
  * active Membership, never from the request.
  *   GET  /red/atribucion/codigos · /codigos/:id/historial          ATTRIBUTION_VIEW
  *   GET  /red/atribucion/resumen?desde&hasta                       ATTRIBUTION_VIEW
+ *   GET  /red/atribucion/alertas  (§28.D, last 30 days)            ATTRIBUTION_VIEW
  *   GET  /red/atribucion/ventas?codigo&desde&hasta&page            ATTRIBUTION_VIEW
  *   GET  /red/atribucion/consulta?codigo  (counter, D-ADS-01 A)    SALES_CREATE
  *   POST /red/atribucion/codigos · /codigos/:id/{pausar,activar,baja}   ATTRIBUTION_MANAGE
@@ -94,6 +95,12 @@ export class AttributionController {
   @Get('resumen')
   async summary(@CurrentUser() user: AuthenticatedUser, @Query() dto: AttributionPeriodDto) {
     return this.query.summary(await this.businessOf(user), dto);
+  }
+
+  @CanonicalPermission('ATTRIBUTION_VIEW')
+  @Get('alertas')
+  async alerts(@CurrentUser() user: AuthenticatedUser) {
+    return this.query.alerts(await this.businessOf(user));
   }
 
   @CanonicalPermission('ATTRIBUTION_VIEW')
