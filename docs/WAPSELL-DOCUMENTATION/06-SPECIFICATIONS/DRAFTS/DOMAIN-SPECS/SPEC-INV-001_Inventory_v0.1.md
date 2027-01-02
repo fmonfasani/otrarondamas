@@ -186,7 +186,7 @@ flowchart LR
 | P-INV-05 | Ajuste con decimales para kilo, litro y metro | PROPUESTO (D-INV-05 A, aprobada 2026-12-21) |
 | P-INV-08 | Días de aviso de vencimiento por negocio | PROPUESTO (D-INV-06 A, aprobada 2026-12-21) |
 | Todos | Eventos por outbox | PROPUESTO (D-INV-07 A, aprobada 2026-12-21) |
-| Vistas | Pantalla principal al marco `panel-layout` | PROPUESTO (D-INV-08 A, aprobada 2026-12-21) |
+| Vistas | Pantalla principal al marco `panel-layout` | EXISTENTE (D-INV-08; el Owner eligió el 2027-01-02 pestañas Stock, Carga inicial, Conteo e Inventarios, con las alertas como tarjetas que filtran la lista) |
 | Permisos | `INVENTORY_MOVE` sin uso | PROPUESTO (D-INV-09 A, aprobada 2026-12-21) |
 | Stock bloqueado | Separar físico, bloqueado y disponible (v0.1) | No se propone ahora |
 
@@ -608,7 +608,7 @@ stateDiagram-v2
 | Acciones | Abrir detalle, ir a carga inicial, conteo y alertas |
 | Endpoints | `GET /inventario/stock` |
 | Permiso | INVENTORY_VIEW |
-| Marco | 🟥 → `PageHeader` y pestañas Stock, Alertas, Carga inicial, Conteo (D-INV-08) |
+| Marco | ✅ `PageHeader`, tarjetas que filtran (bajo mínimo, vence pronto, vencida) y pestañas Stock, Carga inicial, Conteo, Inventarios (D-INV-08, Owner 2027-01-02) |
 
 ### INV-V02 — Detalle del producto
 
