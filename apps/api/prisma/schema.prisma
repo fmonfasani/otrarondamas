@@ -5862,9 +5862,9 @@ model TransferenciaStockItem {
   businessId      String
   transferenciaId String
   productoId      String
-  solicitado      Decimal                  @db.Decimal(18, 4)
+  cantidadSolicitada Decimal                  @db.Decimal(18, 4)
   /// What the origin agreed to send; null until it is approved.
-  aprobado        Decimal?                 @db.Decimal(18, 4)
+  cantidadAprobada Decimal?                 @db.Decimal(18, 4)
   Empresa         Empresa                  @relation(fields: [businessId], references: [id])
   Transferencia   TransferenciaStock       @relation(fields: [businessId, transferenciaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Producto        Producto                 @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -5876,7 +5876,7 @@ model TransferenciaStockItem {
 }
 
 /// SSD-SUC-001 E3 (BR-SUC-034..036): what left of one lot, at the cost it had when it left, and where
-/// each unit ended. What is none of recibido, daniado or faltante is still on the way.
+/// each unit ended. What is not received, damaged or missing is still on the way.
 model TransferenciaStockLote {
   id            String                 @id @default(uuid())
   businessId    String
@@ -5886,13 +5886,13 @@ model TransferenciaStockLote {
   vencimiento   DateTime?
   cantidad      Decimal                @db.Decimal(18, 4)
   costoUnitario Decimal?               @db.Decimal(18, 4)
-  recibido      Decimal                @default(0) @db.Decimal(18, 4)
-  daniado       Decimal                @default(0) @db.Decimal(18, 4)
-  faltante      Decimal                @default(0) @db.Decimal(18, 4)
+  cantidadRecibida Decimal                @default(0) @db.Decimal(18, 4)
+  cantidadDaniada Decimal                @default(0) @db.Decimal(18, 4)
+  cantidadFaltante Decimal                @default(0) @db.Decimal(18, 4)
   /// How the difference was solved: lost, found at the destination, or back at the origin.
-  perdido       Decimal                @default(0) @db.Decimal(18, 4)
-  aparecido     Decimal                @default(0) @db.Decimal(18, 4)
-  devuelto      Decimal                @default(0) @db.Decimal(18, 4)
+  cantidadPerdida Decimal                @default(0) @db.Decimal(18, 4)
+  cantidadAparecida Decimal                @default(0) @db.Decimal(18, 4)
+  cantidadDevuelta Decimal                @default(0) @db.Decimal(18, 4)
   Empresa       Empresa                @relation(fields: [businessId], references: [id])
   Item          TransferenciaStockItem @relation(fields: [businessId, itemId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   LoteOrigen    Lote                   @relation(fields: [businessId, loteOrigenId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)

@@ -36,13 +36,13 @@ export async function inTransitByProduct(
           },
         },
       },
-      select: { cantidad: true, recibido: true, Item: { select: { productoId: true } } },
+      select: { cantidad: true, cantidadRecibida: true, Item: { select: { productoId: true } } },
     }),
   );
   const units = new Map<string, Prisma.Decimal>();
   for (const lot of lots) {
     const id = lot.Item.productoId;
-    const pending = lot.cantidad.minus(lot.recibido);
+    const pending = lot.cantidad.minus(lot.cantidadRecibida);
     units.set(id, (units.get(id) ?? new Prisma.Decimal(0)).plus(pending));
   }
   return units;

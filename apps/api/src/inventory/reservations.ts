@@ -69,13 +69,16 @@ async function addApprovedTransfers(
     where: {
       ...(productIds ? { productoId: { in: productIds } } : {}),
       ...(excludeTransferId ? { transferenciaId: { not: excludeTransferId } } : {}),
-      aprobado: { gt: 0 },
+      cantidadAprobada: { gt: 0 },
       Transferencia: { estado: { in: RESERVING_TRANSFERS }, ...transfersFrom(of) },
     },
-    select: { productoId: true, aprobado: true },
+    select: { productoId: true, cantidadAprobada: true },
   });
   for (const row of rows) {
-    reserved.set(row.productoId, (reserved.get(row.productoId) ?? 0) + Number(row.aprobado));
+    reserved.set(
+      row.productoId,
+      (reserved.get(row.productoId) ?? 0) + Number(row.cantidadAprobada),
+    );
   }
 }
 
