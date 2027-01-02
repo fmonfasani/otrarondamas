@@ -58,6 +58,7 @@ import { Logo } from '~/components/brand/Logo';
 import { badgeText } from '~/utils/alerts';
 import { MODERATION_CONTACT } from '~/utils/reportes';
 import { formatDateTime } from '~/utils/format';
+import { useInAndroidApp } from '~/hooks/useInAndroidApp';
 import { SectionTabsContext } from './PageParts';
 
 /** One screen of the panel (a tab inside a section). */
@@ -544,14 +545,17 @@ export function UnpaidPlanNotice({
   owner,
   onPlanPage,
 }: Readonly<{ plan: PlanNoticeData; owner: boolean; onPlanPage: boolean }>) {
+  const inApp = useInAndroidApp();
   if (onPlanPage) return null;
-  const what = unpaidPlanText(plan);
+  // OR-B4-085: nothing is paid, nor asked to be paid, inside the Android app.
+  const noCard = inApp && plan.motivo === 'SIN_TARJETA';
+  const what = noCard ? 'Tu negocio todavía no está habilitado en Wapsell.' : unpaidPlanText(plan);
   return (
     <p className="ws-alert ws-dossier-notice" role="alert">
       <b>{what}</b>{' '}
       {owner ? (
         <Link className="ws-link" to="/panel/plan">
-          {plan.motivo === 'SIN_TARJETA' ? 'Cargar la tarjeta' : 'Revisar el pago del plan'}
+          {inApp ? 'Ver tu plan' : plan.motivo === 'SIN_TARJETA' ? 'Cargar la tarjeta' : 'Revisar el pago del plan'}
         </Link>
       ) : (
         'Avisale al Owner del negocio.'
