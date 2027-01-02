@@ -1,4 +1,13 @@
-import { IsBoolean, IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
+import { CondicionIvaReceptor, TipoDocumentoReceptor } from '@prisma/client';
+import {
+  IsBoolean,
+  IsEmail,
+  IsEnum,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 /* eslint-disable indent -- known false positive of the base `indent` rule
    with decorators on class properties, see the rest of the project DTOs
@@ -27,4 +36,23 @@ export class CreateCustomerDto {
   @IsOptional()
   @IsBoolean()
   esMayorista?: boolean;
+
+  /** D-CUS-03 A: who receives the invoice. Type and number go together (see receiver.ts). */
+  @IsOptional()
+  @IsEnum(TipoDocumentoReceptor)
+  tipoDocumento?: TipoDocumentoReceptor | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  numeroDocumento?: string | null;
+
+  @IsOptional()
+  @IsEnum(CondicionIvaReceptor)
+  condicionIvaReceptor?: CondicionIvaReceptor | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  razonSocial?: string | null;
 }
