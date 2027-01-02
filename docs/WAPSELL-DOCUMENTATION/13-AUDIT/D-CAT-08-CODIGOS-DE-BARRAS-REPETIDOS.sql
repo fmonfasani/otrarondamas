@@ -41,7 +41,7 @@ SELECT * FROM (
   UNION ALL
   SELECT 4, 'Productos con codigo de barras vacio en lugar de NULL',
          (SELECT count(*) FROM "Producto" WHERE "codigoBarras" = '')
-) r ORDER BY n;
+) r ORDER BY n ASC;
 
 -- Parte 2: detalle de los repetidos (solo si la fila 2 no dio 0)
 SELECT e.slug AS negocio, p."codigoBarras", p."codigoInterno", p.activo
@@ -52,6 +52,6 @@ WHERE ("businessId", "codigoBarras") IN (
   WHERE "codigoBarras" IS NOT NULL
   GROUP BY 1, 2 HAVING count(*) > 1
 )
-ORDER BY e.slug, p."codigoBarras", p."codigoInterno";
+ORDER BY e.slug ASC, p."codigoBarras" ASC, p."codigoInterno" ASC;
 
 ROLLBACK;

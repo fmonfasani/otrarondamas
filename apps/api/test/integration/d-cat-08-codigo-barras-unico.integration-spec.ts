@@ -174,7 +174,7 @@ describe('D-CAT-08 — código de barras único', () => {
         ),
       ),
     );
-    expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409, 409]);
+    expect(results.map((r) => r.status).sort((x, y) => x - y)).toEqual([201, 409, 409, 409]);
     expect(
       await prisma.producto.count({ where: { businessId: shops.a.id, codigoBarras: code } }),
     ).toBe(1);
@@ -186,7 +186,7 @@ describe('D-CAT-08 — código de barras único', () => {
       as('a').post('/catalogo/productos', newProduct(code)),
       pack(shops.a.product, code),
     ]);
-    expect([product.status, presentation.status].sort()).toEqual([201, 409]);
+    expect([product.status, presentation.status].sort((x, y) => x - y)).toEqual([201, 409]);
     const owners =
       (await prisma.producto.count({ where: { businessId: shops.a.id, codigoBarras: code } })) +
       (await prisma.presentacion.count({ where: { businessId: shops.a.id, codigoBarras: code } }));
