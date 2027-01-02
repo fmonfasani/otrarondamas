@@ -169,6 +169,11 @@ export const MODELS_WITH_BUSINESS_ID = [
   'AttributionCapture',
   'AttributionRecord',
   'AttributionAdjustment',
+  // SSD-COL-001: campaigns with creators and what each one agreed to.
+  'Campaign',
+  'CampaignAgreement',
+  'AgreementTerms',
+  'Deliverable',
   'Pedido',
   // ADR-DAT-020 (INIT-019 PR 4): lines that carry their business.
   'PedidoItem',

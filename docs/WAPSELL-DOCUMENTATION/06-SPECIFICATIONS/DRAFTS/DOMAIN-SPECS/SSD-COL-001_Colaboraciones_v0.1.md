@@ -896,6 +896,16 @@ Las versiones de `AgreementTerms` son inmutables: son el historial de «quién p
 - Rollback: borrar las tablas nuevas y los permisos. No hay datos previos.
 - Se lanza detrás de un flag por negocio (`red.campanas`) hasta la UAT.
 
+**Estado (2027-01-02): tablas implementadas** (`20270123010000_colaboraciones`), sin API ni pantallas todavía. Precisiones al programarlo, a confirmar por el Owner al revisar el PR:
+
+- La clave de cada tabla es `id`, con único `(businessId, id)` para las FKs compuestas, como en Atribución. `AgreementTerms` usa `(businessId, agreementId, version)`.
+- D-COL-11 A se aplica con políticas separadas: el creador **lee y responde** sus acuerdos, agrega versiones con autor `CREADOR` y envía sus entregables. No puede crear acuerdos ni entregables, borrar nada, ni leer la campaña: el servicio le muestra solo lo que dice BR-COL-014.
+- Las versiones de los términos no se editan ni se borran, tampoco desde el negocio (`grants.sql`).
+- El largo máximo de 180 días (D-COL-10) y que las ventanas no se superpongan (BR-COL-003) se validan en el servicio, no en la base.
+- `conversationId` y el valor `CAMPAIGN_AGREEMENT` se agregan con el chat del acuerdo (D-COL-09); los permisos, con la API.
+
+**Orden de lo que sigue:** (B) API y panel de campañas y propuestas, con los permisos; (C) respuesta y entregables del creador en la App Cliente, el job diario y las métricas; (D) chat del acuerdo, avisos y Process Intelligence.
+
 ## 37. Riesgos y decisiones
 
 ### 37.1 Riesgos
