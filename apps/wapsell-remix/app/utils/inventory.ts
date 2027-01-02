@@ -381,6 +381,7 @@ export function inventoryAbilities(viewer: ViewerLike) {
     adjust: allows(viewer, 'INVENTORY_ADJUST', stockRoles),
     setMinimum: allows(viewer, 'CATALOG_MANAGE', stockRoles),
     purchases: allows(viewer, 'PURCHASES_MANAGE', stockRoles),
+    export: allows(viewer, 'INVENTORY_VIEW', stockRoles),
   };
 }
 

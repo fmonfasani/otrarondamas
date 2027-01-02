@@ -270,7 +270,7 @@ Hoy conviven cinco criterios de eyebrow (ver [conformidad.md](conformidad.md)): 
 | Ventas | Ventas · Historial · Devoluciones |
 | Caja | Caja · Movimientos · Arqueo · Cierres |
 | Productos | Productos · Etiquetas y QR · Categorías · Ofertas · Combos · Precios · Fotos · Importar · Actividad |
-| Inventario | Stock · Conteo · Inventarios |
+| Inventario | Stock · Conteo · Inventarios · Exportar · Actividad |
 | Compras | Compras · Proveedores · Sugerencia · Comparar · A pagar · Facturas y remitos |
 | Colaboradores | Equipo · Mi legajo · Roles y permisos |
 | Pasarelas de pago | Cobros · Reembolsos · Configuración · Mercado Pago y CUIT |

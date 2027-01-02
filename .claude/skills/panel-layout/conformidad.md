@@ -57,8 +57,10 @@ Leyenda: **Eyebrow** `sección` = la etiqueta de la sidebar o del módulo; `nego
 | Inventario | /panel/inventario/sesiones | PageHeader | sección | sí | FilterBar | ws-workspace | sí | Pagination | pill | wide |
 | Inventario | /panel/inventario/sesiones/$sesionId | PageHeader | sección (+ «Escaneo») | sí | — | ws-workspace | sí | — | pill | wide |
 | Inventario | /panel/inventario/sesiones/$sesionId/diferencias | PageHeader | sección (+ «Escaneo») | sí | — | ws-workspace | sí | — | pill | wide |
+| Inventario | /panel/inventario/exportar | PageHeader | sección | sí | ListSearch | ws-workspace | sí | — | pill | wide |
+| Inventario | /panel/inventario/actividad | PageHeader | sección | sí | ListSearch | — | sí | Pagination | — | wide |
 | Productos | /panel/mercaderia | PageHeader | sección | sí | — | específico | sí | — | chip | wide |
-| Productos | /panel/mercaderia/actividad | PageHeader | sección | — | — | — | — | propia | — | wide |
+| Productos | /panel/mercaderia/actividad | PageHeader | sección | sí | ListSearch | — | sí | Pagination | — | wide |
 | Productos | /panel/mercaderia/actualizaciones | PageHeader | sección | — | — | — | — | — | — | wide |
 | Productos | /panel/mercaderia/catalogo-base | PageHeader | sección | — | — | — | sí | — | chip | wide |
 | Productos | /panel/mercaderia/categorias | PageHeader | sección | — | — | — | sí | — | chip | wide |

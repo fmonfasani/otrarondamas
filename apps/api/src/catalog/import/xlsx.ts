@@ -12,6 +12,9 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 /** Unzipped XML read from one file: far more than any real catalog, and a guard against ZIP bombs. */
 export const XLSX_MAX_UNZIPPED_BYTES = 60 * 1024 * 1024;
 
+/** The type of an .xlsx file, for the browser. */
+export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
 export type SheetCells = {
   name: string;
   /** Row number → column number → text. Both start at 1, as in Excel. */

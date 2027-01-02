@@ -27,6 +27,7 @@
 | 0.6 | 2027-01-02 | D-INV-01, segundo módulo: la anulación de una venta (D-SAL-02) devuelve el stock por `returnToLots`; ventas ya no escribe `Lote` ni `MovimientoStock`. Un movimiento de salida sin lote (datos viejos) sólo anota su entrada, como antes |
 | 0.7 | 2027-01-02 | D-INV-01, tercer módulo: la cancelación de un pedido y la entrega fallida devuelven el stock neto de cada lote por `returnToLots`; pedidos ya no escribe `Lote` ni `MovimientoStock`. Falta compras (con D-PROC-19) |
 | 0.8 | 2027-01-02 | D-INV-01 completo con D-PROC-19 A: la recepción de compra crea su lote por `receiveIntoNewLot` y la devolución al proveedor descuenta por `takeFromLots`. Ningún módulo fuera de Inventario escribe `Lote` ni `MovimientoStock`; `lot-writers.spec.ts` lo controla |
+| 0.9 | 2027-01-02 | INV-V06 Actividad e INV-V07 Exportar stock (SSD-PINV-001 fase 3, D-PINV-04 B y D-PINV-05 B): `GET /inventario/stock/exportar` y su vista previa |
 
 ## 2. Resumen ejecutivo
 
@@ -479,6 +480,7 @@ C4Component
 | Método y ruta | Permiso | Nota |
 |---|---|---|
 | `GET /inventario/stock` | INVENTORY_VIEW | Búsqueda y categoría; tope 50 al filtrar |
+| `GET /inventario/stock/exportar` y `…/vista-previa` | INVENTORY_VIEW | Excel con los filtros de Stock, hasta 10.000 filas; el costo, solo con PURCHASES_VIEW; cada descarga queda como `STOCK_EXPORTADO` (SSD-PINV-001 §24.2) |
 | `GET /inventario/productos/:id/lotes` | INVENTORY_VIEW | — |
 | `GET /inventario/productos/:id/movimientos` | INVENTORY_VIEW | Últimos 100 |
 | `POST /inventario/ajustes` | INVENTORY_ADJUST | `{ loteId, cantidad (entero ≠ 0), motivo }` |
@@ -642,6 +644,10 @@ stateDiagram-v2
 | Contenido | Planilla con el stock del sistema, por lote si controla vencimiento |
 | Criterio | Hasta 500 filas; se rechaza entero si algo cambió |
 | Marco | 🟧 (usa `PageHeader`) |
+
+### INV-V06 — Actividad e INV-V07 — Exportar stock
+
+Implementadas con SSD-PINV-001 fase 3, que tiene su especificación completa (§27.2): `/panel/inventario/actividad` (acciones de auditoría de tema `stock`) y `/panel/inventario/exportar` (Excel con los filtros de Stock).
 
 ## 28. Integración con Process Intelligence & Data Mining
 

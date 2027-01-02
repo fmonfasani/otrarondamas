@@ -18,6 +18,7 @@ const CARRIED = ['q', ...SHARED.map((f) => f.key), ...PRODUCT_SEARCH.ranges.flat
 const PRODUCT_TABS = [
   '/panel/mercaderia',
   '/panel/inventario',
+  '/panel/inventario/exportar',
   '/panel/inventario/etiquetas',
   '/panel/mercaderia/ofertas',
   '/panel/mercaderia/precios',

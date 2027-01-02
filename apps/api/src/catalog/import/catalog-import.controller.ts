@@ -23,9 +23,8 @@ import { CanonicalPermission } from '../../authorization/canonical-permission.de
 import { sendPhoto } from '../product-photos.service';
 import { ConfirmImportDto } from '../dto/confirm-import.dto';
 import { CatalogImportService } from './catalog-import.service';
+import { XLSX_TYPE } from './xlsx';
 import { PHOTO_ZIP_MAX_BYTES } from './photo-import';
-
-const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /**
  * Bulk load of goods from a spreadsheet (Owner, 2026-12-10). Same guards as creating a product:

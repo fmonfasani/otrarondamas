@@ -727,6 +727,35 @@ export const MODULES: readonly Modulo[] = [
           },
         ],
       },
+      {
+        clave: 'exportar-stock',
+        nombre: 'Exportar',
+        ruta: '/inventario/exportar',
+        subfunciones: [
+          {
+            clave: 'exportar-stock.ver',
+            nombre: 'Consultar qué se va a exportar',
+            senales: [screen('/inventario/exportar')],
+          },
+          {
+            clave: 'exportar-stock.descargar',
+            nombre: 'Descargar el stock en Excel',
+            senales: [audit('STOCK_EXPORTADO')],
+          },
+        ],
+      },
+      {
+        clave: 'actividad-stock',
+        nombre: 'Actividad',
+        ruta: '/inventario/actividad',
+        subfunciones: [
+          {
+            clave: 'actividad-stock.ver',
+            nombre: 'Consultar la actividad del stock',
+            senales: [screen('/inventario/actividad')],
+          },
+        ],
+      },
     ],
   },
   {

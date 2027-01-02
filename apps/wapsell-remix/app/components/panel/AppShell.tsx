@@ -17,6 +17,7 @@ import {
   ChevronsLeft,
   ClipboardCheck,
   CreditCard,
+  FileDown,
   FileSpreadsheet,
   FolderTree,
   FileUser,
@@ -182,6 +183,9 @@ function allGroups(): NavGroup[] {
         { to: `${base}/inventario/conteo`, permission: 'INVENTORY_ADJUST', label: 'Conteo', icon: ClipboardCheck, roles: STOCK },
         // SSD-INV-QR-001: inventory by scanning.
         { to: `${base}/inventario/sesiones`, permission: 'INVENTORY_ADJUST', label: 'Inventarios', icon: ScanLine, roles: STOCK },
+        // SSD-PINV-001 (fase 3): D-PINV-04 B, the stock in Excel; D-PINV-05 B, an Actividad per section.
+        { to: `${base}/inventario/exportar`, permission: 'INVENTORY_VIEW', label: 'Exportar', icon: FileDown, roles: STOCK },
+        { to: `${base}/inventario/actividad`, permission: 'INVENTORY_ADJUST', label: 'Actividad', icon: History, roles: STOCK },
       ],
     },
     {

@@ -6,7 +6,7 @@ import { PanelTabs } from '../app/components/panel/AppShell';
 import { action as labelsAction } from '../app/routes/_business.panel.inventario_.etiquetas';
 import { action as offersAction } from '../app/routes/_business.panel.mercaderia_.ofertas';
 import { cardLink, filterQuery, isFiltered, pageOf, renamedAddress, searchQuery } from '../app/utils/list-search';
-import { ACTIVITY_SEARCH, CATEGORY_SEARCH, SESSION_SEARCH } from '../app/utils/list-views';
+import { ACTIVITY_SEARCH, CATEGORY_SEARCH, SESSION_SEARCH, STOCK_ACTIVITY_SEARCH } from '../app/utils/list-views';
 import { LABEL_SEARCH, OFFER_SEARCH, OLD_LABEL_NAMES, OLD_PRICE_NAMES, OLD_STOCK_NAMES, PRICE_SEARCH, STOCK_SEARCH, tabHref } from '../app/utils/product-views';
 import { PHOTO_SEARCH } from '../app/utils/photo-gallery';
 import { ok, postTo, stubApi } from './helpers/route';
@@ -24,6 +24,7 @@ describe('the definitions', () => {
     ['Inventarios', SESSION_SEARCH],
     ['Categorías', CATEGORY_SEARCH],
     ['Actividad', ACTIVITY_SEARCH],
+    ['Actividad de stock', STOCK_ACTIVITY_SEARCH],
   ])('%s: every chip and button is one of its filters, none twice', (_, def) => {
     const keys = def.filters.map((f) => f.key);
     expect(new Set(keys).size).toBe(keys.length);

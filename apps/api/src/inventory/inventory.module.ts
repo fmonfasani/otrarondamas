@@ -7,6 +7,7 @@ import { InventorySessionsService } from './inventory-sessions.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { ProductSearchModule } from '../catalog/product-search.module';
 import { SessionSearchService } from './session-search.service';
+import { StockExportService } from './stock-export.service';
 import { BusinessContextModule } from '../business-context/business-context.module';
 
 @Module({
@@ -17,6 +18,7 @@ import { BusinessContextModule } from '../business-context/business-context.modu
     StockEntriesService,
     InventorySessionsService,
     SessionSearchService,
+    StockExportService,
   ],
   // StoreModule reuses consolidatedStock() for public availability (RF-06)
   // — see store.service.ts.
