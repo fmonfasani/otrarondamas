@@ -767,6 +767,10 @@ model Empresa {
   CampaignAgreement       CampaignAgreement[]
   AgreementTerms          AgreementTerms[]
   Deliverable             Deliverable[]
+  /// SSD-STL-001: what it owes each creator, month by month.
+  Settlement              Settlement[]
+  SettlementLine          SettlementLine[]
+  SettlementPayment       SettlementPayment[]
   Usuario                 Usuario[]
   UserEmpresa             UserEmpresa[]
   Venta                   Venta[]
@@ -2357,6 +2361,7 @@ model User {
   /// SSD-ATR-001: this creator's codes, and the sales they brought.
   AttributionCode         AttributionCode[]
   CampaignAgreement       CampaignAgreement[]
+  Settlement              Settlement[]
   AttributionRecord       AttributionRecord[]
 }
 
@@ -5462,6 +5467,7 @@ model CampaignAgreement {
   AttributionCode AttributionCode? @relation(fields: [businessId, codeId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   AgreementTerms  AgreementTerms[]
   Deliverable     Deliverable[]
+  SettlementLine  SettlementLine[]
 
   @@unique([businessId, id])
   @@index([businessId, campaignId])
@@ -5518,4 +5524,85 @@ model Deliverable {
   @@unique([businessId, id])
   @@unique([businessId, agreementId, orden])
   @@index([estado, fechaLimite])
+}
+
+/// SSD-STL-001 (Wapsell Red, N5) — what a business owes one creator for one month. Only a record:
+/// Wapsell neither charges nor pays it (D-RED-02 A). Shared (owner type C): the business writes it,
+/// the creator reads it.
+model Settlement {
+  id                String              @id @default(uuid())
+  businessId        String
+  creadorUserId     String
+  anio              Int
+  mes               Int
+  /// ABIERTA | A_PAGAR | PAGADA_INFORMADA | PAGADA_CONFIRMADA | EN_DISPUTA.
+  estado            String              @default("ABIERTA")
+  /// The sum of its lines in force. Negative when more was taken back than earned.
+  total             Decimal             @default(0) @db.Decimal(18, 2)
+  /// What the business says it paid, outside Wapsell.
+  pagadoMonto       Decimal             @default(0) @db.Decimal(18, 2)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  Empresa           Empresa             @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  Creador           User                @relation(fields: [creadorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  SettlementLine    SettlementLine[]
+  SettlementPayment SettlementPayment[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, creadorUserId, anio, mes])
+  @@index([businessId, estado])
+  @@index([creadorUserId, anio])
+  @@index([estado, anio, mes])
+}
+
+/// SSD-STL-001 — one thing that adds to a settlement or takes from it. Never deleted.
+model SettlementLine {
+  id                String             @id @default(uuid())
+  businessId        String
+  settlementId      String
+  /// FIJO | PORCENTAJE | REVERSION | AJUSTE | PREMIO.
+  tipo              String
+  /// Where it comes from, once per business (BR-STL-006): AGREEMENT:<id>, ATTR:<id>, REV:<id>, ADJ:<id>.
+  origenClave       String
+  agreementId       String?
+  /// The day it belongs to: what the creator sees sales by (D-STL-07 A).
+  fecha             DateTime           @db.Date
+  /// Empty only for a fixed fee «a convenir», until the business fills it in.
+  monto             Decimal?           @db.Decimal(18, 2)
+  motivo            String?
+  /// VIGENTE | COMPENSADA | ANULADA.
+  estado            String             @default("VIGENTE")
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  Empresa           Empresa            @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  Settlement        Settlement         @relation(fields: [businessId, settlementId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  CampaignAgreement CampaignAgreement? @relation(fields: [businessId, agreementId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, origenClave])
+  @@index([businessId, settlementId])
+  @@index([businessId, agreementId])
+}
+
+/// SSD-STL-001 — a payment the business made outside Wapsell, and what the creator said of it. No
+/// bank details. Never deleted.
+model SettlementPayment {
+  id                 String     @id @default(uuid())
+  businessId         String
+  settlementId       String
+  fecha              DateTime   @db.Date
+  monto              Decimal    @db.Decimal(18, 2)
+  referencia         String?
+  /// The number of the creator's invoice, if there is one (D-STL-05 A).
+  comprobanteCreador String?
+  confirmadoAt       DateTime?
+  noRecibidoAt       DateTime?
+  noRecibidoMotivo   String?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  Empresa            Empresa    @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  Settlement         Settlement @relation(fields: [businessId, settlementId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, settlementId])
 }
