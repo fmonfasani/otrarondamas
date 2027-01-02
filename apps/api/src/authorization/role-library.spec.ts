@@ -2,8 +2,8 @@ import { HIGH_SENSITIVITY, PERMISSIONS, type Permission } from './canonical-perm
 import { FAMILIES, ROLE_LIBRARY, planOffers, profileOf } from './role-library';
 import { ROLE_TEMPLATES } from './role-templates';
 
-// Pins the ready-made profiles of 05b §3 (OR-B4-086): changing one is a reviewed change here.
-describe('ready-made profiles (OR-B4-086)', () => {
+// Pins the ready-made profiles of 05b §3 (OR-B4-087): changing one is a reviewed change here.
+describe('ready-made profiles (OR-B4-087)', () => {
   const of = (codigo: string) => new Set<string>(profileOf(codigo)?.permisos);
 
   it('are the 15 that today’s permissions allow, apart from the 8 templates', () => {

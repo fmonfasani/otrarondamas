@@ -33,6 +33,7 @@ import { mapTiles } from '~/services/map.server';
 import maplibreStyles from '../styles/maplibre-gl.css?url';
 import mapStyles from '../styles/map.css?url';
 import { PageHeader, ResultNote } from '~/components/panel/PageParts';
+import { useInAndroidApp } from '~/hooks/useInAndroidApp';
 
 export const links = () => [
   { rel: 'stylesheet', href: maplibreStyles },
@@ -204,6 +205,7 @@ export default function Ajustes() {
   const notice = (intent: string) =>
     result?.intent === intent ? <ResultNote ok={result.ok} message={result.message} /> : null;
   const url = storeUrl(business.slug, origin);
+  const inApp = useInAndroidApp();
 
   return (
     <div className="ws-page">
@@ -213,16 +215,18 @@ export default function Ajustes() {
         <section className="ws-card" id="plan" aria-labelledby="plan-title">
           <h2 id="plan-title" className="ws-card__title">Tu plan: {business.plan.nombre}</h2>
           <p className="ws-meta">
-            {planPrice(business.plan)} · desde el {new Date(business.plan.desde).toLocaleDateString('es-AR')}
+            {inApp ? 'Desde el' : `${planPrice(business.plan)} · desde el`} {new Date(business.plan.desde).toLocaleDateString('es-AR')}
           </p>
           <ul className="ws-plan-limits">
             {planLimits(business.plan).map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
-          <p className="ws-meta">
-            Para cambiar de plan, escribinos desde <Link className="ws-link" to="/panel/pedidos-wapsell">Pedidos a Wapsell</Link>.
-          </p>
+          {inApp ? null : (
+            <p className="ws-meta">
+              Para cambiar de plan, escribinos desde <Link className="ws-link" to="/panel/pedidos-wapsell">Pedidos a Wapsell</Link>.
+            </p>
+          )}
         </section>
       )}
 

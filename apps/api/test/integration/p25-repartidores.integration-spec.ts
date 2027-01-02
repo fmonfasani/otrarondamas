@@ -542,15 +542,15 @@ describe('P25 — repartidores', () => {
       where: { businessId: shop.id, referenciaId: order.id },
       select: { tipoMovimiento: true, cantidad: true },
     });
-    expect(stockMovements.filter((movement) => movement.tipoMovimiento === 'Salida')).toHaveLength(
+    expect(stockMovements.filter((movement) => movement.tipoMovimiento === 'SALIDA')).toHaveLength(
       2,
     );
-    expect(stockMovements.filter((movement) => movement.tipoMovimiento === 'Entrada')).toHaveLength(
+    expect(stockMovements.filter((movement) => movement.tipoMovimiento === 'ENTRADA')).toHaveLength(
       1,
     );
     const netStockExit = stockMovements.reduce(
       (total, movement) =>
-        total + (movement.tipoMovimiento === 'Salida' ? 1 : -1) * Number(movement.cantidad),
+        total + (movement.tipoMovimiento === 'SALIDA' ? 1 : -1) * Number(movement.cantidad),
       0,
     );
     expect(netStockExit).toBe(1);

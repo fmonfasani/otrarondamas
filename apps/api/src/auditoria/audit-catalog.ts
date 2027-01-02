@@ -58,6 +58,8 @@ export type AuditAction =
   | 'SUSCRIPCION_CAMBIO_PLAN'
   | 'SUSCRIPCION_PLAN_APLICADO'
   | 'PLATFORM_GRATIFICACION'
+  | 'PLATFORM_FACTURA_SUBIDA'
+  | 'PLATFORM_FACTURA_QUITADA'
   | 'CLIENTE_MAYORISTA'
   | 'CLIENTE_BAJA'
   | 'CLIENTE_REACTIVADO'
@@ -193,6 +195,9 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
     tema: 'plataforma',
     nombre: 'Wapsell cambió la gratificación del plan',
   },
+  // OR-B4-086: Wapsell's invoices for the plan.
+  PLATFORM_FACTURA_SUBIDA: { tema: 'plataforma', nombre: 'Wapsell subió una factura del plan' },
+  PLATFORM_FACTURA_QUITADA: { tema: 'plataforma', nombre: 'Wapsell quitó una factura del plan' },
   CUIT_VERIFICADO: { tema: 'negocio', nombre: 'ARCA verificó el CUIT del negocio' },
   PRODUCTO_CREADO: { tema: 'precios', nombre: 'Creó un producto' },
   PRODUCTO_PRECIO_CAMBIADO: { tema: 'precios', nombre: 'Cambió un precio' },

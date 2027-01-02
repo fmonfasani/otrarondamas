@@ -102,7 +102,7 @@ export type RoleOption = {
   value: string;
   label: string;
   help: string;
-  /** OR-B4-086: the area a ready-made profile belongs to; the choices are grouped by it. */
+  /** OR-B4-087: the area a ready-made profile belongs to; the choices are grouped by it. */
   familia?: string;
 };
 

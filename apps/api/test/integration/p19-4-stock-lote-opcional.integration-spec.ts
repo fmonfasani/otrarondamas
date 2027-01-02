@@ -186,7 +186,7 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
     await scoped
       .forCompany(company)
       .$transaction((tx) =>
-        inventory.deductStock(tx, company, plain, 3, 'Venta', `p19-4-${suffix}`, user),
+        inventory.deductStock(tx, company, plain, 3, 'Venta', 'VENTA', `p19-4-${suffix}`, user),
       );
     const plainLeft = await prisma.lote.findMany({
       where: { id: { in: [older.id, newer.id] } },
@@ -224,7 +224,7 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
     await scoped
       .forCompany(company)
       .$transaction((tx) =>
-        inventory.deductStock(tx, company, dated, 1, 'Venta', `p19-4-d-${suffix}`, user),
+        inventory.deductStock(tx, company, dated, 1, 'Venta', 'VENTA', `p19-4-d-${suffix}`, user),
       );
     const out = await prisma.movimientoStock.findFirstOrThrow({
       where: { referenciaId: `p19-4-d-${suffix}` },
@@ -239,7 +239,7 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
     const target = await lot(plain, `AJ-${suffix}`, 5, null, new Date());
     const movement = await inventory.registerAdjustment(
       company,
-      { loteId: target.id, cantidad: -2, motivo: 'Rotura' },
+      { loteId: target.id, cantidad: -2, causa: 'ROTURA' },
       user,
     );
     // At the average cost (stage C1), 7: see the test above.

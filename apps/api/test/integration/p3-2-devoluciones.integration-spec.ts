@@ -340,7 +340,7 @@ describe('P3-2 — devoluciones', () => {
     expect(res.body.items[0].destino).toBe('Destino: vuelve a la venta');
     expect(await lotQuantity()).toBe(20 - 3 - 1 - 1 + 2); // sold 3 + 1 (old sale) + 1 (anonymous sale), 2 back
     const movement = await prisma.movimientoStock.findFirst({
-      where: { referenciaId: returnId, tipoMovimiento: 'Entrada' },
+      where: { referenciaId: returnId, tipoMovimiento: 'ENTRADA' },
     });
     expect(movement).toMatchObject({ loteId: lotId, motivo: 'Devolución #1' });
     expect(Number(movement?.cantidad)).toBe(2);

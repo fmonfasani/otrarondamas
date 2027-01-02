@@ -25,7 +25,7 @@ export class CreateInvitationDto {
   @IsUUID()
   rolNegocioId?: string;
 
-  /** OR-B4-086: a ready-made profile the Business has not used yet, by its code. */
+  /** OR-B4-087: a ready-made profile the Business has not used yet, by its code. */
   @IsOptional()
   @IsIn(ROLE_LIBRARY.map((p) => p.codigo))
   perfil?: string;

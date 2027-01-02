@@ -72,7 +72,7 @@ export class TeamManagementService {
 
   /**
    * OR-B4-084: the roles of the Business this person may give, for the panel's choices, and the
-   * ready-made profiles its plan offers (OR-B4-086). One not used yet has no `id`: it is given by
+   * ready-made profiles its plan offers (OR-B4-087). One not used yet has no `id`: it is given by
    * its `codigo`, as `perfil`.
    */
   async storedRoles(auth: AuthenticatedUser) {

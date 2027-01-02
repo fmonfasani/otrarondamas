@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { profileOf } from '../authorization/role-library';
 import { resolveGrant, type RoleRow, type RoleSource } from './role-assignment';
 
-/** OR-B4-086 — giving a ready-made profile creates its row only when it can be given. */
+/** OR-B4-087 — giving a ready-made profile creates its row only when it can be given. */
 describe('resolveGrant with a ready-made profile', () => {
   const owner = { role: 'OWNER', storedPermissions: null, asignaRoles: false };
   const admin = { role: 'ADMIN', storedPermissions: null, asignaRoles: true };

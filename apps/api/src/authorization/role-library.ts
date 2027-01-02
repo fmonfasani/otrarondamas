@@ -3,7 +3,7 @@ import { PERMISSIONS, ROLE_PERMISSIONS, type Permission } from './canonical-perm
 import { ROLE_TEMPLATES, type RoleTemplate } from './role-templates';
 
 /**
- * OR-B4-086 (05b §3, D-PRO-02 C) — ready-made profiles by area, besides the 8 templates every
+ * OR-B4-087 (05b §3, D-PRO-02 C) — ready-made profiles by area, besides the 8 templates every
  * Business starts with. Each is a set of permissions that already exist; nothing decides by its
  * name. A Business gets the row (RolNegocio) the first time it gives one, so from then on it is a
  * stored role like any other and Wapsell can adjust it for that Business.

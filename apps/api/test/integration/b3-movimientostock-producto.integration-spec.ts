@@ -42,7 +42,8 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
   const movementData = (companyId: string, productId: string, reason: string) => ({
     businessId: companyId,
     productoId: productId,
-    tipoMovimiento: 'Ajuste',
+    tipoMovimiento: 'ENTRADA' as const,
+    causa: 'OTRO' as const,
     cantidad: 1,
     motivo: reason,
   });
@@ -341,7 +342,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     const reason = uniqueReason('07');
     await inventory.registerAdjustment(
       companyA.id,
-      { loteId: batchA.id, cantidad: 5, motivo: reason },
+      { loteId: batchA.id, cantidad: 5, causa: 'OTRO', motivo: reason },
       userA.id,
     );
 
@@ -350,7 +351,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     });
     expect(movements.length).toBe(1);
     expect(movements[0].productoId).toBe(productA.id);
-    expect(movements[0].tipoMovimiento).toBe('Entrada');
+    expect(movements[0].tipoMovimiento).toBe('ENTRADA');
   });
 
   it('MS-P-08: productive recepcion flow keeps working (recibirCompra, W-1)', async () => {
@@ -374,7 +375,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     expect(reception.MovimientoStock.length).toBe(1);
     expect(reception.MovimientoStock[0].productoId).toBe(productA.id);
     expect(reception.MovimientoStock[0].motivo).toBe('Compra');
-    expect(reception.MovimientoStock[0].tipoMovimiento).toBe('Entrada');
+    expect(reception.MovimientoStock[0].tipoMovimiento).toBe('ENTRADA');
   });
 
   it('MS-P-09: productive devolucion flow keeps working (crearDevolucion, W-2)', async () => {
@@ -392,7 +393,7 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     const movements = await prisma.movimientoStock.findMany({ where: { motivo: 'Devolucion' } });
     const own = movements.filter((m) => m.productoId === productA.id);
     expect(own.length).toBeGreaterThanOrEqual(1);
-    expect(own[0].tipoMovimiento).toBe('Salida');
+    expect(own[0].tipoMovimiento).toBe('SALIDA');
   });
 
   it('MS-P-09A: resolves a purchase-linked lot automatically when loteId is omitted', async () => {
@@ -402,7 +403,8 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
         businessId: companyA.id,
         productoId: productA.id,
         loteId: batchD.id,
-        tipoMovimiento: 'Entrada',
+        tipoMovimiento: 'ENTRADA',
+        causa: 'COMPRA',
         cantidad: 10,
         motivo: 'Compra',
         referenciaId: purchaseA.id,
@@ -494,14 +496,14 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     const reference = uniqueCode('11');
 
     await db.$transaction(async (tx) =>
-      inventory.deductStock(tx, companyA.id, productA.id, 2, 'Venta', reference, userA.id),
+      inventory.deductStock(tx, companyA.id, productA.id, 2, 'Venta', 'VENTA', reference, userA.id),
     );
 
     const movements = await prisma.movimientoStock.findMany({ where: { referenciaId: reference } });
     expect(movements.length).toBeGreaterThanOrEqual(1);
     for (const m of movements) {
       expect(m.productoId).toBe(productA.id);
-      expect(m.tipoMovimiento).toBe('Salida');
+      expect(m.tipoMovimiento).toBe('SALIDA');
     }
   });
 
@@ -538,12 +540,12 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
       const results = await Promise.allSettled([
         inventory.registerAdjustment(
           companyA.id,
-          { loteId: batch.id, cantidad: -1, motivo: reason },
+          { loteId: batch.id, cantidad: -1, causa: 'OTRO', motivo: reason },
           userA.id,
         ),
         inventory.registerAdjustment(
           companyA.id,
-          { loteId: batch.id, cantidad: -1, motivo: reason },
+          { loteId: batch.id, cantidad: -1, causa: 'OTRO', motivo: reason },
           userA.id,
         ),
       ]);

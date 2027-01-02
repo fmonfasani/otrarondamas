@@ -59,7 +59,7 @@ describe('stored roles in the panel', () => {
   });
 });
 
-/** OR-B4-086 — a ready-made profile the business has not used yet. */
+/** OR-B4-087 — a ready-made profile the business has not used yet. */
 const analyst = {
   id: null,
   codigo: 'ANALISTA_DE_NEGOCIO',

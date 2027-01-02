@@ -396,7 +396,7 @@ function CopyLink({ link }: Readonly<{ link: string }>) {
   );
 }
 
-/** The options of a role select; the ready-made profiles go grouped by area (OR-B4-086). */
+/** The options of a role select; the ready-made profiles go grouped by area (OR-B4-087). */
 function RoleChoices({ roles }: Readonly<{ roles: readonly RoleOption[] }>) {
   const { plain, groups } = roleGroups(roles);
   const option = (r: RoleOption) => (

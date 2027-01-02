@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Versión | 0.2, 2027-01-02 |
-| Estado | D-PRO-01 A aprobada en OR-B4-084 y **D-PRO-02..06 en OR-B4-086** (2027-01-02). P1 hecho para quien recibe un rol guardado; los 5 roles fijos siguen con la matriz. P2 programado. P3 y P4 aprobados como rumbo, sin programar: su cambio de base de datos pide autorización propia |
+| Estado | D-PRO-01 A aprobada en OR-B4-084 y **D-PRO-02..06 en OR-B4-087** (2027-01-02). P1 hecho para quien recibe un rol guardado; los 5 roles fijos siguen con la matriz. P2 programado. P3 y P4 aprobados como rumbo, sin programar: su cambio de base de datos pide autorización propia |
 | Extiende | [05-AUTHORIZATION-SPEC.md](05-AUTHORIZATION-SPEC.md) v0.9 y las plantillas de rol de OR-B4-060 |
 | Código verificado | `apps/api/src/authorization/canonical-permissions.ts`, `role-templates.ts`, `business-roles.ts` en `d250615d` |
 

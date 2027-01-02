@@ -44,7 +44,7 @@ export function withStoredRoles(
   };
 }
 
-/** OR-B4-086: the ready-made profiles by area, each with what it can do in words. */
+/** OR-B4-087: the ready-made profiles by area, each with what it can do in words. */
 export function profilesByFamily(catalog: RoleCatalog, roles: readonly StoredRole[]) {
   const profiles = roles.filter((r) => r.familia);
   return [...new Set(profiles.map((r) => r.familia as string))].map((familia) => ({

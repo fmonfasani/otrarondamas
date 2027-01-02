@@ -14,7 +14,7 @@ export type AssignableRole = (typeof INVITABLE_ROLES)[number];
 export interface RoleChoice {
   rol?: AssignableRole;
   rolNegocioId?: string;
-  /** OR-B4-086: the code of a ready-made profile the Business has not used yet. */
+  /** OR-B4-087: the code of a ready-made profile the Business has not used yet. */
   perfil?: string;
 }
 

@@ -546,7 +546,7 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
       businessId: companyA.id,
       productoId: productA.id,
       loteId: batchA.id,
-      tipoMovimiento: 'Salida',
+      tipoMovimiento: 'SALIDA',
       motivo: 'Venta',
       usuarioId: legacyUserA.id,
     });
