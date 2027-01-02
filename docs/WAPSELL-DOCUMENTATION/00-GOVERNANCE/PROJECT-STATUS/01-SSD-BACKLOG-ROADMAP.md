@@ -120,7 +120,7 @@ Tienen SSD y código, pero no un número de módulo. Falta decidir si llevan fil
 
 | Documento | Amplía | Estado | PRs |
 |---|---|---|---|
-| SSD-SUC-001 Multisucursal | M30, M07, M10 | Etapa 1 en producción (sucursales y alcance de las personas). Faltan cajas y stock por sucursal: hasta entonces no se abre una segunda | #890, #891, #902 |
+| SSD-SUC-001 Multisucursal | M30, M07, M10 | Etapa 1 en producción (sucursales y alcance de las personas). Etapa 3 (stock y transferencias) programada, sin mergear; etapa 2 (cajas), sin subir. Hasta tener las dos no se abre una segunda. Roadmap en §36.8 | #890, #891, #902, #910, #929, #930, #932, #934 |
 | SSD-PINV-001 Separar Productos e Inventario | M10, M11 | Fase 1 en producción | #869, #885, #887 |
 | SSD-CAT-FOTO-001 Fotos de productos | M11 | Galería, sin fondo, ajuste y estilo en producción | #861, #862, #865 a #867 |
 | SSD-CTA-001 Cuenta corriente | M19, M33 | En producción | #868, #870, #871 |

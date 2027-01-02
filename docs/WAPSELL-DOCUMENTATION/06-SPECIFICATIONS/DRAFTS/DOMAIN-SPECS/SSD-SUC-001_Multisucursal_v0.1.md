@@ -634,7 +634,7 @@ No hay outbox general en el código (solo el registro de Atribución). Hasta que
 
 - Todas las pantallas siguen la skill `panel-layout` v1.3 y los tokens de `wapsell.css`.
 - **Color:** el pedido nombra terracota `#E07A5F` como acento. El Owner decidió el 2026-12-29 no usar más marrón ni terracota, y ninguno de los dos colores del pedido está hoy en el panel. Se usan los tokens vigentes (D-SUC-14).
-- El selector vive en el encabezado global. La elección se guarda en la cookie de sesión del panel y se valida en cada pedido.
+- El selector vive en el encabezado global. La elección se guarda en su propia cookie (`ws_sucursal`) y la API la valida en cada pedido.
 - Con una sola sucursal, el selector no se dibuja.
 
 ```mermaid
@@ -671,9 +671,231 @@ Estados comunes: carga con esqueleto, vacío con una acción, error con «Reinte
 | SUC-V09 Por sucursal | Ventas, ticket promedio, margen y resultado por local y total; «sin asignar» aparte | Filtrar, exportar | Antes de E5, solo lo comercial | Suma de locales más «sin asignar» = total |
 | SUC-V10 Consolidado | Resultados, balance y mayor con filtro de sucursal; eliminaciones visibles | Abrir hasta el asiento y su origen | Aviso si el período está abierto | «Entre sucursales» da cero |
 
-Flujo de recepción: la persona escribe lo recibido → el panel calcula el faltante → `POST …/recibir` con `version` y clave → la API bloquea la transferencia, valida alcance y cantidades → crea lotes y movimientos → responde el nuevo estado → la pantalla muestra el resultado y el historial suma una línea.
+### 27.1 Lo que vale para todas
 
-Indicadores:
+| Tema | Regla |
+|---|---|
+| Marco | Skill `panel-layout` v1.3: `PageHeader`, `KpiCards`, `.ws-workspace`, `StatusPill` y los tokens vigentes |
+| Sucursal | La API aplica la sucursal elegida en el encabezado. Ninguna pantalla la manda por su cuenta ni filtra en el navegador |
+| Carga | El panel dibuja en el servidor: la pantalla llega con sus datos. Mientras se guarda, los botones quedan deshabilitados |
+| Error | El texto de la API, en un aviso con `role="alert"`, arriba o en la tarjeta que se usó. Lo escrito no se pierde |
+| Éxito | Un aviso en la misma tarjeta, sin ventana |
+| Fuera de alcance | 404, igual que lo que no existe (BR-SUC-009) |
+| Dos clics o un reintento | Lo que mueve mercadería o plata lleva una clave en el formulario: se hace una vez |
+| Celular | Debajo de 1280 px, una sola columna; las tablas se desplazan dentro de su tarjeta; controles de 44 px |
+| Accesibilidad | Cada control tiene etiqueta visible o `aria-label`; todo se usa con teclado; el color nunca es la única señal |
+| Process Intelligence | Ninguna pantalla manda eventos propios. Los hechos los escribe la API (§25, §28) y la visita la cuenta Uso de funciones |
+
+Cada vista lleva su estado: **IMPLEMENTADO** (en `main`), **EN PR** (programado, sin mergear) o **PROPUESTO**.
+
+### 27.2 Selector de sucursal — IMPLEMENTADO
+
+| Tema | Detalle |
+|---|---|
+| Objetivo y proceso | Elegir en qué sucursal se trabaja. P-SUC-03 |
+| Quién | Todo el equipo que alcanza dos o más sucursales sin desactivar. Con una, no se dibuja |
+| Dónde | Encabezado global, en todas las pantallas del panel (`BranchSelector.tsx`) |
+| Datos | «Todas las sucursales» y las de la persona. La de solo lectura lo dice en su nombre. Las desactivadas no están: se miran desde «Todas» |
+| Acción | Al cambiar, `POST /panel/sucursal` guarda la elección en la cookie `ws_sucursal` y vuelve a la lista de la sección, porque lo que estaba abierto puede ser de otra sucursal |
+| Validación | La cookie es una preferencia. La API la valida en cada pedido (`x-sucursal-id`) |
+| Casos | Si la sucursal guardada ya no es suya, el panel borra la elección y recarga |
+| Falta | Con un formulario a medio cargar, pedir confirmación antes de cambiar |
+| Endpoints | `GET /sucursales/mi-contexto` |
+| Aceptación | La pantalla recarga con datos de esa sucursal. Con «Todas», vender, comprar o mover stock responde «Elegí en qué sucursal estás trabajando.» |
+
+### 27.3 SUC-V01 Sucursales — IMPLEMENTADO
+
+| Tema | Detalle |
+|---|---|
+| Objetivo y proceso | Ver los locales y abrir otro. P-SUC-01 |
+| Ruta y entrada | `/panel/sucursales`, desde Ajustes |
+| Quién | La ven Owner y Admin (`BRANCHES_VIEW`). Abrir una, solo el Owner (D-SUC-15) |
+| Layout | A la izquierda, la tabla; a la derecha, el detalle de la elegida (V02), sus puntos de venta (V03) y «Abrir una sucursal» |
+| Datos | Uso del plan («2 de 3 sucursales»), código, nombre, si es la principal, si atiende la tienda, responsable y estado |
+| Acción | Abrir: código, nombre, dirección, teléfono, email y responsable. Se crean juntos la sucursal, su depósito y el punto de venta 01 |
+| Validaciones | Código de 1 a 10 letras, números o guiones, único y sin cambio posterior; nombre de 2 a 60, único; email válido; el responsable es del equipo |
+| Bloqueos | En el tope del plan: lo explica y enlaza a «Tu plan». Con la bandera apagada: «Abrir más sucursales todavía no está disponible.» |
+| Endpoints | `GET /sucursales`, `POST /sucursales` |
+| Eventos | `BranchCreated`; auditoría `SUCURSAL_CREADA` |
+| Falta | Ventas de hoy y caja abierta o cerrada de cada una: dependen de E2 |
+| Aceptación | El uso coincide con la base. Dos altas a la vez no pasan el tope |
+
+### 27.4 SUC-V02 Detalle — IMPLEMENTADO
+
+| Tema | Detalle |
+|---|---|
+| Objetivo y proceso | Corregir datos, elegir la que atiende la tienda y desactivar. P-SUC-04 |
+| Ruta y entrada | `/panel/sucursales?sucursal=<id>`, desde la tabla de V01 |
+| Quién | Edita el Owner. El Admin ve los datos de contacto |
+| Datos | Nombre, dirección, teléfono, email, responsable y estado. En solo lectura, explica por qué |
+| Acciones | Guardar datos; «Que atienda la tienda online» (D-SUC-10 A, exactamente una); desactivar; activar |
+| Confirmación | Desactivar pregunta: no se va a poder vender desde ahí y su historial queda |
+| Bloqueos | La principal y la que atiende la tienda no se desactivan. Con pendientes, la API los nombra: pedidos sin terminar, mercadería, transferencias (E3) y caja abierta (E2) |
+| Endpoints | `PATCH /sucursales/:id`, `POST /sucursales/:id/{desactivar,reactivar,tienda-online}` |
+| Eventos | `BranchDeactivated`, `BranchSetReadOnly`; auditoría `SUCURSAL_EDITADA`, `_ACTIVADA`, `_DESACTIVADA`, `_TIENDA_ONLINE` |
+| Aceptación | No se desactiva con pendientes. Reactivar pide lugar en el plan |
+
+### 27.5 SUC-V03 Puntos de venta — IMPLEMENTADO
+
+| Tema | Detalle |
+|---|---|
+| Objetivo y proceso | Los mostradores de un local. P-SUC-01 crea el primero |
+| Ruta y entrada | Tarjeta del detalle, en `/panel/sucursales` |
+| Quién | El Owner agrega, activa y desactiva. El Admin mira |
+| Datos | Código, nombre y estado |
+| Acciones | Agregar (código y nombre); activar o desactivar cada uno, con su nombre en la etiqueta del botón |
+| Validaciones | Código único en la sucursal. Siempre queda uno activo: «Cada sucursal necesita al menos un punto de venta activo.» |
+| Endpoints | `POST /sucursales/:id/puntos-de-venta`, `PATCH /sucursales/:id/puntos-de-venta/:pointId` |
+| Eventos | Auditoría `PUNTO_VENTA_CREADO`, `PUNTO_VENTA_EDITADO` |
+| Falta | Caja (E2), depósito (con V04) y número de ARCA, opcional y aparte del código (SPEC-BIL-001) |
+| Aceptación | No se puede desactivar el último |
+
+### 27.6 SUC-V04 Depósitos — PROPUESTO
+
+Hoy cada sucursal tiene un depósito, que se crea con ella. Mientras sea uno solo, esta pantalla no agrega nada: el stock del depósito es el de la sucursal. Se hace cuando un negocio necesite dos depósitos en el mismo local.
+
+| Tema | Detalle |
+|---|---|
+| Objetivo y proceso | Ver y nombrar los depósitos de una sucursal. P-SUC-01 crea el primero |
+| Quién | Crea, renombra y desactiva el Owner. El Gestor de stock mira los de sus sucursales |
+| Datos | Nombre, si es el principal, productos con stock y valor a costo. El costo, solo para quien ve compras (D-SRC-05 A) |
+| Acciones | Crear, renombrar, elegir el principal, desactivar |
+| Validaciones | Nombre único en el negocio. No se desactiva con stock, con transferencias en curso ni si es el principal |
+| Vacío | No existe: toda sucursal tiene al menos uno |
+| Endpoints | Por diseñar junto con la pantalla |
+| Aceptación | El valor suma lo mismo que Inventario |
+
+### 27.7 SUC-V05 Personas — IMPLEMENTADO
+
+| Tema | Detalle |
+|---|---|
+| Objetivo y proceso | Decir quién trabaja en cada local. P-SUC-02 |
+| Ruta y entrada | Tarjeta «Dónde trabaja cada persona», en `/panel/sucursales`. Aparece con dos o más sucursales |
+| Quién | Solo el Owner (`BRANCH_ACCESS_MANAGE`) |
+| Datos | Una fila por persona activa, con «Todas» y una casilla por sucursal. El Owner figura marcado y fijo |
+| Acción | Guardar, persona por persona |
+| Validaciones | Al menos una sucursal, o «Todas». «Todas» incluye las que se abran después |
+| Endpoints | `GET /sucursales/personas`, `PUT /sucursales/personas/:membershipId` |
+| Eventos | `BranchAccessChanged`; auditoría `SUCURSAL_PERSONAS`, con antes y después |
+| Aceptación | Rige en el pedido siguiente, sin volver a entrar |
+
+### 27.8 SUC-V06 Transferencias — EN PR (#934)
+
+| Tema | Detalle |
+|---|---|
+| Objetivo y proceso | Saber qué hay para enviar y para recibir, y pedir mercadería. P-SUC-07 |
+| Ruta y entrada | `/panel/inventario/transferencias`, pestaña de Inventario. Solo en negocios con más de una sucursal, también para quien trabaja en una sola |
+| Quién | Owner, Admin y Gestor de stock. Pedir: `STOCK_TRANSFER_REQUEST` |
+| Layout | Tres tarjetas que filtran («Para enviar», «Para recibir», «Todas») y la lista |
+| Datos | Número, origen → destino, antigüedad, estado, unidades y productos. Lo pendiente, de la más vieja a la más nueva; «Todas», al revés. De a 50 |
+| Vacío | «No hay nada para enviar.», «No hay nada en camino.», «Todavía no moviste mercadería entre sucursales.» |
+| Endpoints | `GET /inventario/transferencias?vista=&pagina=` |
+| Aceptación | Solo aparecen las que tocan las sucursales que se están mirando |
+
+**«Pedir mercadería»** (`/panel/inventario/transferencias/nueva`): buscar productos por nombre o código, agregarlos con su cantidad, elegir de dónde sale y a dónde va, nota opcional. Se puede pedir a una sucursal donde la persona no trabaja: se ve su nombre, no su stock.
+
+`Pedir → el panel revisa sucursales distintas, un producto y cantidades → POST /inventario/transferencias → BR-SUC-032 y unidad de cada producto → transferencia SOLICITADA y su historial → abre V07 → StockTransferRequested`
+
+### 27.9 SUC-V07 Detalle y recepción — EN PR (#934)
+
+| Tema | Detalle |
+|---|---|
+| Objetivo y proceso | Ver una transferencia y dar el paso que sigue. P-SUC-07 |
+| Ruta y entrada | `/panel/inventario/transferencias/:id`, desde V06 |
+| Quién | Quien trabaja en el origen o en el destino. La API devuelve en `pasos` lo que esa persona puede hacer ahora, y la pantalla ofrece solo eso |
+| Layout | A la izquierda, la mercadería y el historial; a la derecha, una tarjeta por paso |
+| Datos | Por producto: pedido, aprobado, enviado, recibido, dañado y no llegó. En el historial: quién, cuándo y motivo |
+| Sin paso propio | «El paso que sigue es de otra persona.» |
+| Choque | Si otro la movió: «La transferencia cambió mientras la mirabas. Actualizá.» |
+
+| Paso | Qué carga la persona | Confirmación | Efecto |
+|---|---|---|---|
+| Aprobar | Cantidad por producto, hasta lo pedido | — | Reserva en el origen |
+| Rechazar | Motivo, obligatorio | — | Termina |
+| Preparar | Nada | — | Avisa que se está armando |
+| Despachar | Nada: sale lo aprobado | Sí | Sale del stock, primero lo que vence antes |
+| Recibir | Por lote: llegó bien, dañado, no llegó. Motivo si hay diferencia | La cuenta se ve antes de guardar | Entra lo bueno; lo no anotado sigue en camino |
+| Resolver | Por lote: se perdió, apareció o volvió. Motivo, obligatorio | Sí | Cierra |
+| Cancelar | Motivo, opcional | Sí | Libera lo reservado. Después de despachar no se ofrece |
+
+`Recibir → el panel suma y avisa si no da → POST …/recibir con version y clave → BR-SUC-034, 039 y 044 → lotes, movimientos, historial y auditoría en una transacción → nuevo estado → la pantalla muestra el resultado → StockTransferReceived`
+
+Estados de pantalla:
+
+```mermaid
+stateDiagram-v2
+  [*] --> Leyendo
+  Leyendo --> ConPaso : hay un paso para la persona
+  Leyendo --> SoloMirar : el paso es de otra o terminó
+  ConPaso --> Guardando : enviar
+  Guardando --> Leyendo : guardado
+  Guardando --> ConPaso : error, con lo escrito
+  ConPaso --> Cambio : otro la movió
+  Cambio --> Leyendo : actualizar
+```
+
+Aceptación: 100 enviados, 95 recibidos y 5 que no llegaron cuadran antes de guardar. Un doble clic no recibe dos veces.
+
+### 27.10 SUC-V08 Pasar efectivo — PROPUESTO (E2)
+
+| Tema | Detalle |
+|---|---|
+| Objetivo y proceso | Mover efectivo de una caja a otra sin que parezca ingreso ni gasto. P-SUC-06 |
+| Entrada | Caja |
+| Quién | `CASH_TRANSFER`: Owner, y Admin si opera las dos sucursales (§6) |
+| Datos | Caja de origen y de destino, efectivo esperado de cada una, monto y nota |
+| Acciones | Enviar desde una caja; confirmar lo que llegó en la otra (D-SUC-07 A) |
+| Validaciones | Las dos cajas abiertas; monto mayor a cero y hasta el efectivo esperado; si llega otro monto, motivo |
+| Bloqueos | Una caja cerrada lo dice y no deja seguir |
+| Endpoints | `POST /caja/transferencias`, `POST /caja/transferencias/:id/recibir` |
+| Eventos | `CashTransferSent`, `CashTransferReceived` |
+| Aceptación | El esperado de cada caja cambia una sola vez |
+
+### 27.11 SUC-V09 Por sucursal — PROPUESTO (E5)
+
+| Tema | Detalle |
+|---|---|
+| Objetivo y proceso | Saber qué local gana plata |
+| Entrada | Reportes |
+| Quién | Solo el Owner (D-SUC-20) |
+| Layout | Período, tarjetas del total y una tabla con una fila por sucursal, una «Sin asignar» y el total |
+| Datos | Ventas, ticket promedio, margen, gastos propios, gastos repartidos y resultado, antes y después del reparto (BR-SUC-053). Si faltan costos cargados, lo dice |
+| Acciones | Cambiar el período, abrir el detalle de un local, exportar, elegir la regla de reparto (D-SUC-12 A) |
+| Vacío | «Todavía no hay ventas en este período.» |
+| Endpoints | `GET /reportes/resultados?sucursal=…` |
+| Aceptación | Suma de locales más «Sin asignar» = total |
+
+### 27.12 SUC-V10 Consolidado — PROPUESTO (E6)
+
+| Tema | Detalle |
+|---|---|
+| Objetivo y proceso | Resultados, balance y mayor, por sucursal y del negocio |
+| Entrada | Contabilidad |
+| Quién | El Owner y, para leer, el contador externo (D-ACC-07) |
+| Datos | Estado del período, cuentas con filtro de sucursal y las eliminaciones «Entre sucursales» a la vista |
+| Acciones | Filtrar, abrir una cuenta hasta el asiento y el hecho que lo originó, exportar, cerrar el período |
+| Bloqueos | Con el período abierto, avisa que los números pueden cambiar. No se cierra si «Entre sucursales» no da cero (BR-SUC-061) |
+| Endpoints | Los de SSD-ACC-001 |
+| Aceptación | «Entre sucursales» da cero en el consolidado |
+
+### 27.13 Recorrido principal
+
+```mermaid
+journey
+  title Reponer Centro con mercadería de Norte
+  section Centro
+    Ve que le falta stock: 2: Gestor de Centro
+    Pide mercadería en V06: 4: Gestor de Centro
+  section Norte
+    Aprueba en V07: 4: Admin de Norte
+    Prepara y despacha: 4: Gestor de Norte
+  section Centro
+    Cuenta y anota lo que llegó: 4: Gestor de Centro
+  section Diferencia
+    Resuelve lo que faltó: 3: Owner
+```
+
+### 27.14 Indicadores
 
 | Indicador | Fórmula |
 |---|---|
@@ -815,6 +1037,50 @@ En producción desde el 2027-01-02 (PR #902): §6, §16 (reglas E1), el selector
 | Crear no usa `idempotencyKey`: el código único evita el duplicado | No hace falta |
 | Cambiar de sucursal con un formulario a medio cargar no pide confirmar | Antes de prender la bandera |
 | El código del punto de venta es único en su sucursal, no en el negocio | Así queda |
+
+### 36.6 Etapa 2, cajas por sucursal
+
+Programada en una rama local, sin subir al 2027-01-02. Su estado y sus diferencias se anotan acá cuando abra su PR.
+
+### 36.7 Estado de la etapa 3
+
+Al 2027-01-02: el requisito D-INV-01 está en `main` (PR #929). El stock por sucursal (PR #930), la API de transferencias (PR #932) y sus pantallas (PR #934) están programados y sin mergear. §36.3 queda resuelta así en el #930.
+
+| Diferencia con lo diseñado | Por qué, o queda para |
+|---|---|
+| Un depósito por sucursal: el principal | SUC-V04, cuando un negocio necesite dos |
+| El stock mínimo y la fecha del último conteo siguen siendo del producto, no de la sucursal | Después de E3 |
+| El valor del stock en Rentabilidad sigue a las sucursales que se miran; lo que está en camino cuenta en la que lo envió | D-SUC-16 A. El costo promedio sí pesa todo el negocio |
+| Un pedido de la tienda toma siempre la sucursal que atiende la tienda, no la de quien confirma el pago | Corrige la etapa 1 (D-SUC-10 A) |
+| La transferencia no tiene BORRADOR, y RECIBIDA es final | Nadie usaría esos dos pasos |
+| Se envía y se recibe por lote (`TransferenciaStockLote`), no por producto | BR-SUC-044: el vencimiento viaja con la mercadería |
+| Se despacha lo aprobado | Para mandar menos, se cancela y se pide de nuevo |
+| Lo perdido no genera otro movimiento de stock: ya salió al despachar. Queda en la transferencia | E5 lo toma de ahí como pérdida |
+| La auditoría se llama `TRANSFERENCIA_STOCK_*` | `TRANSFERENCIA_*` ya es la transferencia bancaria de un cliente |
+
+### 36.8 Roadmap por fases
+
+Cada fase es un PR, o varios en orden. Mergear a `main` publica en producción con sus migraciones, y lo hace el Owner. Todas las migraciones previstas solo agregan (D-SUC-21).
+
+| Fase | Entregable | Depende de | Migraciones | Cómo se prueba | Estado al 2027-01-02 |
+|---|---|---|---|---|---|
+| E1 Sucursales y permisos | Sucursal, punto de venta, alcance, selector | — | `20270124010000`, `20270124020000` | UAT-SUC-01, 02, 06, 10 | En producción |
+| E2 Cajas y puntos de venta | Una caja por sucursal, pasar efectivo, V08 | E1 | `20270127020000`, `20270127030000`, en su rama | Dos cajas abiertas y cerradas el mismo día; UAT-SUC-05 | Programada, sin subir |
+| E3a Stock por sucursal | Cada local vende, cuenta y carga lo suyo | E1, D-INV-01 | `20270129010000` | `ssd-suc-001-stock`; UAT-SUC-03 | PR #930 |
+| E3b Transferencias | Pedir, aprobar, enviar, recibir, resolver | E3a | `20270129020000` a `20270129040000` | `ssd-suc-001-transferencias`; escenarios 3, 4 y 7 de §34 | PR #932 |
+| E3c Pantallas | V06 y V07 | E3b | Ninguna | `stock-transfers.test.tsx`; UAT-SUC-04 | PR #934 |
+| **Habilitación** | Abrir la segunda sucursal en un negocio de prueba | E2 y E3 en producción, y la lista de abajo | Ninguna | UAT-SUC-01 a 06 y 10, a mano, en ese negocio | Pendiente |
+| E4 Compras, pedidos y precios | Recibir en una sucursal, reasignar un pedido, elegir dónde retirar, precio propio | E3 | Precio por sucursal y datos de retiro | BR-SUC-040 a 042: reasignar libera y reserva junto | Sin empezar |
+| E5 Resultados por sucursal | V09 y reparto de gastos | E3; SSD-FIN-001 F1 a F3 | Sucursal en el gasto, reglas de reparto | Suma de locales más «sin asignar» = total; UAT-SUC-07, 08 | Sin empezar |
+| E6 Contabilidad | V10, asientos y cierres por sucursal | E5; SSD-ACC-001; revisión del contador | Las de SSD-ACC-001 | Todo asiento cuadra en total y por sucursal | Sin empezar |
+
+Antes de la habilitación faltan, además de E2 y E3:
+
+1. El dueño elige qué sucursales siguen al bajar de plan (§36.4).
+2. Cambiar de sucursal con un formulario a medio cargar pide confirmar (§27.2).
+3. «Stock por local» pasa de Franquicia a Cadena en la lista de planes (D-SUC-01 A; `apps/api/src/negocio/planes.ts`).
+
+E4 y E5 no dependen entre sí. Ninguna fase espera una decisión del Owner; E6 espera al contador.
 
 ## 37. Riesgos y decisiones pendientes
 
