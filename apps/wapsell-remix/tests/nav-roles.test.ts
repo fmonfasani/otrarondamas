@@ -13,7 +13,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(labels('OWNER')).toEqual([
       'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Transferencias', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes', 'Cuenta corriente',
       'Productos', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Combos', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Proveedores', 'Sugerencia', 'Comparar', 'A pagar', 'Facturas y remitos', 'Equipo', 'Mi legajo', 'Roles y permisos',
-      'Cobros', 'Reembolsos', 'Configuración · Mercado Pago y CUIT', 'Creadores', 'Favoritos', 'Atribución', 'Reportes', 'Auditoría', 'Rentabilidad', 'Ajustes', 'Tu marca', 'Tu plan', 'Pedidos a Wapsell',
+      'Cobros', 'Reembolsos', 'Configuración · Mercado Pago y CUIT', 'Creadores', 'Favoritos', 'Atribución', 'Reportes', 'Ingresos y gastos', 'Auditoría', 'Rentabilidad', 'Ajustes', 'Tu marca', 'Tu plan', 'Pedidos a Wapsell',
 
     ]);
   });
@@ -29,6 +29,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(labels('ADMIN')).not.toContain('Pedidos a Wapsell'); // OR-B4-060 C3: Owner only
     expect(labels('ADMIN')).toContain('Equipo');
     expect(labels('ADMIN')).toContain('Reportes'); // OR-B4-036: REPORTS_VIEW
+    expect(labels('ADMIN')).not.toContain('Ingresos y gastos'); // D-FIN-16 C: Owner only
     expect(labels('ADMIN')).not.toContain('Rentabilidad'); // D-FIN-16 C: Owner only
   });
 
@@ -47,7 +48,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(48); // SSD-RNT-001 adds Rentabilidad, SSD-CAT-COMBO-001 adds Combos, OR-B4-081 adds Cuenta corriente, D-PAY-24 adds Transferencias, OR-B4-074 adds Tu plan, D-PROC-12 adds Comparar, SSD-PROC-DOC-001 adds Facturas y remitos, D-PROC-02 adds Proveedores + Sugerencia, D-PROC-20 adds A pagar, D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3, SSD-CRE-001 adds Creadores + Favoritos, SSD-ATR-001 adds Atribución, SSD-INV-QR-001 adds Etiquetas y QR + Inventarios
+    expect(labels()).toHaveLength(49); // OR-B4-083 adds Ingresos y gastos, SSD-RNT-001 adds Rentabilidad, SSD-CAT-COMBO-001 adds Combos, OR-B4-081 adds Cuenta corriente, D-PAY-24 adds Transferencias, OR-B4-074 adds Tu plan, D-PROC-12 adds Comparar, SSD-PROC-DOC-001 adds Facturas y remitos, D-PROC-02 adds Proveedores + Sugerencia, D-PROC-20 adds A pagar, D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3, SSD-CRE-001 adds Creadores + Favoritos, SSD-ATR-001 adds Atribución, SSD-INV-QR-001 adds Etiquetas y QR + Inventarios
   });
 
   it('keeps Compras apart from the inventory, for stock roles only (D-PROC-02)', () => {
@@ -78,6 +79,7 @@ describe('active section and tab', () => {
     expect(at('/panel/mercaderia/combos')).toEqual(['Gestión de Inventario', 'Combos']);
     expect(at('/panel/mercaderia')).toEqual(['Gestión de Inventario', 'Productos']);
     expect(at('/panel/inventario/conteo')).toEqual(['Gestión de Inventario', 'Stock']);
+    expect(at('/panel/reportes/ingresos-y-gastos')).toEqual(['Reportes', 'Ingresos y gastos']);
     expect(at('/panel/auditoria/xyz')).toEqual(['Reportes', 'Auditoría']);
     expect(at('/panel/reportes/rentabilidad')).toEqual(['Reportes', 'Rentabilidad']);
     expect(at('/panel/caja')).toEqual(['Caja', 'Caja']);

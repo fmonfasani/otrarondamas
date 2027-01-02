@@ -1053,6 +1053,23 @@ export const MODULES: readonly Modulo[] = [
         ],
       },
       {
+        clave: 'ingresos-gastos',
+        nombre: 'Ingresos y gastos',
+        ruta: '/reportes/ingresos-y-gastos',
+        subfunciones: [
+          {
+            clave: 'ingresos-gastos.ver',
+            nombre: 'Ver lo que entró y salió',
+            senales: [screen('/reportes/ingresos-y-gastos')],
+          },
+          {
+            clave: 'ingresos-gastos.anotar',
+            nombre: 'Anotar gastos',
+            senales: [audit('GASTO_ANOTADO', 'GASTO_ANULADO')],
+          },
+        ],
+      },
+      {
         clave: 'rentabilidad',
         nombre: 'Rentabilidad',
         ruta: '/reportes/rentabilidad',

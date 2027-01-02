@@ -806,6 +806,8 @@ model Empresa {
   CobroDeudaAnterior      CobroDeudaAnterior[]
   CreditoCliente          CreditoCliente[]
   AcuerdoPago             AcuerdoPago[]
+  Gasto                   Gasto[]
+  IngresoAnotado          IngresoAnotado[]
 }
 
 /// OR-B4-074 (Owner 2026-12-30): the Business pays its Wapsell plan every month, debited from its
@@ -1324,6 +1326,47 @@ model CobroDeudaAnterior {
   @@unique([businessId, id])
   @@unique([businessId, idempotencyKey])
   @@index([businessId, deudaAnteriorId])
+}
+
+/// OR-B4-083: money the business paid outside purchases and the cash register (rent, wages, taxes…).
+/// It touches neither the register nor the stock.
+model Gasto {
+  id              String    @id @default(uuid())
+  businessId      String
+  usuarioId       String
+  fecha           DateTime  @db.Date
+  /// CHECK Gasto_categoria_catalogo.
+  categoria       String
+  monto           Decimal   @db.Decimal(18, 2)
+  nota            String?
+  idempotencyKey  String?
+  /// Written by mistake: it stays, and counts no more.
+  anuladoAt       DateTime?
+  anuladoPorId    String?
+  motivoAnulacion String?
+  createdAt       DateTime  @default(now())
+  Empresa         Empresa   @relation(fields: [businessId], references: [id])
+  Usuario         Usuario   @relation("Gasto_usuario", fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  AnuladoPor      Usuario?  @relation("Gasto_anuladoPor", fields: [businessId, anuladoPorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, idempotencyKey])
+  @@index([businessId, fecha])
+}
+
+/// OR-B4-083: what came in on a day kept on paper, before Wapsell. On such a day it is the whole
+/// income: the sales and collections of that day are not added to it.
+model IngresoAnotado {
+  id         String   @id @default(uuid())
+  businessId String
+  usuarioId  String
+  fecha      DateTime @db.Date
+  rubro      String
+  monto      Decimal  @db.Decimal(18, 2)
+  createdAt  DateTime @default(now())
+  Empresa    Empresa  @relation(fields: [businessId], references: [id])
+  Usuario    Usuario  @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, fecha, rubro])
 }
 
 /// OR-B4-082: what the Owner decided by hand for one customer. Without a row, the rules decide.
@@ -2348,6 +2391,9 @@ model Usuario {
   CreditosCliente                                  CreditoCliente[]
   AcuerdosPago                                     AcuerdoPago[]            @relation("AcuerdoPago_usuario")
   AcuerdosPagoAnulados                             AcuerdoPago[]            @relation("AcuerdoPago_anuladoPor")
+  Gastos                                           Gasto[]                  @relation("Gasto_usuario")
+  GastosAnulados                                   Gasto[]                  @relation("Gasto_anuladoPor")
+  IngresosAnotados                                 IngresoAnotado[]
 
   @@unique([businessId, id])
 }
