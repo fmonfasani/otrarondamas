@@ -90,6 +90,7 @@ describe('F1: Inventory Security & Integrity', () => {
             'VENTA',
             'ref-1',
             null, // userId can be null
+            'VISIBLE',
           );
         });
       } catch (e) {
@@ -111,6 +112,7 @@ describe('F1: Inventory Security & Integrity', () => {
             'VENTA',
             'ref-2',
             null,
+            'VISIBLE',
           );
         });
       } catch (e) {
@@ -188,6 +190,7 @@ describe('F1: Inventory Security & Integrity', () => {
             'VENTA',
             'ref-atom',
             'user-atom',
+            'VISIBLE',
           );
           // Simulate failure here (e.g., payment authorization fails)
           throw new Error('Simulated downstream failure');
@@ -239,6 +242,7 @@ describe('F1: Inventory Security & Integrity', () => {
           'VENTA',
           'ref-idem',
           null, // userId can be null
+          'VISIBLE',
         );
       });
 
@@ -353,6 +357,7 @@ describe('F1: Inventory Security & Integrity', () => {
             'VENTA',
             'ref-xtenant',
             null,
+            'VISIBLE',
           );
         });
         // Should not reach here

@@ -21,6 +21,7 @@ import { SalesService } from '../sales/sales.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { methodLabel } from '../payments/payment-methods';
 import { branchWhere } from '../branches/branch-scope';
+import { lotsOf } from '../branches/branch-stock';
 
 /**
  * OR-B4-034: a sale can be returned up to 10 days after it was made. OR-B4-035 rule 4: each
@@ -605,9 +606,17 @@ export class DevolucionesService {
     }
     if (remaining > 0) {
       // The sale's movements cover less than what comes back (e.g. data loaded before
-      // movements existed): the rest goes to the product's newest lot.
+      // movements existed): the rest goes to the product's newest lot, in the branch that sold it.
+      const sale = await tx.venta.findFirst({
+        where: { id: saleId, businessId: companyId },
+        select: { sucursalId: true },
+      });
       const newest = await tx.lote.findFirst({
-        where: { businessId: companyId, productoId: productId },
+        where: {
+          businessId: companyId,
+          productoId: productId,
+          ...lotsOf({ sucursalId: sale?.sucursalId }),
+        },
         orderBy: [{ vencimiento: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
       });
       if (!newest)

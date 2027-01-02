@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { AuditEntry } from '../auditoria/audit-catalog';
+import { acrossBranches } from '../branches/branch-scope';
 import type { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 
 const ZERO = new Prisma.Decimal(0);
@@ -149,10 +150,13 @@ export async function applyEntryCosts(
       precioSugerido: true,
     },
   });
-  const lots = await tx.lote.findMany({
-    where: { productoId: { in: ids } },
-    select: { productoId: true, cantidad: true },
-  });
+  // D-SUC-17: one cost per product in the whole business, so the average weighs every branch.
+  const lots = await acrossBranches(() =>
+    tx.lote.findMany({
+      where: { productoId: { in: ids } },
+      select: { productoId: true, cantidad: true },
+    }),
+  );
   const stock = new Map<string, Prisma.Decimal>();
   for (const lot of lots) {
     stock.set(lot.productoId, (stock.get(lot.productoId) ?? ZERO).plus(lot.cantidad));

@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
+import { lotsOf, storeStock, type StockOf } from '../branches/branch-stock';
 import { reservedByProduct } from '../inventory/reservations';
 import { STORE_PHOTO_SELECT, storePhotoRef } from '../catalog/product-photos';
 import {
@@ -46,18 +47,19 @@ const ZERO = new Prisma.Decimal(0);
 /** Base units available now of each product: what the lots hold less what orders reserved. */
 export async function availableUnits(
   db: Reader,
+  of: StockOf,
   productIds: string[],
 ): Promise<Map<string, number>> {
   const available = new Map<string, number>();
   if (productIds.length === 0) return available;
   const batches = await db.lote.findMany({
-    where: { productoId: { in: productIds } },
+    where: { productoId: { in: productIds }, ...lotsOf(of) },
     select: { productoId: true, cantidad: true },
   });
   for (const b of batches) {
     available.set(b.productoId, (available.get(b.productoId) ?? 0) + Number(b.cantidad));
   }
-  const reserved = await reservedByProduct(db, productIds);
+  const reserved = await reservedByProduct(db, of, productIds);
   for (const id of productIds) {
     available.set(id, Math.max(0, (available.get(id) ?? 0) - (reserved.get(id) ?? 0)));
   }
@@ -207,7 +209,7 @@ export async function storeCombos(db: Reader, now: Date = new Date()) {
     take: 50,
   });
   const ids = [...new Set(combos.flatMap((c) => c.ComboComponente.map((p) => p.productoId)))];
-  const available = await availableUnits(db, ids);
+  const available = await storeStock((of) => availableUnits(db, of, ids));
   return combos
     .map((combo) => {
       const parts = combo.ComboComponente.map((c) => ({

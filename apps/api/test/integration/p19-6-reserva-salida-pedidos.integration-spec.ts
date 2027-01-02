@@ -287,7 +287,7 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
       await scoped
         .forCompany(company)
         .$transaction((tx) =>
-          inventory.deductStock(tx, company, goods.id, 2, 'Venta', 'VENTA', id, user),
+          inventory.deductStock(tx, company, goods.id, 2, 'Venta', 'VENTA', id, user, 'VISIBLE'),
         );
       return id;
     };

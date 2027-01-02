@@ -72,6 +72,14 @@ export function requireOperatingBranchId(businessId: string): string | undefined
   if (!scope) return undefined;
   const id = operatingBranchId(businessId);
   if (!id) throw new BadRequestException('Elegí en qué sucursal estás trabajando.');
+  assertBranchOperates(businessId, id);
+  return id;
+}
+
+/** A branch in read only or closed is looked at, not operated. */
+export function assertBranchOperates(businessId: string, id: string | null | undefined): void {
+  const scope = currentBranchScope(businessId);
+  if (!scope || !id) return;
   const branch = scope.allowed.find((candidate) => candidate.id === id);
   if (branch?.estado !== 'ACTIVA') {
     throw new ConflictException(
@@ -80,7 +88,6 @@ export function requireOperatingBranchId(businessId: string): string | undefined
         : 'Esta sucursal está desactivada.',
     );
   }
-  return id;
 }
 
 type Where = Record<string, unknown>;
@@ -91,8 +98,8 @@ const through =
 
 /**
  * How each model is limited to some branches. Models with their own `sucursalId` and the ones that
- * hang from them. `PedidoItem` is left out on purpose: the stock an order reserves is read from it,
- * and until stage E3 the stock is one for the whole business.
+ * hang from them. Since stage E3 the stock is of each branch: its lots, what moved in them, the
+ * units its orders hold and its counts.
  */
 export const BRANCH_FILTERS: Readonly<Record<string, (ids: string[]) => Where>> = {
   Venta: own,
@@ -100,6 +107,18 @@ export const BRANCH_FILTERS: Readonly<Record<string, (ids: string[]) => Where>> 
   Compra: own,
   DevolucionCliente: own,
   VentaItem: through('Venta'),
+  PedidoItem: through('Pedido'),
+  Ubicacion: own,
+  Lote: through('Ubicacion'),
+  // A movement without a lot (older than lots in movements) is the business's, not a branch's.
+  MovimientoStock: (ids) => ({
+    OR: [{ loteId: null }, { Lote: { Ubicacion: own(ids) } }],
+  }),
+  SesionInventario: through('Ubicacion'),
+  // D-SUC-10 A: what the store sold and is not an order yet belongs to the branch that serves it.
+  CheckoutPedido: (ids) => ({
+    Empresa: { Sucursal: { some: { atiendeTienda: true, id: { in: ids } } } },
+  }),
   Pago: (ids) => ({
     OR: [
       { Venta: own(ids) },
@@ -117,7 +136,6 @@ export const BRANCH_FILTERS: Readonly<Record<string, (ids: string[]) => Where>> 
 
 /** Models with `sucursalId` that are not filtered yet, and why. */
 export const BRANCH_FILTER_PENDING: Readonly<Record<string, string>> = {
-  Ubicacion: 'E3: stock is still one for the whole business',
   AuditLog: 'the trail is the Owner’s (all) or one’s own entries',
   PuntoDeVenta: 'read through its branch, in branches.service.ts',
   MembershipSucursal: 'who works where; read only by the Owner',
@@ -137,8 +155,12 @@ export function withBranchFilter(
   return { ...where, AND: [...previous, filter(ids)] };
 }
 
-/** What a person starts in a branch. What is born from an order or a sale takes its branch. */
-const STARTS_IN_A_BRANCH = new Set(['Venta', 'Pedido', 'Compra']);
+/**
+ * What a person starts in a branch. What is born from an order or a sale takes its branch. An order
+ * is not here: all of them come from a checkout of the store, and the database gives them the branch
+ * that serves it (D-SUC-10 A), whoever confirmed the payment.
+ */
+const STARTS_IN_A_BRANCH = new Set(['Venta', 'Compra']);
 
 /** Stamps the branch on a new row. The caller never chooses it. */
 export function withBranchStamp(model: string, businessId: string, data: Where): Where {

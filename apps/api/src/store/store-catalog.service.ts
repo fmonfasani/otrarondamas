@@ -11,6 +11,7 @@ import {
 import { currentOffers } from '../offers/current-offers';
 import { sellingPrice, type PriceShown } from '../offers/offer-price';
 import { bestLinePrice } from '../offers/best-price';
+import { lotsOf, storeStock } from '../branches/branch-stock';
 import { reservedByProduct } from '../inventory/reservations';
 import { unitListPrice } from '../catalog/presentations';
 import { storedAttributes } from '../catalog/product-attributes';
@@ -123,10 +124,13 @@ export class StoreCatalogService {
           descuentoPorcentaje: true,
         },
       }),
-      db.lote.findMany({
-        where: { Producto: published },
-        select: { productoId: true, cantidad: true },
-      }),
+      // D-SUC-10 A: the store sells what the branch that prepares its orders has.
+      storeStock((of) =>
+        db.lote.findMany({
+          where: { Producto: published, ...lotsOf(of) },
+          select: { productoId: true, cantidad: true },
+        }),
+      ),
       db.productoFoto.findMany({
         where: { Producto: published },
         orderBy: { orden: 'asc' },
@@ -147,7 +151,7 @@ export class StoreCatalogService {
     ]);
     const stock = sumBy(batches);
     // OR-B4-049: the store offers what is available; what confirmed orders reserved is promised.
-    const reserved = await reservedByProduct(db, [...stock.keys()]);
+    const reserved = await storeStock((of) => reservedByProduct(db, of, [...stock.keys()]));
     for (const [productId, quantity] of reserved) {
       stock.set(productId, Math.max(0, (stock.get(productId) ?? 0) - quantity));
     }
@@ -263,11 +267,13 @@ export class StoreCatalogService {
     productIds: string[],
   ): Promise<Map<string, number>> {
     const [batches, reserved] = await Promise.all([
-      db.lote.findMany({
-        where: { productoId: { in: productIds } },
-        select: { productoId: true, cantidad: true },
-      }),
-      reservedByProduct(db, productIds),
+      storeStock((of) =>
+        db.lote.findMany({
+          where: { productoId: { in: productIds }, ...lotsOf(of) },
+          select: { productoId: true, cantidad: true },
+        }),
+      ),
+      storeStock((of) => reservedByProduct(db, of, productIds)),
     ]);
     const stock = sumBy(batches);
     for (const [id, quantity] of reserved) {
