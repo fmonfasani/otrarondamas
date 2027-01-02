@@ -11024,7 +11024,7 @@
       "surface": "Ambos",
       "level": "🟩",
       "decisions": "APROBADAS 2026-12-28 (D-STL-01..08: 01 B, resto A)",
-      "implementation": "IN_PROGRESS (tablas y API: armado, cierre del mes, pagos y confirmación)",
+      "implementation": "IN_PROGRESS (tablas, API y pantallas del panel y «Mis cobros»)",
       "priority": "P2",
       "sources": [
         "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-STL-001_Liquidaciones_Red_v0.1.md"

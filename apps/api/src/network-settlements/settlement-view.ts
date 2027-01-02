@@ -11,6 +11,8 @@ export const ACCOUNT = {
   estado: true,
   total: true,
   pagadoMonto: true,
+  /** Fees «a convenir» the business still has to fill in. */
+  _count: { select: { SettlementLine: { where: { monto: null } } } },
 } satisfies Prisma.SettlementSelect;
 type AccountRow = Prisma.SettlementGetPayload<{ select: typeof ACCOUNT }>;
 
@@ -53,6 +55,7 @@ export const accountView = (s: AccountRow) => ({
   estado: s.estado,
   total: s.total.toFixed(2),
   pagado: s.pagadoMonto.toFixed(2),
+  faltaMonto: s._count.SettlementLine > 0,
 });
 
 /**
