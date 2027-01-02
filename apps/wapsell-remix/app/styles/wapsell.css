@@ -867,3 +867,15 @@
 .ws-instagram p { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .ws-instagram a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-position: from-font; }
 .ws-instagram__bio { white-space: pre-line; }
+
+/* SSD-STL-001 · a month's account between a business and a creator: its lines and its payments. */
+.ws-account { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.ws-account > li { padding: 12px 0; border-top: 1px solid var(--border-default); }
+.ws-account > li:first-child { border-top: 0; }
+.ws-account__row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.ws-account__row > span:first-child { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.ws-account small { color: var(--text-secondary); font-size: 13px; }
+.ws-account__amount, .ws-account__total { font-weight: 700; white-space: nowrap; }
+.ws-account__row s { color: var(--text-secondary); }
+.ws-account form { margin-top: 8px; }
+.ws-account > .ws-account__total { font-size: 16px; }

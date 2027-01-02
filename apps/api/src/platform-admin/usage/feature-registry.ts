@@ -1079,8 +1079,7 @@ export const MODULES: readonly Modulo[] = [
       {
         clave: 'liquidaciones',
         nombre: 'Liquidaciones con creadores',
-        // No screen yet: it becomes '/liquidaciones' with the panel's.
-        ruta: '#liquidaciones',
+        ruta: '/liquidaciones',
         subfunciones: [
           {
             clave: 'liquidaciones.ajustar',

@@ -370,7 +370,8 @@ describe('SSD-STL-001 — liquidaciones', () => {
     const pay = (id: string, monto: string, over: object = {}) =>
       as('owner', 'post', `/liquidaciones/${id}/pagos`).send({ fecha: today, monto, ...over });
     /** An account of last month, closed, for a fee of $1.000 unless said otherwise. */
-    const owed = async (terms: Terms = { honorarioTipo: 'FIJO', honorarioMonto: '1000.00' }) => {
+    const owed = async (agreed?: Terms) => {
+      const terms = agreed ?? { honorarioTipo: 'FIJO', honorarioMonto: '1000.00' };
       await agreement(terms, inBefore, inBefore, { estado: 'CUMPLIDO' });
       await builder.tick();
       const where = { businessId: bar, creadorUserId: users.juana, ...before };
@@ -402,6 +403,7 @@ describe('SSD-STL-001 — liquidaciones', () => {
           estado: 'A_PAGAR',
           total: '1000.00',
           pagado: '0.00',
+          faltaMonto: false,
           alias: `juana_${suffix}`,
         },
       ]);
@@ -431,6 +433,31 @@ describe('SSD-STL-001 — liquidaciones', () => {
       expect(year.items).toMatchObject([{ id, businessId: bar, estado: 'PAGADA_CONFIRMADA' }]);
       // Nothing was left over.
       expect(await prisma.settlement.count({ where: { businessId: bar } })).toBe(1);
+    });
+
+    it('what an earlier year left unsettled is there without asking for the year', async () => {
+      await agreement(
+        { honorarioTipo: 'FIJO', honorarioMonto: '800.00' },
+        '2026-02-10',
+        '2026-02-10',
+        {
+          estado: 'CUMPLIDO',
+        },
+      );
+      await pass('2026-03-02');
+      const where = { businessId: bar, creadorUserId: users.juana };
+      const { id } = await prisma.settlement.findFirstOrThrow({ where });
+      await prisma.settlement.update({ where: { id }, data: { anio: now.anio - 1 } });
+      const seen = async (query = '') => [
+        (await as('owner', 'get', `/liquidaciones${query}`).expect(200)).body.items.length,
+        (await as('juana', 'get', `/creador/cobros${query}`).expect(200)).body.items.length,
+      ];
+      expect(await seen()).toEqual([1, 1]);
+      expect(await seen(`?anio=${now.anio}`)).toEqual([0, 0]);
+      await pay(id, '800').expect(201);
+      expect(await seen()).toEqual([1, 1]);
+      await as('juana', 'post', mine(id, '/confirmar')).expect(200);
+      expect(await seen()).toEqual([0, 0]);
     });
 
     it('what was paid short goes on to this month, in sight of both', async () => {

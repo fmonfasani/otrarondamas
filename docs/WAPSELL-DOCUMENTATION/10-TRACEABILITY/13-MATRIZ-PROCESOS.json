@@ -5806,7 +5806,7 @@
         {
           "folder": "apps/api/src/catalog",
           "exists": true,
-          "unitSpecs": 21
+          "unitSpecs": 22
         }
       ],
       "processes": [
@@ -11024,7 +11024,7 @@
       "surface": "Ambos",
       "level": "🟩",
       "decisions": "APROBADAS 2026-12-28 (D-STL-01..08: 01 B, resto A)",
-      "implementation": "IN_PROGRESS (tablas y API: armado, cierre del mes, pagos y confirmación)",
+      "implementation": "IN_PROGRESS (tablas, API y pantallas del panel y «Mis cobros»)",
       "priority": "P2",
       "sources": [
         "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-STL-001_Liquidaciones_Red_v0.1.md"
@@ -13886,7 +13886,7 @@
         {
           "folder": "apps/api/src/catalog",
           "exists": true,
-          "unitSpecs": 21
+          "unitSpecs": 22
         }
       ],
       "processes": [
@@ -15054,7 +15054,7 @@
     {
       "id": "M44",
       "name": "Buscador único (búsqueda, filtros y piezas iguales en todas las pantallas)",
-      "document": "[SSD-SRC-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-SRC-001_Buscador_Unico_v0.1.md) (SSD v0.1, sin esqueleto `ssd-modulo`: transversal)",
+      "document": "[SSD-SRC-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-SRC-001_Buscador_Unico_v0.1.md) (SSD v0.2, sin esqueleto `ssd-modulo`: transversal)",
       "surface": "Ambos",
       "level": "🟧",
       "decisions": "APROBADAS D-SRC-01..07 (2026-12-30)",
@@ -15067,12 +15067,12 @@
         {
           "folder": "apps/api/src/catalog",
           "exists": true,
-          "unitSpecs": 21
+          "unitSpecs": 22
         },
         {
           "folder": "apps/api/src/search",
           "exists": true,
-          "unitSpecs": 0
+          "unitSpecs": 1
         }
       ],
       "processes": [
@@ -15080,13 +15080,13 @@
           "id": "P-SRC-01",
           "name": "Buscar y filtrar una lista de productos",
           "detail": "Texto o escaneo, filtros comunes y propios de cada solapa, total y cantidades",
-          "status": "Etapa 1 (base y Productos) IN_PROGRESS"
+          "status": "Etapa 1 (Productos) publicada; etapa 2 (Inventario y precios) IN_PROGRESS"
         },
         {
           "id": "P-SRC-02",
           "name": "Actuar sobre varios resultados",
           "detail": "«Elegir todos» y acciones masivas recalculadas en el servidor",
-          "status": "Etapa 1 IN_PROGRESS"
+          "status": "Etapa 1 publicada; etapa 2 IN_PROGRESS"
         },
         {
           "id": "P-SRC-03",

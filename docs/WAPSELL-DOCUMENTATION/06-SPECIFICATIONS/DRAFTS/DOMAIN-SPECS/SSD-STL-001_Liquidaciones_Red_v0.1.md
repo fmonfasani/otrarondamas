@@ -350,17 +350,17 @@ apps/api/src/network-settlements/       (PROPUESTO)
 
 | Método y ruta | Quién | Descripción |
 |---|---|---|
-| `GET /red/liquidaciones?anio&mes&estado` | `SETTLEMENTS_VIEW` | Por creador |
+| `GET /red/liquidaciones?anio&mes&estado` | `SETTLEMENTS_VIEW` | Por creador. Sin `anio`: el año en curso y lo que quedó sin resolver de antes |
 | `GET /red/liquidaciones/:id` | `SETTLEMENTS_VIEW` | Líneas y pagos |
 | `POST /red/liquidaciones/:id/ajustes` | `SETTLEMENTS_MANAGE` | `{ monto, motivo }` |
 | `POST /red/liquidaciones/:id/lineas/:lineId/anular` | `SETTLEMENTS_MANAGE` | Un ajuste propio, con el mes abierto |
 | `POST /red/liquidaciones/:id/lineas/:lineId/monto` | `SETTLEMENTS_MANAGE` | `{ monto }` de un honorario a convenir |
 | `POST /red/liquidaciones/:id/pagos` | `SETTLEMENTS_MANAGE` | `{ fecha, monto, referencia?, comprobanteCreador? }` |
 | `GET /red/creador/cobros/:businessId/:id` | Persona dueña | Las mismas líneas y pagos |
-| `GET /red/creador/cobros?anio` | Persona con CREADOR | Las propias, por comercio |
+| `GET /red/creador/cobros?anio` | Persona con CREADOR | Las propias, por comercio. Sin `anio`, igual que el panel |
 | `POST /red/creador/cobros/:businessId/:id/{confirmar,no-recibido}` | Persona dueña | Verifica pertenencia (R-RED-008); `no-recibido` exige motivo |
 
-Todo PROPUESTO.
+Todo IMPLEMENTADO (§36).
 
 ## 25. Eventos de dominio e integración
 
@@ -379,8 +379,8 @@ Produce:
 
 | Superficie | Ubicación | Estado |
 |---|---|---|
-| Panel | Ítem **Red** (EXISTENTE), tab nueva **Liquidaciones** | PROPUESTO |
-| App del creador | Mi cuenta → Red → **Mis cobros** | PROPUESTO |
+| Panel | Ítem **Red** (EXISTENTE), tab nueva **Liquidaciones** | IMPLEMENTADO |
+| App del creador | Mi cuenta → Red → **Mis cobros** | IMPLEMENTADO |
 
 Las dos pantallas muestran siempre la leyenda «Wapsell no cobra ni paga: lo arreglan entre ustedes», como el acuerdo de SSD-COL-001.
 
@@ -447,7 +447,7 @@ stateDiagram-v2
   Error --> Cargando : reintentar
 ```
 
-### STL-V01 — Liquidaciones (PROPUESTO, Panel)
+### STL-V01 — Liquidaciones (IMPLEMENTADO, Panel)
 
 | Campo | Valor |
 |---|---|
@@ -457,7 +457,7 @@ stateDiagram-v2
 | Tabla | Creador (alias), mes, total, pagado, estado |
 | Estados | Vacío («Cuando tengas acuerdos con creadores, vas a ver acá lo que les debés»), con datos, con disputa, error |
 
-### STL-V02 — Detalle de liquidación (PROPUESTO, Panel)
+### STL-V02 — Detalle de liquidación (IMPLEMENTADO, Panel)
 
 | Campo | Valor |
 |---|---|
@@ -465,17 +465,18 @@ stateDiagram-v2
 | Contenido | Líneas (tipo, acuerdo, monto, motivo), pagos (fecha, monto, referencia, confirmado) |
 | Acciones | Registrar pago, Ajuste, Abrir chat (`SETTLEMENTS_MANAGE`) |
 
-### STL-V03 — Mis cobros (PROPUESTO, App)
+### STL-V03 — Mis cobros (IMPLEMENTADO, App)
 
 | Campo | Valor |
 |---|---|
 | Ruta | `_customer.cuenta_.red_.cobros` |
 | Contenido | Por comercio y mes: total, informado, estado |
 
-### STL-V04 — Detalle y confirmación (PROPUESTO, App)
+### STL-V04 — Detalle y confirmación (IMPLEMENTADO, App)
 
 | Campo | Valor |
 |---|---|
+| Ruta | `_customer.cuenta_.red_.cobros_.$businessId.$id` |
 | Contenido | Las mismas líneas que ve el comercio; ventas por día sin datos de compradores |
 | Acciones | Confirmar recibido, No me llegó (motivo), Abrir chat |
 
@@ -558,7 +559,7 @@ Sin datos bancarios ni de compradores en tablas ni eventos.
 - Orden: después de COL y ATR.
 - Rollback: apagar el suscriptor y borrar tablas.
 
-**Estado (2027-01-02): tablas** (`20270126010000_liquidaciones`) **y API** (`apps/api/src/network-settlements/`, migración `20270127010000_liquidaciones_saldo_y_permisos`) implementadas, sin pantallas todavía. Precisiones al programarlo, a confirmar por el Owner al revisar el PR:
+**Estado (2027-01-02): tablas** (`20270126010000_liquidaciones`) **y API** (`apps/api/src/network-settlements/`, migración `20270127010000_liquidaciones_saldo_y_permisos`) y las cuatro pantallas (§27) implementadas. Precisiones al programarlo, a confirmar por el Owner al revisar el PR:
 
 - La columna se llama `creadorUserId`, como en Atribución y Colaboraciones. La clave de cada tabla es `id`, con único `(businessId, id)` para las FKs compuestas.
 - **El creador solo lee** sus liquidaciones, líneas y pagos. Su «me llegó» o «no me llegó» lo escribe el servicio dentro del negocio, después de verificar que es suya: así nadie puede cambiar un monto desde el lado del creador.
@@ -583,7 +584,14 @@ Precisiones de la API, a confirmar por el Owner al revisar el PR:
 - **Datos bancarios:** se rechaza cualquier texto con 13 dígitos seguidos o más, aunque tenga espacios o guiones.
 - **Auditoría:** las acciones del creador van a `AuditLog` del comercio sin usuario, como en Colaboraciones (`PersonAuditLog` no existe).
 
-**Orden de lo que sigue:** (C) pantallas del panel y «Mis cobros» en la App Cliente; (D) avisos y Process Intelligence.
+Precisiones de las pantallas, a confirmar por el Owner al revisar el PR:
+
+- **Al entrar se ve el año en curso y lo pendiente de antes** («2027 y pendientes»). Así, en enero, lo que se debe de diciembre sigue a la vista de los dos. Los años anteriores se eligen aparte.
+- **Una cuenta con un honorario a convenir** dice «Falta el honorario», no «A pagar», hasta que el comercio lo cargue.
+- **Abrir chat** usa el del acuerdo más reciente de la cuenta. Una cuenta que solo tiene un ajuste o un saldo no muestra el botón. En el panel pide el permiso de ese chat (`CAMPAIGNS_MANAGE`).
+- **«Mi perfil en la Red»** muestra a los creadores cuántos pagos les falta confirmar.
+
+**Orden de lo que sigue:** (D) avisos y Process Intelligence.
 
 ## 37. Riesgos y decisiones pendientes
 
