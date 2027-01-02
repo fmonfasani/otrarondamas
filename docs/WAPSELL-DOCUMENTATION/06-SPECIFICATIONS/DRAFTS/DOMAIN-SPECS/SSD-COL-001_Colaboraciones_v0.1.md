@@ -948,7 +948,17 @@ Las versiones de `AgreementTerms` son inmutables: son el historial de «quién p
 - No cuenta para el límite de 20 contactos por día (BR-CRE-013): lo limita el de propuestas por hora (D-COL-10).
 - Como en el chat general, los mensajes nuevos no avisan al creador por navegador ni por email.
 
-**Lo que sigue:** (D) Process Intelligence.
+**Process Intelligence (§28), implementado el 2027-01-02.** Precisiones, también a confirmar por el Owner:
+
+- Como en Atribución (D-PI-09 A y D-RED-17 A), el registro se reconstruye de solo lectura desde AuditLog: `collaborations-event-log.ts` y `collaborations-process.service.ts`. Un caso por acuerdo, con lo que pasa en sus publicaciones. No hay tablas ni migraciones nuevas.
+- Entra en el control semanal (`process-check.cli.ts`), con `--collaborations-log` para exportarlo, y como «Acuerdos con creadores» en Plataforma › Uso › Flujos.
+- El `actor` es la parte (comercio, creador, plataforma o sistema), nunca la persona. No lleva textos.
+- `DeliverableExtended` se suma a los eventos de §25: sin él, no se explica un envío a tiempo después de un vencimiento.
+- **Revisión lenta:** más de 3 días entre el envío y la respuesta del comercio; cuenta también las que siguen esperando.
+- **Neto por día:** lo atribuido a la campaña, dividido por los días ya medidos de sus acuerdos, sumados.
+- Las aceptaciones sin turno y las aprobaciones sin envío se informan en `conformidad`. No hacen fallar el control semanal.
+- **Pendiente del outbox:** los eventos de vista (D-COL-12 B), que hoy no se guardan en ningún lado, y publicar los eventos de §25 a otros módulos.
+- **Pendiente:** la asociación entre tipo de publicación y neto, que necesita campañas terminadas para decir algo.
 
 ## 37. Riesgos y decisiones
 

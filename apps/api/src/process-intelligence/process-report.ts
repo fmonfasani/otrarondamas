@@ -2,6 +2,8 @@ import { AttributionEvent, attributionAnalysis } from './attribution-event-log';
 import { AttributionProcessService } from './attribution-process.service';
 import { CashEvent, cashVariants } from './cash-event-log';
 import { CashProcessService } from './cash-process.service';
+import { CollaborationEvent } from './collaborations-event-log';
+import { CollaborationsProcessService } from './collaborations-process.service';
 import { OrderEvent } from './order-event-log';
 import { SalesEvent, salesVariants } from './sales-event-log';
 import { SalesProcessService } from './sales-process.service';
@@ -265,6 +267,53 @@ export function attributionEventLogCsv(
           e.activity,
           e.via ?? '',
           e.monto ?? '',
+          e.at.toISOString(),
+          e.source,
+        ].join(','),
+      );
+  return lines.join('\n') + '\n';
+}
+
+/** SSD-COL-001 §28: Collaborations of one Business — agreements, how they go and how they end. */
+export type CollaborationsReport = {
+  colaboraciones: { acuerdos: number; eventos: number } & Omit<
+    Awaited<ReturnType<CollaborationsProcessService['analysis']>>,
+    'log'
+  >;
+};
+
+export async function collaborationsReport(
+  collaborations: CollaborationsProcessService,
+  businessId: string,
+): Promise<{ report: CollaborationsReport; log: CollaborationEvent[] }> {
+  const { log, ...analysis } = await collaborations.analysis(businessId);
+  return {
+    report: {
+      colaboraciones: {
+        acuerdos: new Set(log.map((e) => e.caseId)).size,
+        eventos: log.length,
+        ...analysis,
+      },
+    },
+    log,
+  };
+}
+
+/** §28: who acted is the party (business, creator, platform or the system), never the person. */
+export function collaborationsEventLogCsv(
+  rows: { businessId: string; log: CollaborationEvent[] }[],
+): string {
+  const lines = ['empresa_id,case_id,campaign_id,activity,entity_id,actor,timestamp,source'];
+  for (const { businessId, log } of rows)
+    for (const e of log)
+      lines.push(
+        [
+          businessId,
+          e.caseId,
+          e.campaignId,
+          e.activity,
+          e.entityId,
+          e.actor,
           e.at.toISOString(),
           e.source,
         ].join(','),

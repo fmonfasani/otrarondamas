@@ -48,6 +48,7 @@ describe('platform flows', () => {
       empty as never,
       empty as never,
       { ...empty, codeLog: empty.eventLog } as never,
+      empty as never,
     );
     const report = await flows.flows(7, new Date('2026-12-29T12:00:00Z'));
     expect(report.dias).toBe(7);
@@ -58,8 +59,9 @@ describe('platform flows', () => {
       'compras',
       'codigos',
       'atribucion',
+      'colaboraciones',
     ]);
-    expect(empty.eventLog).toHaveBeenCalledTimes(12);
+    expect(empty.eventLog).toHaveBeenCalledTimes(14);
     expect(report.flujos.every((f) => f.casos === 0)).toBe(true);
   });
 });

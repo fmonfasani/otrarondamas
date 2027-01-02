@@ -6,6 +6,8 @@ import {
 import { AttributionProcessService } from '../../process-intelligence/attribution-process.service';
 import { CashProcessService } from '../../process-intelligence/cash-process.service';
 import { CASH_ACTIVITIES } from '../../process-intelligence/cash-event-log';
+import { COLLABORATION_ACTIVITIES } from '../../process-intelligence/collaborations-event-log';
+import { CollaborationsProcessService } from '../../process-intelligence/collaborations-process.service';
 import { OrderIntegrityService } from '../../process-intelligence/order-integrity.service';
 import { PurchasesProcessService } from '../../process-intelligence/purchases-process.service';
 import { PURCHASES_ACTIVITIES } from '../../process-intelligence/purchases-event-log';
@@ -98,6 +100,19 @@ export const FLOWS: readonly Flow[] = [
       { actividad: ATTRIBUTION_ACTIVITIES.REVERSED, nombre: 'Revertida' },
     ],
   },
+  {
+    clave: 'colaboraciones',
+    nombre: 'Acuerdos con creadores',
+    pasos: [
+      { actividad: COLLABORATION_ACTIVITIES.PROPOSED, nombre: 'Propuesto' },
+      { actividad: COLLABORATION_ACTIVITIES.COUNTERED, nombre: 'Con contrapropuesta' },
+      { actividad: COLLABORATION_ACTIVITIES.ACCEPTED, nombre: 'Aceptado' },
+      { actividad: COLLABORATION_ACTIVITIES.SUBMITTED, nombre: 'Con publicación enviada' },
+      { actividad: COLLABORATION_ACTIVITIES.FULFILLED, nombre: 'Cumplido' },
+      { actividad: COLLABORATION_ACTIVITIES.BREACHED, nombre: 'Incumplido' },
+      { actividad: COLLABORATION_ACTIVITIES.CANCELLED, nombre: 'Cancelado' },
+    ],
+  },
 ];
 
 /**
@@ -136,8 +151,8 @@ export function flowSummary(
 
 /**
  * PLAN-PLT-USO-002 §7 «Flujos» — how far the Businesses' cases go in each process, from the
- * read-only Process Intelligence event logs (SSD-SAL-001, SSD-CASH-001, SSD-PROC-001, SSD-ATR-001 and the
- * Order to Cash log). Counts only: no amounts, names or free text.
+ * read-only Process Intelligence event logs (SSD-SAL-001, SSD-CASH-001, SSD-PROC-001, SSD-ATR-001,
+ * SSD-COL-001 and the Order to Cash log). Counts only: no amounts, names or free text.
  */
 @Injectable()
 export class PlatformFlowsService {
@@ -148,6 +163,7 @@ export class PlatformFlowsService {
     private readonly cash: CashProcessService,
     private readonly purchases: PurchasesProcessService,
     private readonly attribution: AttributionProcessService,
+    private readonly collaborations: CollaborationsProcessService,
   ) {}
 
   async flows(dias = 30, now = new Date()) {
@@ -166,6 +182,7 @@ export class PlatformFlowsService {
     logs.compras = await read(this.purchases);
     logs.codigos = await read({ eventLog: (id) => this.attribution.codeLog(id) });
     logs.atribucion = await read(this.attribution);
+    logs.colaboraciones = await read(this.collaborations);
     return {
       dias: window,
       flujos: FLOWS.map((f) => ({
