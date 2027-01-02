@@ -1970,25 +1970,24 @@ No debt from the notebooks is loaded by this ruling.
 advice, until each business turns them on; a customer is judged after 5 counted debts, and an unpaid one counts after 30 days;
 installments carry no interest; a suspension is lifted by hand only. The code already worked this way, so nothing changed in it.
 
-### OR-B4-083 — Ingresos y gastos: the money that came in and went out, in one screen — 2027-01-01
+### OR-B4-084 — Branches: several tills, warehouses and one set of books, and the stored roles start to be assigned — 2027-01-01
 
-**Status:** APPROVED — OWNER RULING. The proposal was shown with its rules; the Owner's answer: «si, acordate que de ahora en mas
-las compras y los ingresos deben impacrat en la misma pantalla».
+**Status:** APPROVED — OWNER RULING. The Owner was shown the 14 decisions of SSD-SUC-001 §20, each with a suggested option, and
+answered: «sí, apruebo las 14, subí el borrador y empezá con los roles».
 
-- **Income is money that came in:** sales collected and debts paid. What is sold on credit counts when it is paid. Returns are
-  taken off.
-- **An expense is money that went out:** payments to suppliers, couriers, expenses from the cash register, and those written by
-  hand (rent, services, wages, taxes, goods without an invoice, others).
-- **Money the owner takes out of the register** (or puts in) is shown apart: it is not an expense of the business.
-- **Nothing is typed twice:** the screen reads what sales, collections, purchases and the register already wrote. A purchase not
-  paid yet shows as «Compras sin pagar» and becomes an expense when it is paid.
-- **Days kept on paper before Wapsell** count only what the paper says; debts copied from the notebooks are not added again.
-- **Only the Owner** sees it and writes expenses, with no new permission, as D-FIN-16 C rules for Finanzas. The first proposal
-  included the Admin; the Owner's ruling after seeing both: «si, dejala solo para el dueño y subila a github».
+What was approved (D-SUC-01..14, option A in all):
 
-The difference is not called profit: it is one only when every expense is written. New tables `Gasto` and `IngresoAnotado`; they
-touch neither the register, the stock nor the sales. This adds tables to Reportes, which D-RPT-06 kept calculated only: the sums
-still are, and the tables hold what no other module records. Loading the paper sheets is a separate step, after release.
+- The plan for several branches is **Cadena**; no new plan. Today's business is still one legal company with one CUIT.
+- **Several tills**, one or more per point of sale. This amends D-CASH-01 A (one till per business).
+- **Several warehouses and transfers** of goods. This moves D-INV-03 from A to B.
+- One average cost per product for the whole company. Goods in transit belong to the branch that sent them until received.
+- A person is limited by a **profile with a scope**; no scope means every branch. Results stay for the Owner only (D-FIN-16 C).
+- One online store; the nearest branch that has everything prepares a delivery; a branch may have its own price.
+- Sharing out central expenses is optional and always shown before and after. `BRANCHES_MANAGE` is a new, Owner-only permission.
+- Migrations that only add, in a draft PR. Applying them in production needs its own authorization.
 
-This is a first step before SSD-FIN-001, which stays as approved. When its phases F1 and F2 are built, the rows of both tables
-move to `MovimientoFondos` (D-FIN-02, D-FIN-04) and the tables are retired.
+**Roles first (D-PRO-01 A):** the roles stored per business decide for whoever is given one, starting with Encargado de local,
+Cajero and Gerente de compras. The five roles of today keep being decided by the fixed matrix until the shadow comparison
+shows no differences for 14 days. D-PRO-02..06 stay open.
+
+OR-B4-060 is cited by the code and the specifications but has no entry of its own in this register. That gap is still open.
