@@ -31,11 +31,13 @@ import { UsageVisitCollector } from './usage/usage-visit.collector';
 import { UsageGuideService } from './usage/usage-guide.service';
 import { PlatformMailModule } from '../platform-mail/platform-mail.module';
 import { SuscripcionModule } from '../suscripcion/suscripcion.module';
+import { WapsellInvoicesController } from './wapsell-invoices.controller';
 
 @Module({
   imports: [PrismaModule, AuthModule, PlatformMailModule, SuscripcionModule],
   controllers: [
     PlatformAdminController,
+    WapsellInvoicesController,
     DevelopmentController,
     EvolutionController,
     TrackingController,

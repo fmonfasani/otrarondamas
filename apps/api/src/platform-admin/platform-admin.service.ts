@@ -330,12 +330,17 @@ export class PlatformAdminService {
     input: { porcentaje: number; meses?: number; motivo?: string },
     actorUsuarioId: string,
   ) {
+    await this.requireBusiness(businessId);
+    return this.subscriptions.setGratification(businessId, actorUsuarioId, input);
+  }
+
+  /** A customer of Wapsell: it exists and is not Wapsell's own. */
+  async requireBusiness(businessId: string) {
     const business = await this.prisma.empresa.findUnique({
       where: { id: businessId },
       select: { interno: true },
     });
     if (!business || business.interno) throw new NotFoundException('Negocio no encontrado');
-    return this.subscriptions.setGratification(businessId, actorUsuarioId, input);
   }
 
   async businessDetail(businessId: string, viewerUsuarioId: string, now = new Date()) {

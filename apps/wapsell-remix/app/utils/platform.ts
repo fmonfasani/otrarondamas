@@ -42,6 +42,8 @@ export type BusinessDetail = Omit<BusinessRow, 'plan'> & {
   montoAPagar?: number | null;
   /** PLAN-PLT-USO-002: what the Business uses of Wapsell in the last 30 days. */
   uso?: UsageProfile;
+  /** OR-B4-086: the invoices Wapsell made to it, newest first. */
+  facturas?: import('./facturas-wapsell').WapsellInvoice[];
   telefono: string;
   direccion: string;
   equipoPorRol: Record<string, number>;
