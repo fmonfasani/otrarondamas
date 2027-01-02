@@ -8,11 +8,12 @@ import {
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { isPermission } from '../authorization/canonical-permissions';
 import { AREAS, LEVELS } from '../authorization/role-catalog';
+import { ROLE_LIBRARY } from '../authorization/role-library';
 import { ROLE_TEMPLATES } from '../authorization/role-templates';
 
 /** A designed role may behave as these (never Owner). */
 export const DESIGN_BASES = ['ADMIN', 'VENDEDOR', 'GESTOR_DE_STOCK', 'REPARTIDOR'] as const;
-const TEMPLATE_CODES = new Set(ROLE_TEMPLATES.map((t) => t.codigo));
+const TEMPLATE_CODES = new Set([...ROLE_TEMPLATES, ...ROLE_LIBRARY].map((t) => t.codigo));
 
 /** Validates a permission set for a designed role: catalogue only, no platform ones, no repeats. */
 export function cleanPermissions(permisos: readonly string[]) {

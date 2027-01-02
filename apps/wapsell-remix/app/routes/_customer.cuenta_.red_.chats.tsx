@@ -6,6 +6,7 @@ import { getBuyer, redApi } from '~/services/buyer-session.server';
 import { inboxTime } from '~/utils/chat-inbox';
 import {
   CREATOR_CHAT_TABS,
+  creatorChatName,
   creatorPreview,
   creatorTabOf,
   filterCreatorChats,
@@ -53,7 +54,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export default function CreatorChats() {
   const { chats, starred, failed, tab, q } = useLoaderData<typeof loader>();
   const rows = filterCreatorChats(chats, tab, q);
-  const names = new Map(chats.map((c) => [c.id, c.negocio.nombre]));
+  const names = new Map(chats.map((c) => [c.id, creatorChatName(c)]));
   const tabHref = (key: string) => {
     const p = new URLSearchParams();
     if (key !== 'todos') p.set('tab', key);
@@ -147,7 +148,7 @@ export default function CreatorChats() {
                 </span>
                 <span className="wch-body">
                   <span className="wch-top">
-                    <b>{r.negocio.nombre}</b>
+                    <b>{creatorChatName(r)}</b>
                     <time dateTime={r.actualizado}>{inboxTime(r.actualizado)}</time>
                   </span>
                   <span className="wch-preview">

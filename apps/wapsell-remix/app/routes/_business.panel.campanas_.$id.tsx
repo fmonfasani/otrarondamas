@@ -95,6 +95,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
       });
       return redirect(`/panel/campanas/${campaignId}?a=${created.id}&listo=propuesta`);
     }
+    if (form.get('intent') === 'chat') {
+      const chat = await apiRequest<{ conversationId: string }>(token, `/red/acuerdos/${encodeURIComponent(textOf(form, 'id'))}/chat`, { method: 'POST' });
+      return redirect(`/panel/mensajes?c=${encodeURIComponent(chat.conversationId)}`);
+    }
     const call = callOf(form, campaignId);
     if (!call) return data({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
     const after = await send(call.path, call.method ?? 'POST', call.body);

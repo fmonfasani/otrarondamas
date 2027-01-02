@@ -2,8 +2,8 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 0.1, 2027-01-01 |
-| Estado | **PROPUESTA.** Aprobada solo D-PRO-01 A (OR-B4-084, 2027-01-01): se empieza por poder asignar los roles guardados. D-PRO-02..06 siguen pendientes |
+| Versión | 0.2, 2027-01-02 |
+| Estado | D-PRO-01 A aprobada en OR-B4-084 y **D-PRO-02..06 en OR-B4-087** (2027-01-02). P1 hecho para quien recibe un rol guardado; los 5 roles fijos siguen con la matriz. P2 programado. P3 y P4 aprobados como rumbo, sin programar: su cambio de base de datos pide autorización propia |
 | Extiende | [05-AUTHORIZATION-SPEC.md](05-AUTHORIZATION-SPEC.md) v0.9 y las plantillas de rol de OR-B4-060 |
 | Código verificado | `apps/api/src/authorization/canonical-permissions.ts`, `role-templates.ts`, `business-roles.ts` en `d250615d` |
 
@@ -63,6 +63,26 @@ Se propone hacerlo en cuatro pasos, cada uno con su aprobación: P1 que los role
 | Inteligencia | Administrador de Reportes | Se arma | `REPORTS_VIEW` y los `_VIEW` de cada área. No hay reportes a medida que administrar |
 
 Todos suman `AUDIT_VIEW_OWN`.
+
+**Al programarlos (P2, `role-library.ts`) cambió esto:**
+
+- Gestor de Pedidos y Preparador suman `CATALOG_VIEW`, para ver el producto que preparan. El Gerente Comercial suma `CUSTOMERS_VIEW`.
+- El Preparador también despacha: `ORDERS_MANAGE` no separa preparar de enviar, y separarlo pide un permiso nuevo (D-PRO-05 A: ninguno por ahora).
+- El Gestor de Catálogo corrige productos y no los da de alta, porque el alta fija un precio y pide `PRICING_CHANGE`.
+- La familia «Inteligencia» se muestra como «Análisis».
+
+**Seis más, pedidos por el Owner el 2027-01-02 (OR-B4-087).** Con ellos son 21:
+
+| Familia | Perfil | Permisos |
+|---|---|---|
+| Operaciones | Responsable de Cobranzas | `CUSTOMERS_VIEW`, `SALES_VIEW`, `RECEIVABLES_VIEW`, `RECEIVABLES_MANAGE`, `PAYMENTS_VIEW`, `PAYMENTS_REGISTER` |
+| Operaciones | Encargado de Devoluciones | `SALES_VIEW`, `CUSTOMERS_VIEW`, `CATALOG_VIEW`, `RETURNS_VIEW`, `RETURNS_RECEIVE`, `REFUNDS_MANAGE`, `PAYMENTS_VIEW`, `PAYMENTS_REFUND` |
+| Operaciones | Coordinador de Entregas | `ORDERS_VIEW`, `ORDERS_MANAGE`, `CUSTOMERS_VIEW`, `COURIER_PAYOUTS`, `MESSAGING_USE` |
+| Operaciones | Responsable de Inventario | `CATALOG_VIEW`, `INVENTORY_VIEW`, `INVENTORY_ADJUST` |
+| Comercial | Responsable de Creadores | `CATALOG_VIEW`, `CREATORS_VIEW`, `CREATORS_MANAGE`, `ATTRIBUTION_VIEW`, `ATTRIBUTION_MANAGE` |
+| Análisis | Contador Externo | `SALES_VIEW`, `RETURNS_VIEW`, `PURCHASES_VIEW`, `PAYMENTS_VIEW`, `CASH_VIEW`, `RECEIVABLES_VIEW`, `REPORTS_VIEW` |
+
+El Encargado de Devoluciones no las inicia: eso pide `SALES_CREATE` y lo hace quien vende.
 
 ## 4. Combinar perfiles
 

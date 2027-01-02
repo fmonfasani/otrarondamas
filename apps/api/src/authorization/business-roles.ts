@@ -3,18 +3,28 @@ import type { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { canonicalRoleFor } from './canonical-permissions';
 import type { CanonicalEvaluation } from './authorization-engine';
-import { ROLE_TEMPLATES } from './role-templates';
+import { ROLE_TEMPLATES, type RoleTemplate } from './role-templates';
 
 /**
  * Gives a Business its 8 role templates (OR-B4-060 stage C). Idempotent: existing roles and
  * permissions are kept as they are. Called inside the transaction that creates a Business.
  */
 export async function ensureRoleTemplates(tx: Prisma.TransactionClient, businessId: string) {
+  await createTemplateRows(tx, businessId, ROLE_TEMPLATES);
+}
+
+/** The rows of some templates, with their permissions; whatever exists is kept as it is. */
+export async function createTemplateRows(
+  tx: Prisma.TransactionClient,
+  businessId: string,
+  templates: ReadonlyArray<RoleTemplate & { descripcion?: string }>,
+) {
   await tx.rolNegocio.createMany({
-    data: ROLE_TEMPLATES.map((t) => ({
+    data: templates.map((t) => ({
       businessId,
       codigo: t.codigo,
       nombre: t.nombre,
+      descripcion: t.descripcion ?? null,
       base: t.base,
       plantilla: true,
       fijo: t.fijo,
@@ -22,12 +32,12 @@ export async function ensureRoleTemplates(tx: Prisma.TransactionClient, business
     skipDuplicates: true,
   });
   const roles = await tx.rolNegocio.findMany({
-    where: { businessId, codigo: { in: ROLE_TEMPLATES.map((t) => t.codigo) } },
+    where: { businessId, codigo: { in: templates.map((t) => t.codigo) } },
     select: { id: true, codigo: true },
   });
   const idOf = new Map(roles.map((r) => [r.codigo, r.id]));
   await tx.rolNegocioPermiso.createMany({
-    data: ROLE_TEMPLATES.flatMap((t) =>
+    data: templates.flatMap((t) =>
       t.permisos.map((permiso) => ({ businessId, rolId: idOf.get(t.codigo) as string, permiso })),
     ),
     skipDuplicates: true,

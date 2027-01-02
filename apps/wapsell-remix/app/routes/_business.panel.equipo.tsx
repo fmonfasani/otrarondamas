@@ -13,6 +13,7 @@ import {
   ROLE_LABELS,
   memberRoleLabel,
   roleChoice,
+  roleGroups,
   storedRoleOptions,
   STATUS_INFO,
   canChangeStatus,
@@ -395,6 +396,26 @@ function CopyLink({ link }: Readonly<{ link: string }>) {
   );
 }
 
+/** The options of a role select; the ready-made profiles go grouped by area (OR-B4-087). */
+function RoleChoices({ roles }: Readonly<{ roles: readonly RoleOption[] }>) {
+  const { plain, groups } = roleGroups(roles);
+  const option = (r: RoleOption) => (
+    <option key={r.value} value={r.value}>
+      {r.label}
+    </option>
+  );
+  return (
+    <>
+      {plain.map(option)}
+      {groups.map((g) => (
+        <optgroup key={g.familia} label={g.familia}>
+          {g.options.map(option)}
+        </optgroup>
+      ))}
+    </>
+  );
+}
+
 function InviteCard({
   roles,
 }: Readonly<{ roles: readonly RoleOption[] }>) {
@@ -439,11 +460,7 @@ function InviteCard({
           <span className="ws-field__label">Rol</span>
           <span className="ws-field__control">
             <select name="rol" value={rol} onChange={(event) => setRol(event.target.value)}>
-              {roles.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
+              <RoleChoices roles={roles} />
             </select>
           </span>
           <small className="ws-meta">{help}</small>
@@ -716,11 +733,7 @@ function MemberTools({
             <label>
               <span>Rol</span>
               <select name="rol" defaultValue={currentChoice(member)}>
-                {roles.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
+                <RoleChoices roles={roles} />
               </select>
             </label>
             <button

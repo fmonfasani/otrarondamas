@@ -2868,6 +2868,8 @@ enum MessagingAssociationType {
   PURCHASE
   /// SSD-CRE-001 D-CRE-03: the chat of a business with a creator (entityId = the creator's User id).
   CREATOR
+  /// SSD-COL-001 D-COL-09: the chat of one agreement (entityId = the agreement's id).
+  CAMPAIGN_AGREEMENT
 }
 
 enum MessagingConversationType {

@@ -81,7 +81,11 @@ export class CreatorChatService {
         conversationId: true,
         businessId: true,
         Conversation: {
-          select: { updatedAt: true, Empresa: { select: { nombre: true, slug: true } } },
+          select: {
+            updatedAt: true,
+            nombre: true,
+            Empresa: { select: { nombre: true, slug: true } },
+          },
         },
       },
     });
@@ -119,6 +123,8 @@ export class CreatorChatService {
         return {
           id: p.conversationId,
           negocio: { nombre: p.Conversation.Empresa.nombre, slug: p.Conversation.Empresa.slug },
+          /** SSD-COL-001: the campaign this chat is about; null in the general one. */
+          campana: p.Conversation.nombre,
           ultimoMensaje: last && {
             tipo: last.type,
             texto: last.content,
@@ -169,10 +175,14 @@ export class CreatorChatService {
       if (!/^\d{1,18}$/.test(before)) throw new BadRequestException('Posición inválida');
       beforeSequence = BigInt(before);
     }
-    const [negocio, bloqueada, sinEscribir, rows] = await Promise.all([
+    const [negocio, chat, bloqueada, sinEscribir, rows] = await Promise.all([
       this.prisma.empresa.findUnique({
         where: { id: p.businessId },
         select: { nombre: true, slug: true },
+      }),
+      this.prisma.conversation.findUnique({
+        where: { id: conversationId },
+        select: { nombre: true },
       }),
       personBlocks(this.prisma, p.businessId, userId),
       creatorSilenced(this.prisma, p.businessId, userId),
@@ -198,6 +208,7 @@ export class CreatorChatService {
     ]);
     return {
       negocio,
+      campana: chat?.nombre ?? null,
       bloqueada,
       // OR-B4-067: why they cannot write here, or null.
       sinEscribir,

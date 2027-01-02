@@ -152,7 +152,8 @@ export const salesText = (n: number) => `${n} ${n === 1 ? 'venta' : 'ventas'}`;
 /** What the creator still has to deliver first. */
 export function nextDeadline(a: Agreement): string | null {
   const open = a.entregables.filter((d) => d.estado === 'PENDIENTE' || d.estado === 'CAMBIOS_PEDIDOS').map((d) => d.fechaLimite);
-  return canEnd(a) ? (open.sort((x, y) => x.localeCompare(y))[0] ?? null) : null;
+  open.sort((x, y) => x.localeCompare(y));
+  return canEnd(a) ? (open[0] ?? null) : null;
 }
 
 export const isLive = (a: Pick<Agreement, 'estado'>) => ['PROPUESTO', 'ACEPTADO', 'EN_CURSO'].includes(a.estado);

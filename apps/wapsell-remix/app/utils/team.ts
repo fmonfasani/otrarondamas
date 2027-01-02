@@ -98,12 +98,27 @@ export const ROLE_LABELS: Record<string, string> = {
 };
 
 /** One choice of role in the forms: a fixed role by name, or `rol:<id>` for a stored one. */
-export type RoleOption = { value: string; label: string; help: string };
+export type RoleOption = {
+  value: string;
+  label: string;
+  help: string;
+  /** OR-B4-087: the area a ready-made profile belongs to; the choices are grouped by it. */
+  familia?: string;
+};
 
 /** A role stored for the Business that the viewer may give (GET /memberships/roles-asignables). */
-export type StoredRole = { id: string; codigo: string; nombre: string; permisos: string[] };
+export type StoredRole = {
+  /** null for a ready-made profile the Business has not used yet: it is given by its code. */
+  id: string | null;
+  codigo: string;
+  nombre: string;
+  descripcion?: string | null;
+  familia?: string | null;
+  permisos: string[];
+};
 
 const STORED = 'rol:';
+const PROFILE = 'perfil:';
 const STORED_HELP: Record<string, string> = {
   ENCARGADO_LOCAL:
     'Para quien está a cargo del local: vende, atiende y además resuelve cancelaciones, devoluciones y diferencias de caja.',
@@ -114,14 +129,33 @@ const STORED_HELP: Record<string, string> = {
 /** OR-B4-084: the stored roles as choices, after the fixed ones. */
 export function storedRoleOptions(roles: readonly StoredRole[]): RoleOption[] {
   return roles.map((r) => ({
-    value: `${STORED}${r.id}`,
+    value: r.id ? `${STORED}${r.id}` : `${PROFILE}${r.codigo}`,
     label: r.nombre,
-    help: STORED_HELP[r.codigo] ?? `Rol a medida de tu negocio, con ${r.permisos.length} permisos.`,
+    help:
+      STORED_HELP[r.codigo] ??
+      (r.descripcion || `Rol a medida de tu negocio, con ${r.permisos.length} permisos.`),
+    ...(r.familia ? { familia: r.familia } : {}),
   }));
 }
 
+/** The choices to show in a select: first the plain ones, then the profiles by area. */
+export function roleGroups(options: readonly RoleOption[]) {
+  const families = [...new Set(options.flatMap((o) => (o.familia ? [o.familia] : [])))];
+  return {
+    plain: options.filter((o) => !o.familia),
+    groups: families.map((familia) => ({
+      familia,
+      options: options.filter((o) => o.familia === familia),
+    })),
+  };
+}
+
 /** The choice as the API takes it; null when it is none (the API checks the rest). */
-export function roleChoice(value: string): { rol: string } | { rolNegocioId: string } | null {
+export function roleChoice(
+  value: string,
+): { rol: string } | { rolNegocioId: string } | { perfil: string } | null {
+  if (value.startsWith(PROFILE) && value.length > PROFILE.length)
+    return { perfil: value.slice(PROFILE.length) };
   if (value.startsWith(STORED) && value.length > STORED.length) return { rolNegocioId: value.slice(STORED.length) };
   return INVITABLE_ROLES.some((r) => r.value === value) ? { rol: value } : null;
 }
