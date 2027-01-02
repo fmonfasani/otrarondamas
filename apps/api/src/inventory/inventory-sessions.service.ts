@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { Prisma, type EstadoSesionInventario } from '@prisma/client';
 import { recordAudit } from '../auditoria/audit-catalog';
+import { assertBranchOperates, requireOperatingBranchId } from '../branches/branch-scope';
+import { lotsOf } from '../branches/branch-stock';
 import { resolveCode } from '../catalog/code-resolver';
 import { quantityProblem } from '../catalog/quantities';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
@@ -61,9 +63,12 @@ export class InventorySessionsService {
 
   async create(companyId: string, userId: string, dto: CreateInventorySessionDto) {
     const db = this.prismaFactory.forCompany(companyId);
-    // D-INV-03 A: one location, the business's main one.
+    // SSD-SUC-001 D-SUC-08 A: a session counts the deposit of the branch the person works in; with
+    // one branch, the business's main one (D-INV-03 A).
+    const branchId = requireOperatingBranchId(companyId);
     const location = await db.ubicacion.findFirst({
-      where: { principal: true },
+      where: branchId ? { sucursalId: branchId, activo: true } : { principal: true },
+      orderBy: [{ principal: 'desc' }, { createdAt: 'asc' }],
       select: { id: true, nombre: true },
     });
     if (!location) throw new ConflictException('El negocio no tiene una ubicación principal.');
@@ -313,8 +318,13 @@ export class InventorySessionsService {
           if (counts.length === 0) {
             throw new BadRequestException('Todavía no contaste nada en este inventario.');
           }
+          const { ubicacionId } = await tx.sesionInventario.findUniqueOrThrow({
+            where: { id: sessionId },
+            select: { ubicacionId: true },
+          });
           const stock = await this.stockOf(
             tx,
+            ubicacionId,
             counts.map((c) => c.productoId),
           );
           for (const count of counts) {
@@ -394,6 +404,7 @@ export class InventorySessionsService {
         cerradaAt: true,
         aprobadaAt: true,
         referenciaAjuste: true,
+        ubicacionId: true,
         Conteos: {
           select: {
             id: true,
@@ -415,6 +426,7 @@ export class InventorySessionsService {
     if (!session) throw new NotFoundException('Inventario no encontrado');
     const stock = await this.stockOf(
       db,
+      session.ubicacionId,
       session.Conteos.map((c) => c.Producto.id),
     );
     const rows = session.Conteos.map((c) => {
@@ -472,6 +484,12 @@ export class InventorySessionsService {
             data: { estado: 'APROBADA', aprobadaPorId: userId, aprobadaAt: new Date() },
           });
           if (moved.count !== 1) await this.refuse(tx, sessionId, 'aprobar');
+          const { ubicacionId, Ubicacion } = await tx.sesionInventario.findUniqueOrThrow({
+            where: { id: sessionId },
+            select: { ubicacionId: true, Ubicacion: { select: { sucursalId: true } } },
+          });
+          // The session says where: no branch has to be chosen, but it must be open.
+          assertBranchOperates(companyId, Ubicacion.sucursalId);
           const counts = await tx.conteoInventario.findMany({
             where: { sesionId: sessionId },
             select: {
@@ -502,6 +520,7 @@ export class InventorySessionsService {
                 companyId,
                 { nota: `Inventario por escaneo ${sessionId.slice(0, 8).toUpperCase()}`, items },
                 userId,
+                ubicacionId,
               );
               reference = result.referenciaId;
               adjusted = result.ajustados;
@@ -610,11 +629,12 @@ export class InventorySessionsService {
     };
   }
 
-  private async stockOf(reader: Pick<CompanyScopedTx, 'lote'>, ids: string[]) {
+  /** The stock of the deposit the session counts. */
+  private async stockOf(reader: Pick<CompanyScopedTx, 'lote'>, ubicacionId: string, ids: string[]) {
     const stock = new Map<string, Prisma.Decimal>();
     if (ids.length === 0) return stock;
     const lots = await reader.lote.findMany({
-      where: { productoId: { in: ids } },
+      where: { productoId: { in: ids }, ...lotsOf({ ubicacionId }) },
       select: { productoId: true, cantidad: true },
     });
     for (const lot of lots) {

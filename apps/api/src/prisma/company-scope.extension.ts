@@ -148,6 +148,11 @@ export const MODELS_WITH_BUSINESS_ID = [
   'SesionInventario',
   'ConteoInventario',
   'LecturaInventario',
+  // SSD-SUC-001 E3: goods that go from one branch to another.
+  'TransferenciaStock',
+  'TransferenciaStockItem',
+  'TransferenciaStockLote',
+  'TransferenciaStockEvento',
   // PLAN-PLT-USO-002 fase 2: the platform's daily usage snapshot, one row per business.
   'UsoFuncionDiario',
   'UsoPantallaDiario',

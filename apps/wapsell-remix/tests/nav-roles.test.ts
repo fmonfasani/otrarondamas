@@ -48,7 +48,7 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(53); // SSD-SUC-001 adds Sucursales, SSD-COL-001 adds Campañas, SSD-PINV-001 adds Conteo, OR-B4-083 adds Ingresos y gastos, SSD-RNT-001 adds Rentabilidad, SSD-CAT-COMBO-001 adds Combos, OR-B4-081 adds Cuenta corriente, D-PAY-24 adds Transferencias, OR-B4-074 adds Tu plan, D-PROC-12 adds Comparar, SSD-PROC-DOC-001 adds Facturas y remitos, D-PROC-02 adds Proveedores + Sugerencia, D-PROC-20 adds A pagar, D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3, SSD-CRE-001 adds Creadores + Favoritos, SSD-ATR-001 adds Atribución, SSD-INV-QR-001 adds Etiquetas y QR + Inventarios
+    expect(labels()).toHaveLength(54); // SSD-SUC-001 adds Sucursales + Transferencias (de stock), SSD-COL-001 adds Campañas, SSD-PINV-001 adds Conteo, OR-B4-083 adds Ingresos y gastos, SSD-RNT-001 adds Rentabilidad, SSD-CAT-COMBO-001 adds Combos, OR-B4-081 adds Cuenta corriente, D-PAY-24 adds Transferencias, OR-B4-074 adds Tu plan, D-PROC-12 adds Comparar, SSD-PROC-DOC-001 adds Facturas y remitos, D-PROC-02 adds Proveedores + Sugerencia, D-PROC-20 adds A pagar, D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3, SSD-CRE-001 adds Creadores + Favoritos, SSD-ATR-001 adds Atribución, SSD-INV-QR-001 adds Etiquetas y QR + Inventarios
   });
 
   it('splits Gestión de Inventario into Productos and Inventario, each screen in one section (SSD-PINV-001)', () => {
@@ -59,6 +59,10 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
     expect(tabs('VENDEDOR', 'productos')).toEqual(['Productos', 'Ofertas', 'Combos', 'Fotos']);
     expect(tabs('VENDEDOR', 'inventario')).toEqual(['Stock']);
     expect(sections()).not.toContain('Gestión de Inventario');
+    // SSD-SUC-001 E3: moving goods is offered only where there is another branch to send them to.
+    const several = (role: string) => navGroups('es', role, true).find((group) => group.key === 'inventario')?.tabs.map((tab) => tab.label);
+    expect(several('GESTOR_DE_STOCK')).toEqual(['Stock', 'Conteo', 'Inventarios', 'Transferencias']);
+    expect(several('VENDEDOR')).toEqual(['Stock']);
     const urls = navItems('es').map((item) => item.to);
     expect(new Set(urls).size).toBe(urls.length);
   });

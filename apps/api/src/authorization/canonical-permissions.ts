@@ -77,6 +77,12 @@ export const PERMISSIONS = [
   'BRANCHES_VIEW',
   'BRANCHES_MANAGE',
   'BRANCH_ACCESS_MANAGE',
+  // SSD-SUC-001 §6 (D-SUC-09): the steps of a transfer between branches, one permission each because
+  // different people take them. The Gestor de stock does not approve.
+  'STOCK_TRANSFER_REQUEST',
+  'STOCK_TRANSFER_APPROVE',
+  'STOCK_TRANSFER_DISPATCH',
+  'STOCK_TRANSFER_RECEIVE',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -182,6 +188,9 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'INVENTORY_ADJUST',
     'PURCHASES_VIEW',
     'PURCHASES_MANAGE',
+    'STOCK_TRANSFER_REQUEST', // SSD-SUC-001 §6
+    'STOCK_TRANSFER_DISPATCH',
+    'STOCK_TRANSFER_RECEIVE',
     'RETURNS_VIEW',
     'RETURNS_RECEIVE', // OR-B4-035 rule 11
     'MESSAGING_USE',

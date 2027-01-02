@@ -120,7 +120,7 @@ export class CartService {
 
     // Verify stock availability (informative only, the cart does not reserve). OR-B4-049: what
     // confirmed orders reserved is not available.
-    const stocks = await this.inventoryService.consolidatedStock(businessId);
+    const stocks = await this.inventoryService.storeStockOf(businessId);
     const productStock = stocks.find((s) => s.productoId === productoId);
     const availableStock = productStock?.disponible ?? 0;
     // Every line of the product counts (the bottle and the pack draw on the same stock).
@@ -282,7 +282,7 @@ export class CartService {
 
     // Verify stock availability (OR-B4-049: without what confirmed orders reserved), counting
     // the product's other lines too.
-    const stocks = await this.inventoryService.consolidatedStock(businessId);
+    const stocks = await this.inventoryService.storeStockOf(businessId);
     const productStock = stocks.find((s) => s.productoId === item.productoId);
     const availableStock = productStock?.disponible ?? 0;
     const others = await db.cartItem.aggregate({

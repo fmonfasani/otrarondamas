@@ -467,7 +467,8 @@ export interface MovimientoStock {
     | 'ROBO_PERDIDA'
     | 'CONSUMO_INTERNO'
     | 'ERROR'
-    | 'OTRO';
+    | 'OTRO'
+    | 'TRANSFERENCIA';
   cantidad: string;
   motivo: string; // 'Venta' | 'Compra' | 'AjusteManual' | 'Devolucion'
   referenciaId: string | null;

@@ -52,7 +52,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   };
   // SSD-SUC-001: the branches they work in, for the selector of the header.
   const [context, choice] = await Promise.all([
-    settle(apiRequest<{ sucursales: BranchOption[] }>(token, '/sucursales/mi-contexto', { headers: everyBranch() })),
+    settle(apiRequest<{ sucursales: BranchOption[]; hayVarias?: boolean }>(token, '/sucursales/mi-contexto', { headers: everyBranch() })),
     branchChoice(request),
   ]);
   const branches = context?.sucursales ?? [];
@@ -62,11 +62,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const { pathname, search } = new URL(request.url);
     throw redirect(`${pathname}${search}`, { headers: { 'Set-Cookie': await saveBranchChoice(null) } });
   }
-  return data({ user: shellUser, branches, branch });
+  return data({ user: shellUser, branches, branch, severalBranches: context?.hayVarias ?? false });
 }
 
 export default function BusinessLayout() {
-  const { user, branches, branch } = useLoaderData<typeof loader>();
+  const { user, branches, branch, severalBranches } = useLoaderData<typeof loader>();
   const { lang = 'es' } = useParams();
   // E1/E2: one live stream per tab for the whole panel — the menu's unread count and the
   // Mensajes screen share it.
@@ -89,7 +89,7 @@ export default function BusinessLayout() {
   }, [live]);
   return (
     <LiveContext.Provider value={live}>
-      <AppShell user={user} lang={lang} unread={unread.total} branches={branches} branch={branch}>
+      <AppShell user={user} lang={lang} unread={unread.total} branches={branches} branch={branch} severalBranches={severalBranches}>
         {/* Owner 2026-12-28: offered the first time; after that, from Mensajes. */}
         <AlertsOffer
           quiet

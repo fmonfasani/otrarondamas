@@ -10,6 +10,7 @@ import {
 import { EstadoPedido, Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { lotsOf } from '../branches/branch-stock';
 import { reservedByProduct } from '../inventory/reservations';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
@@ -492,9 +493,9 @@ export class OrdersService {
           }
 
           if (dto.estado === 'CONFIRMADO') {
-            await this.reserve(tx, companyId, order.id, order.PedidoItem);
+            await this.reserve(tx, companyId, order, order.PedidoItem);
           } else if (stockLeaves(order.estado, dto.estado)) {
-            await this.takeOut(tx, companyId, order.id, order.PedidoItem, userId);
+            await this.takeOut(tx, companyId, order, order.PedidoItem, userId);
           } else if (stockReturns(order.estado, dto.estado)) {
             await this.bringBack(tx, companyId, order.id, userId, 'Entrega fallida');
           }
@@ -769,24 +770,27 @@ export class OrdersService {
     }
   }
 
-  /** OR-B4-049: confirming reserves; every product needs what the order asks for, free of others. */
+  /**
+   * OR-B4-049: confirming reserves; every product needs what the order asks for, free of others.
+   * In the branch that prepares the order, whoever confirms it (SSD-SUC-001 BR-SUC-031).
+   */
   private async reserve(
     tx: CompanyScopedTx,
     companyId: string,
-    orderId: string,
+    order: { id: string; sucursalId: string | null },
     items: OrderItem[],
   ) {
     const wanted = wantedOf(items);
     const productIds = [...wanted.keys()];
     const lots = await tx.lote.findMany({
-      where: { businessId: companyId, productoId: { in: productIds } },
+      where: { businessId: companyId, productoId: { in: productIds }, ...lotsOf(order) },
       select: { productoId: true, cantidad: true },
     });
     const stock = new Map<string, number>();
     for (const lot of lots) {
       stock.set(lot.productoId, (stock.get(lot.productoId) ?? 0) + Number(lot.cantidad));
     }
-    const reserved = await reservedByProduct(tx, productIds, orderId);
+    const reserved = await reservedByProduct(tx, order, productIds, { orderId: order.id });
     for (const [productId, want] of wanted) {
       const available = round4((stock.get(productId) ?? 0) - (reserved.get(productId) ?? 0));
       if (available < want.cantidad) {
@@ -801,11 +805,11 @@ export class OrdersService {
   private async takeOut(
     tx: CompanyScopedTx,
     companyId: string,
-    orderId: string,
+    order: { id: string; sucursalId: string | null },
     items: OrderItem[],
     userId: string,
   ) {
-    const out = await this.outOf(tx, companyId, orderId);
+    const out = await this.outOf(tx, companyId, order.id);
     for (const [productId, want] of wantedOf(items)) {
       const pending = round4(want.cantidad - (out.get(productId) ?? 0));
       if (pending > 0) {
@@ -816,8 +820,9 @@ export class OrdersService {
           pending,
           'Venta',
           'VENTA',
-          orderId,
+          order.id,
           userId,
+          { sucursalId: order.sucursalId },
         );
       }
     }

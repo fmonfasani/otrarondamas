@@ -28,6 +28,12 @@ type Tx = Parameters<Parameters<ScopedDb['$transaction']>[0]>[0];
 
 /** Orders that still need something from their branch. */
 const FINISHED_ORDERS = ['ENTREGADO', 'CANCELADO', 'RECHAZADO'] as const;
+/** Transfers of goods nobody has to do anything about. */
+const FINISHED_TRANSFERS = ['RECIBIDA', 'CERRADA', 'RECHAZADA', 'CANCELADA'] as const;
+
+/** «a», «a y b», «a, b y c». */
+const inWords = (items: string[]) =>
+  [items.slice(0, -1).join(', '), ...items.slice(-1)].filter(Boolean).join(' y ');
 
 const SELECT = {
   id: true,
@@ -89,7 +95,8 @@ export class BranchesService {
       select: { id: true, codigo: true, nombre: true, principal: true, estado: true },
       orderBy: [{ principal: 'desc' }, { codigo: 'asc' }],
     });
-    return { sucursales: branches };
+    // There is a scope only with more than one branch: whoever works in one still moves goods to another.
+    return { sucursales: branches, hayVarias: currentBranchScope(businessId) !== undefined };
   }
 
   async list(user: AuthenticatedUser) {
@@ -277,18 +284,31 @@ export class BranchesService {
   /** BR-SUC-006: what has to be solved before closing a branch. */
   private async pendingOf(tx: Tx, branch: Row) {
     // Whatever branch the Owner is looking at, the count is of the one they close.
-    const [orders, lots] = await acrossBranches(() =>
+    const [orders, lots, transfers] = await acrossBranches(() =>
       Promise.all([
         tx.pedido.count({
           where: { sucursalId: branch.id, estado: { notIn: [...FINISHED_ORDERS] } },
         }),
         tx.lote.count({ where: { cantidad: { gt: 0 }, Ubicacion: { sucursalId: branch.id } } }),
+        tx.transferenciaStock.count({
+          where: {
+            estado: { notIn: [...FINISHED_TRANSFERS] },
+            OR: [{ Origen: { sucursalId: branch.id } }, { Destino: { sucursalId: branch.id } }],
+          },
+        }),
       ]),
     );
     const pending: string[] = [];
     if (orders > 0)
       pending.push(orders === 1 ? '1 pedido sin terminar' : `${orders} pedidos sin terminar`);
     if (lots > 0) pending.push('mercadería en su depósito');
+    if (transfers > 0) {
+      pending.push(
+        transfers === 1
+          ? '1 transferencia de mercadería sin terminar'
+          : `${transfers} transferencias de mercadería sin terminar`,
+      );
+    }
     return pending;
   }
 
@@ -309,7 +329,7 @@ export class BranchesService {
       }
       const pending = await this.pendingOf(tx, branch);
       if (pending.length > 0) {
-        throw new ConflictException(`Antes de desactivarla, resolvé: ${pending.join(' y ')}.`);
+        throw new ConflictException(`Antes de desactivarla, resolvé: ${inWords(pending)}.`);
       }
       return this.changeState(tx, businessId, user.id, branch, 'INACTIVA', 'SUCURSAL_DESACTIVADA');
     });

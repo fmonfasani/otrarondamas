@@ -27,6 +27,7 @@ import { sellingPrice } from '../offers/offer-price';
 import { bestLinePrice } from '../offers/best-price';
 import { lineInBaseUnits, unitListPrice } from '../catalog/presentations';
 import { ORDERS_OPEN_SELECT, ordersClosedReason } from './orders-closed';
+import { storeStock } from '../branches/branch-stock';
 import { currentCombos, storeCombos } from '../combos/combo-reader';
 import { applyCombos, splitComboPrice } from '../combos/combo-price';
 
@@ -140,13 +141,15 @@ export class StoreService {
   ) {
     const resolvedCompanyId = this.companyId(companyId);
     const db = this.prismaFactory.forCompany(resolvedCompanyId);
-    const listed = await this.inventoryService.consolidatedStock(
-      resolvedCompanyId,
-      search,
-      undefined,
-      familyId,
-      subfamilyId,
-      { publishedOnly: true },
+    const listed = await storeStock((of) =>
+      this.inventoryService.consolidatedStock(
+        resolvedCompanyId,
+        search,
+        undefined,
+        familyId,
+        subfamilyId,
+        { publishedOnly: true, of },
+      ),
     );
     // OR-B4-049: the store offers what is available (what confirmed orders reserved is promised).
     const stock = options.hideOutOfStock ? listed.filter((s) => s.disponible > 0) : listed;
@@ -269,7 +272,7 @@ export class StoreService {
     for (const line of toPrice) {
       wanted.set(line.product.id, (wanted.get(line.product.id) ?? 0) + line.cantidad);
     }
-    const productsWithStock = await this.inventoryService.consolidatedStock(companyId);
+    const productsWithStock = await this.inventoryService.storeStockOf(companyId);
     for (const [productoId, cantidad] of wanted) {
       const product = productsWithStock.find((p) => p.productoId === productoId);
       if (!product || product.disponible < cantidad) {

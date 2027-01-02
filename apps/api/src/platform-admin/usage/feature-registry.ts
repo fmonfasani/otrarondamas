@@ -727,6 +727,30 @@ export const MODULES: readonly Modulo[] = [
           },
         ],
       },
+      {
+        clave: 'transferencias-stock',
+        nombre: 'Transferencias entre sucursales',
+        ruta: '/inventario/transferencias',
+        subfunciones: [
+          {
+            clave: 'transferencias-stock.mover',
+            nombre: 'Mover mercadería entre sucursales',
+            senales: [
+              table('TransferenciaStock', { persona: 'solicitadaPorId' }),
+              audit(
+                'TRANSFERENCIA_STOCK_PEDIDA',
+                'TRANSFERENCIA_STOCK_APROBADA',
+                'TRANSFERENCIA_STOCK_RECHAZADA',
+                'TRANSFERENCIA_STOCK_PREPARANDO',
+                'TRANSFERENCIA_STOCK_DESPACHADA',
+                'TRANSFERENCIA_STOCK_RECIBIDA',
+                'TRANSFERENCIA_STOCK_RESUELTA',
+                'TRANSFERENCIA_STOCK_CANCELADA',
+              ),
+            ],
+          },
+        ],
+      },
     ],
   },
   {
