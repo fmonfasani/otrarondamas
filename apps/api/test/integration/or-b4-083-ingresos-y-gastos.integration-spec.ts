@@ -56,7 +56,7 @@ describe('OR-B4-083 — ingresos y gastos', () => {
     suffix = Date.now();
     for (const tag of ['a', 'b']) {
       const row = await prisma.empresa.create({
-        data: { nombre: `IG ${tag} ${suffix}`, slug: `ig-${tag}-${suffix}` },
+        data: { nombre: `IG ${tag} ${suffix}`, slug: `ig-${tag}-${suffix}`, configuracion: {} },
         select: { id: true },
       });
       companies.push(row.id);
@@ -162,7 +162,8 @@ describe('OR-B4-083 — ingresos y gastos', () => {
     });
     await prisma.movimientoCaja.deleteMany({ where: { businessId } });
     await prisma.caja.deleteMany({ where: { businessId } });
-    const people = { in: [owner, admin, seller, stranger].map((p) => p.usuarioId) };
+    const staff = await prisma.usuario.findMany({ where: { businessId }, select: { id: true } });
+    const people = { in: staff.map((row) => row.id) };
     await prisma.membership.deleteMany({ where: { businessId } });
     await prisma.user.deleteMany({ where: { usuarioId: people } });
     await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: people } });
