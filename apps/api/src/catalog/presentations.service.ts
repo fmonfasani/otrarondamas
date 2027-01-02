@@ -10,9 +10,11 @@ import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.serv
 import { gtinProblem, normalizeGtin } from './gtin';
 import { presentationPrice } from './presentations';
 import { isMeasured } from './quantities';
+import { lockBarcode } from './barcode-lock';
 import type { CreatePresentationDto, UpdatePresentationDto } from './dto/presentation.dto';
 
 type ScopedDb = ReturnType<CompanyScopedPrismaService['forCompany']>;
+type ScopedTx = Parameters<Parameters<ScopedDb['$transaction']>[0]>[0];
 
 const isUniqueViolation = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
@@ -47,6 +49,7 @@ export class PresentationsService {
     const codigoBarras = await this.barcodeOf(db, dto.codigoBarras);
     try {
       return await db.$transaction(async (tx) => {
+        await this.barcodeFreeOfProducts(tx, companyId, codigoBarras);
         const created = await tx.presentacion.create({
           data: {
             businessId: companyId,
@@ -89,6 +92,7 @@ export class PresentationsService {
         : await this.barcodeOf(db, dto.codigoBarras, presentacionId);
     try {
       return await db.$transaction(async (tx) => {
+        await this.barcodeFreeOfProducts(tx, companyId, codigoBarras);
         const updated = await tx.presentacion.update({
           where: { id: presentacionId },
           data: {
@@ -111,6 +115,28 @@ export class PresentationsService {
       });
     } catch (error) {
       throw this.conflict(error);
+    }
+  }
+
+  /**
+   * D-CAT-08 A: inside the writing transaction, with the code locked, no product of the business
+   * may hold it (the unique index covers the presentations).
+   */
+  private async barcodeFreeOfProducts(
+    tx: ScopedTx,
+    companyId: string,
+    gtin: string | null | undefined,
+  ) {
+    if (!gtin) return;
+    await lockBarcode(tx, companyId, gtin);
+    const product = await tx.producto.findFirst({
+      where: { codigoBarras: gtin },
+      select: { nombre: true },
+    });
+    if (product) {
+      throw new ConflictException(
+        `Ese código de barras ya lo usa el producto «${product.nombre}».`,
+      );
     }
   }
 

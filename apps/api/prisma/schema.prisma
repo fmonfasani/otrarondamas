@@ -1731,6 +1731,9 @@ model Producto {
   /// D-DOC-11: combos of suppliers that bring this product.
   ComboProveedorComponente ComboProveedorComponente[]
   @@unique([businessId, codigoInterno])
+  /// D-CAT-08 A: a barcode names one product of the business (several products without one are
+  /// fine: NULLs never clash). Against presentations, see catalog/barcode-lock.ts.
+  @@unique([businessId, codigoBarras])
   @@unique([businessId, claveAlta])
   @@unique([businessId, id])
   @@index([businessId, catalogoBaseItemId])
