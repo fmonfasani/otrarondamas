@@ -316,4 +316,44 @@ describe('SSD-SRC-001 — buscar en Compras y Ventas', () => {
     await prisma.producto.update({ where: { id: fernet }, data: { activo: false } });
     expect(await names('aperitivo')).toEqual([]);
   });
+
+  // Last: from here on the Business has two branches.
+  it('history: a person limited to a branch sees and counts only its sales', async () => {
+    const main = await prisma.sucursal.findFirstOrThrow({
+      where: { businessId: company, principal: true },
+    });
+    const centro = await prisma.sucursal.create({
+      data: { businessId: company, codigo: 'CENTRO', nombre: 'Centro' },
+    });
+    const before = await found('/ventas/buscar');
+    await prisma.venta.create({
+      data: {
+        businessId: company,
+        usuarioId: people.owner.id,
+        canal: 'presencial',
+        total: 7000,
+        sucursalId: centro.id,
+        VentaItem: {
+          create: { productoId: fernet, cantidad: 1, precioUnitario: 7000 },
+        },
+      },
+    });
+    const member = await prisma.membership.findFirstOrThrow({
+      where: { businessId: company, role: 'VENDEDOR' },
+    });
+    await prisma.membership.update({
+      where: { id: member.id },
+      data: { todasLasSucursales: false },
+    });
+    await prisma.membershipSucursal.create({
+      data: { businessId: company, membershipId: member.id, sucursalId: main.id },
+    });
+
+    const seller = await found('/ventas/buscar', 'seller');
+    expect(seller.total).toBe(before.total);
+    expect(seller.tarjetas).toEqual(before.tarjetas);
+    expect(counts(seller.opciones.producto)).toEqual(counts(before.opciones.producto));
+    expect((await found('/ventas/buscar?importe_min=7000', 'seller')).total).toBe(0);
+    expect((await found('/ventas/buscar')).total).toBe(before.total + 1);
+  });
 });

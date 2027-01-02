@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditoriaService } from '../auditoria/auditoria.service';
+import { visibleBranchIds } from '../branches/branch-scope';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { dateRange, periodStart } from '../search/dates';
 import {
@@ -216,9 +217,14 @@ export class SaleSearchService {
         Prisma.sql`WHEN ${(2 ** OWN_KEYS.length - 1) ^ (2 ** (OWN_KEYS.length - 1 - i))}::int THEN ${i}::int`,
     );
     const list = Prisma.sql`(CASE GROUPING(${Prisma.join(lists)}) ${Prisma.join(which, ' ')} END)`;
+    // SSD-SUC-001: raw SQL does not go through the branch limit of the client, so it is written here.
+    const branches = visibleBranchIds(companyId);
+    const ofBranch = branches
+      ? Prisma.sql`AND s."sucursalId" = ANY(${branches}::text[])`
+      : Prisma.empty;
     // Without anything filtering there is no need to look at the sales to count their products.
     const lines =
-      keep.length > 1 || filters.length
+      branches || keep.length > 1 || filters.length
         ? Prisma.sql`JOIN f ON f."id" = i."ventaId" AND f."queda"
             AND f."faltan" <@ ARRAY['producto'::text]`
         : Prisma.empty;
@@ -246,7 +252,7 @@ export class SaleSearchService {
                     WHEN p."pagado" = s."total" + s."costoEnvio" THEN 'COBRADA'
                     ELSE 'PARCIAL' END AS "cobro"
         FROM "Venta" s LEFT JOIN p ON p."ventaId" = s."id"
-        WHERE s."businessId" = ${companyId}
+        WHERE s."businessId" = ${companyId} ${ofBranch}
       ), f AS MATERIALIZED (
         SELECT v."id", v."numero", v."createdAt", v."total", v."cobro",
                (${Prisma.join(keep, ' AND ')}) AS "queda", ${missed} AS "faltan",
