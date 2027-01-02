@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-PINV-001 |
-| Versión | 0.2 |
-| Estado | **DRAFT**. D-PINV-01 **APROBADA B** por el Owner el 2026-12-31 15:08 UTC («van en producto»): Precios y Ofertas van en la sección Productos. El Owner definió el arqueo de inventario el 2026-12-31 15:11 UTC: un conteo de stock **todos los días, en cada cambio de turno** (§12.4). D-PINV-03 A, D-PINV-04 B y D-PINV-05 B **APROBADAS** por el Owner el 2027-01-02 00:03 UTC («Aprobar las tres»). D-PINV-02, 06..12 **PENDIENTES** (§37.2). Fase 1 implementada en el PR #887; fases 2 y 3 sin implementar |
+| Versión | 0.3 |
+| Estado | **DRAFT**. D-PINV-01 **APROBADA B** por el Owner el 2026-12-31 15:08 UTC («van en producto»): Precios y Ofertas van en la sección Productos. El Owner definió el arqueo de inventario el 2026-12-31 15:11 UTC: un conteo de stock **todos los días, en cada cambio de turno** (§12.4). D-PINV-03 A, D-PINV-04 B y D-PINV-05 B **APROBADAS** por el Owner el 2027-01-02 00:03 UTC («Aprobar las tres»). D-PINV-02, 06..12 **PENDIENTES** (§37.2). Fase 1 implementada en el PR #887. De la fase 3 están implementadas INV-V06 (Actividad) e INV-V07 (Exportar stock); faltan INV-V08, INV-V09 y la fase 2 |
 | Fecha | 2026-12-31 |
 | Dominio | Navegación del panel sobre dos dominios que ya existen: Catálogo (SSD-CAT-001) e Inventario (SSD-INV-001). No crea un dominio nuevo ni mueve responsabilidades entre dominios |
 | Se usa en | **Panel del negocio**: la sección «Gestión de Inventario» pasa a ser dos secciones, «Productos» e «Inventario» |
@@ -31,6 +31,7 @@ Pedido del Owner, en sus palabras:
 | 0.1 | 2026-12-31 | Primera versión: AS-IS verificado contra el código, propuesta de los dos módulos, vistas medidas con `panel-layout`, plan por fases y decisiones D-PINV-01..12. D-PINV-01 aprobada B (Precios y Ofertas en Productos). Arqueo de inventario por cambio de turno (INV-V09, P-PINV-07, D-PINV-06 y D-PINV-09..12) |
 | 0.1.1 | 2027-01-02 | El Owner aprueba D-PINV-03 A (la sección se llama Productos), D-PINV-04 B (Importar de productos queda en Productos; Inventario suma Exportar stock e Importar stock) y D-PINV-05 B (una Actividad por sección). Se quitan las variantes descartadas. Sin cambios de código |
 | 0.2 | 2027-01-02 | Fase 1 implementada (PR #887): grupos `productos` e `inventario` en `AppShell.tsx`, pestaña Conteo, eyebrows con la sección (DL-07 A) y registro de uso con los dos módulos. Combos (SSD-CAT-COMBO-001, posterior a la v0.1) queda en Productos, al lado de Ofertas |
+| 0.3 | 2027-01-02 | Fase 3, primera parte (pedido del Owner: «Armar el PR»): INV-V06 Actividad de inventario e INV-V07 Exportar stock. Ajustes al diseño por lo que ya trajo SSD-SRC-001 etapa 2: las dos usan el buscador común (`ListSearch`) en lugar de `FilterBar` y `loadAuditPage`; Actividad de Productos deja de mostrar el stock (BR-PINV-007); el límite del archivo queda en 10.000 filas (§17, §33); con una fila por lote el valor es el del lote |
 
 ## 2. Resumen ejecutivo
 
@@ -129,7 +130,7 @@ El panel ya resolvió un caso igual: Compras era parte de «Gestión de Inventar
 | Inventario | Conteo | ✓ | ✓ | ✓ | — | `INVENTORY_ADJUST` |
 | Inventario | Arqueo de turno | ✓ | ✓ | ✓ | ✓ (D-PINV-12) | Permiso nuevo para contar sin ajustar (D-PINV-12, PENDIENTE) |
 | Inventario | Inventarios | ✓ | ✓ | ✓ | — | `INVENTORY_VIEW` / `INVENTORY_ADJUST` |
-| Inventario | Exportar | ✓ | ✓ | ✓ | — | `INVENTORY_VIEW` (PROPUESTO, D-PINV-04) |
+| Inventario | Exportar | ✓ | ✓ | ✓ | — | `INVENTORY_VIEW` (D-PINV-04 B) |
 | Inventario | Actividad | ✓ | ✓ | ✓ | — | `AUDIT_VIEW_OWN` / `AUDIT_VIEW_ALL` |
 
 
@@ -192,7 +193,7 @@ Relaciones entre contextos (EXISTENTE, sin cambios): Inventario es cliente de Ca
 | PageHeader (`components/panel/PageParts.tsx`) | eyebrow, título, lead, tabs | EXISTENTE; sin cambios de API del componente |
 | Registro de uso (`platform-admin/usage/feature-registry.ts`) | módulo `inventario` con 10 funciones por ruta; el spec exige que toda ruta del menú sea una función (`feature-registry.spec.ts:32-39`) | EXISTENTE; se modifica en fases 1 y 2 |
 | Conteo de visitas (`UsoPantallaDiario.pantalla`) | clave por ruta | EXISTENTE; afectado por la fase 2 (D-PINV-07) |
-| Auditoría (`auditoria/audit-catalog.ts`) | temas `precios` y `stock` | EXISTENTE; sin cambios, salvo la acción nueva `STOCK_EXPORTADO` (PROPUESTO, D-PINV-04) |
+| Auditoría (`auditoria/audit-catalog.ts`) | temas `precios` y `stock` | EXISTENTE; sin cambios, salvo la acción nueva `STOCK_EXPORTADO` (EXISTENTE, D-PINV-04) |
 | Buscador único (SSD-SRC-001 §7.2) | filtros propios por pestaña | EXISTENTE; solo cambia el nombre de la sección |
 | SSD que nombran «Gestión de Inventario ›» | SSD-CAT-ALTA-001 (14, 165, 170, 427), SSD-INV-QR-001 (14, 500), SSD-CAT-FOTO-001 (14, 459), SSD-SRC-001 §7.2, PLAN-PLT-USO-002 | Se actualizan en la fase 0 |
 | Skill `panel-layout` | §6.2 (tabla de tabs), `conformidad.md`, DL-08, DL-13 | Se actualiza en la fase 0 |
@@ -274,12 +275,12 @@ flowchart TB
 | Inventario | 3 | Arqueo de turno | — | `/panel/inventario/arqueo` | Todos (D-PINV-12) | INV-V09 (nueva) | D-PINV-06, 09..12 |
 | Inventario | 4 | Inventarios | `/panel/inventario/sesiones` | igual | STOCK | QR-V04..V06 | — |
 | Inventario | 5 | Importar stock | — | `/panel/inventario/importar` | STOCK | INV-V08 | D-PINV-04 B (APROBADA) |
-| Inventario | 6 | Exportar | — | `/panel/inventario/exportar` | STOCK | INV-V07 (nueva) | D-PINV-04 |
-| Inventario | 7 | Actividad | `/panel/mercaderia/actividad` | `/panel/inventario/actividad` (tema `stock`) | STOCK | INV-V06 (nueva) | D-PINV-05 |
+| Inventario | 6 | Exportar | — | `/panel/inventario/exportar` | STOCK | INV-V07 | D-PINV-04 |
+| Inventario | 7 | Actividad | `/panel/mercaderia/actividad` | `/panel/inventario/actividad` (tema `stock`) | STOCK | INV-V06 | D-PINV-05 |
 
 Esta tabla aplica las decisiones aprobadas D-PINV-01 B, 03 A, 04 B y 05 B. Las pestañas de Inventario que dependen de decisiones abiertas son Arqueo de turno (D-PINV-06, 09..12).
 
-En la fase 1 la pestaña Actividad del menú sigue siendo una sola (`/panel/mercaderia/actividad`), en la sección Productos; la de Inventario aparece en la fase 3 con INV-V06.
+En la fase 1 la pestaña Actividad del menú sigue siendo una sola (`/panel/mercaderia/actividad`), en la sección Productos; la de Inventario aparece en la fase 3 con INV-V06 (implementada).
 
 Carga inicial (INV-V04) no tiene pestaña: se abre desde Stock, como hoy. La pantalla de alta (`/mercaderia/nuevo`) y la del catálogo base siguen colgando de Productos.
 
@@ -359,8 +360,8 @@ Procesos nuevos de este SSD (PROPUESTO):
 | P-PINV-01 | Navegar a una pestaña de Productos | Todos según rol | Sección Productos | — |
 | P-PINV-02 | Navegar a una pestaña de Inventario | Todos según rol | Sección Inventario | — |
 | P-PINV-03 | Abrir una URL vieja y llegar a la nueva | Cualquier usuario del panel | Redirección 301 | — |
-| P-PINV-04 | Consultar la actividad de stock | Owner, Admin, Gestor | INV-V06 | `GET /auditoria?tema=stock` (EXISTENTE vía `loadAuditPage`) |
-| P-PINV-05 | Exportar el stock a Excel | Owner, Admin, Gestor | INV-V07 | `GET /inventario/stock/exportar` (PROPUESTO) |
+| P-PINV-04 | Consultar la actividad de stock | Owner, Admin, Gestor | INV-V06 | `GET /auditoria/inventario` (EXISTENTE, `ActivitySearchService`) |
+| P-PINV-05 | Exportar el stock a Excel | Owner, Admin, Gestor | INV-V07 | `GET /inventario/stock/exportar` (EXISTENTE) |
 | P-PINV-06 | Importar stock desde Excel (carga inicial en lote) | Owner, Admin, Gestor | INV-V08 | `POST /inventario/carga-inicial/importaciones` (PENDIENTE, D-PINV-04) |
 | P-PINV-07 | Arqueo de stock en cada cambio de turno | Saliente y entrante; autoriza Owner, Admin o Gestor | INV-V09 | `POST /inventario/arqueos-turno` y hermanos (PROPUESTO, §24.3) |
 
@@ -410,9 +411,9 @@ Procesos que solo cambian de sección (EXISTENTE; reglas en su SSD):
 | BR-PINV-004 | Una pantalla sin pestaña pertenece a la sección de la pestaña de prefijo más específico | EXISTENTE (`activeNav`) | §11.1 |
 | BR-PINV-005 | Una URL que se mueve deja una redirección 301 que conserva la query | PROPUESTO (precedente `_business.panel.productos.tsx`) | §36.3 |
 | BR-PINV-006 | Toda pestaña del menú es una función del registro de uso, una sola vez | EXISTENTE (`feature-registry.spec.ts:32-39`) | §23 |
-| BR-PINV-007 | La Actividad de cada sección filtra por el tema de auditoría de su dominio | PROPUESTO (D-PINV-05) | INV-V06, CAT-V11 |
-| BR-PINV-008 | La exportación de stock respeta el negocio activo, `INVENTORY_VIEW` y la visibilidad del costo (`PURCHASES_VIEW`, D-SRC-05 A) | PROPUESTO | INV-V07 |
-| BR-PINV-009 | Toda exportación de stock queda auditada (`STOCK_EXPORTADO`, tema `stock`), como `AUDITORIA_EXPORTADA` | PROPUESTO (D-PINV-04) | INV-V07, §31 |
+| BR-PINV-007 | La Actividad de cada sección filtra por el tema de auditoría de su dominio | EXISTENTE (D-PINV-05) | INV-V06, CAT-V11 |
+| BR-PINV-008 | La exportación de stock respeta el negocio activo, `INVENTORY_VIEW` y la visibilidad del costo (`PURCHASES_VIEW`, D-SRC-05 A) | EXISTENTE | INV-V07 |
+| BR-PINV-009 | Toda exportación de stock queda auditada (`STOCK_EXPORTADO`, tema `stock`), como `AUDITORIA_EXPORTADA` | EXISTENTE (D-PINV-04) | INV-V07, §31 |
 | BR-PINV-010 | Importar stock no inventa una compra: entra como carga inicial (OR-B4-046 D8), con costo, por `StockEntriesService` | PENDIENTE (D-PINV-04) | INV-V08 |
 | BR-PINV-011 | El eyebrow de una vista es la etiqueta de su sección, escrito en minúscula normal | PENDIENTE (DL-07 de `panel-layout`) | §27 |
 | BR-PINV-012 | Cada cambio de turno con relevo de caja abre un arqueo de stock del día | PROPUESTO (D-PINV-09) | P-PINV-07, INV-V09 |
@@ -429,8 +430,8 @@ Procesos que solo cambian de sección (EXISTENTE; reglas en su SSD):
 | Rol abre por URL una pestaña que el menú no le ofrece | La API autoriza con `@CanonicalPermission` | La misma respuesta de hoy (la pantalla muestra el error de permiso) |
 | URL vieja con query (`/panel/inventario/etiquetas?q=yerba&pagina=2`) | Loader de redirección lee `search` | 301 a la nueva con `?q=yerba&pagina=2` |
 | URL vieja con parámetro de ruta (`/panel/inventario/etiquetas/:productoId`) | Loader conserva el parámetro | 301 a `/panel/mercaderia/etiquetas/:productoId` |
-| Exportar con más de N filas | Límite en la API (a definir con el SSD de INV-V07; la importación de productos usa 2.000) | Error con texto claro, sin archivo parcial |
-| Exportar sin productos | — | Archivo con encabezados y aviso «No hay productos que coincidan» en la pantalla |
+| Exportar con más de 10.000 filas | Límite en la API (`MAX_EXPORT_ROWS`); la pantalla lo avisa antes y deshabilita el botón | 422 con texto claro, sin archivo parcial |
+| Exportar sin productos | La pantalla no ofrece la descarga | Aviso «No hay productos que coincidan»; la API, si se la llama igual, da el archivo con los encabezados |
 | Importar stock con un código inexistente (INV-V08) | Igual que la importación de productos: análisis previo por fila | Fila marcada, nada se aplica hasta confirmar |
 
 ## 18. Modelo de dominio y agregados
@@ -689,8 +690,8 @@ Cambios de backend por fase:
 | 1 | `platform-admin/usage/feature-registry.ts` | Partir el módulo `inventario` («Gestión de Inventario») en `productos` e `inventario`; agregar la función Conteo (`/inventario/conteo`) porque pasa a ser pestaña | PROPUESTO |
 | 2 | `platform-admin/usage/feature-registry.ts` | Actualizar `ruta` de las funciones que se mueven y la señal `screen('/mercaderia/actividad')` | PROPUESTO |
 | 2 | Conteo de visitas | Aceptar la ruta vieja como alias de la nueva durante la transición (D-PINV-07 A) | PENDIENTE |
-| 3 | `inventory/inventory.controller.ts` | `GET /inventario/stock/exportar` (INV-V07) | PROPUESTO |
-| 3 | `auditoria/audit-catalog.ts` | Acción `STOCK_EXPORTADO` (tema `stock`) y su lugar en el registro | PROPUESTO |
+| 3 | `inventory/inventory.controller.ts` | `GET /inventario/stock/exportar` y `…/vista-previa` (INV-V07) | EXISTENTE |
+| 3 | `auditoria/audit-catalog.ts` | Acción `STOCK_EXPORTADO` (tema `stock`) y su lugar en el registro | EXISTENTE |
 | 3 | `inventory/` | `POST /inventario/carga-inicial/importaciones` y `/:id/confirmar` (INV-V08) | PENDIENTE (D-PINV-04) |
 
 ## 24. APIs, DTOs y contratos
@@ -710,22 +711,30 @@ Cambios de backend por fase:
 | Productos | Precios | `POST /catalogo/precios/vista-previa`, `POST /catalogo/precios/actualizacion` | `PRICING_CHANGE` |
 | Productos (D-PINV-04) | Importar | `GET /catalogo/importaciones/plantilla`, `GET …/exportar`, `POST /catalogo/importaciones`, `POST …/:id/confirmar` | `CATALOG_MANAGE` + `PRICING_CHANGE` |
 
-### 24.2 Contrato propuesto: exportar stock (INV-V07, PROPUESTO)
+### 24.2 Contrato: exportar stock (INV-V07, EXISTENTE)
 
 ```
-GET /inventario/stock/exportar?search=&categoria=&estado=&porLote=false
+GET /inventario/stock/exportar?<filtros de GET /inventario/stock/buscar>&porLote=true|(nada)
 Permiso: INVENTORY_VIEW
 Respuesta: 200 application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
   Content-Disposition: attachment; filename="stock-AAAA-MM-DD.xlsx"
 Columnas (porLote=false): codigo_interno, nombre, categoria, subcategoria, unidad_base,
   stock, reservado, disponible, stock_minimo, estado, [costo_promedio, valor_stock]*
-Columnas (porLote=true): + numero_lote, vencimiento, ubicacion, cantidad_lote
+Columnas (porLote=true): + numero_lote, vencimiento, ubicacion, cantidad_lote; valor_lote en lugar de valor_stock
   * solo si canSeeCost(rol) (cost-visibility.ts); si no, las columnas no aparecen
-Errores: 403 sin permiso; 422 si supera el límite de filas
+Errores: 403 sin permiso; 422 si supera las 10.000 filas
 Efecto: AuditLog STOCK_EXPORTADO (tema stock) con filtros y cantidad de filas, sin datos
 ```
 
-Los filtros son los mismos de `GET /inventario/stock` (SSD-SRC-001), para que el archivo coincida con la tabla que el usuario ve.
+Los filtros son los mismos de `GET /inventario/stock/buscar` (SSD-SRC-001) y los resuelve el mismo servicio (`ProductSearchService.view`), para que el archivo coincida con la tabla que el usuario ve. `valor_stock` es costo promedio × disponible; si el producto todavía no tiene costo promedio, usa el último costo (ADR-DAT-009, `valuationCost`). Con una fila por lote, `valor_lote` es costo promedio × cantidad del lote, porque el valor del producto se repetiría en cada fila.
+
+```
+GET /inventario/stock/exportar/vista-previa?<los mismos filtros>
+Permiso: INVENTORY_VIEW
+Respuesta: 200 { total, opciones, sugerencias, porLote, tarjetas, diasAnticipacion,
+                 columnas, filasArchivo, maximo, filas (las primeras 20 del archivo) }
+Efecto: ninguno; mirar no se audita
+```
 
 ### 24.3 Contrato propuesto: arqueo de turno (INV-V09, PROPUESTO, D-PINV-10 A)
 
@@ -749,7 +758,7 @@ El corte de menú no emite eventos. Las vistas nuevas sí:
 
 | Evento | Tipo | Emisor | Estado |
 |---|---|---|---|
-| `STOCK_EXPORTADO` | Acción de auditoría (tema `stock`) | `GET /inventario/stock/exportar` | PROPUESTO |
+| `STOCK_EXPORTADO` | Acción de auditoría (tema `stock`) | `GET /inventario/stock/exportar` | EXISTENTE |
 | `InventoryStockExported` | Evento de proceso (outbox D2, D-INV-07 A) | ídem | PROPUESTO, cuando exista el outbox |
 | `STOCK_CARGA_INICIAL` | Acción de auditoría | Importar stock (INV-V08) reutiliza la acción existente, con `motivo` «importación» | PENDIENTE (D-PINV-04) |
 | Visita de pantalla | Señal de uso (`X-Wapsell-Pantalla`) | Loader de cada vista | EXISTENTE (hoy solo `mercaderia_.actividad.tsx:20` la manda en esta sección) |
@@ -761,7 +770,7 @@ El corte de menú no emite eventos. Las vistas nuevas sí:
 - **Shell:** `AppShell.allGroups` pasa de un grupo `inventario` a dos: `productos` (icono `Package`) e `inventario` (icono `Warehouse`). La barra inferior del celular muestra una entrada por sección, así que suma una (§33).
 - **Rutas:** archivos planos de Remix bajo `app/routes/`. Mover una ruta es renombrar el archivo (`_business.panel.mercaderia_.precios.tsx` → `_business.panel.inventario_.precios.tsx`) y dejar en el nombre viejo un archivo con solo un `loader` que redirige, como `_business.panel.productos.tsx`.
 - **Encabezado:** cada vista usa `PageHeader` con `handle = { pageHeader: true }`. El eyebrow pasa a la etiqueta de la sección (DL-07 A, N-07). Si N-07 se implementa antes, `PageHeader` lo toma solo de `activeNav` y las rutas no lo escriben.
-- **Componentes:** ninguno nuevo. INV-V06 reutiliza `AuditEntries` y `AuditPager` (o `Pagination`, N-04); INV-V07 reutiliza `FilterBar`, `KpiCards` y `.ws-workspace`.
+- **Componentes:** uno nuevo, `ActivityList`, que comparten CAT-V11 e INV-V06. INV-V07 reutiliza `ListSearch`, `KpiCards`, `.ws-table` y `.ws-workspace`.
 - **Helpers:** INV-V07 usa el helper común de cantidades cuando exista (N-13); hasta entonces, el de `utils/inventory.ts`.
 
 ## 27. Especificación de vistas y navegación
@@ -784,8 +793,8 @@ El corte de menú no emite eventos. Las vistas nuevas sí:
 | CAT-V04 | Ofertas | Productos (D-PINV-01 B) | `/panel/mercaderia/ofertas` | EXISTENTE, cambia eyebrow | SSD-CAT-001 |
 | CAT-V03 | Precios | Productos (D-PINV-01 B) | `/panel/mercaderia/precios` | EXISTENTE, cambia eyebrow | SSD-CAT-001 |
 | CAT-V07 | Importar productos | Productos (D-PINV-04 B) | `/panel/mercaderia/importar` | EXISTENTE | SSD-CAT-001 |
-| INV-V06 | Actividad de inventario | Inventario | `/panel/inventario/actividad` | PROPUESTO | este SSD |
-| INV-V07 | Exportar stock | Inventario | `/panel/inventario/exportar` | PROPUESTO | este SSD |
+| INV-V06 | Actividad de inventario | Inventario | `/panel/inventario/actividad` | EXISTENTE | este SSD |
+| INV-V07 | Exportar stock | Inventario | `/panel/inventario/exportar` | EXISTENTE | este SSD |
 | INV-V08 | Importar stock | Inventario | `/panel/inventario/importar` | PROPUESTO (D-PINV-04 B), falta especificar | este SSD |
 | INV-V09 | Arqueo de turno | Inventario | `/panel/inventario/arqueo` (+ `/:id`) | PROPUESTO (D-PINV-06, 09..12) | este SSD |
 
@@ -801,16 +810,16 @@ Las vistas EXISTENTES conservan su ID y su especificación en el SSD dueño. Est
 | Proceso | P-PINV-04 |
 | Actor y permisos | Owner (`AUDIT_VIEW_ALL`, todo el equipo); Admin y Gestor (`AUDIT_VIEW_OWN`, lo suyo). Roles de la pestaña: STOCK |
 | Entrada | Pestaña Inventario › Actividad |
-| Layout (panel-layout) | `.ws-page.ws-page--wide`; `PageHeader` eyebrow «Inventario», título «Actividad», lead de una línea según el alcance del rol; sin KPIs (vista de consulta, como CAT-V11); lista `AuditEntries`; paginación |
-| Componentes | `PageHeader`, `AuditEntries`, `AuditPager` (o `Pagination` cuando se haga N-04) |
+| Layout (panel-layout) | `.ws-page.ws-page--wide`; `PageHeader` eyebrow «Inventario», título «Actividad», lead de una línea según el alcance del rol; tarjetas Todos, Hoy, 7 días y 30 días (filtran el período); `ListSearch`; lista; paginación, igual que CAT-V11 |
+| Componentes | `ActivityList` (compartido con CAT-V11): `PageHeader`, `KpiCards`, `ListSearch`, `Pagination` |
 | Datos | Fecha y hora, persona, acción (nombre de `audit-catalog.ts`), entidad, motivo |
-| Acciones | Paginar; abrir Auditoría completa (enlace a Reportes › Auditoría con `tema=stock`) |
-| Validaciones | Ninguna de entrada; el tema va fijo en el loader, nunca desde la URL |
-| Estados | Carga: `useNavigation` (L14, N-18). Vacío: `.ws-empty` «Todavía no hay movimientos de stock.» y qué los genera. Error: `settle()` + `.ws-alert` «Tu rol no tiene permiso para ver la actividad.» |
-| Endpoints | `loadAuditPage(token, search, { extra: { tema: 'stock' } })`, el mismo servicio que CAT-V11 |
+| Acciones | Buscar por producto o motivo; filtrar por persona, acción y período; paginar; abrir el detalle; abrir Auditoría completa (enlace a Reportes › Auditoría con `tema=stock`) |
+| Validaciones | El tema lo fija el endpoint, nunca la URL |
+| Estados | Carga: `useNavigation` (L14, N-18). Vacío: `.ws-empty` «Todavía no hay movimientos de stock.» y qué los genera. Error: `settle()` + `.ws-alert` «No pudimos cargar la actividad. Puede que tu rol no tenga permiso para verla.» |
+| Endpoints | `GET /auditoria/inventario`; CAT-V11 usa `GET /auditoria/mercaderia`. Los dos son `ActivitySearchService` con su tema. Un enlace viejo a `/panel/mercaderia/actividad?tema=stock` lleva a esta pantalla |
 | Eventos de negocio | Ninguno |
 | Eventos PI | Visita de pantalla `/inventario/actividad` |
-| Responsive y accesibilidad | Una columna; `AuditPager` con nombre accesible |
+| Responsive y accesibilidad | Una columna; `Pagination` con nombre accesible |
 | Criterios de aceptación | AC-1 solo acciones de tema `stock`; AC-2 el Owner ve todo el equipo y el Admin solo lo suyo; AC-3 L1–L20 en ✅ o N/A |
 
 Flujo: `Abrir pestaña → (sin validación) → GET auditoría tema stock → regla de alcance OR-B4-041 → lectura → lista paginada → render → visita de pantalla`.
@@ -823,13 +832,13 @@ Flujo: `Abrir pestaña → (sin validación) → GET auditoría tema stock → r
 | Proceso | P-PINV-05 |
 | Actor y permisos | Owner, Admin, Gestor (`INVENTORY_VIEW`). El costo solo con `PURCHASES_VIEW` |
 | Entrada | Pestaña Inventario › Exportar; botón «Exportar» de INV-V01 lleva acá con los filtros puestos |
-| Layout (panel-layout) | `.ws-page.ws-page--wide`; `PageHeader` eyebrow «Inventario», título «Exportar stock», lead «Bajá el stock a Excel con los filtros que elijas.»; `KpiCards` con 4 tarjetas (§27.2.1); `FilterBar`; `.ws-workspace`: a la izquierda la vista previa (primeras 20 filas en `.ws-table`), a la derecha el resumen y el botón |
-| Componentes | `PageHeader`, `KpiCards`, `FilterBar`, `.ws-table` en `.ws-table-wrap`, `.ws-checkbox` («Una fila por lote»), `.ws-button--primary` |
-| Campos | Búsqueda, categoría, estado (Todos, Stock bajo, Sin stock, Por vencer), «Una fila por lote» |
+| Layout (panel-layout) | `.ws-page.ws-page--wide`; `PageHeader` eyebrow «Inventario», título «Exportar stock», lead «Bajá el stock a Excel con los filtros que elijas.»; `KpiCards` con 4 tarjetas (§27.2.1); `.ws-workspace`: a la izquierda la vista previa (`ListSearch` y las primeras 20 filas en `.ws-table`), a la derecha el resumen y el botón |
+| Componentes | `PageHeader`, `KpiCards`, `ListSearch`, `.ws-table` en `.ws-table-wrap`, `.ws-check` («Una fila por lote»), `.ws-button--primary` |
+| Campos | Los de Stock (SSD-SRC-001 §7.2) y «Una fila por lote» |
 | Acciones | «Descargar Excel» (descarga directa, sin modal) |
 | Validaciones | Filtros válidos según SSD-SRC-001; límite de filas (§17) |
 | Estados | Carga: `aria-busy` en la tarjeta. Vacío: `.ws-empty` «No hay productos que coincidan.» y el botón deshabilitado. Error: `.ws-alert`. Éxito: la descarga; sin `ResultNote` |
-| Endpoints | `GET /inventario/stock?…` (vista previa, EXISTENTE); `GET /inventario/stock/exportar?…` (PROPUESTO, §24.2) |
+| Endpoints | `GET /inventario/stock/exportar/vista-previa?…` y `GET /inventario/stock/exportar?…` (EXISTENTES, §24.2) |
 | Eventos de negocio | `STOCK_EXPORTADO` |
 | Eventos PI | Visita `/inventario/exportar`; `InventoryStockExported` cuando exista el outbox |
 | Responsive y accesibilidad | < 1280 px una columna; el botón queda al pie del resumen; la casilla con `<label>` |
@@ -840,11 +849,11 @@ Flujo: `Abrir pestaña → (sin validación) → GET auditoría tema stock → r
 | Tarjeta | Valor | Tono (§3.4) |
 |---|---|---|
 | Productos en el archivo | conteo con los filtros | `blue` |
-| Con stock bajo | conteo | `red` |
-| Por vencer | lotes que vencen en el plazo del negocio | `yellow` |
+| Bajo mínimo | conteo, con la misma regla que Stock | `red` |
+| Lotes por vencer | lotes que vencen en el plazo del negocio | `yellow` |
 | Valor del stock | suma de costo promedio × disponible (solo con `PURCHASES_VIEW`; si no, la tarjeta no se muestra y quedan 3) | `neutral` |
 
-Flujo: `Elegir filtros → FilterBar valida → GET vista previa → reglas de SRC-001 → lectura → tabla y KPIs → clic en Descargar → GET exportar → BR-PINV-008, 009 → AuditLog → archivo → descarga → visita y evento`.
+Flujo: `Elegir filtros → ListSearch → GET vista previa → reglas de SRC-001 → lectura → tabla y KPIs → clic en Descargar → GET exportar → BR-PINV-008, 009 → AuditLog → archivo → descarga → visita y evento`.
 
 #### INV-V08 — Importar stock (PROPUESTO, D-PINV-04 B)
 
@@ -891,8 +900,8 @@ Flujo: `Relevo de caja → POST arqueos-turno (idempotente) → lista del día c
 | QR-V01..V03 | Ruta a `/panel/mercaderia/etiquetas*` (fase 2); enlaces internos (`inventario_.sesiones.tsx`, `mercaderia_.nuevo.tsx`) | — |
 | CAT-V03, CAT-V04 | Solo el eyebrow: quedan en Productos con su ruta (D-PINV-01 B) | Ruta, permisos y API |
 | CAT-V07 | Solo el eyebrow: queda en Productos con su ruta (D-PINV-04 B) | Ruta, permisos y API |
-| CAT-V11 | Queda en Productos con el tema «Productos y precios» (D-PINV-05 B) | El servicio `loadAuditPage` |
-| INV-V01 | Botón «Exportar» que lleva a INV-V07 con los filtros | La tabla y los KPIs |
+| CAT-V11 | Queda en Productos con el tema «Productos y precios» (D-PINV-05 B). Implementado | El servicio `ActivitySearchService` |
+| INV-V01 | Botón «Exportar» que lleva a INV-V07 con los filtros. Implementado | La tabla y los KPIs |
 | INV-V05 | Pasa a ser pestaña | La pantalla |
 
 ### 27.4 Conformidad con panel-layout (base `conformidad.md`, medida en `bc24a4f`; rutas revisadas en `423404e`)
@@ -914,7 +923,7 @@ Flujo: `Relevo de caja → POST arqueos-turno (idempotente) → lista del día c
 | CAT-V04 `/ofertas` | ✅ | negocio → Productos | ❌ sin KPIs | — | — | ❌ N-04 | chip (N-06) | wide | N-04, N-06, N-07 |
 | CAT-V03 `/precios` | ✅ | negocio → Productos | ❌ sin KPIs | — | — | ❌ N-04 | — | wide | N-04, N-07 |
 | CAT-V07 `/importar` | ✅ | negocio → Productos (D-PINV-04 B) | — | — | — | — | — | wide | N-07 |
-| INV-V06 (nueva) | ✅ | Inventario | N/A (consulta) | — | — | ✅ | — | wide | — |
+| INV-V06 (nueva) | ✅ | Inventario | ✅ 4 | — | — | ✅ | — | wide | — |
 | INV-V07 (nueva) | ✅ | Inventario | ✅ 3–4 | ✅ | ✅ | N/A (vista previa) | ✅ | wide | — |
 | INV-V09 (nueva) | ✅ | Inventario | ✅ 4 | chips de estado (L6) | ✅ | N/A (pocos por día) | ✅ pill | wide | — |
 
@@ -949,7 +958,7 @@ Wireflow de exportar (INV-V07):
 
 ```mermaid
 flowchart LR
-  A["INV-V01 Stock<br/>filtros puestos"] -->|"Exportar"| B["INV-V07<br/>KPIs + FilterBar"]
+  A["INV-V01 Stock<br/>filtros puestos"] -->|"Exportar"| B["INV-V07<br/>KPIs + ListSearch"]
   B -->|"cambia filtros"| B
   B -->|"Descargar Excel"| C["Archivo .xlsx"]
   B -->|"0 filas"| D["Vacío: botón deshabilitado"]
@@ -1018,7 +1027,7 @@ Fases 1 y 2: no escriben datos. Fase 3: INV-V07 solo lee (una lectura consistent
 |---|---|---|
 | Todas las de productos, precios, ofertas, categorías y presentaciones | `precios` | EXISTENTE (`audit-catalog.ts:174-201`) |
 | `STOCK_AJUSTE`, `STOCK_CARGA_INICIAL`, `STOCK_CONTEO`, `PRODUCTO_QR_GENERADO`, `PRODUCTO_IDENTIFICADOR_*`, `ETIQUETAS_IMPRESION`, `INVENTARIO_SESION_*` | `stock` | EXISTENTE (`audit-catalog.ts:202-216`) |
-| `STOCK_EXPORTADO` | `stock` | PROPUESTO; tiene que ubicarse en el registro de uso o en `NOT_USAGE_ACTIONS` (`feature-registry.spec.ts`, segundo test) |
+| `STOCK_EXPORTADO` | `stock` | EXISTENTE; en el registro de uso, función «Exportar» de Inventario |
 | `INVENTARIO_ARQUEO_TURNO_INICIADO`, `_CERRADO`, `_APROBADO` | `stock` | PROPUESTO; van al registro de uso como subfunción de la función Arqueo de turno |
 
 Nota: QR y etiquetas son de Catálogo en la API y se auditan con el tema `stock`. Con D-PINV-05 B, sus acciones se ven en la Actividad de Inventario y no en la de Productos. Es coherente con el uso (se etiqueta para contar), pero conviene que el Owner lo sepa.
@@ -1039,7 +1048,7 @@ Nota: QR y etiquetas son de Catálogo en la API y se auditan con el tema `stock`
 | RNF-PINV-01 | Sin regresión de rendimiento: el menú se arma en memoria, igual que hoy |
 | RNF-PINV-02 | La barra inferior del celular (< 1024 px) tiene una entrada más. Se verifica en 390 px que entren todas sin scroll horizontal de la página (L13). No lo verifiqué todavía |
 | RNF-PINV-03 | La redirección responde en una sola vuelta (sin cadenas 301 → 301) |
-| RNF-PINV-04 | INV-V07 genera el archivo en menos de 10 s para 2.000 productos (valor a confirmar con el límite de §17) |
+| RNF-PINV-04 | INV-V07 genera el archivo en menos de 10 s en el límite de 10.000 filas. Medido el 2027-01-02 en una base local: 5.000 productos, 0,6 s; 10.000 filas por lote, 0,8 s |
 | RNF-PINV-05 | Textos en español rioplatense, cortos y en voz activa (L15) |
 
 ## 34. Testing y estrategia QA
@@ -1152,9 +1161,9 @@ Decisiones de `panel-layout` que este SSD usa sin resolver: DL-07 (eyebrow, para
 | BR-PINV-004 | `activeNav` | P-PINV-01, 02 | — | Pantallas sin pestaña | `nav-roles.test.ts` («picks the most specific screen») |
 | BR-PINV-005 | `_business.panel.productos.tsx` | P-PINV-03 | — | Rutas de §36.3 | Tests de redirección (nuevos) |
 | BR-PINV-006 | PLAN-PLT-USO-002 | — | — | Todas | `feature-registry.spec.ts` |
-| BR-PINV-007 | OR-B4-041; D-PINV-05 | P-PINV-04 | `loadAuditPage` tema | INV-V06, CAT-V11 | Nuevo |
-| BR-PINV-008 | D-SRC-05 A | P-PINV-05 | `GET /inventario/stock/exportar` | INV-V07 | Nuevo (API) |
-| BR-PINV-009 | `AUDITORIA_EXPORTADA` (precedente) | P-PINV-05 | ídem | INV-V07 | Nuevo (API) + `feature-registry.spec.ts` |
+| BR-PINV-007 | OR-B4-041; D-PINV-05 | P-PINV-04 | `GET /auditoria/mercaderia` y `/auditoria/inventario` | INV-V06, CAT-V11 | `inventory-export-activity.test.tsx`; `ssd-src-001-buscar-productos` |
+| BR-PINV-008 | D-SRC-05 A | P-PINV-05 | `GET /inventario/stock/exportar` | INV-V07 | `stock-export.spec.ts`; `ssd-src-001-buscar-productos` |
+| BR-PINV-009 | `AUDITORIA_EXPORTADA` (precedente) | P-PINV-05 | ídem | INV-V07 | `stock-export.spec.ts`; `ssd-src-001-buscar-productos`; `feature-registry.spec.ts` |
 | BR-PINV-010 | OR-B4-046 D8; D-INV-01 A | P-PINV-06 | `POST /inventario/carga-inicial/importaciones` | INV-V08 | Pendiente |
 | BR-PINV-011 | DL-07 A de `panel-layout` | — | — | Todas | Revisión L2 |
 | BR-PINV-012..017 | Pedido del Owner 2026-12-31 15:11 UTC; BR-CASH-017; D-CASH-02 | P-PINV-07 | §24.3 | INV-V09 | Nuevos (API y panel) |

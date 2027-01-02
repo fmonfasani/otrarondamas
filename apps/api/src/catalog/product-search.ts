@@ -306,19 +306,18 @@ function storeValues(row: ProductSearchRow): string[] {
   return values;
 }
 
-/** «Vence pronto» is from now to the days of notice; a product can have lots of each kind. */
+/** «Vence pronto» is from now to the days of notice. */
+export function expiryOf(date: number, now: number, noticeDays: number) {
+  // Dates are whole days kept at midnight UTC: today's still counts as soon, not as expired.
+  if (date < Math.floor(now / DAY) * DAY) return 'vencido';
+  return date <= now + noticeDays * DAY ? 'pronto' : 'despues';
+}
+
+/** A product can have lots of each kind. */
 function expiryValues(row: ProductSearchRow, now: number, noticeDays: number): string[] {
   const dates = row.vencimientos ?? [];
   if (dates.length === 0) return ['sin-fecha'];
-  // Dates are whole days kept at midnight UTC: today's still counts as soon, not as expired.
-  const today = Math.floor(now / DAY) * DAY;
-  return [
-    ...new Set(
-      dates.map((date) =>
-        date < today ? 'vencido' : date <= now + noticeDays * DAY ? 'pronto' : 'despues',
-      ),
-    ),
-  ];
+  return [...new Set(dates.map((date) => expiryOf(date, now, noticeDays)))];
 }
 
 function countedValue(row: ProductSearchRow, now: number): string {

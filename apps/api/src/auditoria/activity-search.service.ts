@@ -11,14 +11,12 @@ import {
   type SearchOption,
 } from '../search/list-search';
 import { periodStart } from '../search/dates';
-import { TOPICS, describeAction, topicWhere, type Topic } from './audit-catalog';
+import { describeAction, topicWhere, type Topic } from './audit-catalog';
 import { AuditoriaService, PAGE_SIZE, type AuditViewer } from './auditoria.service';
 
 type Where = Prisma.AuditLogWhereInput;
-type Key = 'tema' | 'persona' | 'accion';
+type Key = 'persona' | 'accion';
 
-/** What the Actividad tab is about: the merchandise and its stock. */
-const ACTIVITY_TOPICS: readonly Topic[] = ['precios', 'stock'];
 /** People who are not of this Business, and what the system did: never by their own id. */
 const WAPSELL = 'wapsell';
 const SYSTEM = 'sistema';
@@ -33,8 +31,9 @@ function actionWhere(value: string): Where {
 }
 
 /**
- * SSD-SRC-001 stage 2 — what happened to the merchandise, with the search of every list. The trail
- * only grows, so here the database filters, counts and pages; the rules are the same: every filter
+ * SSD-SRC-001 stage 2 — the Actividad of a section, with the search of every list. Each section
+ * shows the topic of its domain (BR-PINV-007: Productos «precios», Inventario «stock»), fixed by
+ * the endpoint and never read from the query. The trail only grows, so here the database filters, counts and pages; the rules are the same: every filter
  * applies before the page, and an option counts what it would leave with the other filters on.
  * Who sees what is the rule of Auditoría: the Owner everything, the rest only their own.
  */
@@ -45,7 +44,12 @@ export class ActivitySearchService {
     private readonly auditoria: AuditoriaService,
   ) {}
 
-  async search(companyId: string, viewer: AuditViewer, query: Record<string, unknown>) {
+  async search(
+    companyId: string,
+    viewer: AuditViewer,
+    query: Record<string, unknown>,
+    topic: Topic,
+  ) {
     const db = this.prismaFactory.forCompany(companyId);
     const people = await this.auditoria.people(companyId);
     const ids = people.map((p) => p.id);
@@ -55,19 +59,14 @@ export class ActivitySearchService {
       return { usuarioId: value };
     };
     const whereOf: Record<Key, (value: string) => Where> = {
-      tema: (value) => topicWhere(value as Topic),
       persona: personWhere,
       accion: actionWhere,
     };
-    const chosen = chosenLists<Key>(query, [
-      { key: 'tema', fixed: ACTIVITY_TOPICS.map((t) => [t, TOPICS[t]] as const) },
-      { key: 'persona' },
-      { key: 'accion' },
-    ]);
+    const chosen = chosenLists<Key>(query, [{ key: 'persona' }, { key: 'accion' }]);
     const base: Where = {
       businessId: companyId,
       ...(viewer.todo ? {} : { usuarioId: viewer.usuarioId }),
-      OR: ACTIVITY_TOPICS.map(topicWhere),
+      ...topicWhere(topic),
     };
     const since = periodStart(oneOf(query.periodo));
     const text = await this.textWhere(companyId, typedText(query.q));
@@ -83,10 +82,10 @@ export class ActivitySearchService {
       ],
     });
     const where = without(null);
-    const today = periodStart('hoy')!;
-    const count = (and: Where) => db.auditLog.count({ where: { AND: [base, and] } });
+    const count = (period: string) =>
+      db.auditLog.count({ where: { AND: [base, { fechaHora: { gte: periodStart(period)! } }] } });
     const pagina = pageOf(query.pagina);
-    const [total, byPerson, byAction, allActions, todo, hoy, precios, stock] = await Promise.all([
+    const [total, byPerson, byAction, allActions, todo, hoy, semana, mes] = await Promise.all([
       db.auditLog.count({ where }),
       db.auditLog.groupBy({
         by: ['usuarioId'],
@@ -99,18 +98,13 @@ export class ActivitySearchService {
         _count: { _all: true },
       }),
       db.auditLog.groupBy({ by: ['accion', 'entidadAfectada'], where: base }),
-      count({}),
-      count({ fechaHora: { gte: today } }),
-      count(topicWhere('precios')),
-      count(topicWhere('stock')),
+      db.auditLog.count({ where: base }),
+      count('hoy'),
+      count('7d'),
+      count('30d'),
     ]);
     const paginas = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const page = Math.min(pagina, paginas);
-    const topicCounts = await Promise.all(
-      ACTIVITY_TOPICS.map((t) =>
-        db.auditLog.count({ where: { AND: [without('tema'), topicWhere(t)] } }),
-      ),
-    );
     const filas = await this.auditoria.entries(companyId, where, page);
 
     const names = new Map(people.map((p) => [p.id, p.nombre]));
@@ -149,13 +143,8 @@ export class ActivitySearchService {
       paginas,
       porPagina: PAGE_SIZE,
       todo: viewer.todo,
-      tarjetas: { todo, hoy, precios, stock },
+      tarjetas: { todo, hoy, semana, mes },
       opciones: {
-        tema: ACTIVITY_TOPICS.map((t, i) => ({
-          valor: t,
-          etiqueta: TOPICS[t],
-          cantidad: topicCounts[i],
-        })),
         persona: sorted(personas.values()),
         accion: sorted(acciones.values()),
       },

@@ -336,6 +336,7 @@ export class ProductSearchService {
     return {
       db,
       rows,
+      names,
       noticeDays,
       ids: found.ids,
       filas: found.pageIds.flatMap((id) => byId.get(id) ?? []),

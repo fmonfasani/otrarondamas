@@ -9,9 +9,11 @@ import {
   Post,
   Put,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -23,10 +25,12 @@ import { OpeningStockDto } from './dto/opening-stock.dto';
 import { StockCountDto } from './dto/stock-count.dto';
 import { UpdateInventorySettingsDto } from './dto/update-inventory-settings.dto';
 import { StockEntriesService } from './stock-entries.service';
+import { StockExportService } from './stock-export.service';
 import { ProductSearchService } from '../catalog/product-search.service';
 import { stockLevel } from '../catalog/product-search';
 import { variantOf } from '../catalog/product-variant';
 import { canSeeCost, hideCost } from '../catalog/cost-visibility';
+import { XLSX_TYPE } from '../catalog/import/xlsx';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 
 /**
@@ -48,6 +52,7 @@ export class InventoryController {
     private readonly businessContext: BusinessContextService,
     private readonly stockEntries: StockEntriesService,
     private readonly productSearch: ProductSearchService,
+    private readonly stockExport: StockExportService,
   ) {}
 
   private async resolveCompanyIdFromContext(user: AuthenticatedUser): Promise<string> {
@@ -111,6 +116,35 @@ export class InventoryController {
           : null,
       })),
     };
+  }
+
+  /** SSD-PINV-001 INV-V07: what the spreadsheet will have with these filters, its first rows. */
+  @CanonicalPermission('INVENTORY_VIEW')
+  @Get('stock/exportar/vista-previa')
+  async previewExport(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: Record<string, unknown>,
+  ) {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    const companyId = await this.businessContext.resolveCompanyId(context.businessId);
+    return this.stockExport.preview(companyId, context, query);
+  }
+
+  /** SSD-PINV-001 INV-V07: the stock in a spreadsheet, with the filters of GET stock/buscar. */
+  @CanonicalPermission('INVENTORY_VIEW')
+  @Get('stock/exportar')
+  async exportStock(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: Record<string, unknown>,
+    @Res() res: Response,
+  ) {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    const companyId = await this.businessContext.resolveCompanyId(context.businessId);
+    const { buffer, nombre } = await this.stockExport.file(companyId, context, user.id, query);
+    res.setHeader('Content-Type', XLSX_TYPE);
+    res.setHeader('Content-Disposition', `attachment; filename="${nombre}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(buffer);
   }
 
   // INV-CONS-02: batch detail of a product — where the total shown by

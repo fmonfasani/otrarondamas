@@ -100,6 +100,8 @@ export type AuditAction =
   | 'STOCK_AJUSTE'
   | 'STOCK_CARGA_INICIAL'
   | 'STOCK_CONTEO'
+  // SSD-PINV-001 BR-PINV-009: every download of the stock is recorded.
+  | 'STOCK_EXPORTADO'
   // SSD-INV-QR-001: product identification, labels and inventory by scanning.
   | 'PRODUCTO_QR_GENERADO'
   | 'PRODUCTO_IDENTIFICADOR_AGREGADO'
@@ -285,6 +287,7 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   STOCK_AJUSTE: { tema: 'stock', nombre: 'Ajustó el stock' },
   STOCK_CARGA_INICIAL: { tema: 'stock', nombre: 'Cargó el stock inicial' },
   STOCK_CONTEO: { tema: 'stock', nombre: 'Registró un conteo físico' },
+  STOCK_EXPORTADO: { tema: 'stock', nombre: 'Descargó el stock en Excel' },
   PRODUCTO_QR_GENERADO: { tema: 'stock', nombre: 'Generó el QR de un producto' },
   PRODUCTO_IDENTIFICADOR_AGREGADO: { tema: 'stock', nombre: 'Asoció un código a un producto' },
   PRODUCTO_IDENTIFICADOR_DESACTIVADO: {

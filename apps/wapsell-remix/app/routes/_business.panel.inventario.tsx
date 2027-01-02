@@ -9,7 +9,7 @@ import {
   useRouteLoaderData,
   useSearchParams,
 } from 'react-router';
-import { AlertTriangle, Boxes, CalendarClock, ClipboardCheck, Layers, PackageX, PackagePlus, Truck, X } from 'lucide-react';
+import { AlertTriangle, Boxes, CalendarClock, ClipboardCheck, FileDown, Layers, PackageX, PackagePlus, Truck, X } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, parseArsNumber } from '~/utils/format';
@@ -30,6 +30,7 @@ import { NothingFound } from '~/components/panel/ListPicks';
 import { cardLink, cleared, hrefOf, isFiltered, only, pageOf, renamedAddress, searchQuery, type ListResults } from '~/utils/list-search';
 import { forRole, stockText } from '~/utils/product-search';
 import { OLD_STOCK_NAMES, STOCK_SEARCH, type FoundStock } from '~/utils/product-views';
+import { exportHref } from '~/utils/stock-export';
 
 export const meta: MetaFunction = () => [{ title: 'Inventario · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -177,6 +178,11 @@ export default function InventoryPage() {
                 <PackagePlus size={16} aria-hidden="true" /> Carga inicial
               </Link>
             </>
+          )}
+          {can.export && (
+            <Link className="ws-button ws-button--outline ws-button--auto" to={exportHref(params)}>
+              <FileDown size={16} aria-hidden="true" /> Exportar
+            </Link>
           )}
           {can.purchases && (
             <Link className="ws-button ws-button--outline ws-button--auto" to={`/panel/compras?nueva=1`}>

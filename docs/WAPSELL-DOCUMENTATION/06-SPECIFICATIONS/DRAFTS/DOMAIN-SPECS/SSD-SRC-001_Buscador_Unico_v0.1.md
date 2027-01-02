@@ -129,7 +129,7 @@ En la pantalla se dice «Categoría» y «Subcategoría»; en el código y en la
 | **Ofertas** | todos, en oferta, sin oferta, en la tienda | vigente, programada, terminada, tipo, descuento | sumar a una oferta, terminar |
 | **Precios** | todos, cambió el costo, ganancia baja, en la tienda | costo cambiado, ganancia, sin precio | cambiar precios con vista previa |
 | **Fotos** | todos, con foto, sin foto, sin publicar | con o sin foto, cantidad | subir fotos |
-| **Actividad** | todo, hoy, precios, stock | persona, acción, período | ninguna: solo consulta |
+| **Actividad** (una en Productos y otra en Inventario, D-PINV-05 B) | todo, hoy, 7 días, 30 días | persona, acción, período | ninguna: solo consulta |
 
 «Bajo mínimo» conserva la regla actual (mínimo mayor que cero y disponible menor o igual al mínimo), pero deja aparte los que están en cero, que se muestran como «Sin stock».
 
@@ -280,7 +280,7 @@ Los demás listados devuelven la misma forma. Un filtro desconocido o un valor i
 | Fotos | `GET /catalogo/fotos` | `PhotoGalleryService`, con las reglas de productos |
 | Inventarios | `GET /inventario/sesiones` | `SessionSearchService` |
 | Categorías | `GET /catalogo/jerarquia/buscar` | `CategorySearchService` |
-| Actividad | `GET /auditoria/mercaderia` | `ActivitySearchService`; filtra y cuenta en la base, porque el historial solo crece |
+| Actividad | `GET /auditoria/mercaderia` (Productos) y `GET /auditoria/inventario` (Inventario) | `ActivitySearchService`, con el tema de cada sección; filtra y cuenta en la base, porque el historial solo crece |
 
 **Etapa 3.**
 

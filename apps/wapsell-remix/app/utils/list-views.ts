@@ -55,16 +55,13 @@ export const CATEGORY_SEARCH: ListSearchDefinition = {
   ],
 };
 
+/** D-PINV-05 B: each Actividad is of one topic, so there is no topic to choose. */
 export const ACTIVITY_SEARCH: ListSearchDefinition = {
   placeholder: 'Producto, categoría, motivo…',
   noun: ['cambio', 'cambios'],
-  quick: [
-    { key: 'tema', value: 'precios', label: 'Productos y precios' },
-    { key: 'tema', value: 'stock', label: 'Stock' },
-  ],
+  quick: [],
   buttons: ['persona', 'accion'],
   filters: [
-    { key: 'tema', label: 'Tema' },
     { key: 'persona', label: 'Persona' },
     { key: 'accion', label: 'Qué hizo' },
   ],
@@ -72,3 +69,5 @@ export const ACTIVITY_SEARCH: ListSearchDefinition = {
   ranges: [],
   orders: [{ value: 'nuevos', label: 'Más nuevos' }],
 };
+
+export const STOCK_ACTIVITY_SEARCH: ListSearchDefinition = { ...ACTIVITY_SEARCH, placeholder: 'Producto, motivo…' };

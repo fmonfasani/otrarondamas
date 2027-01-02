@@ -204,7 +204,7 @@ flowchart LR
 
 **P-CAT-14 Armar catálogos base (Wapsell).** Consola `/platform-admin/catalogos-base`: crear, editar, cargar productos por planilla (hasta 20.000 filas y 10 MB, `base-catalog-sheet.ts`), publicar. Tipos `MARCA` y `PLANTILLA_RUBRO`; estados `BORRADOR` y `PUBLICADO`; versión.
 
-**P-CAT-15 Actividad.** `/panel/mercaderia/actividad` muestra la auditoría del catálogo (A verificar el filtro exacto).
+**P-CAT-15 Actividad.** `/panel/mercaderia/actividad` muestra la auditoría de tema `precios` (`GET /auditoria/mercaderia`). Lo del stock está en Inventario › Actividad (SSD-PINV-001 D-PINV-05 B).
 
 ## 12. Procesos TO-BE
 
@@ -932,7 +932,7 @@ stateDiagram-v2
 | Atributo | Especificación |
 |---|---|
 | Entrada | `/panel/mercaderia/actividad` |
-| Contenido | Auditoría de catálogo (A verificar qué acciones filtra) |
+| Contenido | Acciones de auditoría de tema `precios` (D-PINV-05 B), con persona, acción y período |
 
 ### CAT-V12 — Catálogos base y propuestas (consola)
 

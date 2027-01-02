@@ -1,5 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import request from 'supertest';
+import { readXlsx } from '../../src/catalog/import/xlsx';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
 import { signStaffToken } from './helpers/staff-token.fixture';
@@ -140,6 +141,14 @@ describe('SSD-SRC-001 — buscar productos', () => {
         },
         { ...entry, businessId: company, usuarioId: people.stranger.usuarioId, entidadId: coca },
         { ...entry, businessId: other, usuarioId: people.stranger.usuarioId, motivo: 'ajeno' },
+        {
+          accion: 'STOCK_AJUSTE',
+          entidadAfectada: 'Producto',
+          businessId: company,
+          usuarioId: people.owner.usuarioId,
+          entidadId: coca,
+          motivo: 'Rotura',
+        },
       ],
     });
   }
@@ -331,7 +340,11 @@ describe('SSD-SRC-001 — buscar productos', () => {
   it('Actividad: the Owner sees everyone, the rest only their own, never another Business', async () => {
     const path = '/auditoria/mercaderia';
     const all = (await at('owner', path).expect(200)).body;
-    expect(all).toMatchObject({ total: 3, todo: true, tarjetas: { todo: 3, hoy: 3, precios: 3 } });
+    expect(all).toMatchObject({
+      total: 3,
+      todo: true,
+      tarjetas: { todo: 3, hoy: 3, semana: 3, mes: 3 },
+    });
     const names = all.opciones.persona.map((o: { etiqueta: string; cantidad: number }) => [
       o.etiqueta,
       o.cantidad,
@@ -344,12 +357,102 @@ describe('SSD-SRC-001 — buscar productos', () => {
     expect(JSON.stringify(all)).not.toContain(people.stranger.usuarioId);
     expect((await at('owner', `${path}?q=koka`).expect(200)).body.total).toBe(2);
     expect((await at('owner', `${path}?q=ajeno`).expect(200)).body.total).toBe(0);
-    expect((await at('owner', `${path}?tema=stock`).expect(200)).body.total).toBe(0);
     const own = (await at('seller', path).expect(200)).body;
     expect(own).toMatchObject({ total: 1, todo: false, opciones: { persona: [] } });
     // The filter of a person never opens what is not one's own.
     const asked = `${path}?persona=${people.owner.usuarioId}`;
     expect((await at('seller', asked).expect(200)).body.total).toBe(0);
+  });
+
+  it('D-PINV-05 B: each section has the Actividad of its topic, whatever the query asks for', async () => {
+    const path = '/auditoria/inventario';
+    const stock = (await at('owner', `${path}?tema=precios`).expect(200)).body;
+    expect(stock).toMatchObject({ total: 1, tarjetas: { todo: 1 } });
+    expect(stock.filas).toMatchObject([{ accion: 'STOCK_AJUSTE', tema: 'stock' }]);
+    expect((await at('seller', path).expect(200)).body).toMatchObject({ total: 0, todo: false });
+    expect((await at('stranger', path).expect(200)).body.total).toBe(0);
+    const products = (await at('owner', '/auditoria/mercaderia').expect(200)).body;
+    expect(products.filas.map((f: { tema: string }) => f.tema)).not.toContain('stock');
+  });
+
+  it('Exportar stock: the products of the Stock screen, the cost only for who sees it, each download recorded (INV-V07)', async () => {
+    const path = '/inventario/stock/exportar';
+    /** The sheet as rows of text, its titles first. */
+    const download = async (who: string, query: string) => {
+      const res = await at(who, `${path}${query}`)
+        .buffer(true)
+        .parse((r, done) => {
+          const chunks: Buffer[] = [];
+          r.on('data', (c: Buffer) => chunks.push(c));
+          r.on('end', () => done(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(res.headers['content-disposition']).toMatch(
+        /^attachment; filename="stock-\d{4}-\d\d-\d\d\.xlsx"$/,
+      );
+      const [sheet] = readXlsx(res.body as Buffer);
+      const titles = [...(sheet.rows.get(1)?.values() ?? [])];
+      return Array.from({ length: sheet.lastRow - 1 }, (_, i) =>
+        Object.fromEntries(titles.map((t, c) => [t, sheet.rows.get(i + 2)?.get(c + 1) ?? ''])),
+      );
+    };
+    const recorded = () =>
+      prisma.auditLog.findMany({
+        where: { businessId: company, accion: 'STOCK_EXPORTADO' },
+        orderBy: { fechaHora: 'asc' },
+      });
+
+    const all = await download('owner', '');
+    expect(all).toHaveLength(71);
+    const soda = all.find((r) => r.codigo_interno === `SRC-COCA-${suffix}`);
+    expect(soda).toMatchObject({
+      categoria: 'Bebidas',
+      stock: '3',
+      disponible: '3',
+      costo_promedio: '110',
+      valor_stock: '330',
+    });
+    // AC-1: the same products, in the same order, as the table with those filters.
+    const low = '?q=galletita&stock=bajo';
+    const table = (await at('owner', `/inventario/stock/buscar${low}`).expect(200)).body;
+    const file = await download('owner', low);
+    expect(file).toHaveLength(table.total);
+    expect(file.slice(0, 50).map((r) => r.nombre)).toEqual(
+      table.filas.map((f: { nombre: string }) => f.nombre),
+    );
+    // AC-2: whoever does not see the purchases gets no cost, in the file or in the preview.
+    const [sold] = await download('seller', '?q=koka');
+    expect(Object.keys(sold).join()).not.toMatch(/costo|valor/);
+    const seen = (await at('seller', `${path}/vista-previa?q=koka`).expect(200)).body;
+    expect(JSON.stringify([seen.filas, seen.tarjetas, seen.columnas])).not.toMatch(/costo|valor/i);
+    // By lot.
+    const [lot] = await download('owner', '?q=koka&porLote=true');
+    expect(lot).toMatchObject({ numero_lote: 'V', cantidad_lote: '3', valor_lote: '330' });
+    expect(lot.vencimiento).toMatch(/^\d{4}-\d\d-\d\d$/);
+    // AC-3: what was asked and how many rows, never the rows.
+    const log = await recorded();
+    expect(log.map((e) => e.usuarioId)).toEqual([
+      people.owner.usuarioId,
+      people.owner.usuarioId,
+      people.seller.usuarioId,
+      people.owner.usuarioId,
+    ]);
+    expect(log[1].valoresPosteriores).toEqual({
+      filtros: { q: 'galletita', stock: ['bajo'] },
+      porLote: false,
+      filas: 60,
+    });
+    // The preview is only looking: it records nothing.
+    const view = (await at('owner', `${path}/vista-previa`).expect(200)).body;
+    expect(view).toMatchObject({
+      total: 71,
+      filasArchivo: 71,
+      tarjetas: { productos: 71, bajoMinimo: 60, lotesPorVencer: 1, valor: 14330 },
+    });
+    expect(view.filas).toHaveLength(20);
+    expect(await recorded()).toHaveLength(4);
+    // Another Business sees and downloads only its own.
+    expect((await download('stranger', '')).map((r) => r.nombre)).toEqual(['Coca-Cola ajena']);
   });
 
   it('D-CAT-01: «IVA sin revisar» finds the rates nobody chose, and each rate its products', async () => {

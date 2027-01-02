@@ -23,8 +23,8 @@ const formOf = (pairs: Array<[string, string]>) => {
 
 describe('inventory helpers', () => {
   it('mirrors the matrix: stock roles adjust and buy, Vendedor only views', () => {
-    expect(inventoryAbilities('GESTOR_DE_STOCK')).toEqual({ adjust: true, setMinimum: true, purchases: true });
-    expect(inventoryAbilities('VENDEDOR')).toEqual({ adjust: false, setMinimum: false, purchases: false });
+    expect(inventoryAbilities('GESTOR_DE_STOCK')).toEqual({ adjust: true, setMinimum: true, purchases: true, export: true });
+    expect(inventoryAbilities('VENDEDOR')).toEqual({ adjust: false, setMinimum: false, purchases: false, export: false });
   });
 
   it('turns direction + quantity + cause into a signed adjustment that follows the unit (D-INV-04)', () => {

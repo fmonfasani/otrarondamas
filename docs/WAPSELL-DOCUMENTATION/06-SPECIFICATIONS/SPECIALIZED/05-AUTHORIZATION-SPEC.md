@@ -289,7 +289,7 @@ provider's signature) and `PLATFORM_*` (§3, enforced by the platform guard).
 | `PATCH /auth/me`, `POST /auth/password/change` (own name and password; current password required) | `AUTHENTICATED` | the session's Usuario only |
 | `GET /negocio` · `PATCH /negocio` (name and store contact details) | team member · `BRAND_MANAGE` | Admin, Vendedor and Gestor read only |
 | `GET /reportes/resumen` (`OR-B4-036`) | `REPORTS_VIEW` | Vendedor and Gestor denied |
-| `GET /auditoria`, `GET /auditoria/:id` (`OR-B4-041`) | `AUDIT_VIEW_OWN` | the Owner (`AUDIT_VIEW_ALL`) sees the whole Business; everyone else, the Admin included, only their own entries |
+| `GET /auditoria`, `GET /auditoria/mercaderia`, `GET /auditoria/inventario`, `GET /auditoria/:id` (`OR-B4-041`) | `AUDIT_VIEW_OWN` | the Owner (`AUDIT_VIEW_ALL`) sees the whole Business; everyone else, the Admin included, only their own entries |
 | `GET /auditoria/exportar` (CSV, recorded as `AUDITORIA_EXPORTADA`, `OR-B4-041`) | `AUDIT_VIEW_ALL` | Owner only |
 | `POST /auth/mfa/activar/iniciar`, `/activar/confirmar`, `/verificar` (`OR-B4-044`) | public with the sign-in ticket | the ticket only allows the second step; it is not a session |
 | `GET /auth/mfa`, `POST /auth/mfa/iniciar`, `/confirmar`, `/codigos`, `/desactivar` (`OR-B4-044`) | `AUTHENTICATED` | one's own factor; turning it off only when it is optional |
@@ -297,7 +297,7 @@ provider's signature) and `PLATFORM_*` (§3, enforced by the platform guard).
 | `GET /legajo/cliente/pendientes`, `PATCH /legajo/cliente/:id/aprobar` (service: Owner only) | `CUSTOMERS_MANAGE` | — |
 | `/legajo/cliente/mi-legajo*`, `GET /auth/cliente/me` | `CUSTOMER_POLICY` | — |
 | `/emails/templates*`, `/emails/logs`, `POST /emails/send-test` | `MESSAGING_MANAGE` | Vendedor and Gestor denied |
-| `GET /inventario/*` | `INVENTORY_VIEW` | — |
+| `GET /inventario/*` | `INVENTORY_VIEW` | `GET /inventario/stock/exportar` leaves the cost out without `PURCHASES_VIEW` and is recorded as `STOCK_EXPORTADO` |
 | `PATCH /memberships/:id/suspend` and `/reactivate` (service: Owner only) | `USERS_MANAGE` | — |
 | `/messaging/conversations*` | `MESSAGING_USE`; `POST …/:id/orders` adds `ORDERS_MANAGE` | — |
 | `GET /pagos*`, `GET /ventas/:id/pagos` · `GET /pagos/analytics/*` | `PAYMENTS_VIEW` · `REPORTS_VIEW` | Gestor denied · Vendedor and Gestor denied |

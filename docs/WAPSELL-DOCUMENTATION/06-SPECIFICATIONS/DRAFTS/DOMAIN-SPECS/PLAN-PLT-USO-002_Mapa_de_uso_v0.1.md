@@ -98,6 +98,8 @@ Además hay subfunciones que no se auditan pero quedan en tablas (mensajería, c
 | Stock | Ajuste (`STOCK_AJUSTE`) · carga inicial (`STOCK_CARGA_INICIAL`) | A, B |
 | Conteo | Contar stock (`STOCK_CONTEO`) | B |
 | Inventarios | Iniciar, cerrar, reabrir, aprobar, anular (`INVENTARIO_SESION_*`) · lecturas por escaneo (`LecturaInventario`) | A, B |
+| Exportar | Consultar · descargar el stock (`STOCK_EXPORTADO`) | B, D |
+| Actividad | Consultar | D |
 
 ### Compras
 | Función | Subfunciones | Hoy |

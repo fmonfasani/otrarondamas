@@ -14,8 +14,9 @@ import { AuditoriaService, type AuditFilters, type AuditViewer } from './auditor
  *   GET /auditoria            the trail: the Owner sees everything (AUDIT_VIEW_ALL), the rest
  *                             only their own entries (AUDIT_VIEW_OWN); filters desde, hasta
  *                             (AAAA-MM-DD), usuarioId (Owner only), tema, page
- *   GET /auditoria/mercaderia what happened to the merchandise and its stock, with the search of
+ *   GET /auditoria/mercaderia what changed in the products and their prices, with the search of
  *                             every list (SSD-SRC-001 stage 2); the same rule on who sees what
+ *   GET /auditoria/inventario the same, for the stock (SSD-PINV-001 D-PINV-05 B)
  *   GET /auditoria/exportar   the same filters as CSV — Owner only; the download is recorded
  *   GET /auditoria/:id        one entry with what changed, secrets hidden
  * Permissions are also checked against the role matrix here, so they hold in every
@@ -64,13 +65,21 @@ export class AuditoriaController {
 
   @CanonicalPermission('AUDIT_VIEW_OWN')
   @Get('mercaderia')
-  @ApiOperation({ summary: 'What changed in the merchandise and the stock (SSD-SRC-001)' })
+  @ApiOperation({ summary: 'What changed in the products and their prices (SSD-SRC-001)' })
   async merchandise(
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: Record<string, unknown>,
   ) {
     const { companyId, viewer } = await this.scope(user);
-    return this.activity.search(companyId, viewer, query);
+    return this.activity.search(companyId, viewer, query, 'precios');
+  }
+
+  @CanonicalPermission('AUDIT_VIEW_OWN')
+  @Get('inventario')
+  @ApiOperation({ summary: 'What happened to the stock (SSD-PINV-001 INV-V06)' })
+  async stock(@CurrentUser() user: AuthenticatedUser, @Query() query: Record<string, unknown>) {
+    const { companyId, viewer } = await this.scope(user);
+    return this.activity.search(companyId, viewer, query, 'stock');
   }
 
   @CanonicalPermission('AUDIT_VIEW_ALL')
