@@ -8,7 +8,7 @@ import {
   useRouteLoaderData,
   useSearchParams,
 } from 'react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Search } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -23,6 +23,7 @@ import {
   type CountSheet,
   type DailyCountItem,
 } from '~/utils/inventory';
+import { groupByColor, sizeLabel } from '~/utils/product-models';
 import type { loader as businessLoader } from './_business';
 import { PageHeader } from '~/components/panel/PageParts';
 import { DailyCount } from '~/components/panel/DailyCount';
@@ -88,6 +89,15 @@ function DifferenceChip({ value }: { value: number | null }) {
   );
 }
 
+/** What was counted so far of a model and colour; a dash until someone counts one of its sizes. */
+function countedOf(lines: ReadonlyArray<{ key: string; sistema: number }>, counts: Record<string, string>) {
+  const counted = lines.flatMap((line) => {
+    const difference = countDifference(line.sistema, counts[line.key] ?? '');
+    return difference === null || Number.isNaN(difference) ? [] : [line.sistema + difference];
+  });
+  return counted.length ? qty(counted.reduce((sum, value) => sum + value, 0)) : '—';
+}
+
 function summaryText(summary: { counted: number; changed: number; invalid: number }) {
   if (summary.counted === 0) return 'Todavía no contaste nada.';
   if (summary.invalid > 0) return 'Revisá los renglones marcados: lo contado tiene que ser un número, 0 o más.';
@@ -105,7 +115,12 @@ export default function StockCountPage() {
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const [searchParams] = useSearchParams();
-  const lines = useMemo(() => countLinesOf(data.sheet?.productos ?? []), [data.sheet]);
+  // A product sold by size is counted size by size, under its model and colour.
+  const groups = useMemo(
+    () => groupByColor(data.sheet?.productos ?? []).map((group) => ({ ...group, lines: countLinesOf(group.rows) })),
+    [data.sheet],
+  );
+  const lines = useMemo(() => groups.flatMap((group) => group.lines), [groups]);
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [dates, setDates] = useState<Record<string, string>>({});
 
@@ -200,70 +215,84 @@ export default function StockCountPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {lines.map((line) => {
-                    const difference = countDifference(line.sistema, counts[line.key] ?? '');
-                    const what = line.kind === 'producto' ? line.nombre : `${line.nombre}, ${line.label}`;
-                    return (
-                      <tr key={line.key} className={line.first ? undefined : 'is-lot'}>
-                        <td className={`ws-sheet__wide${line.first ? '' : ' is-empty'}`}>
-                          {line.first && (
-                            <span className="ws-sheet__name">
-                              <b>{line.nombre}</b>
-                              <small>{line.codigoInterno}</small>
-                            </span>
-                          )}
-                          <input type="hidden" name="fila" value={line.kind} />
-                          <input type="hidden" name="productoId" value={line.productoId} />
-                          <input type="hidden" name="nombre" value={line.nombre} />
-                          <input type="hidden" name="loteId" value={line.loteId} />
-                          <input type="hidden" name="sistema" value={String(line.sistema)} />
-                        </td>
-                        <td className={`ws-sheet__wide${line.kind === 'producto' ? ' is-empty' : ''}`}>
-                          {line.kind === 'nuevo' ? (
-                            <span className="ws-sheet__lot">
-                              <small>Otro lote que encontraste, vence</small>
+                  {groups.map((group) => (
+                    <Fragment key={group.key}>
+                      {group.title && (
+                        <tr className="ws-sheet__group">
+                          <th colSpan={2} scope="colgroup" className="ws-sheet__wide">{group.title}</th>
+                          <td className="is-num" data-label="Sistema">{qty(group.rows.reduce((sum, row) => sum + row.stockTotal, 0))}</td>
+                          <td className="is-num" data-label="Contado">{countedOf(group.lines, counts)}</td>
+                          <td className="is-empty" />
+                        </tr>
+                      )}
+                      {group.lines.map((line) => {
+                        const row = group.rows.find((r) => r.productoId === line.productoId);
+                        const shown = group.title && row ? sizeLabel(row) : line.nombre;
+                        const difference = countDifference(line.sistema, counts[line.key] ?? '');
+                        const what = line.kind === 'producto' ? line.nombre : `${line.nombre}, ${line.label}`;
+                        return (
+                          <tr key={line.key} className={line.first ? undefined : 'is-lot'}>
+                            <td className={`ws-sheet__wide${line.first ? '' : ' is-empty'}`}>
+                              {line.first && (
+                                <span className="ws-sheet__name">
+                                  <b>{shown}</b>
+                                  <small>{line.codigoInterno}</small>
+                                </span>
+                              )}
+                              <input type="hidden" name="fila" value={line.kind} />
+                              <input type="hidden" name="productoId" value={line.productoId} />
+                              <input type="hidden" name="nombre" value={line.nombre} />
+                              <input type="hidden" name="loteId" value={line.loteId} />
+                              <input type="hidden" name="sistema" value={String(line.sistema)} />
+                            </td>
+                            <td className={`ws-sheet__wide${line.kind === 'producto' ? ' is-empty' : ''}`}>
+                              {line.kind === 'nuevo' ? (
+                                <span className="ws-sheet__lot">
+                                  <small>Otro lote que encontraste, vence</small>
+                                  <input
+                                    className="ws-sheet-input"
+                                    type="date"
+                                    name="vence"
+                                    value={dates[line.key] ?? ''}
+                                    onChange={(event) => {
+                                      const value = event.target.value;
+                                      setDates((prev) => ({ ...prev, [line.key]: value }));
+                                    }}
+                                    aria-label={`Vencimiento de otro lote de ${line.nombre}`}
+                                  />
+                                </span>
+                              ) : (
+                                <>
+                                  {line.label || <span className="ws-sheet__none">—</span>}
+                                  <input type="hidden" name="vence" value="" />
+                                </>
+                              )}
+                            </td>
+                            <td className="is-num" data-label="Sistema">
+                              {line.kind === 'nuevo' ? <span className="ws-sheet__none">—</span> : qty(line.sistema)}
+                            </td>
+                            <td className="is-num" data-label="Contado">
                               <input
                                 className="ws-sheet-input"
-                                type="date"
-                                name="vence"
-                                value={dates[line.key] ?? ''}
+                                name="contado"
+                                inputMode="decimal"
+                                autoComplete="off"
+                                value={counts[line.key] ?? ''}
                                 onChange={(event) => {
                                   const value = event.target.value;
-                                  setDates((prev) => ({ ...prev, [line.key]: value }));
+                                  setCounts((prev) => ({ ...prev, [line.key]: value }));
                                 }}
-                                aria-label={`Vencimiento de otro lote de ${line.nombre}`}
+                                aria-label={`Contado de ${what}`}
                               />
-                            </span>
-                          ) : (
-                            <>
-                              {line.label || <span className="ws-sheet__none">—</span>}
-                              <input type="hidden" name="vence" value="" />
-                            </>
-                          )}
-                        </td>
-                        <td className="is-num" data-label="Sistema">
-                          {line.kind === 'nuevo' ? <span className="ws-sheet__none">—</span> : qty(line.sistema)}
-                        </td>
-                        <td className="is-num" data-label="Contado">
-                          <input
-                            className="ws-sheet-input"
-                            name="contado"
-                            inputMode="decimal"
-                            autoComplete="off"
-                            value={counts[line.key] ?? ''}
-                            onChange={(event) => {
-                              const value = event.target.value;
-                              setCounts((prev) => ({ ...prev, [line.key]: value }));
-                            }}
-                            aria-label={`Contado de ${what}`}
-                          />
-                        </td>
-                        <td className="is-num" data-label="Diferencia">
-                          <DifferenceChip value={line.kind === 'nuevo' && difference === 0 ? null : difference} />
-                        </td>
-                      </tr>
-                    );
-                  })}
+                            </td>
+                            <td className="is-num" data-label="Diferencia">
+                              <DifferenceChip value={line.kind === 'nuevo' && difference === 0 ? null : difference} />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </Fragment>
+                  ))}
                 </tbody>
               </table>
             </div>

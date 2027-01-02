@@ -1,0 +1,23 @@
+/* SSD-ATR-001 ATR-V04/V05 — the creator's codes and results in the App Cliente. */
+.wcc { max-width: 720px; }
+.wcc h2 { margin: 24px 0 8px; font-size: 18px; font-weight: 700; }
+.wcc > .ws-form { margin-bottom: 16px; }
+.wcc > .wcc-list + .wc-page__lead { margin-top: 16px; }
+.wcc-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.wcc-card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--border-default); border-radius: 18px; background: var(--surface-card); }
+.wcc-card p { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.wcc-card__top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.wcc-card__top b { font-size: 16px; overflow-wrap: anywhere; }
+.wcc-card__top span { color: var(--text-secondary); font-size: 13px; }
+.wcc-code { font-size: 22px; font-weight: 800; letter-spacing: 0.02em; overflow-wrap: anywhere; }
+.wcc-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.wcc-actions .ws-button { width: auto; min-height: 44px; padding: 0 20px; border: 1px solid var(--border-default); background: var(--surface-card); }
+.wcc-totals { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.wcc-totals div { display: grid; }
+.wcc-totals dt { color: var(--text-secondary); font-size: 13px; }
+.wcc-totals dd { margin: 0; font-size: 20px; font-weight: 800; }
+.wcc-sales { display: grid; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.wcc-sales li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-default); }
+.wcc-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
+.wcc-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--border-default); border-radius: 999px; background: var(--surface-card); color: var(--text-primary); font-size: 14px; font-weight: 600; text-decoration: none; }
+.wcc-tabs a[aria-current] { border-color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--text-primary); }

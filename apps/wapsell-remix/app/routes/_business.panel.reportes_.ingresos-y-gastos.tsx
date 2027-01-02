@@ -42,7 +42,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const { salidas, ...flow } = await apiRequest<MoneyFlow>(
       token,
       `${API}?desde=${encodeURIComponent(period.desde)}&hasta=${encodeURIComponent(period.hasta)}`,
-      { headers: screenVisit(API) },
+      { headers: screenVisit('/reportes/ingresos-y-gastos') },
     );
     return data({ ...page, flow, outgoings: paginate(salidas, params.get('pagina')), error: null as string | null });
   } catch (error) {

@@ -8,6 +8,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { AttributionUpkeepService } from '../attribution/attribution-upkeep.service';
 import { PersonScopedPrismaService } from '../prisma/person-scoped-prisma.service';
 import { PublicProfileReader } from './public-profile.reader';
 import { hideShowcaseOnPause } from './creators.service';
@@ -37,6 +38,7 @@ export class NetworkProfilesService {
   constructor(
     private readonly people: PersonScopedPrismaService,
     private readonly reader: PublicProfileReader,
+    private readonly attribution: AttributionUpkeepService,
   ) {}
 
   /** The own profile (or null) and the capabilities. */
@@ -229,6 +231,8 @@ export class NetworkProfilesService {
       return paused.count;
     });
     if (count !== 1) throw new NotFoundException();
+    // SSD-ATR-001 BR-ATR-014: their codes stop counting sales at once.
+    if (tipo === 'CREADOR') await this.attribution.run(userId);
     return this.mine(userId);
   }
 

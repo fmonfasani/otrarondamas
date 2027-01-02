@@ -8,6 +8,7 @@ import { StoreHeader } from '~/components/store/StoreHeader';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
 import { hasBlocked } from '~/services/blocks.server';
+import { openCreatorLink } from '~/services/creator-link.server';
 import { whoIsIn, withCookie } from '~/services/store-entry.server';
 import { addToServerCart, fetchStore, fetchStoreProduct } from '~/services/store.server';
 import { addOne, readStoredCart, rememberAdded } from '~/utils/cart-storage';
@@ -35,6 +36,8 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const slug = params.slug ?? '';
+  const opened = await openCreatorLink(request, slug);
+  if (opened) return opened;
   const unavailable = () => {
     throw new Response('No pudimos cargar el producto.', { status: 503 });
   };

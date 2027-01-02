@@ -364,6 +364,8 @@
 .ws-table .is-num { text-align: right; white-space: nowrap; }
 .ws-button--outline { border: 1px solid var(--text-muted); background: var(--surface-card); color: var(--text-primary); }
 .ws-panel .ws-success-note { margin: 0; }
+/* Something to know that did not stop what was done (e.g. a sale recorded without its code). */
+.ws-warning-note { margin: 0; padding: var(--space-12); border-radius: var(--radius-control); background: var(--status-warning-bg); color: var(--text-primary); font-size: 13px; line-height: 1.5; }
 @media (min-width: 1024px) {
   .ws-columns { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); align-items: start; }
 }
@@ -971,6 +973,23 @@ a.ws-list__row:hover, a.ws-list__row.is-selected { background: var(--background-
 .ws-sheet__name, .ws-sheet__lot { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ws-sheet__name small, .ws-sheet__lot small { font-size: 11px; }
 .ws-sheet__none { color: var(--text-secondary); }
+/* A model and colour over its sizes, in the count and in the purchase suggestion. */
+.ws-table--sheet tr.ws-sheet__group > * { background: color-mix(in oklch, var(--action-secondary) 8%, transparent); font-weight: 600; text-align: left; }
+.ws-table--sheet tr.ws-sheet__group > .is-num { text-align: right; }
+/* Stock por modelo: each colour with its sizes side by side. */
+.ws-models { display: grid; gap: var(--space-16); margin: 0; padding: 0; list-style: none; }
+.ws-models__model { display: grid; gap: var(--space-8); padding-bottom: var(--space-16); border-bottom: 1px solid var(--text-muted); }
+.ws-models__model:last-child { border-bottom: 0; }
+.ws-models__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-8); margin: 0; font-size: 15px; }
+.ws-models__color { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) auto; gap: var(--space-8) var(--space-12); align-items: center; font-size: 13px; }
+.ws-models__sizes { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.ws-models__size { display: grid; min-width: 40px; padding: var(--space-4) var(--space-8); border: 1px solid var(--text-muted); border-radius: var(--radius-small); color: var(--text-primary); text-align: center; text-decoration: none; }
+.ws-models__size small { font-size: 11px; }
+.ws-models__size.is-out { border-style: dashed; color: var(--text-secondary); }
+@media (max-width: 639px) {
+  .ws-models__color { grid-template-columns: minmax(0, 1fr) auto; }
+  .ws-models__sizes { grid-column: 1 / -1; grid-row: 2; }
+}
 .ws-sheet-input {
   box-sizing: border-box;
   width: 100%;

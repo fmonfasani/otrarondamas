@@ -703,6 +703,18 @@ AuditLog: `ATRIBUCION_CODIGO_PROPUESTO`, `ATRIBUCION_CODIGO_ACEPTADO`, `ATRIBUCI
 - «Un código por creador» (D-ATR-02) se aplica a todo código que no esté en `BAJA`, también propuestos y pausados.
 - Límite contra adivinar códigos (§29): 10 checkouts con código cada 10 minutos por cliente; pasado el límite la compra sigue y el código responde `NO_VALIDA`.
 
+**Estado de PR C (2027-01-01), implementado:** API `/red/atribucion` y `/red/creador`, consumidor (`attribution-recorder.service.ts`), panel Red › Atribución, «Proponer código» en Creadores, campo en Ventas, `?ref=` y campo en la tienda, y política de privacidad. Se adelantaron de PR D las pantallas ATR-V04 y ATR-V05 (pedido del Owner, 2027-01-01): sin ellas nadie podría aceptar un código. Precisiones al programarlo, a confirmar por el Owner al revisar el PR:
+
+- El consumidor corre cada 30 segundos y busca las capturas de ventas y pedidos que todavía no tienen atribución, en vez de guardar una marca de agua: una venta que se confirma tarde no se pierde. La fecha de la atribución es la de la venta.
+- Una anulación revierte todo el saldo. Una devolución `PROCESADA` descuenta su monto, salvo que el reembolso esté `RECHAZADO`.
+- Una autocompra (BR-ATR-008) no crea atribución; la captura queda.
+- Una propuesta rechazada queda en `BAJA`, y el historial dice que la rechazó el creador. Un código en `BAJA` no se puede volver a usar en el mismo negocio: su historial sigue siendo de ese creador.
+- Si el creador pausa su capacidad, sus códigos quedan `PAUSADO`; al volver, los reactiva el comercio.
+- El vendedor consulta de quién es el código con `GET /red/atribucion/consulta` (permiso `SALES_CREATE`, D-ADS-01 A).
+- Se agregaron el historial de cada código y su acción de auditoría al reactivarlo.
+- El @alias se escribe, sin autocompletar; desde la ficha del creador llega cargado.
+- El aviso al creador de que tiene una propuesta nueva y la parte de Process Intelligence (§28) quedan para PR D.
+
 **Plan B si D2 se demora** (SSD-RED-000 §19): el consumidor de PR C lee las ventas nuevas desde la tabla, con una marca de agua por `createdAt` e id. Se cambia a eventos cuando exista el outbox, sin cambiar las tablas.
 
 Todos los campos nuevos son opcionales: ninguna pantalla ni cliente actual se rompe.

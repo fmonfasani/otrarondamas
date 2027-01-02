@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
+import { groupByColor, sizeLabel } from '~/utils/product-models';
 import { Form, Link, useActionData, useFetcher, useLoaderData, useNavigation, useRouteLoaderData } from 'react-router';
 import { CircleDollarSign, FileText, Plus, Trash2, Truck, Users, X } from 'lucide-react';
 import { formatDateTime, formatMoney, parseArsNumber } from '~/utils/format';
@@ -870,29 +871,40 @@ function Suggestion({ groups, canEdit, busy }: { groups: SuggestionGroup[]; canE
                   </tr>
                 </thead>
                 <tbody>
-                  {group.productos.map((p) => (
-                    <tr key={p.productoId}>
-                      <td className="ws-sheet__wide">
-                        <span className="ws-sheet__name">
-                          <b>{p.nombre}</b>
-                          <small>{[p.codigoInterno, p.codigoProveedor ? `su código ${p.codigoProveedor}` : null].filter(Boolean).join(' · ')}</small>
-                          {p.masBarato && (
-                            <small>
-                              {p.masBarato.proveedor.nombre} lo tiene a {formatMoney(p.masBarato.costoUnidadBase)} la unidad.{' '}
-                              <Link to={`/panel/compras/comparar?producto=${p.productoId}`}>Comparar</Link>
-                            </small>
-                          )}
-                        </span>
-                        <input type="hidden" name="productoId" value={p.productoId} />
-                      </td>
-                      <td className="is-num" data-label="Disponible">{p.disponible}</td>
-                      <td className="is-num" data-label="Mínimo">{p.stockMinimo}</td>
-                      <td className="is-num" data-label="Costo">{p.costoUnitario === null ? '—' : formatMoney(p.costoUnitario)}</td>
-                      <td className="is-num" data-label="Pedir">
-                        <input className="ws-sheet-input" name="cantidad" inputMode="decimal" defaultValue={p.cantidadSugerida} aria-label={`Cantidad de ${p.nombre}${p.unidadCompra ? ` (${p.unidadCompra.nombre})` : ''}`} disabled={!group.proveedor} />
-                        {p.unidadCompra && <small className="ws-meta">{p.unidadCompra.nombre}</small>}
-                      </td>
-                    </tr>
+                  {groupByColor(group.productos).map((model) => (
+                    <Fragment key={model.key}>
+                      {model.title && (
+                        <tr className="ws-sheet__group">
+                          <th scope="colgroup" className="ws-sheet__wide">{model.title}</th>
+                          <td className="is-num" data-label="Disponible">{model.rows.reduce((sum, p) => sum + p.disponible, 0)}</td>
+                          <td className="is-empty" colSpan={3} />
+                        </tr>
+                      )}
+                      {model.rows.map((p) => (
+                        <tr key={p.productoId}>
+                          <td className="ws-sheet__wide">
+                            <span className="ws-sheet__name">
+                              <b>{model.title ? sizeLabel(p) : p.nombre}</b>
+                              <small>{[p.codigoInterno, p.codigoProveedor ? `su código ${p.codigoProveedor}` : null].filter(Boolean).join(' · ')}</small>
+                              {p.masBarato && (
+                                <small>
+                                  {p.masBarato.proveedor.nombre} lo tiene a {formatMoney(p.masBarato.costoUnidadBase)} la unidad.{' '}
+                                  <Link to={`/panel/compras/comparar?producto=${p.productoId}`}>Comparar</Link>
+                                </small>
+                              )}
+                            </span>
+                            <input type="hidden" name="productoId" value={p.productoId} />
+                          </td>
+                          <td className="is-num" data-label="Disponible">{p.disponible}</td>
+                          <td className="is-num" data-label="Mínimo">{p.stockMinimo}</td>
+                          <td className="is-num" data-label="Costo">{p.costoUnitario === null ? '—' : formatMoney(p.costoUnitario)}</td>
+                          <td className="is-num" data-label="Pedir">
+                            <input className="ws-sheet-input" name="cantidad" inputMode="decimal" defaultValue={p.cantidadSugerida} aria-label={`Cantidad de ${p.nombre}${p.unidadCompra ? ` (${p.unidadCompra.nombre})` : ''}`} disabled={!group.proveedor} />
+                            {p.unidadCompra && <small className="ws-meta">{p.unidadCompra.nombre}</small>}
+                          </td>
+                        </tr>
+                      ))}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
