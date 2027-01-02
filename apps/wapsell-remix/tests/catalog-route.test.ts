@@ -127,6 +127,21 @@ describe('catalog helpers', () => {
     });
   });
 
+  it('sends the IVA rate on create, and on edit only when it changes or was not reviewed (D-CAT-01)', () => {
+    const fields = { nombre: 'Coca 500', subfamiliaId: 's-gas' };
+    const created = productPayload({ ...fields, costo: '1', precioMinorista: '2', alicuotaIva: 'IVA_10_5' }, hierarchy, { mode: 'create', changePrices: true });
+    expect(created.ok && created.body).toMatchObject({ alicuotaIva: 'IVA_10_5' });
+
+    const edit = (current: typeof product, alicuotaIva: string) =>
+      productPayload({ ...fields, alicuotaIva }, hierarchy, { mode: 'update', changePrices: false, current });
+    const reviewed = { ...product, alicuotaIva: 'IVA_21' as const, alicuotaIvaRevisada: true };
+    expect(edit(reviewed, 'IVA_21').ok && (edit(reviewed, 'IVA_21') as { body: object }).body).not.toHaveProperty('alicuotaIva');
+    expect(edit(reviewed, 'EXENTO')).toMatchObject({ ok: true, body: { alicuotaIva: 'EXENTO' } });
+    const pending = { ...reviewed, alicuotaIvaRevisada: false };
+    expect(edit(pending, 'IVA_21')).toMatchObject({ ok: true, body: { alicuotaIva: 'IVA_21' } });
+    expect(edit(pending, 'IVA_99')).toEqual({ ok: false, message: 'Elige la alícuota de IVA.' });
+  });
+
   it('publishes a new product only when ticked (OR-B4-046)', () => {
     const fields = { nombre: 'Agua', subfamiliaId: 's-gen', costo: '1', precioMinorista: '2' };
     const ticked = productPayload({ ...fields, publicado: 'true', destacado: 'true', descripcion: ' Sin gas ' }, hierarchy, { mode: 'create', changePrices: true });

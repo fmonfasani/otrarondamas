@@ -22,7 +22,7 @@
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (producto, jerarquía de cuatro niveles, presentaciones, precio y costo, ofertas, fotos, importación, catálogo base y propuestas), 13 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-CAT-01..09` |
 | 0.3 | 2026-12-21 | El Owner aprueba D-CAT-01..09 con la opción A («Catálogo, apruebo las A», 2026-12-21 05:06 UTC). §37.2 pasa a APROBADA y los elementos que esperaban esas decisiones pasan de PENDIENTE a PROPUESTO. Nada de esto está implementado todavía; el orden de desarrollo está en `00-GOVERNANCE/PROJECT-STATUS/03-ROADMAP-DESARROLLO.md` |
-| 0.4 | 2027-01-01 | D-CAT-08 implementada: índice único `(businessId, codigoBarras)` en `Producto` y control contra presentaciones dentro de la transacción, con bloqueo por código |
+| 0.4 | 2027-01-01 | D-CAT-01 implementada: `Producto.alicuotaIva` (21 % por defecto) y `alicuotaIvaRevisada`; alta y edición por API y panel, cambio auditado |
 
 **Registro de las decisiones «F1» y «F1e»:** el código las cita como «Owner 2026-12-11» (`gtin.ts`, `quantities.ts`, `presentations.ts`, `base-catalog-*.service.ts`). No encontré su registro en `docs/`: este SSD las toma como AS-IS aprobado y pide confirmarlo (A verificar).
 
@@ -138,7 +138,7 @@ flowchart LR
 | CAT → INV | Shared Kernel: `Producto` y `Presentacion` son las claves del stock | EXISTENTE |
 | CAT → ORD, SAL | Open Host Service: `best-price.ts` decide el precio de cada línea y su `OrigenPrecio` | EXISTENTE |
 | CAT → STORE | La tienda lee solo `activo = true` y `publicado = true` (`store-catalog.service.ts:79`) | EXISTENTE |
-| CAT → BIL | Alícuota de IVA por producto | PROPUESTO (D-CAT-01 A, aprobada 2026-12-21) |
+| CAT → BIL | Alícuota de IVA por producto | EXISTENTE (D-CAT-01 A, 2027-01-01) |
 
 ## 9. Dependencias con otros dominios
 
@@ -151,7 +151,7 @@ flowchart LR
 | Fidelización | Descuento del nivel del cliente como candidato de precio | EXISTENTE |
 | Almacenamiento de archivos | Fotos (`storageKey`) | EXISTENTE |
 | Auditoría | `AuditLog` | EXISTENTE |
-| BIL | Alícuota de IVA | PROPUESTO (D-CAT-01 A, aprobada 2026-12-21) |
+| BIL | Alícuota de IVA | EXISTENTE (D-CAT-01 A, 2027-01-01) |
 | Process Platform D2 | Outbox | PROPUESTO (D-CAT-02 A, aprobada 2026-12-21) |
 
 ## 10. Glosario
@@ -209,7 +209,7 @@ flowchart LR
 
 | Proceso | Cambio | Estado |
 |---|---|---|
-| P-CAT-01 | Categoría de IVA obligatoria por producto vendible | PROPUESTO (D-CAT-01 A, aprobada 2026-12-21) |
+| P-CAT-01 | Categoría de IVA obligatoria por producto vendible | EXISTENTE (D-CAT-01 A, 2027-01-01) |
 | Todos | Eventos por outbox | PROPUESTO (D-CAT-02 A, aprobada 2026-12-21) |
 | P-CAT-07, 08 | Dueño de ofertas y del precio de la línea | PROPUESTO (D-CAT-03 A, aprobada 2026-12-21) |
 | P-CAT-05, 06 | Historial de precios legible | PROPUESTO (D-CAT-04 A, aprobada 2026-12-21) |
@@ -271,7 +271,7 @@ flowchart LR
 | ID | Regla | Evidencia | Estado |
 |---|---|---|---|
 | BR-CAT-001 | Se separa la identidad maestra (catálogo base) del producto del negocio; el negocio es dueño de su copia (v0.1 inv. 1) | `base-catalog-adopt.service.ts` | EXISTENTE |
-| BR-CAT-002 | Todo producto vendible lleva su categoría de IVA (v0.1 inv. 1, ADR-015) | — | PROPUESTO (D-CAT-01 A, aprobada 2026-12-21) |
+| BR-CAT-002 | Todo producto vendible lleva su categoría de IVA (v0.1 inv. 1, ADR-015) | — | EXISTENTE (D-CAT-01 A, 2027-01-01) |
 | BR-CAT-003 | Toda operación valida negocio, actor y permiso en el servidor (v0.1 inv. 2) | `@CanonicalPermission`; cliente Prisma por negocio | EXISTENTE |
 | BR-CAT-004 | Los cambios conservan actor, momento y motivo (v0.1 inv. 3) | `recordAudit`, `recordAuditMany` | EXISTENTE |
 | BR-CAT-005 | Reintentos sin duplicar (v0.1 inv. 4) | Importación por tandas reintentables; adopción saltea los ya copiados | EXISTENTE parcial (sin clave de idempotencia en `POST /catalogo/productos`) |
@@ -499,7 +499,8 @@ erDiagram
 | `costoPromedio` | Producto | decimal 18,4 | Promedio ponderado móvil | EXISTENTE |
 | `precioSugerido` | Producto | decimal 18,2 | Solo sugerencia | EXISTENTE |
 | `publicado`, `destacado` | Producto | booleano | BR-CAT-012 | EXISTENTE |
-| `alicuotaIva` | Producto | enumerado | Obligatoria para vender con factura | PROPUESTO (D-CAT-01) |
+| `alicuotaIva` | Producto | enumerado `AlicuotaIva` (`IVA_0`, `IVA_2_5`, `IVA_5`, `IVA_10_5`, `IVA_21`, `IVA_27`, `EXENTO`, `NO_GRAVADO`), por defecto `IVA_21` | Obligatoria para vender con factura | EXISTENTE (D-CAT-01) |
+| `alicuotaIvaRevisada` | Producto | booleano, por defecto `false` | Una persona eligió o confirmó la alícuota (alta o edición que la envía) | EXISTENTE (D-CAT-01) |
 | `factorConversion` | Presentacion | decimal 18,4 | Unidades base por presentación | EXISTENTE |
 | `precioManual` | Presentacion | decimal 18,2 | Si es nulo, sigue al producto | EXISTENTE |
 | `soloTienda` | Oferta | booleano | Solo canal online | EXISTENTE |
@@ -699,7 +700,7 @@ C4Component
 
 | Cambio | Decisión |
 |---|---|
-| `alicuotaIva` en el alta, la edición, la importación y la adopción | D-CAT-01 |
+| `alicuotaIva` en el alta y la edición: EXISTENTE (2027-01-01). En la importación y la adopción el producto entra con 21 % sin revisar; una columna de IVA en la importación queda PROPUESTA | D-CAT-01 |
 | `GET /catalogo/productos/:id/historial-precios` (lee auditoría) | D-CAT-04 |
 | Cabecera `Idempotency-Key` en `POST /catalogo/productos` | PROPUESTO (BR-CAT-005) |
 
