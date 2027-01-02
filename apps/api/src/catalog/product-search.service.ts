@@ -78,6 +78,8 @@ export class ProductSearchService {
                p."revisarDesdeDocumento" AS "porRevisar",
                (${purchases} AND p."precioSugerido" IS NOT NULL) AS "precioARevisar",
                coalesce(p."codigoBarras", '') <> '' AS "tieneCodigoBarras",
+               p."alicuotaIva"::text AS "alicuotaIva",
+               p."alicuotaIvaRevisada" AS "ivaRevisado",
                p."stockMinimo"::float8 AS "stockMinimo",
                p."atributos",
                (extract(epoch FROM p."createdAt") * 1000)::float8 AS "creado",

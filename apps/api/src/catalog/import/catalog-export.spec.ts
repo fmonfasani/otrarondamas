@@ -46,6 +46,8 @@ describe('CatalogImportService.exportProducts', () => {
         descripcion: null,
         activo: true,
         publicado: false,
+        alicuotaIva: 'IVA_10_5',
+        alicuotaIvaRevisada: true,
       },
     ]);
 
@@ -71,6 +73,49 @@ describe('CatalogImportService.exportProducts', () => {
       expect(text).toContain(value);
     }
     expect(sheets.map((sheet) => sheet.name)).toContain('CATEGORIAS');
+  });
+
+  it('writes a reviewed IVA rate, and leaves an unreviewed one empty (D-CAT-01)', async () => {
+    const base = {
+      codigoBarras: null,
+      marca: null,
+      Familia: { nombre: 'Bebidas' },
+      Subfamilia: { nombre: 'Gaseosas' },
+      Tipo: { nombre: 'General' },
+      Subtipo: { nombre: 'General' },
+      unidadBase: 'UNIDAD',
+      costo: '1',
+      precioMinorista: '2',
+      precioMayorista: null,
+      stockMinimo: '0',
+      controlaVencimiento: false,
+      descripcion: null,
+      activo: true,
+      publicado: false,
+    };
+    const { service } = serviceWith([
+      {
+        ...base,
+        codigoInterno: 'A-1',
+        nombre: 'Pan',
+        alicuotaIva: 'IVA_10_5',
+        alicuotaIvaRevisada: true,
+      },
+      {
+        ...base,
+        codigoInterno: 'A-2',
+        nombre: 'Yerba',
+        alicuotaIva: 'IVA_21',
+        alicuotaIvaRevisada: false,
+      },
+    ]);
+    const products = readXlsx(await service.exportProducts('empresa-1')).find(
+      (sheet) => sheet.name === 'PRODUCTOS',
+    );
+    const column = PRODUCT_COLUMNS.indexOf('alicuota_iva') + 1;
+    expect(products?.rows.get(1)?.get(column)).toBe('alicuota_iva');
+    expect(products?.rows.get(2)?.get(column)).toBe('10,5');
+    expect(products?.rows.get(3)?.get(column) ?? '').toBe('');
   });
 
   it('only has the titles when there are no products', async () => {

@@ -21,7 +21,8 @@ export const PHOTO_SEARCH: ListSearchDefinition = {
     { key: 'etiqueta', label: 'Etiqueta' },
     // PR-FOTO-03: «sacado» (it has a version without background) or «con-fondo».
     { key: 'fondo', label: 'Fondo' },
-    ...PRODUCT_SEARCH.filters.filter((f) => f.key !== 'foto'),
+    // The IVA rate has nothing to do with the photos.
+    ...PRODUCT_SEARCH.filters.filter((f) => f.key !== 'foto' && f.key !== 'iva'),
   ],
   orders: [
     { value: 'nombre', label: 'Producto' },

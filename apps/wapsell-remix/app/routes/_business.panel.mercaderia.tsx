@@ -61,7 +61,7 @@ const NOTHING: ProductResults = {
   pagina: 1,
   paginas: 1,
   porPagina: 50,
-  tarjetas: { activos: 0, enTienda: 0, sinPublicar: 0, sinFoto: 0, faltaFoto: 0, precioARevisar: 0 },
+  tarjetas: { activos: 0, enTienda: 0, sinPublicar: 0, sinFoto: 0, faltaFoto: 0, precioARevisar: 0, ivaSinRevisar: 0 },
   opciones: {},
   sugerencias: [],
 };

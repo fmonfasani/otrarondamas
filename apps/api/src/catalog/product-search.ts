@@ -50,6 +50,7 @@ export const LIST_FILTERS = [
   'stock',
   'foto',
   'codigo',
+  'iva',
 ] as const;
 export type ListFilter = (typeof LIST_FILTERS)[number];
 
@@ -89,6 +90,9 @@ export type ProductSearchRow = {
   porRevisar: boolean;
   precioARevisar: boolean;
   tieneCodigoBarras: boolean;
+  /** D-CAT-01: the IVA rate, and whether a person chose or confirmed it. */
+  alicuotaIva: string;
+  ivaRevisado: boolean;
   fotos: number;
   /** What can be sold: the lots minus what confirmed orders hold (OR-B4-049). */
   disponible: number;
@@ -141,6 +145,17 @@ const FIXED: Partial<Record<ListFilter, ReadonlyArray<readonly [string, string]>
   codigo: [
     ['con', 'Con código de barras'],
     ['sin', 'Sin código de barras'],
+  ],
+  iva: [
+    ['sin-revisar', 'Sin revisar'],
+    ['IVA_21', '21 %'],
+    ['IVA_10_5', '10,5 %'],
+    ['IVA_27', '27 %'],
+    ['IVA_5', '5 %'],
+    ['IVA_2_5', '2,5 %'],
+    ['IVA_0', '0 %'],
+    ['EXENTO', 'Exento'],
+    ['NO_GRAVADO', 'No gravado'],
   ],
 };
 
@@ -237,6 +252,8 @@ export function valuesOf(row: ProductSearchRow, key: ListFilter): string[] {
       return [row.fotos > 0 ? 'con' : 'sin'];
     case 'codigo':
       return [row.tieneCodigoBarras ? 'con' : 'sin'];
+    case 'iva':
+      return row.ivaRevisado ? [row.alicuotaIva] : [row.alicuotaIva, 'sin-revisar'];
   }
 }
 
@@ -393,6 +410,7 @@ export function productCards(rows: ProductSearchRow[]) {
     sinFoto: count((r) => r.fotos === 0),
     faltaFoto: count((r) => storeValues(r).includes('falta-foto')),
     precioARevisar: count((r) => r.precioARevisar),
+    ivaSinRevisar: count((r) => !r.ivaRevisado),
   };
 }
 

@@ -4,6 +4,7 @@ import {
   amount,
   analyzeRow,
   columnOf,
+  ivaRateOf,
   summarize,
   unitOf,
   yesNo,
@@ -165,5 +166,31 @@ describe('bulk load of goods: barcodes are GTINs (F1 D5)', () => {
     expect(barcodeIssue(withCode('17790580100015'))).toMatch(/presentación/);
     const seen = new Map<string, number>([['gtin:96385074', 7]]);
     expect(barcodeIssue(withCode('96385074', seen))).toMatch(/fila 7/);
+  });
+});
+
+describe('bulk load of goods: the IVA rate (D-CAT-01)', () => {
+  it('reads the rate as people type it, and Excel percentages', () => {
+    expect(ivaRateOf('21')).toBe('IVA_21');
+    expect(ivaRateOf('21 %')).toBe('IVA_21');
+    expect(ivaRateOf('0.21')).toBe('IVA_21');
+    expect(ivaRateOf('10,5')).toBe('IVA_10_5');
+    expect(ivaRateOf('0.105')).toBe('IVA_10_5');
+    expect(ivaRateOf('2,5%')).toBe('IVA_2_5');
+    expect(ivaRateOf('IVA_27')).toBe('IVA_27');
+    expect(ivaRateOf('0')).toBe('IVA_0');
+    expect(ivaRateOf('Exento')).toBe('EXENTO');
+    expect(ivaRateOf('no gravado')).toBe('NO_GRAVADO');
+    expect(ivaRateOf('19')).toBeNull();
+    expect(ivaRateOf('veintiuno')).toBeNull();
+  });
+
+  it('a written rate goes into the change; an empty cell leaves it out; a wrong one is an error', () => {
+    expect(analyze({ ...full, alicuota_iva: '10,5' }).cambio?.alicuotaIva).toBe('IVA_10_5');
+    expect(analyze(full).cambio).not.toHaveProperty('alicuotaIva');
+    const wrong = analyze({ ...full, alicuota_iva: '19 %' });
+    expect(wrong.estado).toBe('ERROR');
+    expect(wrong.errores).toEqual([expect.objectContaining({ campo: 'alicuota_iva' })]);
+    expect(columnOf('Alícuota IVA')).toBe('alicuota_iva');
   });
 });

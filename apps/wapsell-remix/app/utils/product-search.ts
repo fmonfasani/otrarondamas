@@ -12,6 +12,8 @@ export const PRODUCT_SEARCH: ListSearchDefinition = {
     { key: 'marca', value: 'sin-dato', label: 'Sin marca' },
     // D10: the ones that entered with another cost and nobody reviewed.
     { key: 'precio', value: 'revisar', label: 'Precio a revisar' },
+    // D-CAT-01: the rate nobody chose yet (it stays at 21 % until someone does).
+    { key: 'iva', value: 'sin-revisar', label: 'IVA sin revisar' },
   ],
   buttons: ['categoria', 'subcategoria', 'marca', 'proveedor'],
   filters: [
@@ -27,6 +29,7 @@ export const PRODUCT_SEARCH: ListSearchDefinition = {
     { key: 'proveedor', label: 'Proveedor' },
     { key: 'atributo', label: 'Característica' },
     { key: 'unidad', label: 'Unidad' },
+    { key: 'iva', label: 'IVA' },
   ],
   choices: [
     {
@@ -91,6 +94,7 @@ export interface ProductResults {
     sinFoto: number;
     faltaFoto: number;
     precioARevisar: number;
+    ivaSinRevisar: number;
   };
   opciones: SearchOptions;
   sugerencias: SearchSuggestion[];
