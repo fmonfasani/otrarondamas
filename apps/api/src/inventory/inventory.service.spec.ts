@@ -84,3 +84,62 @@ describe('InventoryService.deductStock', () => {
     });
   });
 });
+
+describe('InventoryService.returnToLots (D-INV-01)', () => {
+  const service = new InventoryService({} as never);
+  const movement = {
+    cause: 'DEVOLUCION' as const,
+    reason: 'Devolución #7',
+    referenceId: 'return-a',
+    userId: 'user-a',
+  };
+  const makeTx = (count = 1) => ({
+    lote: { updateMany: jest.fn().mockResolvedValue({ count }) },
+    movimientoStock: { create: jest.fn().mockResolvedValue({ id: 'movement-a' }) },
+  });
+
+  it('adds each quantity to its lot of the business and writes its ENTRADA movement', async () => {
+    const tx = makeTx();
+    await service.returnToLots(
+      tx,
+      'company-a',
+      [
+        { productId: 'product-a', lotId: 'lot-1', quantity: 2, unitCost: 7 },
+        { productId: 'product-a', lotId: 'lot-2', quantity: 0, unitCost: 7 },
+        { productId: 'product-a', lotId: 'lot-3', quantity: 1.5, unitCost: null },
+      ],
+      movement,
+    );
+    expect(tx.lote.updateMany).toHaveBeenCalledTimes(2);
+    expect(tx.lote.updateMany).toHaveBeenNthCalledWith(1, {
+      where: { id: 'lot-1', businessId: 'company-a', productoId: 'product-a' },
+      data: { cantidad: { increment: 2 } },
+    });
+    expect(tx.movimientoStock.create).toHaveBeenNthCalledWith(2, {
+      data: expect.objectContaining({
+        businessId: 'company-a',
+        loteId: 'lot-3',
+        tipoMovimiento: 'ENTRADA',
+        causa: 'DEVOLUCION',
+        cantidad: 1.5,
+        motivo: 'Devolución #7',
+        referenciaId: 'return-a',
+        usuarioId: 'user-a',
+        costoUnitario: null,
+      }),
+    });
+  });
+
+  it('aborts when the lot is not there, before writing its movement', async () => {
+    const tx = makeTx(0);
+    await expect(
+      service.returnToLots(
+        tx,
+        'company-a',
+        [{ productId: 'product-a', lotId: 'lot-x', quantity: 1, unitCost: 7 }],
+        movement,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(tx.movimientoStock.create).not.toHaveBeenCalled();
+  });
+});

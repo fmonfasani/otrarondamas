@@ -494,4 +494,64 @@ export class InventoryService {
 
     return hadExpiredBatch;
   }
+
+  /**
+   * D-INV-01 A: the one way stock goes back into lots it already has (a return, and later the void
+   * of a sale and the cancellation of an order). The caller chooses the lots; this adds each
+   * quantity to its lot and writes its ENTRADA movement, in the caller's transaction. A lot that
+   * is not there (or belongs to another business) aborts the whole operation.
+   */
+  async returnToLots(
+    tx: LotWriter,
+    companyId: string,
+    entries: ReadonlyArray<LotReturn>,
+    movement: {
+      cause: CausaMovimiento;
+      reason: string;
+      referenceId: string;
+      userId: string | null;
+    },
+  ): Promise<void> {
+    for (const entry of entries) {
+      if (!(entry.quantity > 0)) continue;
+      const added = await tx.lote.updateMany({
+        where: { id: entry.lotId, businessId: companyId, productoId: entry.productId },
+        data: { cantidad: { increment: entry.quantity } },
+      });
+      if (added.count !== 1) {
+        throw new BadRequestException(`Lote ${entry.lotId} no encontrado al devolver el stock.`);
+      }
+      await tx.movimientoStock.create({
+        data: {
+          businessId: companyId,
+          productoId: entry.productId,
+          loteId: entry.lotId,
+          tipoMovimiento: 'ENTRADA',
+          causa: movement.cause,
+          cantidad: entry.quantity,
+          motivo: movement.reason,
+          referenciaId: movement.referenceId,
+          usuarioId: movement.userId,
+          costoUnitario: entry.unitCost,
+        },
+      });
+    }
+  }
 }
+
+/** One quantity going back into one lot, valued at `unitCost` (ADR-DAT-009). */
+export type LotReturn = {
+  productId: string;
+  lotId: string;
+  quantity: number;
+  unitCost: Prisma.Decimal | number | string | null;
+};
+
+/**
+ * What returnToLots needs of a transaction. Both the base client (returns) and the business-scoped
+ * one (sales, orders) fit it.
+ */
+export type LotWriter = {
+  lote: { updateMany(args: Prisma.LoteUpdateManyArgs): Promise<{ count: number }> };
+  movimientoStock: { create(args: Prisma.MovimientoStockCreateArgs): Promise<unknown> };
+};
