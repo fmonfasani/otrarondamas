@@ -9,8 +9,13 @@ import {
 import { Prisma, type EstadoSuscripcion, type PlanWapsell } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { recordAudit } from '../auditoria/audit-catalog';
-import { fitBranchesToPlan } from '../branches/branch-plan';
-import { isPlan, PLANES } from '../negocio/planes';
+import {
+  chooseBranches,
+  fitBranchesToPlan,
+  planBranches,
+  stayingBranches,
+} from '../branches/branch-plan';
+import { isPlan, planInfo, PLANES } from '../negocio/planes';
 import { businessWebUrl } from '../common/web-sites';
 import { validMercadoPagoSignature } from '../payments/mercadopago/mercadopago-checkout.service';
 import {
@@ -158,7 +163,7 @@ export class SuscripcionService {
   /** The panel's «Plan y pago»: the plans, the current one and how its payment goes. */
   async status(businessId: string, now = new Date()) {
     const db = this.prismaFactory.forCompany(businessId);
-    const [business, sub, state] = await Promise.all([
+    const [business, sub, state, branches] = await Promise.all([
       db.empresa.findUnique({
         where: { id: businessId },
         select: { plan: true, planDesde: true, pausadaPorPagoAt: true },
@@ -168,7 +173,9 @@ export class SuscripcionService {
         orderBy: { createdAt: 'desc' },
       }),
       this.readPlan(db, businessId, now),
+      planBranches(db, businessId),
     ]);
+    const open = branches.filter((branch) => branch.estado !== 'INACTIVA');
     const since = sub ? unpaidSince(sub, now) : null;
     // Free days: no debit approved yet and paid ahead (the 14 days of OR-B4-075).
     const enPrueba =
@@ -194,13 +201,25 @@ export class SuscripcionService {
       },
       montoAPagar: monthlyAmount(state.plan, state.porcentaje),
       planSiguiente: state.business?.planSiguiente
-        ? { plan: state.business.planSiguiente, desde: state.business.planSiguienteDesde }
+        ? {
+            plan: state.business.planSiguiente,
+            desde: state.business.planSiguienteDesde,
+            // SSD-SUC-001 §36.4: the ones that go on with it, when not all of them fit.
+            siguen: this.namesThatStay(open, state.business.planSiguiente),
+          }
         : null,
+      sucursales: open.map((branch) => ({
+        id: branch.id,
+        nombre: branch.nombre,
+        principal: branch.principal,
+        elegida: branch.sigueAlBajar,
+      })),
       planes: PLANES.map((p) => ({
         id: p.id,
         nombre: p.nombre,
         precioMensual: p.precioMensual,
         precioConGratificacion: monthlyAmount(p.id, state.porcentaje),
+        locales: p.limites.locales,
       })),
       suscripcion: sub && {
         id: sub.id,
@@ -214,6 +233,13 @@ export class SuscripcionService {
         pausaEl: since ? pauseAt(since) : null,
       },
     };
+  }
+
+  /** The names of the branches that go on with `plan`, or null when all of them fit. */
+  private namesThatStay(open: Awaited<ReturnType<typeof planBranches>>, plan: PlanWapsell) {
+    const max = planInfo(plan).limites.locales;
+    if (max === null || open.length <= max) return null;
+    return stayingBranches(open, max).map((branch) => branch.nombre);
   }
 
   /** OR-B4-074/075: the plan's state for a Business, with its own client or inside a transaction. */
@@ -625,12 +651,14 @@ export class SuscripcionService {
    * OR-B4-076 — the Owner chooses another plan, up or down. It applies from the day of the next
    * debit (or the 1st of next month when nothing is paid); Mercado Pago debits the new price from
    * that debit on. Choosing the current plan again drops a pending change.
+   * `branches`: the ones that go on when not all of them fit in the plan (SSD-SUC-001 §36.4).
    */
   async changePlan(
     businessId: string,
     userId: string | null,
     planValue: unknown,
     now = new Date(),
+    branches: readonly string[] = [],
   ) {
     if (!isPlan(planValue)) throw new BadRequestException('Elegí un plan');
     const plan: PlanWapsell = planValue;
@@ -648,6 +676,7 @@ export class SuscripcionService {
         where: { id: businessId },
         data: { planSiguiente: plan === current ? null : plan, planSiguienteDesde: desde },
       });
+      const staying = await chooseBranches(tx, businessId, plan, plan === current ? [] : branches);
       await recordAudit(tx, businessId, await auditPerson(tx, userId), {
         accion: 'SUSCRIPCION_CAMBIO_PLAN',
         entidad: 'Empresa',
@@ -656,6 +685,7 @@ export class SuscripcionService {
         despues: {
           planSiguiente: plan === current ? null : plan,
           desde: desde?.toISOString() ?? null,
+          ...(staying.length > 0 ? { sucursales: staying } : {}),
         },
       });
       return { planSiguiente: plan === current ? null : plan, desde };

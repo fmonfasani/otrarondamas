@@ -5,6 +5,7 @@ import {
   type LoaderFunctionArgs,
   type MetaFunction,
 } from 'react-router';
+import { useState } from 'react';
 import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
@@ -18,6 +19,8 @@ export const meta: MetaFunction = () => [{ title: 'Tu plan · Wapsell' }];
 export const handle = { pageHeader: true };
 
 type PlanId = 'NEGOCIO' | 'CADENA' | 'FRANQUICIA' | 'HOLDING';
+
+export interface PlanBranch { id: string; nombre: string; principal: boolean; elegida: boolean }
 
 /** GET /suscripcion (OR-B4-074). */
 export interface PlanStatus {
@@ -37,10 +40,12 @@ export interface PlanStatus {
   /** What is debited each month with that share; null for a plan «a consultar». */
   montoAPagar?: number | null;
   /** A plan the Owner chose, from its next debit (or the 1st of next month). */
-  planSiguiente?: null | { plan: PlanId; desde: string | null };
+  planSiguiente?: null | { plan: PlanId; desde: string | null; siguen?: string[] | null };
+  /** SSD-SUC-001 §36.4: the open branches, and which ones the Owner chose for the next plan. */
+  sucursales?: PlanBranch[];
   /** OR-B4-086: the invoices Wapsell made to this Business, newest first. */
   facturas?: WapsellInvoice[];
-  planes: Array<{ id: PlanId; nombre: string; precioMensual: number | null; precioConGratificacion?: number | null }>;
+  planes: Array<{ id: PlanId; nombre: string; precioMensual: number | null; precioConGratificacion?: number | null; locales?: number | null }>;
   suscripcion: null | {
     id: string;
     plan: PlanId;
@@ -76,6 +81,42 @@ export function planName(status: PlanStatus, id: PlanId): string {
   return status.planes.find((p) => p.id === id)?.nombre ?? id;
 }
 
+/** What to choose when the branches do not fit in `id` (SSD-SUC-001 §36.4). Null when they do. */
+export function branchChoice(status: PlanStatus, id: PlanId) {
+  const max = status.planes.find((p) => p.id === id)?.locales ?? null;
+  const branches = status.sucursales ?? [];
+  if (id === status.plan || max === null || branches.length <= max) return null;
+  return {
+    main: branches.find((b) => b.principal)?.nombre ?? 'la principal',
+    others: branches.filter((b) => !b.principal),
+    /** How many go on besides the main one. */
+    room: max - 1,
+  };
+}
+
+/** Which branches go on with the smaller plan. Without a choice, the oldest ones do. */
+function BranchChoice({ status, plan }: Readonly<{ status: PlanStatus; plan: PlanId }>) {
+  const choice = branchChoice(status, plan);
+  if (!choice) return null;
+  const rest = 'Las demás quedan en solo lectura: se pueden mirar, pero no vender. No se borra nada y vuelven si subís de plan.';
+  if (choice.room === 0) {
+    return <p className="ws-notice">Ese plan incluye un solo local: sigue {choice.main}. {rest}</p>;
+  }
+  return (
+    <fieldset className="ws-field">
+      <legend className="ws-field__label">Sucursales que siguen</legend>
+      <p>
+        {choice.main} sigue siempre. Elegí hasta {choice.room} más; si no elegís, siguen las más antiguas. {rest}
+      </p>
+      {choice.others.map((b) => (
+        <label key={b.id} className="ws-check">
+          <input type="checkbox" name="sucursal" value={b.id} defaultChecked={b.elegida} /> {b.nombre}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 /**
  * Tu plan — OR-B4-074 (Owner 2026-12-30): the Owner pays the Wapsell plan with a monthly debit on
  * a card, through Mercado Pago. Wapsell never sees the card: the Owner enters it in Mercado Pago.
@@ -106,9 +147,10 @@ export async function action({ request }: ActionFunctionArgs) {
       return redirect(url);
     }
     if (intent === 'change-plan') {
+      const sucursales = form.getAll('sucursal').map(String);
       const changed = await apiRequest<{ planSiguiente: PlanId | null; desde: string | null }>(token, '/suscripcion/plan', {
         method: 'POST',
-        body: JSON.stringify({ plan: String(form.get('plan') ?? '') }),
+        body: JSON.stringify({ plan: String(form.get('plan') ?? ''), ...(sucursales.length > 0 ? { sucursales } : {}) }),
       });
       return data({
         ok: true,
@@ -140,6 +182,7 @@ export default function TuPlan() {
   const fullyGranted = status?.gratificacion != null && status.montoAPagar === 0;
   // Without a card and with something to pay, the plan is chosen when entering the card.
   const canChangePlan = paying || fullyGranted;
+  const [nextPlan, setNextPlan] = useState<PlanId | null>(status?.planSiguiente?.plan ?? status?.plan ?? null);
 
   return (
     <div className="ws-page">
@@ -191,6 +234,9 @@ export default function TuPlan() {
           {status.planSiguiente?.desde ? (
             <p>
               Elegiste el plan {planName(status, status.planSiguiente.plan)}: rige desde el {formatDateTime(status.planSiguiente.desde)}.
+              {status.planSiguiente.siguen?.length
+                ? ` Sucursales que siguen: ${status.planSiguiente.siguen.join(', ')}. Las demás quedan en solo lectura.`
+                : ''}
             </p>
           ) : null}
           {sub ? (
@@ -266,6 +312,7 @@ export default function TuPlan() {
                     name="plan"
                     value={p.id}
                     defaultChecked={p.id === (status.planSiguiente?.plan ?? status.plan)}
+                    onChange={() => setNextPlan(p.id)}
                     disabled={p.precioMensual === null}
                     required
                   />{' '}
@@ -273,6 +320,7 @@ export default function TuPlan() {
                 </label>
               ))}
             </fieldset>
+            {nextPlan ? <BranchChoice status={status} plan={nextPlan} /> : null}
             <button className="ws-button ws-button--outline ws-button--auto" type="submit" disabled={busy}>
               Cambiar de plan
             </button>
