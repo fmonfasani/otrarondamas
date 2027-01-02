@@ -12,8 +12,9 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { EstadoPago, Prisma } from '@prisma/client';
+import { retryOnConflict } from '../../prisma/retry-on-conflict';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MercadoPagoAccountService } from './mercadopago-account.service';
 import { StoreService } from '../../store/store.service';
@@ -87,25 +88,6 @@ type MercadoPagoPayment = {
 };
 
 const MONEY_EPSILON = 0.005;
-
-/**
- * Runs a serializable transaction again when Postgres refuses it for a conflict (P2034), or when a
- * concurrent notice already recorded the same provider payment (P2002 on
- * Pago_referencia_proveedor_unica, D-PAY-03): the retry finds that row and updates it.
- */
-async function retryOnConflict<T>(run: () => Promise<T>, attempts = 4): Promise<T> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await run();
-    } catch (error) {
-      const conflict =
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        (error.code === 'P2034' || error.code === 'P2002');
-      if (!conflict || attempt >= attempts) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 20 * attempt + randomInt(30)));
-    }
-  }
-}
 
 /**
  * OR-B4-032 — a customer pays a confirmed order with Mercado Pago, into the Business's own

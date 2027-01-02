@@ -6,8 +6,12 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { retryOnConflict } from '../prisma/retry-on-conflict';
 import { ORDER_CARD_MIME } from '../messaging/message-serializer';
 import { blockersIn } from '../store-blocks/blocks';
+
+/** Several notices of one customer can leave together (rejected + refunded): each gets its turn. */
+const ATTEMPTS = 6;
 
 /** OR-B4-053 — the order a notice shows as a card in the chat (the card reads it live). */
 export type NoticeCard = { pedidoId: string; numero: number | null };
@@ -47,7 +51,12 @@ export class CustomerNoticeService {
     { unlessBlocked = false }: { unlessBlocked?: boolean } = {},
   ) {
     try {
-      const notice = await this.post(companyId, customerId, key, text, card, unlessBlocked);
+      // Two notices at once take the same place in the conversation and one loses: without another
+      // try its message was never sent. The key keeps it to one message per notice.
+      const notice = await retryOnConflict(
+        () => this.post(companyId, customerId, key, text, card, unlessBlocked),
+        ATTEMPTS,
+      );
       if (notice) this.posted?.(notice);
     } catch (error) {
       this.logger.warn(`No se pudo avisar al cliente (${key}): ${(error as Error).message}`);
