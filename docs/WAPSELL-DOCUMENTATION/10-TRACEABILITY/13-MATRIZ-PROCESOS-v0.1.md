@@ -28,7 +28,7 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | M07 | [Caja](#m07) | P1 | 🟩 | IN_PROGRESS | `cash-register` | 9 | 12 | 14 | 36 | 27 | 11 |
 | M08 | [Ventas](#m08) | P1 | 🟩 | IN_PROGRESS | `sales`, `devoluciones` | 4 | 8 | 13 | 13 | 25 | 0 |
 | M09 | [Pagos](#m09) | P1 | 🟩 | IN_PROGRESS | `payments` | 6 | 8 | 11 | 31 | 15 | 0 |
-| M10 | [Inventario](#m10) | P1 | 🟩 | IN_PROGRESS | `inventory` | 5 | 38 | 31 | 47 | 36 | 0 |
+| M10 | [Inventario](#m10) | P1 | 🟩 | IN_PROGRESS | `inventory` | 6 | 38 | 31 | 47 | 36 | 0 |
 | M11 | [Catálogo](#m11) | P1 | 🟩 | IN_PROGRESS | `catalog` | 22 | 21 | 19 | 43 | 33 | 0 |
 | M12 | [N4 Atribución](#m12) | P1 | 🟩 | IN_PROGRESS | — (sin código) | — | 4 | 9 | 9 | 0 | 0 |
 | M13 | [Captura en pedidos y ventas](#m13) | P1 | ↪ | IN_PROGRESS | — (sin código) | — | 1 | 1 | 5 | 0 | 0 |

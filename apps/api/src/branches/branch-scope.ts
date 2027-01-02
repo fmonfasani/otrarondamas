@@ -115,6 +115,10 @@ export const BRANCH_FILTERS: Readonly<Record<string, (ids: string[]) => Where>> 
     OR: [{ loteId: null }, { Lote: { Ubicacion: own(ids) } }],
   }),
   SesionInventario: through('Ubicacion'),
+  // A transfer is seen from both ends. Its items on their own are only what it holds at the origin
+  // (reservations.ts); whoever receives reads them through the transfer.
+  TransferenciaStock: (ids) => ({ OR: [{ Origen: own(ids) }, { Destino: own(ids) }] }),
+  TransferenciaStockItem: (ids) => ({ Transferencia: { Origen: own(ids) } }),
   // D-SUC-10 A: what the store sold and is not an order yet belongs to the branch that serves it.
   CheckoutPedido: (ids) => ({
     Empresa: { Sucursal: { some: { atiendeTienda: true, id: { in: ids } } } },

@@ -432,7 +432,12 @@ export class InventoryService {
    * passes it, so it cannot sell reserved units; an order leaving the business passes 0 (its own
    * reserved units are the ones that leave).
    */
-  async deductStock(
+  async deductStock(...args: Parameters<InventoryService['takeStock']>): Promise<boolean> {
+    return (await this.takeStock(...args)).expired;
+  }
+
+  /** deductStock, telling also what it took of each lot and at what cost (a transfer sends them). */
+  async takeStock(
     tx: CompanyScopedTx,
     companyId: string,
     productId: string,
@@ -443,7 +448,7 @@ export class InventoryService {
     userId: string | null,
     of: StockOf,
     reservedByOthers = 0,
-  ): Promise<boolean> {
+  ): Promise<{ expired: boolean; taken: TakenLot[] }> {
     // OR-B4-046 rule 9: lots with a date leave first expiring first (FEFO); lots without a date
     // (products that do not control expiry) leave in arrival order (FIFO).
     const batches = await tx.lote.findMany({
@@ -471,6 +476,8 @@ export class InventoryService {
     const now = new Date();
     let remaining = requiredQuantity;
     let hadExpiredBatch = false;
+    const unitCost = product ? valuationCost(product) : null;
+    const taken: TakenLot[] = [];
     for (const batch of batches) {
       if (remaining <= 0) break;
       const thisBatchQuantity = Math.min(remaining, Number(batch.cantidad));
@@ -511,14 +518,22 @@ export class InventoryService {
           referenciaId: referenceId,
           usuarioId: userId,
           loteVencidoAlMomento: expiredBatch,
-          costoUnitario: product ? valuationCost(product) : null,
+          costoUnitario: unitCost,
         },
       });
 
-      remaining -= thisBatchQuantity;
+      taken.push({
+        lotId: batch.id,
+        lotNumber: batch.numeroLote,
+        expiry: batch.vencimiento,
+        quantity: thisBatchQuantity,
+        unitCost,
+      });
+      // To the 4 decimals of the column: 0.3 − 0.1 must leave 0.2, not a speck for another lot.
+      remaining = Number((remaining - thisBatchQuantity).toFixed(4));
     }
 
-    return hadExpiredBatch;
+    return { expired: hadExpiredBatch, taken };
   }
 
   /**
@@ -697,6 +712,15 @@ export class InventoryService {
     }
   }
 }
+
+/** What takeStock took of one lot. */
+export type TakenLot = {
+  lotId: string;
+  lotNumber: string;
+  expiry: Date | null;
+  quantity: number;
+  unitCost: Prisma.Decimal | null;
+};
 
 /** One quantity going back into one lot, valued at `unitCost` (ADR-DAT-009). */
 export type LotReturn = {

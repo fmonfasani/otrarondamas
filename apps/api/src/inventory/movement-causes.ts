@@ -18,6 +18,7 @@ export const CAUSE_LABEL: Record<CausaMovimiento, string> = {
   CONSUMO_INTERNO: 'Consumo interno',
   ERROR: 'Error de carga',
   OTRO: 'Otro',
+  TRANSFERENCIA: 'Transferencia entre sucursales',
 };
 
 /** The causes of a manual adjustment. «Otro» needs the reason in words. */

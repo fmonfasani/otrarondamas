@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { visibleBranchIds } from '../branches/branch-scope';
 import { valuationCost } from '../catalog/product-cost';
+import { inTransitByProduct } from '../inventory/stock-in-transit';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { assertNoPersonDimension } from './process-indicators';
 import { profitability } from './profitability';
@@ -45,7 +47,7 @@ export class ProfitabilityService {
   async report(companyId: string, desde: string, hasta: string) {
     const { from, to } = this.reports.range(desde, hasta);
     const db = this.prismaFactory.forCompany(companyId);
-    const [sold, products, lots, returned] = await Promise.all([
+    const [sold, products, lots, onTheWay, returned] = await Promise.all([
       this.reports.totals(companyId, from, to),
       db.producto.findMany({
         where: { businessId: companyId },
@@ -61,6 +63,8 @@ export class ProfitabilityService {
         where: { businessId: companyId, cantidad: { gt: 0 } },
         select: { productoId: true, cantidad: true },
       }),
+      // BR-SUC-037: what a branch sent and nobody received yet is still its stock.
+      inTransitByProduct(db, { originBranches: visibleBranchIds(companyId) }),
       // What customers brought back and went to the stock again (devoluciones.service.ts).
       db.movimientoStock.findMany({
         where: {
@@ -72,7 +76,7 @@ export class ProfitabilityService {
         select: { cantidad: true, costoUnitario: true },
       }),
     ]);
-    const stock = new Map<string, number>();
+    const stock = new Map([...onTheWay].map(([id, units]) => [id, Number(units)]));
     for (const lot of lots) {
       stock.set(lot.productoId, (stock.get(lot.productoId) ?? 0) + Number(lot.cantidad));
     }

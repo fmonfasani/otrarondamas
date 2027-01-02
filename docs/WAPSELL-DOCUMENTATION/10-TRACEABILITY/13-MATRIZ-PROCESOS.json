@@ -4505,7 +4505,7 @@
         {
           "folder": "apps/api/src/inventory",
           "exists": true,
-          "unitSpecs": 5
+          "unitSpecs": 6
         }
       ],
       "processes": [

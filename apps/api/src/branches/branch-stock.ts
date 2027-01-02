@@ -52,6 +52,14 @@ export function checkoutsOf(of: StockOf): Prisma.CheckoutPedidoWhereInput {
   return branch ? { Empresa: { Sucursal: { some: { ...branch, atiendeTienda: true } } } } : {};
 }
 
+/** The transfers that take units from that stock: the ones that leave its deposit. */
+export function transfersFrom(of: StockOf): Prisma.TransferenciaStockWhereInput {
+  if (of === 'VISIBLE') return {};
+  if (of === 'TIENDA') return { Origen: { Sucursal: { atiendeTienda: true } } };
+  if ('ubicacionId' in of) return { origenId: of.ubicacionId };
+  return of.sucursalId ? { Origen: { sucursalId: of.sucursalId } } : {};
+}
+
 /**
  * Reads the stock of the online store. The branch the person works in does not count: whoever
  * builds a cart in the chat of another branch sells what the store's branch has.

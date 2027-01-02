@@ -790,7 +790,7 @@ export class OrdersService {
     for (const lot of lots) {
       stock.set(lot.productoId, (stock.get(lot.productoId) ?? 0) + Number(lot.cantidad));
     }
-    const reserved = await reservedByProduct(tx, order, productIds, order.id);
+    const reserved = await reservedByProduct(tx, order, productIds, { orderId: order.id });
     for (const [productId, want] of wanted) {
       const available = round4((stock.get(productId) ?? 0) - (reserved.get(productId) ?? 0));
       if (available < want.cantidad) {

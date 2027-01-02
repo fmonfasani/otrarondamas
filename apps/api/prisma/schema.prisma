@@ -823,6 +823,10 @@ model Empresa {
   TrabajoImpresionItem    TrabajoImpresionItem[]
   SesionInventario        SesionInventario[]
   ConteoInventario        ConteoInventario[]
+  TransferenciaStock      TransferenciaStock[]
+  TransferenciaStockItem  TransferenciaStockItem[]
+  TransferenciaStockLote  TransferenciaStockLote[]
+  TransferenciaStockEvento TransferenciaStockEvento[]
   LecturaInventario       LecturaInventario[]
   /// PLAN-PLT-USO-002 fase 2: the daily snapshot of the usage map.
   UsoFuncionDiario        UsoFuncionDiario[]
@@ -1143,6 +1147,7 @@ model Lote {
   Producto                Producto                  @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Ubicacion               Ubicacion                 @relation(fields: [businessId, ubicacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   MovimientoStock         MovimientoStock[]
+  TransferenciaStockLote  TransferenciaStockLote[]
 
   /// SSD-SUC-001 E3: the same lot may be in two deposits, after a transfer.
   @@unique([productoId, numeroLote, businessId, ubicacionId])
@@ -1804,6 +1809,7 @@ model Producto {
   TrabajoImpresionItem  TrabajoImpresionItem[]
   ConteoInventario      ConteoInventario[]
   LecturaInventario     LecturaInventario[]
+  TransferenciaStockItem TransferenciaStockItem[]
 
   /// D-DOC-11: combos of suppliers that bring this product.
   ComboProveedorComponente ComboProveedorComponente[]
@@ -2353,6 +2359,9 @@ model Ubicacion {
   Lote             Lote[]
   /// SSD-INV-QR-001: inventory sessions counted here.
   SesionInventario SesionInventario[]
+  /// SSD-SUC-001 E3: the goods that leave this deposit, and the ones that come.
+  TransferenciasOrigen TransferenciaStock[] @relation("TransferenciaStock_origen")
+  TransferenciasDestino TransferenciaStock[] @relation("TransferenciaStock_destino")
 
   @@unique([businessId, id])
   @@index([businessId, sucursalId])
@@ -2489,6 +2498,12 @@ model Usuario {
   Gastos                                           Gasto[]                  @relation("Gasto_usuario")
   GastosAnulados                                   Gasto[]                  @relation("Gasto_anuladoPor")
   IngresosAnotados                                 IngresoAnotado[]
+  /// SSD-SUC-001 E3: the transfers between branches this person asked for, approved, sent or received.
+  TransferenciasSolicitadas                        TransferenciaStock[]     @relation("TransferenciaStock_solicitadaPor")
+  TransferenciasAprobadas                          TransferenciaStock[]     @relation("TransferenciaStock_aprobadaPor")
+  TransferenciasDespachadas                        TransferenciaStock[]     @relation("TransferenciaStock_despachadaPor")
+  TransferenciasRecibidas                          TransferenciaStock[]     @relation("TransferenciaStock_recibidaPor")
+  TransferenciaStockEvento                         TransferenciaStockEvento[]
 
   @@unique([businessId, id])
 }
@@ -3126,6 +3141,8 @@ enum CausaMovimiento {
   CONSUMO_INTERNO
   ERROR
   OTRO
+  /// SSD-SUC-001 E3: goods that go from one branch to another.
+  TRANSFERENCIA
 }
 
 enum UnidadBase {
@@ -5781,4 +5798,126 @@ model SettlementPayment {
 
   @@unique([businessId, id])
   @@index([businessId, settlementId])
+}
+
+/// SSD-SUC-001 §21.2 (P-SUC-07): goods that go from one branch to another. Only these steps exist:
+/// SOLICITADA → APROBADA (holds the units) → PREPARANDO → EN_TRANSITO (they left) → RECIBIDA, with
+/// RECIBIDA_PARCIAL while some are still on the way and CON_DIFERENCIA → CERRADA when some came
+/// damaged or never came. RECHAZADA and CANCELADA end it before anything leaves.
+enum EstadoTransferenciaStock {
+  SOLICITADA
+  APROBADA
+  PREPARANDO
+  EN_TRANSITO
+  RECIBIDA_PARCIAL
+  CON_DIFERENCIA
+  RECIBIDA
+  CERRADA
+  RECHAZADA
+  CANCELADA
+}
+
+model TransferenciaStock {
+  id              String                     @id @default(uuid())
+  businessId      String
+  /// From 1, one count per business.
+  numero          Int
+  origenId        String
+  destinoId       String
+  estado          EstadoTransferenciaStock   @default(SOLICITADA)
+  /// Grows with every step: a screen that read an older one cannot act (§30).
+  version         Int                        @default(1)
+  nota            String?
+  /// Why it was rejected or cancelled, or how its difference was solved.
+  motivo          String?
+  solicitadaPorId String
+  aprobadaPorId   String?
+  despachadaPorId String?
+  despachadaAt    DateTime?
+  /// The last person who received part of it; the others are in its history.
+  recibidaPorId   String?
+  recibidaAt      DateTime?
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+  Empresa         Empresa                    @relation(fields: [businessId], references: [id])
+  Origen          Ubicacion                  @relation("TransferenciaStock_origen", fields: [businessId, origenId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Destino         Ubicacion                  @relation("TransferenciaStock_destino", fields: [businessId, destinoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  SolicitadaPor   Usuario                    @relation("TransferenciaStock_solicitadaPor", fields: [businessId, solicitadaPorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  AprobadaPor     Usuario?                   @relation("TransferenciaStock_aprobadaPor", fields: [businessId, aprobadaPorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  DespachadaPor   Usuario?                   @relation("TransferenciaStock_despachadaPor", fields: [businessId, despachadaPorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  RecibidaPor     Usuario?                   @relation("TransferenciaStock_recibidaPor", fields: [businessId, recibidaPorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Items           TransferenciaStockItem[]
+  Eventos         TransferenciaStockEvento[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, numero])
+  @@index([businessId, estado, updatedAt])
+  @@index([businessId, origenId])
+  @@index([businessId, destinoId])
+}
+
+/// SSD-SUC-001 E3: one product of a transfer. What was sent of it is in its lots.
+model TransferenciaStockItem {
+  id              String                   @id @default(uuid())
+  businessId      String
+  transferenciaId String
+  productoId      String
+  solicitado      Decimal                  @db.Decimal(18, 4)
+  /// What the origin agreed to send; null until it is approved.
+  aprobado        Decimal?                 @db.Decimal(18, 4)
+  Empresa         Empresa                  @relation(fields: [businessId], references: [id])
+  Transferencia   TransferenciaStock       @relation(fields: [businessId, transferenciaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto        Producto                 @relation(fields: [businessId, productoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Lotes           TransferenciaStockLote[]
+
+  @@unique([businessId, id])
+  @@unique([transferenciaId, productoId])
+  @@index([businessId, productoId])
+}
+
+/// SSD-SUC-001 E3 (BR-SUC-034..036): what left of one lot, at the cost it had when it left, and where
+/// each unit ended. What is none of recibido, daniado or faltante is still on the way.
+model TransferenciaStockLote {
+  id            String                 @id @default(uuid())
+  businessId    String
+  itemId        String
+  loteOrigenId  String
+  numeroLote    String
+  vencimiento   DateTime?
+  cantidad      Decimal                @db.Decimal(18, 4)
+  costoUnitario Decimal?               @db.Decimal(18, 4)
+  recibido      Decimal                @default(0) @db.Decimal(18, 4)
+  daniado       Decimal                @default(0) @db.Decimal(18, 4)
+  faltante      Decimal                @default(0) @db.Decimal(18, 4)
+  /// How the difference was solved: lost, found at the destination, or back at the origin.
+  perdido       Decimal                @default(0) @db.Decimal(18, 4)
+  aparecido     Decimal                @default(0) @db.Decimal(18, 4)
+  devuelto      Decimal                @default(0) @db.Decimal(18, 4)
+  Empresa       Empresa                @relation(fields: [businessId], references: [id])
+  Item          TransferenciaStockItem @relation(fields: [businessId, itemId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  LoteOrigen    Lote                   @relation(fields: [businessId, loteOrigenId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([itemId, loteOrigenId])
+  @@index([businessId, loteOrigenId])
+}
+
+/// SSD-SUC-001 §25: the history of a transfer, written in the same transaction as each step.
+model TransferenciaStockEvento {
+  id              String                    @id @default(uuid())
+  businessId      String
+  transferenciaId String
+  desde           EstadoTransferenciaStock?
+  hacia           EstadoTransferenciaStock
+  usuarioId       String
+  detalle         Json?
+  /// The client's key for this step: a retried request does not repeat it.
+  idempotencyKey  String
+  createdAt       DateTime                  @default(now())
+  Empresa         Empresa                   @relation(fields: [businessId], references: [id])
+  Transferencia   TransferenciaStock        @relation(fields: [businessId, transferenciaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario         Usuario                   @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, idempotencyKey])
+  @@index([businessId, transferenciaId, createdAt])
 }

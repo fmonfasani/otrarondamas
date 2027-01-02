@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import type { AuditEntry } from '../auditoria/audit-catalog';
 import { acrossBranches } from '../branches/branch-scope';
+import { inTransitByProduct } from '../inventory/stock-in-transit';
 import type { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 
 const ZERO = new Prisma.Decimal(0);
@@ -157,7 +158,8 @@ export async function applyEntryCosts(
       select: { productoId: true, cantidad: true },
     }),
   );
-  const stock = new Map<string, Prisma.Decimal>();
+  // BR-SUC-037: what is on the way between two branches is still the business's stock.
+  const stock = await inTransitByProduct(tx, { productIds: ids });
   for (const lot of lots) {
     stock.set(lot.productoId, (stock.get(lot.productoId) ?? ZERO).plus(lot.cantidad));
   }

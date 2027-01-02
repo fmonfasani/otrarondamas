@@ -28,8 +28,8 @@ const fixed = (role: string | null) => ({ role, storedPermissions: null });
 describe('canonical authorization model (Authorization spec v0.2)', () => {
   const sorted = (xs: Iterable<string>) => [...xs].sort();
 
-  it('has 56 unique canonical permissions (36 of OR-B4-024 + RETURNS_VIEW, PURCHASES_VIEW of OR-B4-025 + PAYMENTS_CONFIGURE of OR-B4-033 + RETURNS_RECEIVE of OR-B4-035 + PROMOTIONS_MANAGE of OR-B4-046 + DELIVERIES_OWN, COURIER_PAYOUTS of OR-B4-054 + SALES_ADJUST of D-SAL-06 + the CAMPAIGNS_* of D-COL-04 + 3 of SSD-SUC-001 + the SETTLEMENTS_* of D-STL-08, among others)', () => {
-    expect(PERMISSIONS).toHaveLength(56);
+  it('has 60 unique canonical permissions (36 of OR-B4-024 + RETURNS_VIEW, PURCHASES_VIEW of OR-B4-025 + PAYMENTS_CONFIGURE of OR-B4-033 + RETURNS_RECEIVE of OR-B4-035 + PROMOTIONS_MANAGE of OR-B4-046 + DELIVERIES_OWN, COURIER_PAYOUTS of OR-B4-054 + SALES_ADJUST of D-SAL-06 + the CAMPAIGNS_* of D-COL-04 + 7 of SSD-SUC-001 + the SETTLEMENTS_* of D-STL-08, among others)', () => {
+    expect(PERMISSIONS).toHaveLength(60);
     expect(new Set(PERMISSIONS).size).toBe(PERMISSIONS.length);
   });
 
@@ -111,6 +111,15 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
       for (const p of notGestor) expect(roleHasPermission('GESTOR_DE_STOCK', p)).toBe(false);
     });
 
+    it('lets the Gestor de stock move goods between branches, but not approve it (D-SUC-09)', () => {
+      for (const step of ['REQUEST', 'DISPATCH', 'RECEIVE'] as const) {
+        expect(roleHasPermission('GESTOR_DE_STOCK', `STOCK_TRANSFER_${step}`)).toBe(true);
+      }
+      expect(roleHasPermission('GESTOR_DE_STOCK', 'STOCK_TRANSFER_APPROVE')).toBe(false);
+      expect(roleHasPermission('ADMIN', 'STOCK_TRANSFER_APPROVE')).toBe(true);
+      expect(roleHasPermission('VENDEDOR', 'STOCK_TRANSFER_REQUEST')).toBe(false);
+    });
+
     it('lets only the Owner and the Admin create and end offers (OR-B4-046 §4.11)', () => {
       expect(roleHasPermission('OWNER', 'PROMOTIONS_MANAGE')).toBe(true);
       expect(roleHasPermission('ADMIN', 'PROMOTIONS_MANAGE')).toBe(true);
@@ -120,7 +129,7 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
 
     it('pins the exact rows of the delegated roles', () => {
       expect(ROLE_PERMISSIONS.VENDEDOR).toHaveLength(21);
-      expect(ROLE_PERMISSIONS.GESTOR_DE_STOCK).toHaveLength(14);
+      expect(ROLE_PERMISSIONS.GESTOR_DE_STOCK).toHaveLength(17);
       expect([...ROLE_PERMISSIONS.REPARTIDOR]).toEqual(['DELIVERIES_OWN', 'AUDIT_VIEW_OWN']);
     });
 
