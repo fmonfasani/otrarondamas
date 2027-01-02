@@ -166,7 +166,8 @@ describe('P18-9 — claves compuestas: equipo y avisos (ADR-DAT-020, D8)', () =>
     const composite = fks.filter((fk) => fk.name !== 'AuditLog_usuarioId_fkey');
     // D-PAY-02: 3 fewer, those of the legacy Payment, PaymentIntent and Refund tables.
     // OR-B4-084: 1 more, the stored role an invitation gives.
-    expect(composite).toHaveLength(25);
+    // SSD-SUC-001: 1 more, the branch of an audit entry.
+    expect(composite).toHaveLength(26);
     const wrong = composite
       .filter((fk) => {
         const own = fk.columns.includes('businessId') ? 'businessId' : 'empresaId';

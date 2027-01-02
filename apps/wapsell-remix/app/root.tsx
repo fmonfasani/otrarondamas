@@ -2,6 +2,7 @@ import type { LinksFunction, LoaderFunctionArgs, MiddlewareFunction } from "reac
 import { mergeRouteHeaders } from "./utils/route-headers.server";
 import { separated, sitioOf, wrongSiteRedirect, type Sitio } from "./services/sitio.server";
 import { appCookie, appHome, fromApp } from "./services/modo-app.server";
+import { branchChoice, withBranchChoice } from "./services/branch.server";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, redirect, useLocation, useRouteLoaderData } from "react-router";
 import { useEffect } from "react";
 import interLatin from "./fonts/inter-latin.woff2";
@@ -23,6 +24,8 @@ export const middleware: MiddlewareFunction<Response>[] = [
     if (elsewhere) throw redirect(elsewhere);
     return next();
   },
+  // SSD-SUC-001: the branch chosen in the panel goes with every call to the API of this request.
+  async ({ request }, next) => withBranchChoice(await branchChoice(request), () => next()),
   // Inside the Android apps the public landing is not shown: «/» is the app's own home.
   async ({ request }, next) => {
     const cookie = appCookie(request);

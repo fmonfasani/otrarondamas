@@ -17,6 +17,7 @@ import {
   lockCustomer,
 } from '../customers/credit-state';
 import { dayInArgentina, openDebts, sumBalances } from '../customers/open-debts';
+import { acrossBranches } from '../branches/branch-scope';
 import { planState, type PlanFrequency } from '../customers/payment-plan';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { assertCardCoupon, SalesService } from '../sales/sales.service';
@@ -429,16 +430,19 @@ export class CuentaCorrienteService {
   /** What was already collected with this key, or null. */
   private async replayOf(tx: Tx, customerId: string, prefix: string) {
     const where = { idempotencyKey: { startsWith: prefix } };
-    const [payments, prior] = await Promise.all([
-      tx.pago.findMany({
-        where,
-        select: { monto: true, Venta: { select: { clienteId: true } } },
-      }),
-      tx.cobroDeudaAnterior.findMany({
-        where,
-        select: { monto: true, DeudaAnterior: { select: { clienteId: true } } },
-      }),
-    ]);
+    // SSD-SUC-001: the debt is the business's, so a collection may pay sales of any branch.
+    const [payments, prior] = await acrossBranches(() =>
+      Promise.all([
+        tx.pago.findMany({
+          where,
+          select: { monto: true, Venta: { select: { clienteId: true } } },
+        }),
+        tx.cobroDeudaAnterior.findMany({
+          where,
+          select: { monto: true, DeudaAnterior: { select: { clienteId: true } } },
+        }),
+      ]),
+    );
     const parts = [
       ...payments.map((p) => ({ saldo: p.monto, clienteId: p.Venta?.clienteId })),
       ...prior.map((p) => ({ saldo: p.monto, clienteId: p.DeudaAnterior.clienteId })),

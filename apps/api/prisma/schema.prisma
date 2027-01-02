@@ -98,10 +98,13 @@ model AuditLog {
   motivo             String?
   autorizacionId     String?
   ventaId            String?
+  /// SSD-SUC-001 E1: the branch it belongs to, fixed when it is created (the database fills it in).
+  sucursalId String?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
   Autorizacion       Autorizacion? @relation(fields: [businessId, autorizacionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Empresa            Empresa       @relation(fields: [businessId], references: [id])
+  Sucursal Sucursal? @relation(fields: [businessId, sucursalId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Usuario            Usuario?      @relation(fields: [usuarioId], references: [id])
   Venta              Venta?        @relation(fields: [businessId, ventaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -319,7 +322,10 @@ model Compra {
   motivoCierre           String?
   canceladaAt            DateTime?
   cerradaAt              DateTime?
+  /// SSD-SUC-001 E1: the branch it belongs to, fixed when it is created (the database fills it in).
+  sucursalId String?
   Empresa                Empresa               @relation(fields: [businessId], references: [id])
+  Sucursal Sucursal? @relation(fields: [businessId, sucursalId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Proveedor              Proveedor             @relation(fields: [businessId, proveedorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Usuario                Usuario               @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   CompraItem             CompraItem[]
@@ -329,6 +335,7 @@ model Compra {
   RecepcionCompra        RecepcionCompra[]
 
   @@unique([businessId, id])
+  @@index([businessId, sucursalId])
   @@unique([businessId, numero])
 }
 
@@ -531,9 +538,12 @@ model DevolucionCliente {
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
   createdBy         String?
+  /// SSD-SUC-001 E1: the branch it belongs to, fixed when it is created (the database fills it in).
+  sucursalId String?
 
   Cliente               Cliente                 @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Empresa               Empresa                 @relation(fields: [businessId], references: [id])
+  Sucursal Sucursal? @relation(fields: [businessId, sucursalId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Venta                 Venta                   @relation(fields: [businessId, ventaId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   CreadoPor             Usuario?                @relation("DevolucionCliente_creadoPorIdToUsuario", fields: [businessId, createdBy], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   DevolucionClienteItem DevolucionClienteItem[]
@@ -541,6 +551,7 @@ model DevolucionCliente {
 
   @@unique([businessId, numeroDevolucion])
   @@unique([businessId, id])
+  @@index([businessId, sucursalId])
   @@index([businessId, estado])
   @@index([businessId, clienteId])
   @@index([businessId, ventaId])
@@ -752,6 +763,10 @@ model Empresa {
   Subtipo                 Subtipo[]
   Tipo                    Tipo[]
   Ubicacion               Ubicacion[]
+  /// SSD-SUC-001: its branches, their points of sale and who works in each.
+  Sucursal Sucursal[]
+  PuntoDeVenta PuntoDeVenta[]
+  MembershipSucursal MembershipSucursal[]
   Oferta                  Oferta[]
   OfertaProducto          OfertaProducto[]
   /// SSD-CAT-COMBO-001: the combos it sells.
@@ -1138,6 +1153,9 @@ model Membership {
   bajaAt                  DateTime?
   /// OR-B4-060 C2 — the Owner let this Administrador assign (lesser) roles. Only the Owner sets it.
   asignaRoles             Boolean                   @default(false)
+  /// SSD-SUC-001 D-SUC-04: this person works in every branch; false: only in the ones of
+  /// MembershipSucursal. An Owner always reaches all of them.
+  todasLasSucursales Boolean @default(true)
   /// OR-B4-084: the stored role that decides for this person; null = today's fixed matrix.
   rolNegocioId            String?
   RolNegocio              RolNegocio? @relation(fields: [businessId, rolNegocioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -1148,6 +1166,7 @@ model Membership {
   MessageReadReceipt      MessageReadReceipt[]
   MessagingReadPreference MessagingReadPreference[]
   RoleGrant               RoleGrant?
+  MembershipSucursal MembershipSucursal[]
   PushSubscription        PushSubscription[]
   MessageStar             MessageStar[]
   ConversationPreference  ConversationPreference[]
@@ -1557,12 +1576,15 @@ model Pedido {
   intentosCodigo      Int                  @default(0)
   /// Fase 5: the payout that paid the courier this delivery's fee (null: still owed).
   pagoRepartidorId    String?
+  /// SSD-SUC-001 E1: the branch it belongs to, fixed when it is created (the database fills it in).
+  sucursalId String?
   CheckoutPedido      CheckoutPedido?
   ReembolsoPedido     ReembolsoPedido[]
   Notificacion        Notificacion[]
   Pago                Pago[]
   Cliente             Cliente              @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Empresa             Empresa              @relation(fields: [businessId], references: [id])
+  Sucursal Sucursal? @relation(fields: [businessId, sucursalId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Usuario             Usuario?             @relation("PedidoToUsuario", fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Repartidor          Usuario?             @relation("PedidoRepartidor", fields: [businessId, repartidorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   PagoRepartidor      PagoRepartidor?      @relation(fields: [businessId, pagoRepartidorId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -1573,6 +1595,7 @@ model Pedido {
   ValoracionPedido ValoracionPedido[]
 
   @@unique([businessId, id])
+  @@index([businessId, sucursalId, createdAt])
   @@unique([businessId, numero])
   @@index([estado, aceptarAntes])
   @@index([businessId, repartidorId, estado])
@@ -2307,14 +2330,18 @@ model Ubicacion {
   nombre           String
   principal        Boolean            @default(false)
   activo           Boolean            @default(true)
+  /// SSD-SUC-001 E1: the branch it belongs to, fixed when it is created (the database fills it in).
+  sucursalId String?
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
   Empresa          Empresa            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  Sucursal Sucursal? @relation(fields: [businessId, sucursalId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Lote             Lote[]
   /// SSD-INV-QR-001: inventory sessions counted here (D-INV-03 A: only the main one for now).
   SesionInventario SesionInventario[]
 
   @@unique([businessId, id])
+  @@index([businessId, sucursalId])
   @@unique([businessId, nombre])
 }
 
@@ -2410,6 +2437,8 @@ model Usuario {
   RecepcionCompra                                  RecepcionCompra[]
   Empresa                                          Empresa                  @relation(fields: [businessId], references: [id])
   UserEmpresa                                      UserEmpresa[]
+  /// SSD-SUC-001: the branches this person is in charge of.
+  SucursalesACargo Sucursal[]
   UsuarioPermiso                                   UsuarioPermiso[]
   PasswordResetToken                               PasswordResetToken[]
   Venta                                            Venta[]
@@ -2573,17 +2602,21 @@ model Venta {
   anuladaAt          DateTime?
   anuladaPorId       String?
   motivoAnulacion    String?
+  /// SSD-SUC-001 E1: the branch it belongs to, fixed when it is created (the database fills it in).
+  sucursalId String?
   AuditLog           AuditLog[]
   DevolucionCliente  DevolucionCliente[]
   Pago               Pago[]
   Cliente            Cliente?            @relation(fields: [clienteId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
   Empresa            Empresa             @relation(fields: [businessId], references: [id])
+  Sucursal Sucursal? @relation(fields: [businessId, sucursalId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Usuario            Usuario             @relation(fields: [businessId, usuarioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   Pedido             Pedido?             @relation(fields: [businessId, pedidoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   AttributionRecord  AttributionRecord?
   VentaItem          VentaItem[]
 
   @@unique([businessId, id])
+  @@index([businessId, sucursalId, createdAt])
   @@unique([businessId, pedidoId])
   /// D-SAL-03: assigned by the "Venta_numerar" trigger, unique per business.
   @@unique([businessId, numero])
@@ -5411,6 +5444,80 @@ model AttributionAdjustment {
   @@unique([businessId, id])
   @@unique([businessId, eventId])
   @@index([businessId, recordId])
+}
+
+/// SSD-SUC-001 §21.1: ACTIVA operates; SOLO_LECTURA (over the plan's limit) is only looked at;
+/// INACTIVA was closed by the Owner. Its history stays in every case.
+enum EstadoSucursal {
+  ACTIVA
+  SOLO_LECTURA
+  INACTIVA
+}
+
+/// SSD-SUC-001 (D-SUC-02): a branch of the business. Every business has one main branch, created by
+/// the database; one branch serves the online store (D-SUC-10 A).
+model Sucursal {
+  id            String         @id @default(uuid())
+  businessId    String
+  codigo        String
+  nombre        String
+  direccion     String?
+  telefono      String?
+  email         String?
+  responsableId String?
+  principal     Boolean        @default(false)
+  atiendeTienda Boolean        @default(false)
+  estado        EstadoSucursal @default(ACTIVA)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  Empresa            Empresa              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  Responsable        Usuario?             @relation(fields: [businessId, responsableId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  PuntoDeVenta       PuntoDeVenta[]
+  MembershipSucursal MembershipSucursal[]
+  Ubicacion          Ubicacion[]
+  Venta              Venta[]
+  Pedido             Pedido[]
+  Compra             Compra[]
+  DevolucionCliente  DevolucionCliente[]
+  AuditLog           AuditLog[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, codigo])
+  @@unique([businessId, nombre])
+}
+
+/// SSD-SUC-001: where a branch sells from. Cash registers hang from it in stage E2.
+model PuntoDeVenta {
+  id         String   @id @default(uuid())
+  businessId String
+  sucursalId String
+  codigo     String
+  nombre     String
+  activo     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  Empresa  Empresa  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  Sucursal Sucursal @relation(fields: [businessId, sucursalId], references: [businessId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([sucursalId, codigo])
+}
+
+/// SSD-SUC-001 D-SUC-04: the branches of a person who does not work in all of them.
+model MembershipSucursal {
+  businessId   String
+  membershipId String
+  sucursalId   String
+  createdAt    DateTime @default(now())
+
+  Empresa    Empresa    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  Membership Membership @relation(fields: [businessId, membershipId], references: [businessId, id], onDelete: Cascade, onUpdate: Restrict)
+  Sucursal   Sucursal   @relation(fields: [businessId, sucursalId], references: [businessId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([membershipId, sucursalId])
+  @@index([businessId, sucursalId])
 }
 
 /// SSD-COL-001 (Wapsell Red, N3) — a business's campaign with creators (owner type N).

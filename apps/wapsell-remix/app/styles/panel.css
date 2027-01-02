@@ -1918,3 +1918,20 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
 .ws-combo__found { grid-template-columns: minmax(0, 1fr) auto auto; }
 .ws-card .is-negative, .ws-table .is-negative { color: var(--badge-danger-fg); font-weight: 600; }
 .ws-combo__pills { display: inline-flex; flex-wrap: wrap; gap: var(--space-4); }
+
+/* SSD-SUC-001: the branch selector of the header and the «Sucursales» screen. */
+.ws-branch-select { display: inline-flex; align-items: center; gap: var(--space-8); min-width: 0; color: var(--text-secondary); }
+.ws-branch-select select { min-width: 0; max-width: 220px; min-height: 36px; padding: 0 var(--space-8); border: 1px solid var(--border-default); border-radius: var(--radius-control); background: var(--surface-card); color: var(--text-primary); font: inherit; font-size: 13px; text-overflow: ellipsis; }
+.ws-branch-select select:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.ws-branch-person + .ws-branch-person { border-top: 1px solid var(--border-subtle); }
+.ws-branch-person fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-16); margin: 0; padding: var(--space-12) 0; border: 0; }
+.ws-branch-person legend { padding: 0; font-size: 14px; font-weight: 600; }
+.ws-branch-person__option { display: inline-flex; align-items: center; gap: var(--space-8); font-size: 14px; }
+.ws-branch-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.ws-branch-points { display: flex; flex-direction: column; gap: var(--space-8); margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.ws-branch-points li { display: flex; align-items: center; gap: var(--space-12); }
+.ws-branch-points li > span:first-child { flex: 1 1 auto; }
+@media (max-width: 639px) {
+  .ws-branch-select > svg { display: none; }
+  .ws-branch-select select { max-width: 130px; }
+}

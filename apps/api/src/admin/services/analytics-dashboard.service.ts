@@ -7,6 +7,7 @@ import {
   ChannelBreakdownResponseDto,
   GeographicBreakdownResponseDto,
 } from '../dto/dashboard-kpi.dto';
+import { branchWhere } from '../../branches/branch-scope';
 
 @Injectable()
 export class AnalyticsDashboardService {
@@ -20,6 +21,7 @@ export class AnalyticsDashboardService {
     const currentVentas = await this.prisma.venta.findMany({
       where: {
         businessId: businessId,
+        ...branchWhere(businessId),
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADA',
       },
@@ -29,6 +31,7 @@ export class AnalyticsDashboardService {
     const currentPedidos = await this.prisma.pedido.findMany({
       where: {
         businessId: businessId,
+        ...branchWhere(businessId),
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADO',
       },
@@ -45,6 +48,7 @@ export class AnalyticsDashboardService {
     const previousVentas = await this.prisma.venta.findMany({
       where: {
         businessId: businessId,
+        ...branchWhere(businessId),
         createdAt: { gte: previousStart, lt: previousEnd },
         estado: 'CONFIRMADA',
       },
@@ -53,6 +57,7 @@ export class AnalyticsDashboardService {
     const previousPedidos = await this.prisma.pedido.findMany({
       where: {
         businessId: businessId,
+        ...branchWhere(businessId),
         createdAt: { gte: previousStart, lt: previousEnd },
         estado: 'CONFIRMADO',
       },
@@ -136,6 +141,7 @@ export class AnalyticsDashboardService {
     const ventas = await this.prisma.venta.findMany({
       where: {
         businessId: businessId,
+        ...branchWhere(businessId),
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADA',
       },
@@ -144,6 +150,7 @@ export class AnalyticsDashboardService {
     const pedidos = await this.prisma.pedido.findMany({
       where: {
         businessId: businessId,
+        ...branchWhere(businessId),
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADO',
       },
@@ -202,6 +209,7 @@ export class AnalyticsDashboardService {
       where: {
         Venta: {
           businessId: businessId,
+          ...branchWhere(businessId),
           createdAt: { gte: dateRange.gte },
           estado: 'CONFIRMADA',
         },
@@ -213,6 +221,7 @@ export class AnalyticsDashboardService {
       where: {
         Pedido: {
           businessId: businessId,
+          ...branchWhere(businessId),
           createdAt: { gte: dateRange.gte },
           estado: 'CONFIRMADO',
         },
@@ -289,6 +298,7 @@ export class AnalyticsDashboardService {
     const pedidos = await this.prisma.pedido.findMany({
       where: {
         businessId: businessId,
+        ...branchWhere(businessId),
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADO',
       },
@@ -298,6 +308,7 @@ export class AnalyticsDashboardService {
     const ventas = await this.prisma.venta.findMany({
       where: {
         businessId: businessId,
+        ...branchWhere(businessId),
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADA',
       },
@@ -344,6 +355,7 @@ export class AnalyticsDashboardService {
     const ventas = await this.prisma.venta.findMany({
       where: {
         businessId: businessId,
+        ...branchWhere(businessId),
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADA',
       },
@@ -353,6 +365,7 @@ export class AnalyticsDashboardService {
     const pedidos = await this.prisma.pedido.findMany({
       where: {
         businessId: businessId,
+        ...branchWhere(businessId),
         createdAt: { gte: dateRange.gte },
         estado: 'CONFIRMADO',
       },

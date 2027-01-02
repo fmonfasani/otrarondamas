@@ -10,6 +10,9 @@ import { AlertsOffer } from '~/components/alerts/AlertsOffer';
 import { dossierStanding } from '~/utils/team';
 import { playChime, unlockSound } from '~/utils/chime';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
+import { apiRequest, settle } from '~/services/api.server';
+import { ALL_BRANCHES, branchChoice, everyBranch, saveBranchChoice } from '~/services/branch.server';
+import { selectableBranches, type BranchOption } from '~/utils/branches';
 import panelStyles from '../styles/panel.css?url';
 
 export const headers = mergeRouteHeaders;
@@ -45,11 +48,23 @@ export async function loader({ request }: LoaderFunctionArgs) {
     suspension: user.suspension ?? null,
     planImpago: user.planImpago ?? null,
   };
-  return data({ user: shellUser });
+  // SSD-SUC-001: the branches they work in, for the selector of the header.
+  const [context, choice] = await Promise.all([
+    settle(apiRequest<{ sucursales: BranchOption[] }>(token, '/sucursales/mi-contexto', { headers: everyBranch() })),
+    branchChoice(request),
+  ]);
+  const branches = context?.sucursales ?? [];
+  const branch = choice && choice !== ALL_BRANCHES ? choice : null;
+  // The saved branch is no longer theirs (it closed, or the Owner changed where they work): start again.
+  if (context && branch && !selectableBranches(branches).some((option) => option.id === branch)) {
+    const { pathname, search } = new URL(request.url);
+    throw redirect(`${pathname}${search}`, { headers: { 'Set-Cookie': await saveBranchChoice(null) } });
+  }
+  return data({ user: shellUser, branches, branch });
 }
 
 export default function BusinessLayout() {
-  const { user } = useLoaderData<typeof loader>();
+  const { user, branches, branch } = useLoaderData<typeof loader>();
   const { lang = 'es' } = useParams();
   // E1/E2: one live stream per tab for the whole panel — the menu's unread count and the
   // Mensajes screen share it.
@@ -72,7 +87,7 @@ export default function BusinessLayout() {
   }, [live]);
   return (
     <LiveContext.Provider value={live}>
-      <AppShell user={user} lang={lang} unread={unread.total}>
+      <AppShell user={user} lang={lang} unread={unread.total} branches={branches} branch={branch}>
         {/* Owner 2026-12-28: offered the first time; after that, from Mensajes. */}
         <AlertsOffer
           quiet

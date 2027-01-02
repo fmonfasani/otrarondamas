@@ -37,6 +37,7 @@ import {
   Settings,
   ShoppingBag,
   ShoppingCart,
+  Store,
   Tag,
   TrendingUp,
   Truck,
@@ -57,6 +58,8 @@ import {
   Scale,
 } from 'lucide-react';
 import { Logo } from '~/components/brand/Logo';
+import { BranchSelector } from './BranchSelector';
+import type { BranchOption } from '~/utils/branches';
 import { badgeText } from '~/utils/alerts';
 import { MODERATION_CONTACT } from '~/utils/reportes';
 import { formatDateTime } from '~/utils/format';
@@ -251,6 +254,8 @@ function allGroups(): NavGroup[] {
       footer: true,
       tabs: [
         { to: `${base}/ajustes`, label: 'Ajustes', icon: Settings, roles: MANAGERS },
+        // SSD-SUC-001: the Admin sees the branches they work in; the Owner changes them.
+        { to: `${base}/sucursales`, permission: 'BRANCHES_VIEW', label: 'Sucursales', icon: Store, roles: MANAGERS },
         { to: `${base}/marca`, permission: 'BRAND_MANAGE', label: 'Tu marca', icon: Palette, roles: ['OWNER'] },
         // OR-B4-074: the Wapsell plan and its monthly payment (PAYMENTS_CONFIGURE, Owner only).
         { to: `${base}/plan`, permission: 'PAYMENTS_CONFIGURE', label: 'Tu plan', icon: CreditCard, roles: ['OWNER'] },
@@ -353,12 +358,17 @@ export function AppShell({
   user,
   lang,
   unread = 0,
+  branches = [],
+  branch = null,
   children,
 }: {
   user: ShellUser;
   lang: string;
   /** E2 — unread messages, shown on «Mensajería» and the bell. */
   unread?: number;
+  /** SSD-SUC-001 — the branches the person works in, and the one chosen (null: all of them). */
+  branches?: BranchOption[];
+  branch?: string | null;
   children: ReactNode;
 }) {
   const groups = useMemo(() => navGroups(lang, user), [lang, user]);
@@ -401,6 +411,8 @@ export function AppShell({
           {user.empresaNombre} / {currentTab && currentGroup && currentGroup.tabs.length > 1 ? currentTab.label : currentGroup?.label}
           <ChevronDown size={14} aria-hidden="true" />
         </span>
+        {/* Back to the section's list: what is open may belong to another branch. */}
+        <BranchSelector branches={branches} chosen={branch} back={currentTab?.to ?? '/panel'} />
         <div className="ws-panel__account">
           {hasMessages ? (
             <Link to="/panel/mensajes" className="ws-panel__bell" aria-label={unread > 0 ? `Avisos: ${unread} sin leer` : 'Avisos'}>

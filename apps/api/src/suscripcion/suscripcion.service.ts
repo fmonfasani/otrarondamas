@@ -9,6 +9,7 @@ import {
 import { Prisma, type EstadoSuscripcion, type PlanWapsell } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { recordAudit } from '../auditoria/audit-catalog';
+import { fitBranchesToPlan } from '../branches/branch-plan';
 import { isPlan, PLANES } from '../negocio/planes';
 import { businessWebUrl } from '../common/web-sites';
 import { validMercadoPagoSignature } from '../payments/mercadopago/mercadopago-checkout.service';
@@ -508,6 +509,8 @@ export class SuscripcionService {
           ...(paidAhead ? { pausadaPorPagoAt: null } : {}),
         },
       });
+      // SSD-SUC-001 §36.4: over the new limit, branches are left in read only; with room, they return.
+      await fitBranchesToPlan(tx, sub.businessId, sub.plan, null);
       await recordAudit(tx, sub.businessId, null, {
         accion: 'SUSCRIPCION_ACTIVA',
         entidad: 'SuscripcionWapsell',
@@ -683,6 +686,7 @@ export class SuscripcionService {
         where: { businessId, ...PAYING_WHERE },
         data: { plan: business.planSiguiente },
       });
+      await fitBranchesToPlan(tx, businessId, business.planSiguiente, null);
       await recordAudit(tx, businessId, null, {
         accion: 'SUSCRIPCION_PLAN_APLICADO',
         entidad: 'Empresa',

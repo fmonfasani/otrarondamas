@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { RetentionMatrixDto, LTVMetricDto } from './dto/responses';
+import { branchWhere } from '../branches/branch-scope';
 
 /**
  * P9-2 Cohort Analysis Service
@@ -61,6 +62,7 @@ export class CohortAnalysisService {
           },
           where: {
             estado: 'CONFIRMADA',
+            ...branchWhere(companyId),
           },
           orderBy: {
             createdAt: 'asc',
@@ -232,6 +234,7 @@ export class CohortAnalysisService {
         Venta: {
           where: {
             estado: 'CONFIRMADA',
+            ...branchWhere(companyId),
           },
           select: {
             total: true,

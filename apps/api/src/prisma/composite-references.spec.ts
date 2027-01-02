@@ -26,6 +26,11 @@ const CASCADE = new Set([
   // soft-deleted in production; the cascade keeps test cleanups simple).
   'ConversationReadState.ConversationParticipant',
   'DevolucionClienteItem.DevolucionCliente',
+  // SSD-SUC-001: who works where is part of the person's membership and of the branch; a point of
+  // sale is part of its branch (a branch with history is deactivated, never deleted: BR-SUC-005).
+  'MembershipSucursal.Membership',
+  'MembershipSucursal.Sucursal',
+  'PuntoDeVenta.Sucursal',
   'Reembolso.DevolucionCliente',
   'RoleGrant.Membership',
 ]);

@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { withBranchFilter, withBranchStamp } from '../branches/branch-scope';
 
 /**
  * Multi-company isolation (INV-01, section 5 of the SDD) implemented as a
@@ -135,6 +136,10 @@ export const MODELS_WITH_BUSINESS_ID = [
   'MovimientoStock',
   // OR-B4-015 (#166): stock locations, born with their business (ADR-DAT-020).
   'Ubicacion',
+  // SSD-SUC-001: branches, their points of sale and who works in each.
+  'Sucursal',
+  'PuntoDeVenta',
+  'MembershipSucursal',
   // SSD-INV-QR-001: product identifiers, label print jobs and inventory sessions by scanning.
   'IdentificadorProducto',
   'TrabajoImpresion',
@@ -306,18 +311,27 @@ export function companyScopeExtension(companyId: string) {
             };
 
             if (operation === 'create') {
-              a.data = { ...(a.data as Record<string, unknown>), [tenantField]: companyId };
+              a.data = withBranchStamp(model, companyId, {
+                ...(a.data as Record<string, unknown>),
+                [tenantField]: companyId,
+              });
               return query(a);
             }
 
             if (operation === 'createMany') {
               const rows = Array.isArray(a.data) ? a.data : a.data ? [a.data] : [];
-              a.data = rows.map((row) => ({ ...row, [tenantField]: companyId }));
+              a.data = rows.map((row) =>
+                withBranchStamp(model, companyId, { ...row, [tenantField]: companyId }),
+              );
               return query(a);
             }
 
             if (OPERATIONS_WITH_WHERE.has(operation)) {
-              a.where = { ...(a.where ?? {}), [tenantField]: companyId };
+              // SSD-SUC-001 (D-SUC-05 A): and the branches this request reaches, if it has a limit.
+              a.where = {
+                ...withBranchFilter(model, companyId, a.where),
+                [tenantField]: companyId,
+              };
 
               // A scoped update must not be able to move a record to another
               // tenant by supplying a different tenant ID in its data payload.
@@ -334,7 +348,10 @@ export function companyScopeExtension(companyId: string) {
               // Enforce tenant scope in SQL, before projection, so callers
               // cannot bypass isolation by omitting the tenant field from
               // select (#125). Works for every businessId model.
-              a.where = { ...(a.where ?? {}), [tenantField]: companyId };
+              a.where = {
+                ...withBranchFilter(model, companyId, a.where),
+                [tenantField]: companyId,
+              };
               return query(a);
             }
 

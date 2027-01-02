@@ -28,8 +28,8 @@ const fixed = (role: string | null) => ({ role, storedPermissions: null });
 describe('canonical authorization model (Authorization spec v0.2)', () => {
   const sorted = (xs: Iterable<string>) => [...xs].sort();
 
-  it('has 51 unique canonical permissions (36 of OR-B4-024 + RETURNS_VIEW, PURCHASES_VIEW of OR-B4-025 + PAYMENTS_CONFIGURE of OR-B4-033 + RETURNS_RECEIVE of OR-B4-035 + PROMOTIONS_MANAGE of OR-B4-046 + DELIVERIES_OWN, COURIER_PAYOUTS of OR-B4-054 + SALES_ADJUST of D-SAL-06 + the CAMPAIGNS_* of D-COL-04, among others)', () => {
-    expect(PERMISSIONS).toHaveLength(51);
+  it('has 54 unique canonical permissions (36 of OR-B4-024 + RETURNS_VIEW, PURCHASES_VIEW of OR-B4-025 + PAYMENTS_CONFIGURE of OR-B4-033 + RETURNS_RECEIVE of OR-B4-035 + PROMOTIONS_MANAGE of OR-B4-046 + DELIVERIES_OWN, COURIER_PAYOUTS of OR-B4-054 + SALES_ADJUST of D-SAL-06 + the CAMPAIGNS_* of D-COL-04 + 3 of SSD-SUC-001, among others)', () => {
+    expect(PERMISSIONS).toHaveLength(54);
     expect(new Set(PERMISSIONS).size).toBe(PERMISSIONS.length);
   });
 
@@ -48,7 +48,15 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
       // OR-B4-041: the Admin sees only their own audit entries.
       expect(roleHasPermission('ADMIN', 'AUDIT_VIEW_ALL')).toBe(false);
       expect(roleHasPermission('ADMIN', 'AUDIT_VIEW_OWN')).toBe(true);
-      const ownerOnly = ['BRAND_MANAGE', 'PAYMENTS_CONFIGURE', 'AUDIT_VIEW_ALL'];
+      // SSD-SUC-001: the Admin sees the branches; the Owner changes them and who works in each.
+      expect(roleHasPermission('ADMIN', 'BRANCHES_VIEW')).toBe(true);
+      const ownerOnly = [
+        'BRAND_MANAGE',
+        'PAYMENTS_CONFIGURE',
+        'AUDIT_VIEW_ALL',
+        'BRANCHES_MANAGE',
+        'BRANCH_ACCESS_MANAGE',
+      ];
       expect(sorted(permissionsForRole('ADMIN'))).toEqual(
         sorted(PERMISSIONS.filter((p) => !ownerOnly.includes(p))),
       );

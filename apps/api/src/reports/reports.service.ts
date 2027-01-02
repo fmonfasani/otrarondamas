@@ -8,6 +8,7 @@ import {
   ProcessFacts,
   STALE_DAYS,
 } from './process-indicators';
+import { branchWhere, visibleBranchIds } from '../branches/branch-scope';
 
 const TZ = 'America/Argentina/Buenos_Aires';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -99,6 +100,7 @@ export class ReportsService {
       this.prisma.venta.findMany({
         where: {
           businessId: companyId,
+          ...branchWhere(companyId),
           estado: { not: 'ANULADA' },
           // OR-B4-056: a delivered order also becomes a sale (sharing its payment); the order
           // already counts here, on the day it was paid, so its sale would count it twice.
@@ -117,6 +119,7 @@ export class ReportsService {
       this.prisma.pedido.findMany({
         where: {
           businessId: companyId,
+          ...branchWhere(companyId),
           // P04-V03: a rejected order was refunded, like a cancelled one.
           estado: { notIn: ['CANCELADO', 'RECHAZADO'] },
           createdAt: { gte: from, lt: to },
@@ -134,6 +137,7 @@ export class ReportsService {
       this.prisma.reembolso.findMany({
         where: {
           businessId: companyId,
+          ...(visibleBranchIds(companyId) ? { DevolucionCliente: branchWhere(companyId) } : {}),
           estado: { in: ['EXITO', 'PENDIENTE_MANUAL'] },
           createdAt: { gte: from, lt: to },
         },
@@ -269,7 +273,12 @@ export class ReportsService {
 
   /** D-SAL-14: counts of the counter sale process in [from, to); no person dimension. */
   private async processFacts(companyId: string, from: Date, to: Date): Promise<ProcessFacts> {
-    const counter = { businessId: companyId, pedidoId: null, createdAt: { gte: from, lt: to } };
+    const counter = {
+      businessId: companyId,
+      ...branchWhere(companyId),
+      pedidoId: null,
+      createdAt: { gte: from, lt: to },
+    };
     const [sales, anuladas, descuentosManuales, descuentosAutorizados] = await Promise.all([
       this.prisma.venta.findMany({
         where: { ...counter, estado: { not: 'ANULADA' } },

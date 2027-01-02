@@ -102,6 +102,8 @@ function fakeDb(businessId: string) {
         },
       ),
     },
+    // SSD-SUC-001: the branches are fitted to the plan; here the business has none.
+    sucursal: { findMany: jest.fn(async () => []) },
     empresa: {
       findUnique: jest.fn(async () => ({ ...empresa })),
       update: jest.fn(async ({ data }: { data: Record<string, unknown> }) =>
