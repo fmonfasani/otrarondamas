@@ -125,6 +125,7 @@ Tienen SSD y código, pero no un número de módulo. Falta decidir si llevan fil
 | SSD-CAT-FOTO-001 Fotos de productos | M11 | Galería, sin fondo, ajuste y estilo en producción | #861, #862, #865 a #867 |
 | SSD-CTA-001 Cuenta corriente | M19, M33 | En producción | #868, #870, #871 |
 | SSD-RNT-001 Rentabilidad e ingresos recurrentes | M27, M29 | En producción; D-RNT-01..05 PENDIENTES | #880 |
+| [SSD-IAM-004](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-IAM-004_Roles_Permisos_y_Perfiles_v0.1.md) Roles, permisos y perfiles | M02 | SSD v0.1 en DRAFT. Describe lo que ya está en producción (56 permisos, 8 roles, 21 perfiles, varios por persona); D-IAM4-01..13 PENDIENTES | #863, #894, #899, #921 |
 
 ## Postergados (fuera del backlog por ahora)
 
