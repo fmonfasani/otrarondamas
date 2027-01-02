@@ -161,7 +161,7 @@ describe('SSD-COL-001 — campañas, acuerdos y entregables', () => {
       scoped,
       people,
       reader,
-      { send: async (to: string) => mails.push(to) > 0 } as never,
+      { send: (to: string) => Promise.resolve(mails.push(to) > 0) } as never,
       {
         pushToBuyer: (id: string, notice: Push) => pushed([id], notice),
         pushToTeam: (_: string, ids: string[], notice: Push) => pushed(ids, notice),
@@ -495,19 +495,17 @@ describe('SSD-COL-001 — campañas, acuerdos y entregables', () => {
   it('tells who may act on it, and nobody else', async () => {
     const id = await campaign();
     const { id: agreement } = await agreed(id, 'juana', 0, 20);
-    const usersOf = async (...keys: string[]) =>
-      (
-        await prisma.user.findMany({
-          where: { email: { in: keys.map((k) => `u-cola-${k}-${suffix}@example.test`) } },
-        })
-      )
-        .map((u) => u.id)
-        .sort();
+    const usersOf = async (...keys: string[]) => {
+      const users = await prisma.user.findMany({
+        where: { email: { in: keys.map((k) => `u-cola-${k}-${suffix}@example.test`) } },
+      });
+      return new Set(users.map((u) => u.id));
+    };
     expect(await notices.tell(bar, agreement, 'ENVIADO', 'COMERCIO')).toBe(true);
-    expect(pushes[0].to.sort()).toEqual(await usersOf('owner', 'manager'));
+    expect(new Set(pushes[0].to)).toEqual(await usersOf('owner', 'manager'));
     expect(pushes[0].title).toBe(`@${aliasOf('juana')} mandó una publicación`);
     expect(await notices.tell(bar, agreement, 'CANCELADO', 'COMERCIO')).toBe(true);
-    expect(pushes[1].to).toEqual(await usersOf('owner'));
+    expect(new Set(pushes[1].to)).toEqual(await usersOf('owner'));
     // An agreement of another business does not exist.
     expect(await notices.tell(cafe, agreement, 'CANCELADO', 'COMERCIO')).toBe(false);
     expect(mails).toHaveLength(2);
