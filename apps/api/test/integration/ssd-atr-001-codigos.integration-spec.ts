@@ -466,6 +466,27 @@ describe('SSD-ATR-001 — códigos, atribuciones y tableros', () => {
     expect((await attributionReport(process, other)).log).toEqual([]);
   });
 
+  it('§28.D: warns of a live code from 10 sales and 30% taken back, to who can act', async () => {
+    const alerts = async (who: string) =>
+      (await as(who, 'get', '/red/atribucion/alertas').expect(200)).body;
+    // 3 of 5 went back: a high share, but still too few sales.
+    expect(await alerts('owner')).toEqual([]);
+    for (let i = 0; i < 5; i++) await sell('JUANA10');
+    await recorder.tick();
+    const { id } = await prisma.attributionCode.findFirstOrThrow({
+      where: { businessId: shop, codigo: 'JUANA10' },
+    });
+    expect(await alerts('owner')).toEqual([
+      { id, codigo: 'JUANA10', ventas: 10, revertidas: 3, porcentaje: 30 },
+    ]);
+    await as('seller', 'get', '/red/atribucion/alertas').expect(403);
+    expect(await alerts('rival')).toEqual([]);
+    // Paused, there is nothing left to decide.
+    await as('owner', 'post', `/red/atribucion/codigos/${id}/pausar`).expect(200);
+    expect(await alerts('owner')).toEqual([]);
+    await as('owner', 'post', `/red/atribucion/codigos/${id}/activar`).expect(200);
+  });
+
   it('the business pauses and resumes; the trail tells who did it', async () => {
     const id = await accepted('mora', 'MORA1');
     await as('owner', 'post', `/red/atribucion/codigos/${id}/pausar`).expect(200);

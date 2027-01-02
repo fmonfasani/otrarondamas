@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { balanceOf, takenOff, totalsOf } from './attribution-amounts';
+import { balanceOf, takenOff, toReview, totalsOf } from './attribution-amounts';
 import { periodOf } from './attribution-query.service';
 
 const d = (n: number) => new Prisma.Decimal(n);
@@ -33,6 +33,19 @@ describe('SSD-ATR-001 — amounts of an attribution', () => {
     );
     expect(totalsOf(rows)).toEqual({ ventas: 3, montoNeto: '70.30', reversiones: 1 });
     expect(totalsOf([])).toEqual({ ventas: 0, montoNeto: '0.00', reversiones: 0 });
+  });
+
+  it('§28.D: asks for a look from 10 sales and 30% taken back, both reached', () => {
+    const sales = (stand: number, gone: number) => [
+      ...Array.from({ length: stand }, () => ({ estado: 'VIGENTE' })),
+      ...Array.from({ length: gone }, () => ({ estado: 'REVERTIDA' })),
+    ];
+    expect(toReview(sales(7, 3))).toEqual({ ventas: 10, revertidas: 3, porcentaje: 30 });
+    expect(toReview(sales(8, 2))).toBeNull();
+    expect(toReview(sales(0, 9))).toBeNull();
+    // 8 of 27 is 29.6%.
+    expect(toReview(sales(19, 8))).toBeNull();
+    expect(toReview([])).toBeNull();
   });
 
   it('asks for the last 30 days by default, in Argentina', () => {
