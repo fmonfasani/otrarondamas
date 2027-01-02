@@ -239,7 +239,10 @@ export class ReportsService {
         titulo,
         descripcion,
       })),
-      trabajos: (showcase?.portfolio ?? []).map(({ titulo, url }) => ({ titulo, url })),
+      trabajos: (showcase?.portfolio ?? []).map(({ titulo, url, foto }) => ({
+        titulo: titulo || (foto ? 'Foto sin título' : ''),
+        url,
+      })),
     };
     return {
       columns: { creadorId: owner.userId },

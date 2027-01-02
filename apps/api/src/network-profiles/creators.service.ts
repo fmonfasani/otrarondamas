@@ -17,15 +17,23 @@ import {
 import type {
   CreatorServiceDto,
   PortfolioLinkDto,
+  PortfolioPhotoDto,
   PutSocialLinksDto,
   UpdateShowcaseDto,
 } from './creators.dto';
+import { photoOfVersion, portfolioCard } from './portfolio-card';
+import { ProfilePhotoService } from '../profile-photo/profile-photo.service';
 import { NETWORKS_ORDER, OWN_INSTAGRAM_CARD, ownInstagramCard } from './instagram-card';
 
 export const fail = (code: string, message: string, extra: Record<string, unknown> = {}) => ({
   code,
   message,
   ...extra,
+});
+
+const workTexts = (dto: PortfolioPhotoDto) => ({
+  titulo: dto.titulo?.trim() ?? '',
+  marcaMencionada: dto.marcaMencionada?.trim() || null,
 });
 
 export const isPrismaError = (error: unknown, code: string) =>
@@ -39,7 +47,10 @@ export const isPrismaError = (error: unknown, code: string) =>
  */
 @Injectable()
 export class CreatorsService {
-  constructor(private readonly people: PersonScopedPrismaService) {}
+  constructor(
+    private readonly people: PersonScopedPrismaService,
+    private readonly photos: ProfilePhotoService,
+  ) {}
 
   /** The platform's niches (D-CRE-02 A), active ones in their order. Global catalog, no lock. */
   async rubros(userId: string) {
@@ -128,10 +139,7 @@ export class CreatorsService {
       servicios,
       portfolio: s.CreatorPortfolioItem.map((p) => ({
         id: p.id,
-        tipo: p.tipo,
-        url: p.url,
-        titulo: p.titulo,
-        marcaMencionada: p.marcaMencionada,
+        ...portfolioCard(p),
       })),
       faltan: missingToPublish({
         titular: s.titular,
@@ -287,7 +295,21 @@ export class CreatorsService {
         fail('URL_NO_PERMITIDA', 'Usá un link que empiece con https:// (sin acortadores).'),
       );
     }
-    const items = await db.creatorPortfolioItem.findMany({
+    await db.creatorPortfolioItem.create({
+      data: {
+        userId,
+        tipo: 'LINK',
+        url,
+        ...workTexts(dto),
+        orden: await this.nextPortfolioPlace(userId),
+      },
+    });
+    return this.showcase(userId);
+  }
+
+  /** The place of a new item, after the others; 409 once there are 24. */
+  private async nextPortfolioPlace(userId: string): Promise<number> {
+    const items = await this.people.forPerson(userId).creatorPortfolioItem.findMany({
       where: { userId },
       select: { orden: true },
     });
@@ -296,23 +318,43 @@ export class CreatorsService {
         fail('LIMITE_PORTFOLIO', `Podés mostrar hasta ${MAX_PORTFOLIO} trabajos.`),
       );
     }
-    await db.creatorPortfolioItem.create({
-      data: {
-        userId,
-        tipo: 'LINK',
-        url,
-        titulo: dto.titulo?.trim() ?? '',
-        marcaMencionada: dto.marcaMencionada?.trim() || null,
-        orden: items.reduce((max, i) => Math.max(max, i.orden), -1) + 1,
-      },
+    return items.reduce((max, i) => Math.max(max, i.orden), -1) + 1;
+  }
+
+  /** POST /red/creador/portfolio/foto — D-CRE-08: a photo, without where it was taken. */
+  async addPortfolioPhoto(
+    userId: string,
+    dto: PortfolioPhotoDto,
+    file: { buffer: Buffer; size: number } | undefined,
+  ) {
+    const { db } = await this.editable(userId);
+    const orden = await this.nextPortfolioPlace(userId);
+    await this.photos.addWork(userId, file, async (fotoKey) => {
+      await db.creatorPortfolioItem.create({
+        data: { userId, tipo: 'FOTO', fotoKey, ...workTexts(dto), orden },
+      });
     });
     return this.showcase(userId);
   }
 
+  /** The own photo with that version, published or not. */
+  async portfolioPhoto(userId: string, version: string) {
+    const items = await this.people.forPerson(userId).creatorPortfolioItem.findMany({
+      where: { userId, tipo: 'FOTO' },
+      select: { fotoKey: true },
+    });
+    return this.photos.file(photoOfVersion(items, version));
+  }
+
   async deletePortfolio(userId: string, id: string) {
     const { db } = await this.editable(userId);
-    const { count } = await db.creatorPortfolioItem.deleteMany({ where: { id, userId } });
-    if (count !== 1) throw new NotFoundException();
+    const item = await db.creatorPortfolioItem.findFirst({
+      where: { id, userId },
+      select: { fotoKey: true },
+    });
+    if (!item) throw new NotFoundException();
+    await db.creatorPortfolioItem.deleteMany({ where: { id, userId } });
+    await this.photos.removeFile(item.fotoKey);
     return this.showcase(userId);
   }
 

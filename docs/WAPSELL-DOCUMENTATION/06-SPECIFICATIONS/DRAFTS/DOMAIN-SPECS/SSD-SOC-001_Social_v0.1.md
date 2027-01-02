@@ -119,7 +119,7 @@ No hay Social. Lo verificado en `a4a2ebd`:
 | El perfil público responde 404 si es privado | `public-profile.reader.ts`, R-RED-005 |
 | `seguidoresDeclarados` es lo que el creador dice tener en redes externas, no seguidores en Wapsell | `CreatorProfile.seguidoresDeclarados Int?` |
 | Las fotos de producto se guardan en disco con `storageKey` por negocio | `product-photos.service.ts:121-124` |
-| Las fotos del portfolio del creador están pendientes | SSD-CRE-001 D-CRE-08; `CreatorPortfolioItem.fotoKey` |
+| Las fotos del portfolio del creador existen desde el 2027-01-02, sin ubicación | SSD-CRE-001 D-CRE-08; `CreatorPortfolioItem.fotoKey` |
 | Comunidad: rechazada en la barra el 2026-12-09, reabierta como área separada el 2026-12-17 | Plan maestro §1; D-RED-01 A |
 
 ## 12. Procesos TO-BE

@@ -10,6 +10,7 @@ import { Form, Link, useActionData, useLoaderData, useLocation, useNavigation, u
 import { BadgeCheck, Eye, Heart, MapPin, MessageCircle, Share2, Sparkles, Tag, TicketPercent, Users, X } from 'lucide-react';
 import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { InstagramCard, type InstagramAccount } from '~/components/red/InstagramCard';
+import { WorkList, type Work } from '~/components/red/Works';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, screenVisit, settle } from '~/services/api.server';
 import type { Page } from '~/utils/panel-list';
@@ -82,7 +83,7 @@ interface Showcase {
     redes: { red: string; url: string; seguidoresDeclarados: number | null; declaradoAt: string; verificadoAt: string | null }[];
     instagram: InstagramAccount | null;
     servicios: { titulo: string; descripcion: string; formato: string; precioDesde: string | null; plazoDias: number | null }[];
-    portfolio: { url: string | null; titulo: string; marcaMencionada: string | null }[];
+    portfolio: Work[];
   };
 }
 
@@ -426,14 +427,7 @@ export default function CreadoresPage() {
             {s.creador.portfolio.length > 0 && (
               <div className="ws-context__group">
                 <h3>Trabajos</h3>
-                <ul className="ws-batches">
-                  {s.creador.portfolio.map((t) => (
-                    <li key={`${t.url}-${t.titulo}`}>
-                      {t.url ? <a href={t.url} target="_blank" rel="noopener noreferrer nofollow">{t.titulo || t.url}</a> : t.titulo}
-                      {t.marcaMencionada ? ` · con ${t.marcaMencionada}` : ''}
-                    </li>
-                  ))}
-                </ul>
+                <WorkList works={s.creador.portfolio} photos={`/@/${s.alias}/trabajo`} className="ws-batches" />
               </div>
             )}
             {canManage && (

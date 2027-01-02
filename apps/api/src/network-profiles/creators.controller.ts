@@ -10,16 +10,27 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
 import { bearer } from '../auth/comprador/bearer';
 import { CompradorService } from '../auth/comprador/comprador.service';
+import { PHOTO_MAX_BYTES } from '../catalog/product-photos';
+import { sendPhoto } from '../catalog/product-photos.service';
+import { ProfilePhotoService } from '../profile-photo/profile-photo.service';
+import { normalizeAlias } from './profile-rules';
+import { PublicProfileReader } from './public-profile.reader';
 import { CreatorsService } from './creators.service';
 import {
   CreatorServiceDto,
   PortfolioLinkDto,
   PortfolioOrderDto,
+  PortfolioPhotoDto,
   PutSocialLinksDto,
   UpdateShowcaseDto,
 } from './creators.dto';
@@ -32,7 +43,8 @@ import {
  *   POST /red/creador/vidriera/publicar | /ocultar
  *   PUT  /red/creador/redes
  *   POST /red/creador/servicios · PUT|DELETE /:id
- *   POST /red/creador/portfolio (link) · DELETE /:id · PUT /orden
+ *   POST /red/creador/portfolio (link) · /foto (photo) · DELETE /:id · PUT /orden
+ *   GET  /red/creador/portfolio/foto/:version · /red/@/:alias/portfolio/foto/:version
  * To block a business: /auth/comprador/bloqueos (OR-B4-065).
  */
 @ApiTags('red-creadores')
@@ -41,6 +53,8 @@ export class CreatorsController {
   constructor(
     private readonly creators: CreatorsService,
     private readonly buyers: CompradorService,
+    private readonly profiles: PublicProfileReader,
+    private readonly photos: ProfilePhotoService,
   ) {}
 
   private person(authorization: string | undefined) {
@@ -120,6 +134,43 @@ export class CreatorsController {
     @Headers('authorization') authorization?: string,
   ) {
     return this.creators.addPortfolioLink(await this.person(authorization), dto);
+  }
+
+  /** D-CRE-08: a photo (JPG, PNG or WebP, up to 5 MB) in the field `archivo`. */
+  @Public()
+  @Post('creador/portfolio/foto')
+  @UseInterceptors(
+    FileInterceptor('archivo', { limits: { fileSize: PHOTO_MAX_BYTES + 1024 * 1024, files: 1 } }),
+  )
+  async addPhoto(
+    @Body() dto: PortfolioPhotoDto,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Headers('authorization') authorization?: string,
+  ) {
+    return this.creators.addPortfolioPhoto(await this.person(authorization), dto, file);
+  }
+
+  @Public()
+  @Get('creador/portfolio/foto/:version')
+  async ownPhoto(
+    @Param('version') version: string,
+    @Res() res: Response,
+    @Headers('authorization') authorization?: string,
+  ): Promise<void> {
+    const person = await this.person(authorization);
+    sendPhoto(res, await this.creators.portfolioPhoto(person, version), 'private');
+  }
+
+  @Public()
+  @Get('@/:alias/portfolio/foto/:version')
+  async publicPhoto(
+    @Param('alias') alias: string,
+    @Param('version') version: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    // «private»: only the visitor's browser keeps it, so once hidden or deleted it is gone.
+    const key = await this.profiles.portfolioPhoto(normalizeAlias(alias), version);
+    sendPhoto(res, await this.photos.file(key), 'private');
   }
 
   @Public()

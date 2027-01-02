@@ -8,7 +8,7 @@
 |---|---|
 | Documento | SSD-CRE-001 (el archivo conserva el nombre `_v0.1`, como los demás SSD) |
 | Versión | 0.4 (decisiones aprobadas) — sucede a 0.3 |
-| Estado | **DRAFT**. D-CRE-01..07 **APROBADAS** por el Owner (2026-12-17, opción recomendada; D-CRE-05 pasa a B para Instagram el 2026-12-23). D-CRE-08..13 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía |
+| Estado | **DRAFT**. D-CRE-01..07 **APROBADAS** por el Owner (2026-12-17, opción recomendada; D-CRE-05 pasa a B para Instagram el 2026-12-23). D-CRE-08..13 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); implementada D-CRE-08 (fotos del portfolio), las demás todavía no |
 | Fecha | 2026-12-23 |
 | Módulo | N2 `creators` (código en `apps/api/src/network-profiles/` y `apps/api/src/messaging/creator-chat.*`) |
 | Se usa en | **Panel del negocio** (Red › Creadores), **App Cliente** (Mi vidriera, Mis chats con negocios) y **Red pública** (`/@alias`). La consola de plataforma todavía no tiene pantallas de este módulo |
@@ -25,6 +25,7 @@
 | 0.2 | 2026-12-19 | Evolución al esqueleto `ssd-modulo`: 40 secciones, AS-IS verificado después de #595–#606 (tablas, API, App, panel, chat del creador y reacciones), 9 vistas especificadas una por una, Process Intelligence, diagramas Mermaid, BPMN con DI y 6 decisiones nuevas `D-CRE-08..13`. Todo el contenido de 0.1 se conserva en la sección que le corresponde; las diferencias entre 0.1 y el código están marcadas |
 | 0.3 | 2026-12-23 | «Conectar mi Instagram» (OR-B4-061): D-CRE-05 pasa a **B solo para Instagram**. Tabla `CreatorInstagram`, BR-CRE-003 y BR-CRE-019..021, §17, §24.1, §24.4 y CRE-V01, V03 y V05. Las demás redes siguen declaradas |
 | 0.4 | 2026-12-28 | El Owner aprueba D-CRE con la opción sugerida («Apruebo todas», 2026-12-28 16:11 UTC): 08 A, 09 A, 10 A, 11 A, 12 A, 13 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO |
+| 0.5 | 2027-01-02 | Fotos en el portfolio (D-CRE-08 A): verificado que las fotos de perfil se guardaban tal como llegaban; ahora la foto del portfolio y la de perfil que sube la persona se vuelven a dibujar sin ubicación ni datos de la cámara (`clean-photo.ts`). BR-CRE-005, §24.3, §29 y §36 |
 
 ## 2. Resumen ejecutivo
 
@@ -37,7 +38,7 @@ Dónde está hoy (verificado en `b4c55d9`):
 - **API del creador** (vidriera, redes, servicios, portfolio por link, bloqueos) y **perfil público** con el bloque `creador` (#596, `EXISTENTE`).
 - **App Cliente:** pantalla «Mi vidriera» (#597) y chat del creador con los negocios (#602, #604, #606), `EXISTENTE`.
 - **Panel:** Red › Creadores y Favoritos con el marco `panel-layout` (#598, #599) y «Contactar» (#601, #605), `EXISTENTE`.
-- **Lo que falta:** fotos en el portfolio, auditoría y eventos de proceso, moderación en la consola, los KPIs que dependen de Atribución y la integración con SSD-ATR-001. Cada hueco queda como decisión (§37.2) o como incremento `PROPUESTO` (§36).
+- **Lo que falta:** auditoría y eventos de proceso, moderación en la consola, los KPIs que dependen de Atribución y la integración con SSD-ATR-001. Cada hueco queda como decisión (§37.2) o como incremento `PROPUESTO` (§36).
 
 ## 3. Contexto del negocio
 
@@ -63,7 +64,7 @@ KPIs de producto (de v0.1): creadores con vidriera publicada; comercios que cont
 **Incluye:**
 - vidriera del creador: titular, presentación, rubros, Instagram conectado, las demás redes con audiencia declarada y si toma propuestas;
 - servicios y tarifas en ARS, informativas;
-- portfolio con links (`EXISTENTE`) y fotos (`PROPUESTO`, D-CRE-08 A, aprobada 2026-12-28);
+- portfolio con links y fotos (`EXISTENTE`, D-CRE-08 A);
 - publicar y ocultar la vidriera;
 - descubrimiento con filtros en el panel del comercio;
 - favoritos del comercio;
@@ -141,7 +142,7 @@ flowchart LR
 | ATR-001 | Proponer código, ventas atribuidas para los KPIs | PENDIENTE (módulo no implementado) |
 | COL-001 | Campañas | PENDIENTE |
 | PI-001 / Process Platform D2 | Outbox de eventos | PENDIENTE (D2 no implementado) |
-| Fotos (pipeline de producto y perfil) | Fotos del portfolio | PROPUESTO (D-CRE-08 A, aprobada 2026-12-28) |
+| Fotos (pipeline de producto y perfil) | Fotos del portfolio | EXISTENTE (D-CRE-08 A) |
 
 ## 10. Glosario
 
@@ -149,7 +150,7 @@ flowchart LR
 |---|---|
 | Vidriera | `CreatorProfile`: la portada profesional del creador |
 | Servicio | `CreatorService`: lo que ofrece, con formato, «desde $» o «a convenir» y plazo |
-| Trabajo (portfolio) | `CreatorPortfolioItem`: un link (hoy) o una foto (pendiente) de algo que hizo |
+| Trabajo (portfolio) | `CreatorPortfolioItem`: un link o una foto de algo que hizo |
 | Rubro | `Rubro`: lista corta de plataforma (15 valores, D-CRE-02 A) |
 | Red (social) | `CreatorSocialLink`: Instagram, TikTok, YouTube, Facebook, X u otra |
 | Seguidores declarados | Número que escribe el creador; Wapsell no lo verifica (D-CRE-05) |
@@ -195,7 +196,7 @@ Verificado en `b4c55d9`.
 | Proceso | Cambio respecto del AS-IS | Estado |
 |---|---|---|
 | P-CRE-01 | Cada cambio de estado deja `PersonAuditLog` y un evento de proceso por el outbox | PROPUESTO (D-CRE-09) |
-| P-CRE-01 | El portfolio acepta fotos, con el pipeline existente y sin EXIF de ubicación | PROPUESTO (D-CRE-08 A, aprobada 2026-12-28) |
+| P-CRE-01 | El portfolio acepta fotos, con el pipeline existente y sin EXIF de ubicación | EXISTENTE (D-CRE-08 A) |
 | P-CRE-02 | KPIs sobre el total y no sobre la página; KPIs de Atribución cuando exista | PROPUESTO (D-CRE-10 A, aprobada 2026-12-28) |
 | P-CRE-03 | Contactar deja `AuditLog` del negocio (`CREADOR_CONTACTADO`) y evento `CreatorContacted` | PROPUESTO (D-CRE-09) |
 | P-CRE-07 | «Bloquear» desde el chat y lista de tiendas bloqueadas en la cuenta | EXISTENTE (OR-B4-065) |
@@ -252,7 +253,7 @@ Las reglas BR-CRE-001..012 vienen de v0.1. Se agrega el estado de implementació
 | BR-CRE-002 | Se publica solo con el **perfil publicado y activo** y con titular, 1 rubro, 1 red y 1 servicio activo | `creators.service.ts:324-348`; `creator-rules.ts:97-104` | EXISTENTE |
 | BR-CRE-003 | Los seguidores son **declarados** y se muestran con la fecha. Los del Instagram conectado los da Instagram y se muestran como tales (`verificadoAt`) | `CreatorSocialLink.declaradoAt`, `.verificadoAt`; `public-profile.reader.ts` | EXISTENTE |
 | BR-CRE-004 | Las tarifas son **informativas** («desde $ X» o «a convenir»), en ARS. No generan cobro ni compromiso | `CreatorService.precioDesde` nullable, `moneda` ARS; no hay endpoint de cobro | EXISTENTE |
-| BR-CRE-005 | Portfolio: **solo fotos** (jpg, png o webp, ≤ 5 MB) **o links** https. Video, solo como link | Hoy solo links (`creators.service.ts:264`); fotos no implementadas (#596) | Links EXISTENTE; fotos PROPUESTO (D-CRE-08 A, aprobada 2026-12-28) |
+| BR-CRE-005 | Portfolio: **solo fotos** (jpg, png o webp, ≤ 5 MB) **o links** https. Video, solo como link | `creators.service.ts` (`addPortfolioLink`, `addPortfolioPhoto`) | EXISTENTE |
 | BR-CRE-006 | Links de redes: https y dominio de esa red; portfolio: cualquier https. Sin acortadores | `creator-rules.ts:24-87` | EXISTENTE |
 | BR-CRE-007 | `marcaMencionada` es declarativa y no implica aval de la marca | `CreatorPortfolioItem.marcaMencionada` | EXISTENTE |
 | BR-CRE-008 | `aceptaPropuestas = false` → «Contactar» deshabilitado y 409 `NO_ACEPTA_PROPUESTAS` | `creator-discovery.service.ts:80-85`; panel #605 | EXISTENTE |
@@ -503,7 +504,7 @@ erDiagram
 | `CreatorInstagram.usuario` | text | `^[A-Za-z0-9._]{1,30}$` (CHECK) | Arma el link |
 | `CreatorService.precioDesde` | decimal(18,2) | > 0 o null («a convenir») | BR-CRE-004 |
 | `CreatorService.moneda` | text | ARS | — |
-| `CreatorPortfolioItem.tipo` | text | FOTO · LINK | FOTO sin uso hasta D-CRE-08 |
+| `CreatorPortfolioItem.tipo` | text | FOTO · LINK | FOTO guarda `fotoKey`; LINK guarda `url` |
 | `Rubro.id` | text | slug | 15 filas: gastronomía, moda, belleza, hogar, tecnología, mascotas, deportes, infantil, salud y otras |
 | `CreatorBookmark` | — | PK compuesta | Privado del negocio |
 | `CreatorBlock` | — | PK compuesta | La columna se llama `comercioId` para no activar la RLS de negocio |
@@ -611,7 +612,7 @@ C4Component
 | `CreatorChatController` / `CreatorChatService` | `messaging/creator-chat.*` | Chat de la persona de la Red, con `RateLimit` por IP | EXISTENTE |
 | `CreatorAuditWriter` | — | Escribe `PersonAuditLog` (vidriera) y `AuditLog` (contactar, favorito) | PROPUESTO (D-CRE-09) |
 | `CreatorEventPublisher` | — | Publica eventos en el `ProcessOutbox` de D2 dentro de la misma transacción | PROPUESTO (D-CRE-09) |
-| Portfolio con fotos | — | Reutiliza el pipeline de fotos y quita EXIF | PROPUESTO (D-CRE-08 A, aprobada 2026-12-28) |
+| Portfolio con fotos | — | `ProfilePhotoService.addWork` guarda la foto; `cleanPhoto` la vuelve a dibujar en JPEG de hasta 2000 px, sin EXIF | EXISTENTE (D-CRE-08 A) |
 
 Ningún id de persona sale de `CreatorDiscoveryService`: los negocios hablan de creadores por alias (`creator-discovery.service.ts:14-19`).
 
@@ -635,6 +636,8 @@ Ningún id de persona sale de `CreatorDiscoveryService`: los negocios hablan de 
 | `POST /red/creador/servicios` | `CreatorServiceDto { titulo 3-80, descripcion ≤500, formato ∈ FORMATOS, precioDesde 0.01..9.999.999.999 o null, plazoDias 1-90 o null, activo? }` | 400 `SERVICIO_INCOMPLETO`, 409 `LIMITE_SERVICIOS` |
 | `PUT /red/creador/servicios/:id` · `DELETE` | Ídem | 404 |
 | `POST /red/creador/portfolio` | `PortfolioLinkDto { url ≤500, titulo? ≤80, marcaMencionada? ≤80 }` | 400 `URL_NO_PERMITIDA`, 409 `LIMITE_PORTFOLIO` |
+| `POST /red/creador/portfolio/foto` (multipart) | `archivo` (jpg, png o webp, ≤ 5 MB), `titulo? ≤80`, `marcaMencionada? ≤80` | 400 foto ausente, inválida o pesada; 409 `LIMITE_PORTFOLIO` |
+| `GET /red/creador/portfolio/foto/:version` | — | 404 |
 | `PUT /red/creador/portfolio/orden` | `PortfolioOrderDto { ids ≤24 }` | 400 `ORDEN_INVALIDO` |
 | `DELETE /red/creador/portfolio/:id` | — | 404 |
 | `PUT /auth/comprador/bloqueos/:slug` · `DELETE` · `GET` | — | 404 si el comercio no existe (OR-B4-065; reemplaza a `/red/creador/bloqueos/:businessId`) |
@@ -658,6 +661,8 @@ v0.1 decía que el descubrimiento devolvía «si tiene código con este comercio
 
 `GET /red/@/:alias` suma `creador: { titular, presentacion, aceptaPropuestas, rubros[], redes[], instagram, servicios[], portfolio[] } | null`. Es `null` salvo vidriera PUBLICADA y capacidad ACTIVA. Nunca expone ids, bloqueos ni claves de fotos.
 
+`GET /red/@/:alias/portfolio/foto/:version`: una foto del portfolio, con la misma regla de visibilidad y sin cachés compartidos. `version` es el campo `foto` de cada trabajo.
+
 `GET /red/@/:alias/instagram/foto`: la foto del Instagram conectado, con la misma regla de visibilidad y sin cachés compartidos.
 
 `POST /red/instagram/baja`: aviso firmado de Meta (`signed_request`) cuando alguien quita a Wapsell desde Instagram o pide borrar sus datos. Borra y contesta `{ url, confirmation_code }`; la página es `/instagram/borrado?codigo=`. Sin la firma de Meta, 400.
@@ -666,7 +671,6 @@ v0.1 decía que el descubrimiento devolvía «si tiene código con este comercio
 
 | Método y ruta | Para qué | Depende de |
 |---|---|---|
-| `POST /red/creador/portfolio/foto` (multipart) | Foto del portfolio | D-CRE-08 |
 | `GET /auth/comprador/bloqueos` | Lista de tiendas bloqueadas (nombre, logo, fecha). EXISTENTE | OR-B4-065 |
 | `POST /red/creadores/:alias/denuncia` | Denunciar una vidriera | D-CRE-12 |
 | `GET /platform/red/creadores?estado` · `POST /platform/red/creadores/:userId/{suspender,reactivar}` | Moderación | D-CRE-12 |
@@ -1017,7 +1021,7 @@ Se distinguen: **eventos de dominio** (§25), **eventos de proceso** (este contr
 - Links: lista blanca y `rel="noopener noreferrer nofollow"`.
 - Instagram: permiso mínimo (`instagram_business_basic`, solo leer), token cifrado que no sale de la API, un valor al azar en el navegador para que nadie conecte su cuenta en la vidriera de otro, y 10 intentos por hora por persona.
 - Frenos: 20 creadores nuevos por día por negocio (D-CRE-04); `RateLimit` por IP en las rutas `@Public` del chat del creador (#602).
-- Fotos: pendientes; deben pasar por el pipeline existente y perder el EXIF de ubicación antes de habilitarse (D-CRE-08).
+- Fotos: se vuelven a dibujar en el servidor antes de guardarse, así no queda ubicación ni datos de la cámara (D-CRE-08). Al borrar el trabajo o la cuenta se borra el archivo.
 - Moderación: pendiente (D-CRE-12).
 
 ## 30. Integridad transaccional y concurrencia
@@ -1065,7 +1069,7 @@ Los logs no llevan email, teléfono ni contenido de mensajes.
 |---|---|---|
 | RNF-CRE-01 | Descubrimiento p95 < 400 ms con 10.000 vidrieras: índices por rubro y zona, paginación de 20 | A verificar: no hay medición; `CreatorRubro` no tiene índice por `rubroId` solo |
 | RNF-CRE-02 | Vidriera pública cacheable 60 s | PROPUESTO |
-| RNF-CRE-03 | Fotos: 24 × 5 MB por creador, con el almacenamiento actual; medir en Rendimiento antes de abrir al público | PROPUESTO (D-CRE-08 A, aprobada 2026-12-28) |
+| RNF-CRE-03 | Fotos: 24 × 5 MB por creador, con el almacenamiento actual; medir en Rendimiento antes de abrir al público | PENDIENTE de medir |
 | RNF-CRE-04 | Accesibilidad AA en CRE-V01, V03, V05, V07, V08 | Parcial: labels y `aria-label` presentes; sin auditoría |
 | RNF-CRE-05 | Chat del creador sin tiempo real: consulta periódica | EXISTENTE; tiempo real PROPUESTO cuando Mensajería lo permita para la persona de la Red |
 
@@ -1113,7 +1117,7 @@ Entregado (v0.1 §14, todo aditivo y sin backfill):
 Pendiente, en PRs chicos y separados:
 
 1. Auditoría y eventos (D-CRE-09): depende de `PersonAuditLog` (D-PRF-07) y del outbox de D2.
-2. Fotos del portfolio (D-CRE-08): verificar y, si falta, agregar el borrado de EXIF en el pipeline.
+2. Fotos del portfolio (D-CRE-08): **hecho** (2027-01-02). No necesita migración: la tabla ya admitía `FOTO`.
 3. Bloqueados en la App (D-CRE-11): hecho con OR-B4-065.
 4. KPIs del panel y filtros de zona (D-CRE-10).
 5. Moderación en la consola (D-CRE-12).
@@ -1131,7 +1135,7 @@ Nota documental: el código y los PRs #600–#606 llaman «D-CRE-03 B (chat comp
 |---|---|---|---|
 | R-CRE-01 | Spam de comercios a creadores | Creadores abandonan | Límite diario (EXISTENTE), bloqueo (EXISTENTE), moderación (D-CRE-12) |
 | R-CRE-02 | Seguidores declarados falsos | Comercios engañados | Rótulo «declarado» con fecha y, en Instagram, los números que da Instagram (EXISTENTE) |
-| R-CRE-03 | Fotos con ubicación en el EXIF | Exposición del domicilio | No habilitar fotos hasta verificarlo (D-CRE-08) |
+| R-CRE-03 | Fotos con ubicación en el EXIF | Exposición del domicilio | Mitigado: `cleanPhoto` las quita, con prueba (D-CRE-08) |
 | R-CRE-04 | Carrera en el límite de servicios | 13 servicios activos | Conteo dentro de transacción o CHECK diferido |
 | R-CRE-05 | Sin auditoría ni eventos | No se puede reconstruir qué pasó | D-CRE-09 |
 | R-CRE-06 | La etiqueta de D-CRE-03 no coincide entre v0.1 y el código | Confusión al leer decisiones | Confirmar con el Owner y unificar en el Decision Register |
@@ -1170,7 +1174,7 @@ D-CRE-08..13: **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (
 | BR-CRE-001 | D-RED-08, BR-PRF-004/010 | P-CRE-01, 06 | `CreatorProfile`, `UserCapability` | `/red/creador/*` | CRE-V03 | p53 (capacidad pausada → oculta) |
 | BR-CRE-002 | v0.1 | P-CRE-01 | `CreatorProfile` | `POST …/publicar` | CRE-V03 | `creator-rules.spec.ts`, p53 |
 | BR-CRE-004 | D-RED-02 | P-CRE-01 | `CreatorService` | `POST …/servicios` | CRE-V03 | No hay endpoint de cobro |
-| BR-CRE-005 | D-RED-07 | P-CRE-01 | `CreatorPortfolioItem` | `POST …/portfolio` | CRE-V03 | p53 (link), fotos PENDIENTE |
+| BR-CRE-005 | D-RED-07 | P-CRE-01 | `CreatorPortfolioItem` | `POST …/portfolio` | CRE-V03 | p53 (links y fotos), `clean-photo.spec` |
 | BR-CRE-006 | D-CRE-06 | P-CRE-01 | `CreatorSocialLink` | `PUT …/redes` | CRE-V03 | `creator-rules.spec.ts` |
 | BR-CRE-008 | v0.1 | P-CRE-03 | `CreatorProfile` | `POST …/contactar` | CRE-V01 | p56 |
 | BR-CRE-009 | D-CRE-07 | P-CRE-02, 03 | `TiendaBloqueada` | `GET|POST /red/creadores*` | CRE-V01 | p54, p56 |

@@ -1,6 +1,18 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { PORTFOLIO_CARD, photoOfVersion, portfolioCard } from './portfolio-card';
 import { INSTAGRAM_CARD, NETWORKS_ORDER, instagramCard } from './instagram-card';
+
+/** The PUBLICADO showcase of an ACTIVA creator with a public profile (BR-CRE-001/010). */
+const visibleShowcase = (alias: string) =>
+  ({
+    estado: 'PUBLICADO',
+    User: {
+      NetworkProfile: { is: { alias, visibilidad: 'PUBLICO', estado: 'ACTIVO' } },
+      UserCapability: { some: { tipo: 'CREADOR', estado: 'ACTIVA' } },
+    },
+  }) satisfies Prisma.CreatorProfileWhereInput;
 
 /**
  * SSD-PRF-001 R-RED-009 — the read-only port for what crosses people: the public profile by
@@ -57,8 +69,7 @@ export class PublicProfileReader {
                   orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }],
                 },
                 CreatorPortfolioItem: {
-                  where: { tipo: 'LINK' },
-                  select: { url: true, titulo: true, marcaMencionada: true },
+                  select: PORTFOLIO_CARD,
                   orderBy: [{ orden: 'asc' }, { createdAt: 'asc' }],
                 },
               },
@@ -86,7 +97,7 @@ export class PublicProfileReader {
               ...x,
               precioDesde: x.precioDesde?.toFixed(2) ?? null,
             })),
-            portfolio: showcase.CreatorPortfolioItem,
+            portfolio: showcase.CreatorPortfolioItem.map(portfolioCard),
           }
         : null;
     return {
@@ -130,18 +141,19 @@ export class PublicProfileReader {
   /** The photo of the Instagram connected to a showcase that anyone can see (same rule as above). */
   async instagramPhoto(alias: string) {
     const found = await this.prisma.creatorInstagram.findFirst({
-      where: {
-        CreatorProfile: {
-          estado: 'PUBLICADO',
-          User: {
-            NetworkProfile: { is: { alias, visibilidad: 'PUBLICO', estado: 'ACTIVO' } },
-            UserCapability: { some: { tipo: 'CREADOR', estado: 'ACTIVA' } },
-          },
-        },
-      },
+      where: { CreatorProfile: visibleShowcase(alias) },
       select: { fotoKey: true },
     });
     return found?.fotoKey ?? null;
+  }
+
+  /** D-CRE-08: a photo of the portfolio of a showcase that anyone can see, by its version. */
+  async portfolioPhoto(alias: string, version: string) {
+    const items = await this.prisma.creatorPortfolioItem.findMany({
+      where: { tipo: 'FOTO', CreatorProfile: visibleShowcase(alias) },
+      select: { fotoKey: true },
+    });
+    return photoOfVersion(items, version);
   }
 
   /** Who connected this Instagram, by either of Meta's two ids: only for Meta's own notices. */

@@ -1854,7 +1854,7 @@
         {
           "folder": "apps/api/src/profile-photo",
           "exists": true,
-          "unitSpecs": 1
+          "unitSpecs": 2
         }
       ],
       "processes": [
@@ -7068,7 +7068,7 @@
       "surface": "Ambos",
       "level": "🟩",
       "decisions": "APROBADAS (01-07 2026-12-17, 05 B para Instagram 2026-12-23; 08-13 A 2026-12-28)",
-      "implementation": "IN_PROGRESS (tablas, API, App, panel y chat del creador en #595–#606; Instagram conectado, OR-B4-061)",
+      "implementation": "IN_PROGRESS (tablas, API, App, panel y chat del creador en #595–#606; Instagram conectado, OR-B4-061; fotos en el portfolio sin ubicación, D-CRE-08 A)",
       "priority": "P1",
       "sources": [
         "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-CRE-001_Creadores_v0.1.md"
@@ -8038,7 +8038,7 @@
         {
           "folder": "apps/api/src/purchases",
           "exists": true,
-          "unitSpecs": 13
+          "unitSpecs": 14
         }
       ],
       "processes": [
@@ -13577,7 +13577,7 @@
       "surface": "Panel",
       "level": "↪",
       "decisions": "APROBADA 2026-12-28: D-PI-09 A en SPEC-PI-001 (sin adenda aparte)",
-      "implementation": "IN_PROGRESS (Atribución y Colaboraciones ya tienen su registro)",
+      "implementation": "IN_PROGRESS (Atribución, Colaboraciones y Liquidaciones ya tienen su registro)",
       "priority": "P3",
       "sources": [
         "SPEC-PI-001 (P-PI-05, D-PI-09 A) y la §28 de cada SSD de la Red"
@@ -14188,7 +14188,7 @@
         {
           "folder": "apps/api/src/purchases",
           "exists": true,
-          "unitSpecs": 13
+          "unitSpecs": 14
         }
       ],
       "processes": [
@@ -15058,7 +15058,7 @@
       "surface": "Ambos",
       "level": "🟧",
       "decisions": "APROBADAS D-SRC-01..07 (2026-12-30)",
-      "implementation": "IN_PROGRESS (etapa 1, base y Productos, en #850; corrección en #878)",
+      "implementation": "IN_PROGRESS (etapa 1, base y Productos, en #850, corrección en #878; etapa 2, resto de inventario, en #911; etapa 3, Compras y Ventas, escrita)",
       "priority": "P1",
       "sources": [
         "SSD-SRC-001 §6, §8 y §10 (buscador único, transversal; sin catálogo §13)"
