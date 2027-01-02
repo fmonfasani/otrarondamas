@@ -49,6 +49,12 @@ const stringsOf = (value: unknown): string[] =>
 /** The first text of a parameter, trimmed; '' when there is none. */
 export const oneOf = (value: unknown): string => stringsOf(value)[0]?.trim() ?? '';
 export const typedText = (value: unknown): string => oneOf(value).slice(0, 100);
+/** An amount of money; null when there is none or it is not one. */
+export function amountOf(value: unknown): number | null {
+  const text = oneOf(value);
+  const n = Number(text);
+  return text && Number.isFinite(n) && n >= 0 ? n : null;
+}
 export const pageOf = (value: unknown): number =>
   Math.max(1, Math.trunc(Number(oneOf(value))) || 1);
 
@@ -122,8 +128,23 @@ export function searchList<Row, Key extends string>(list: ListQuery<Row, Key>) {
   };
 }
 
+/** What every list answers besides its rows and its number cards. */
+export const pageInfo = <Row, Key extends string>(
+  found: ReturnType<typeof searchList<Row, Key>>,
+) => ({
+  total: found.total,
+  pagina: found.pagina,
+  paginas: found.paginas,
+  porPagina: found.porPagina,
+  opciones: found.opciones,
+});
+
 /** Fixed lists keep their order; the rest go by name, with what gives nothing at the end. */
-function optionList(all: SearchOption[], fixed: boolean, selected: string[]): SearchOption[] {
+export function optionList(
+  all: SearchOption[],
+  fixed: boolean,
+  selected: string[],
+): SearchOption[] {
   if (fixed) return all;
   const kept =
     all.length <= MAX_OPTIONS
@@ -152,12 +173,24 @@ function optionList(all: SearchOption[], fixed: boolean, selected: string[]): Se
 export function wordsScorer(
   q: string,
 ): (texts: ReadonlyArray<string | null | undefined>) => number {
-  const find = plain(q).split(' ').filter(Boolean).map(finder);
+  // The same supplier or product repeats in many rows: each text is scored once per word.
+  const find = plain(q)
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => {
+      const match = finder(word);
+      const known = new Map<Searchable, number>();
+      return (text: Searchable) => {
+        let score = known.get(text);
+        if (score === undefined) known.set(text, (score = match(text, true)));
+        return score;
+      };
+    });
   return (texts) => {
     const ready = texts.flatMap((text) => (text ? [textOf(text)] : []));
     let total = find.length ? 0 : 1;
     for (const match of find) {
-      const best = Math.max(0, ...ready.map((text) => match(text, true)));
+      const best = Math.max(0, ...ready.map(match));
       if (best === 0) return 0;
       total += best;
     }

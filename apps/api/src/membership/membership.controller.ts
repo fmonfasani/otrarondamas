@@ -5,8 +5,10 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { MembershipRevocationService } from './membership-revocation.service';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { TeamManagementService } from './team-management.service';
+import { TeamProfilesService } from './team-profiles.service';
 import { roleCatalog } from '../authorization/role-catalog';
 import {
+  AddProfileDto,
   ChangeRoleDto,
   HandOverDto,
   RemoveMemberDto,
@@ -20,6 +22,7 @@ export class MembershipController {
   constructor(
     private readonly membershipRevocation: MembershipRevocationService,
     private readonly teamManagement: TeamManagementService,
+    private readonly teamProfiles: TeamProfilesService,
   ) {}
 
   /** OR-B4-060 stage B: what each role can do, by area and level (read-only). */
@@ -64,6 +67,29 @@ export class MembershipController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.teamManagement.changeRole(user, membershipId, dto);
+  }
+
+  /** OR-B4-088 D-PRO-03: adds a profile to the person's main role; the permissions add up. */
+  @CanonicalPermission('USERS_MANAGE')
+  @Post(':membershipId/perfiles')
+  addProfile(
+    @Param('membershipId') membershipId: string,
+    @Body() dto: AddProfileDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.teamProfiles.add(user, membershipId, dto);
+  }
+
+  /** OR-B4-088 D-PRO-03: takes an added profile back; it stops counting on the next request. */
+  @CanonicalPermission('USERS_MANAGE')
+  @Post(':membershipId/perfiles/:perfilId/baja')
+  @HttpCode(HttpStatus.OK)
+  removeProfile(
+    @Param('membershipId') membershipId: string,
+    @Param('perfilId') perfilId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.teamProfiles.remove(user, membershipId, perfilId);
   }
 
   /** OR-B4-060: what the person still has in their hands (chats and deliveries). */

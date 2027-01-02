@@ -6,6 +6,9 @@ import { InventoryModule } from '../inventory/inventory.module';
 import { LoyaltyModule } from '../loyalty/loyalty.module';
 import { CustomersModule } from '../customers/customers.module';
 import { BusinessContextModule } from '../business-context/business-context.module';
+import { AuditoriaModule } from '../auditoria/auditoria.module';
+import { SaleSearchController } from './sale-search.controller';
+import { SaleSearchService } from './sale-search.service';
 import { AuthorizationsModule } from '../authorizations/authorizations.module';
 
 @Module({
@@ -23,9 +26,12 @@ import { AuthorizationsModule } from '../authorizations/authorizations.module';
     CustomersModule,
     BusinessContextModule,
     AuthorizationsModule,
+    // AuditoriaModule: the names of who sold, for the filters of the history.
+    AuditoriaModule,
   ],
-  controllers: [SalesController],
-  providers: [SalesService],
+  // The search first: `ventas/buscar` is not a sale id.
+  controllers: [SaleSearchController, SalesController],
+  providers: [SalesService, SaleSearchService],
   exports: [SalesService],
 })
 export class SalesModule {}

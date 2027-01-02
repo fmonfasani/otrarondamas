@@ -110,9 +110,9 @@ describe('supplier documents and «A pagar» (D-PROC-05, D-PROC-20)', () => {
 
   it('asks for what is owed only on its tab, and posts the document to the supplier', async () => {
     const api = stubApi();
-    api.mockImplementation(async (url: string) => ok(url.endsWith('/compras/a-pagar') ? { hoy: '2026-12-28', total: '0', vencido: '0', estaSemana: '0', ordenes: [] } : []));
-    await expect((await load(payablesLoader, 'compras/a-pagar')).json()).resolves.toMatchObject({ tab: 'a-pagar', payables: { ordenes: [] } });
-    expect(api.mock.calls.map((call) => call[0])).toContain('http://api.test/compras/a-pagar');
+    api.mockImplementation(async (url: string) => ok(url.includes('/compras/a-pagar/buscar') ? { hoy: '2026-12-28', filas: [], total: 0 } : []));
+    await expect((await load(payablesLoader, 'compras/a-pagar')).json()).resolves.toMatchObject({ tab: 'a-pagar', available: true, payableList: { filas: [] } });
+    expect(api.mock.calls.map((call) => call[0])).toContain('http://api.test/compras/a-pagar/buscar?');
 
     api.mockClear();
     api.mockImplementation(async () => ok({ etiqueta: 'Factura A 0008-00010294', vencimiento: '2027-01-19' }));

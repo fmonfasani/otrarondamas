@@ -9,6 +9,7 @@ import { TeamManagementService } from './team-management.service';
 describe('TeamManagementService (OR-B4-060, stage A)', () => {
   const db = {
     membership: { findFirst: jest.fn(), updateMany: jest.fn() },
+    membershipPerfil: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
     usuario: { updateMany: jest.fn(), findFirst: jest.fn() },
     userEmpresa: { updateMany: jest.fn() },
     conversation: { count: jest.fn(), findMany: jest.fn(), updateMany: jest.fn() },
@@ -33,6 +34,7 @@ describe('TeamManagementService (OR-B4-060, stage A)', () => {
     role: 'VENDEDOR',
     rolNegocioId: null,
     RolNegocio: null,
+    Perfiles: [],
     status: 'ACTIVE',
     User: { nombre: 'Martina', email: 'm@x.test', usuarioId: 'legacy-target' },
     ...over,

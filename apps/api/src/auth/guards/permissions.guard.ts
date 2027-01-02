@@ -34,7 +34,7 @@ import {
 export class PermissionsGuard implements CanActivate {
   constructor(
     private readonly prisma: PrismaService,
-    // OR-B4-060 C1: for whoever has no stored role, compares with the Business's own role rows; never decides.
+    // OR-B4-060 C1: for whoever only has a fixed role, compares with the Business's own role rows; never decides.
     @Optional() private readonly businessRoles?: BusinessRolesShadow,
   ) {}
 
@@ -66,7 +66,8 @@ export class PermissionsGuard implements CanActivate {
     if (!currentUser || !currentUser.activo) {
       throw new UnauthorizedException('La cuenta ya no está activa');
     }
-    // OR-B4-084: a stored role decides for whoever holds one; the matrix for the rest.
+    // OR-B4-084: a stored role decides for whoever holds one, plus the profiles added to it
+    // (OR-B4-088); the matrix for the rest.
     const storedPermissions = storedPermissionsOf(currentUser);
     const evaluation = evaluate({
       legacyRole: currentUser.rol,

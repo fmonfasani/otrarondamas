@@ -875,35 +875,23 @@ export class OrdersService {
       byLot.set(m.loteId, entry);
     }
 
-    let lots = 0;
-    for (const [loteId, entry] of byLot) {
-      if (entry.net <= 0) continue;
-      await tx.movimientoStock.create({
-        data: {
-          businessId: companyId,
-          productoId: entry.productoId,
-          loteId,
-          tipoMovimiento: 'ENTRADA',
-          // D-INV-04 A (Owner 2027-01-01): a cancelled order and a failed delivery are annulments.
-          causa: 'ANULACION',
-          cantidad: entry.net,
-          motivo: reason,
-          referenciaId: orderId,
-          usuarioId: userId,
-          loteVencidoAlMomento: false,
-          costoUnitario: entry.costo,
-        },
-      });
-      const added = await tx.lote.updateMany({
-        where: { id: loteId, businessId: companyId },
-        data: { cantidad: { increment: entry.net } },
-      });
-      if (added.count !== 1) {
-        throw new BadRequestException(`Lote ${loteId} no encontrado al devolver el stock.`);
-      }
-      lots += 1;
-    }
-    return lots;
+    const back = [...byLot]
+      .filter(([, entry]) => entry.net > 0)
+      .map(([loteId, entry]) => ({
+        productId: entry.productoId,
+        lotId: loteId,
+        quantity: entry.net,
+        unitCost: entry.costo,
+      }));
+    // D-INV-01 A: Inventory writes the lots and the movements.
+    await this.inventoryService.returnToLots(tx, companyId, back, {
+      // D-INV-04 A (Owner 2027-01-01): a cancelled order and a failed delivery are annulments.
+      cause: 'ANULACION',
+      reason,
+      referenceId: orderId,
+      userId,
+    });
+    return back.length;
   }
 }
 

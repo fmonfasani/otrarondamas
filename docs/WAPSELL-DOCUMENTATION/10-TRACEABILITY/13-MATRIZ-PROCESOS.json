@@ -700,7 +700,7 @@
       "surface": "Ambos",
       "level": "🟩",
       "decisions": "APROBADAS 2026-12-21 (D-IAM-01..07, opción A)",
-      "implementation": "IN_PROGRESS (límite de intentos del login, D-IAM-01, en #656)",
+      "implementation": "IN_PROGRESS (límite de intentos del login, D-IAM-01, en #656; roles viejos retirados, D-IAM-06, en #863; roles guardados asignables, OR-B4-084, en #894; 21 perfiles listos para usar, OR-B4-087, en #899)",
       "priority": "P0",
       "sources": [
         "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-IAM-001_Identity_Access_v0.1.md"
@@ -714,7 +714,7 @@
         {
           "folder": "apps/api/src/authorization",
           "exists": true,
-          "unitSpecs": 8
+          "unitSpecs": 9
         },
         {
           "folder": "apps/api/src/authorizations",
@@ -724,7 +724,7 @@
         {
           "folder": "apps/api/src/membership",
           "exists": true,
-          "unitSpecs": 4
+          "unitSpecs": 5
         },
         {
           "folder": "apps/api/src/invitations",
@@ -4494,7 +4494,7 @@
       "surface": "Panel",
       "level": "🟩",
       "decisions": "APROBADAS 2026-12-21 (D-INV-01..09, opción A)",
-      "implementation": "IN_PROGRESS (ajuste con decimales en #649, aviso de vencimiento en #650, pantalla Stock con la plantilla del panel y paginada en #734)",
+      "implementation": "IN_PROGRESS (ajuste con decimales en #649, aviso de vencimiento en #650, pantalla Stock con la plantilla del panel y paginada en #734; stock y conteo agrupados por modelo y color en #883; tipo y causa de movimiento como enumerados, D-INV-04, en #897)",
       "priority": "P1",
       "sources": [
         "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-INV-001_Inventory_v0.1.md",
@@ -4505,7 +4505,7 @@
         {
           "folder": "apps/api/src/inventory",
           "exists": true,
-          "unitSpecs": 4
+          "unitSpecs": 5
         }
       ],
       "processes": [
@@ -5796,7 +5796,7 @@
       "surface": "Ambos",
       "level": "🟩",
       "decisions": "APROBADAS 2026-12-21 (D-CAT-01..09, opción A)",
-      "implementation": "IN_PROGRESS (historial de precios, D-CAT-04, en #648; pantallas de Mercadería con la plantilla del panel, D-CAT-07, en #735 a #738)",
+      "implementation": "IN_PROGRESS (historial de precios, D-CAT-04, en #648; pantallas de Mercadería con la plantilla del panel, D-CAT-07, en #735 a #738; alícuota de IVA por producto, D-CAT-01, en #886; código de barras único por negocio, D-CAT-08, en #888)",
       "priority": "P1",
       "sources": [
         "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-CAT-001_Catalog_v0.1.md",
@@ -9306,7 +9306,7 @@
       "surface": "Panel",
       "level": "🟩",
       "decisions": "APROBADAS 2026-12-28 (D-CUS-01..09: 04 C, 05 C, resto A)",
-      "implementation": "IN_PROGRESS (baja de clientes, D-CUS-01, en #741; sin `limiteCredito`, D-CUS-08, en #761; lista paginada con resumen y filtro por nivel, D-CUS-09, en #764 y #767)",
+      "implementation": "IN_PROGRESS (baja de clientes, D-CUS-01, en #741; sin `limiteCredito`, D-CUS-08, en #761; lista paginada con resumen y filtro por nivel, D-CUS-09, en #764 y #767; cuenta corriente, OR-B4-081 y 082, en #868 y #870)",
       "priority": "P2",
       "sources": [
         "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-CUS-001_Customers_v0.1.md"
@@ -10715,7 +10715,7 @@
         {
           "folder": "apps/api/src/membership",
           "exists": true,
-          "unitSpecs": 4
+          "unitSpecs": 5
         }
       ],
       "processes": [
@@ -11525,7 +11525,7 @@
       "surface": "Panel",
       "level": "🟩",
       "decisions": "APROBADAS 2026-12-28 (D-RPT-01..09, opción A)",
-      "implementation": "IMPLEMENTED (AS-IS); sin `/audit-logs` (D-RPT-02, #740); Reportes y Auditoría con la plantilla del panel y descarga CSV (#743); Ingresos y gastos (OR-B4-083)",
+      "implementation": "IMPLEMENTED (AS-IS); sin `/audit-logs` (D-RPT-02, #740); Reportes y Auditoría con la plantilla del panel y descarga CSV (#743); Ingresos y gastos (OR-B4-083, #884); Rentabilidad del comercio (SSD-RNT-001, #880)",
       "priority": "P3",
       "sources": [
         "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-RPT-001_Reporting_Analytics_v0.1.md"
@@ -12016,7 +12016,7 @@
       "surface": "Plataforma",
       "level": "🟩",
       "decisions": "APROBADAS (D-PLT-03 B 2026-12-26; las demás A 2026-12-28)",
-      "implementation": "IMPLEMENTED (AS-IS); cambios del diseño con nombre en la auditoría (D-PLT-09, #753); MFA para toda la plataforma (D-PLT-01, #765)",
+      "implementation": "IMPLEMENTED (AS-IS); cambios del diseño con nombre en la auditoría (D-PLT-09, #753); MFA para toda la plataforma (D-PLT-01, #765); planes y suscripciones a Wapsell (OR-B4-074 a 076), con cobro automático a la espera de las credenciales de Mercado Pago en producción; facturas de Wapsell en PDF (OR-B4-086, #898)",
       "priority": "P3",
       "sources": [
         "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SPEC-PLT-001_Platform_Administration_v0.1.md"
@@ -13877,7 +13877,7 @@
       "surface": "Panel",
       "level": "🟩",
       "decisions": "APROBADAS 2026-12-22 y 2026-12-23 (D-ALTA-01..11; 03 C, resto A)",
-      "implementation": "NOT_STARTED (extiende P-CAT-01 y reutiliza SSD-INV-QR-001)",
+      "implementation": "IN_PROGRESS (primera etapa, alta en pasos sin IA, en producción desde el 2026-12-23; datos sugeridos por código desde el catálogo base, D-ALTA-04, en #681; extiende P-CAT-01 y reutiliza SSD-INV-QR-001)",
       "priority": "P1",
       "sources": [
         "docs/WAPSELL-DOCUMENTATION/06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-CAT-ALTA-001_Alta_Rapida_Productos_v0.1.md"
@@ -15054,11 +15054,11 @@
     {
       "id": "M44",
       "name": "Buscador único (búsqueda, filtros y piezas iguales en todas las pantallas)",
-      "document": "[SSD-SRC-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-SRC-001_Buscador_Unico_v0.1.md) (SSD v0.2, sin esqueleto `ssd-modulo`: transversal)",
+      "document": "[SSD-SRC-001](../../06-SPECIFICATIONS/DRAFTS/DOMAIN-SPECS/SSD-SRC-001_Buscador_Unico_v0.1.md) (SSD v0.1, sin esqueleto `ssd-modulo`: transversal)",
       "surface": "Ambos",
       "level": "🟧",
       "decisions": "APROBADAS D-SRC-01..07 (2026-12-30)",
-      "implementation": "IN_PROGRESS",
+      "implementation": "IN_PROGRESS (etapa 1, base y Productos, en #850; corrección en #878)",
       "priority": "P1",
       "sources": [
         "SSD-SRC-001 §6, §8 y §10 (buscador único, transversal; sin catálogo §13)"

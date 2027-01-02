@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { PlanWapsell, PrismaClient } from '@prisma/client';
+import { ROLE_PERMISSIONS } from '../authorization/canonical-permissions';
 import { createTemplateRows } from '../authorization/business-roles';
 import { planOffers, profileOf, type RoleProfile } from '../authorization/role-library';
 import type { INVITABLE_ROLES } from '../invitations/dto/create-invitation.dto';
@@ -24,6 +25,7 @@ export interface GrantedRole {
   rolNegocioId: string | null;
   /** The stored role's name, null for a fixed one. */
   nombre: string | null;
+  permisos: readonly string[];
 }
 
 /** A RolNegocio row read with ROLE_FOR_GRANT. */
@@ -97,14 +99,52 @@ export async function resolveGrant(
   if (choice.rol) {
     const refusal = grantRefusal(granter, choice.rol);
     if (refusal) throw new ForbiddenException(refusal);
-    return { role: choice.rol, rolNegocioId: null, nombre: null };
+    return {
+      role: choice.rol,
+      rolNegocioId: null,
+      nombre: null,
+      permisos: ROLE_PERMISSIONS[choice.rol],
+    };
   }
   const row = choice.perfil
     ? await profileRow(granter, choice.perfil, source)
     : await source.byId(choice.rolNegocioId);
   if (!row) throw new NotFoundException('Ese rol no existe en este negocio');
-  await assertGrantable(granter, asStored(row), source);
-  return { role: row.base as AssignableRole, rolNegocioId: row.id, nombre: row.nombre };
+  const stored = asStored(row);
+  await assertGrantable(granter, stored, source);
+  return {
+    role: row.base as AssignableRole,
+    rolNegocioId: row.id,
+    nombre: row.nombre,
+    permisos: stored.permisos,
+  };
+}
+
+/**
+ * OR-B4-088 D-PRO-03 A — the profile added to someone's main role, under the same rules as giving
+ * it as the main one. A fixed role is added through its row in the Business; the Administrador
+ * (and the Owner) already hold everything the others do, so they are never added.
+ */
+export async function resolveAddedProfile(
+  granter: Granter,
+  choice: RoleChoice,
+  source: RoleSource,
+): Promise<{ rolId: string; codigo: string | null; nombre: string; permisos: readonly string[] }> {
+  if (choice.rol === 'ADMIN') {
+    throw new BadRequestException('El Administrador ya incluye al resto: dalo como rol principal');
+  }
+  const granted = await resolveGrant(granter, choice, source);
+  if (granted.rolNegocioId) {
+    return {
+      rolId: granted.rolNegocioId,
+      codigo: null,
+      nombre: granted.nombre ?? '',
+      permisos: granted.permisos,
+    };
+  }
+  const row = await source.byCode(granted.role);
+  if (!row?.activo) throw new NotFoundException('Ese rol no existe en este negocio');
+  return { rolId: row.id, codigo: row.codigo, nombre: row.nombre, permisos: granted.permisos };
 }
 
 const asStored = (row: RoleRow) => ({ ...row, permisos: row.Permisos.map((p) => p.permiso) });

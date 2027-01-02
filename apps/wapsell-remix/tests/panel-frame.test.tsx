@@ -18,6 +18,18 @@ describe('panel frame sizes', () => {
     expect(panel).toMatch(/\.ws-panel__toolbar\s*\{[^}]*height:\s*var\(--panel-toolbar-h\)/);
   });
 
+  it('D-UI-02 A: the toolbar is 68px on phone and tablet', () => {
+    const base = panel.slice(0, panel.indexOf('@media'));
+    expect(base).toMatch(/--panel-toolbar-h:\s*68px/);
+    expect(strip('courier.css')).toMatch(/var\(--panel-toolbar-h,\s*68px\)/);
+  });
+
+  it('D-UI-03 C: the list and its detail stack 12px apart on a phone, 16px from 768px, 7/5 from 1280px', () => {
+    expect(panel).toMatch(/\.ws-workspace\s*\{[^}]*gap:\s*var\(--space-12\)/);
+    expect(panel).toMatch(/@media \(min-width: 768px\)\s*\{\s*\.ws-workspace\s*\{\s*gap:\s*var\(--space-16\);\s*\}\s*\}/);
+    expect(panel).toMatch(/grid-template-columns:\s*minmax\(0, 7fr\) minmax\(0, 5fr\)/);
+  });
+
   it('places everything under the toolbar from the same height (no hard-coded 64px toolbar)', () => {
     for (const sheet of [panel, strip('courier.css')]) {
       expect(sheet).not.toMatch(/top:\s*64px/);

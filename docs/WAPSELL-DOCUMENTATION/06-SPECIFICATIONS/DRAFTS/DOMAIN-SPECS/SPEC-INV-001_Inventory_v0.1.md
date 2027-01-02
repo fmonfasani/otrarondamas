@@ -24,6 +24,9 @@
 | 0.3 | 2026-12-21 | El Owner aprueba D-INV-01..09 con la opción A («Catálogo, apruebo las A», 2026-12-21 05:06 UTC). §37.2 pasa a APROBADA y los elementos que esperaban esas decisiones pasan de PENDIENTE a PROPUESTO. Nada de esto está implementado todavía; el orden de desarrollo está en `00-GOVERNANCE/PROJECT-STATUS/03-ROADMAP-DESARROLLO.md` |
 | 0.4 | 2027-01-01 | D-INV-04 implementado (PR aparte): `tipoMovimiento` pasa a enumerado `ENTRADA`/`SALIDA` y se agrega `causa` (enumerado `CausaMovimiento`: venta, compra, devolución, anulación, carga inicial, conteo, rotura, vencimiento, robo o pérdida, consumo interno, error de carga, otro). `motivo` queda como detalle en texto. La lista une la aprobada con los motivos que ya tenía el panel (decisión del Owner, 2027-01-01); «Entrega fallida» pasa a anulación. La migración convierte los textos actuales y se frena si hay un tipo que no sea Entrada o Salida; medir antes con `13-AUDIT/D-INV-04-MOVIMIENTOS-TEXTOS.sql` |
 | 0.5 | 2027-01-02 | D-INV-01, primer módulo (roadmap 2.4): `InventoryService.returnToLots` es el comando que suma a un lote existente y escribe su movimiento de entrada; devoluciones lo usa y ya no escribe `Lote` ni `MovimientoStock`. `inventory/lot-writers.spec.ts` lista los módulos que todavía escriben (ventas, pedidos, compras) y sólo puede achicarse |
+| 0.6 | 2027-01-02 | D-INV-01, segundo módulo: la anulación de una venta (D-SAL-02) devuelve el stock por `returnToLots`; ventas ya no escribe `Lote` ni `MovimientoStock`. Un movimiento de salida sin lote (datos viejos) sólo anota su entrada, como antes |
+| 0.7 | 2027-01-02 | D-INV-01, tercer módulo: la cancelación de un pedido y la entrega fallida devuelven el stock neto de cada lote por `returnToLots`; pedidos ya no escribe `Lote` ni `MovimientoStock`. Falta compras (con D-PROC-19) |
+| 0.8 | 2027-01-02 | D-INV-01 completo con D-PROC-19 A: la recepción de compra crea su lote por `receiveIntoNewLot` y la devolución al proveedor descuenta por `takeFromLots`. Ningún módulo fuera de Inventario escribe `Lote` ni `MovimientoStock`; `lot-writers.spec.ts` lo controla |
 
 ## 2. Resumen ejecutivo
 
@@ -120,7 +123,7 @@ flowchart LR
 | CAT → INV | Shared Kernel: `Producto` y `Presentacion`; `stockMinimo` y `controlaVencimiento` en `Producto` | EXISTENTE |
 | SAL, ORD → INV | `InventoryService.deductStock` dentro de la transacción del llamador | EXISTENTE |
 | ORD → INV (reservas) | `reservedByProduct` lee `PedidoItem` por estado | EXISTENTE |
-| PROC, ORD, SAL → INV (entradas y reversas) | Escriben `Lote` y `MovimientoStock` directamente; DEV ya usa `returnToLots` (2027-01-02) | EXISTENTE (D-INV-01, en curso) |
+| PROC, DEV, ORD, SAL → INV (entradas y reversas) | Por los comandos de `InventoryService` (`deductStock`, `returnToLots`, `receiveIntoNewLot`, `takeFromLots`) en la misma transacción | EXISTENTE (D-INV-01, 2027-01-02) |
 | INV → PI | `order-integrity.service.ts` compara movimientos con pedidos | EXISTENTE |
 
 ## 9. Dependencias con otros dominios
@@ -176,7 +179,7 @@ flowchart LR
 
 | Proceso | Cambio | Estado |
 |---|---|---|
-| P-INV-04 | Toda escritura de stock por comandos de `InventoryService` | EN CURSO (D-INV-01 A): devoluciones hecho 2027-01-02; faltan ventas, pedidos y compras |
+| P-INV-04 | Toda escritura de stock por comandos de `InventoryService` | EXISTENTE (D-INV-01 A, 2027-01-02, en cuatro PR) |
 | P-INV-03 | Reservas calculadas o tabla de reservas | PROPUESTO (D-INV-02 A, aprobada 2026-12-21) |
 | Ubicaciones | Abrirlas con transferencias o mantener una sola | PROPUESTO (D-INV-03 A, aprobada 2026-12-21) |
 | Movimientos | Tipo y causa como enumerados; el motivo queda como detalle | EXISTENTE (D-INV-04 A, 2027-01-01) |

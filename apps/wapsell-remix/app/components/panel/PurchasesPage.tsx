@@ -28,16 +28,26 @@ import {
   type Supplier,
   activeSuppliers,
   DOCUMENT_KINDS,
-  DUE_GROUPS,
   receivedValue,
-  type Payables,
   type SupplierDocument,
   type SupplierComparison,
   overCheapest,
 } from '~/utils/inventory';
 import type { loader as businessLoader } from '~/routes/_business';
 import type { purchasesAction, purchasesLoader } from '~/services/purchases.server';
+import { useListParams } from './ListSearch';
 import { KpiCards, PageHeader } from './PageParts';
+import {
+  DocumentCards,
+  DocumentSearchList,
+  PayableCards,
+  PayableSearchList,
+  PurchaseCards,
+  PurchaseSearchList,
+  SupplierCards,
+  SupplierSearchList,
+  recordHref,
+} from './PurchaseLists';
 import { SupplierDocumentLoader } from './SupplierDocumentLoader';
 import {
   learnedList,
@@ -55,16 +65,42 @@ import {
   type SupplierReturn,
 } from '~/utils/supplier-payments';
 
-/** The cards: purchases still to receive, drafts, and what was bought in the last 30 days. */
+/**
+ * The cards: purchases still to receive, drafts, and what was bought in the last 30 days: today
+ * and the 29 before in Argentina, without what was cancelled, the same as the list of purchases.
+ */
 export function purchaseKpis(purchases: ReadonlyArray<Pick<Purchase, 'estado' | 'total' | 'fechaOrden'>>, now = new Date()) {
-  const since = now.getTime() - 30 * 86_400_000;
+  const day = 86_400_000;
+  const midnight = 3 * 3_600_000;
+  const since = Math.floor((now.getTime() - midnight) / day) * day + midnight - 29 * day;
   return {
     open: purchases.filter((p) => p.estado === 'EMITIDA' || p.estado === 'RECEPCION_PARCIAL').length,
     drafts: purchases.filter((p) => p.estado === 'BORRADOR').length,
     last30: purchases
-      .filter((p) => p.estado !== 'BORRADOR' && Date.parse(p.fechaOrden) >= since)
+      .filter((p) => p.estado !== 'BORRADOR' && p.estado !== 'CANCELADA' && Date.parse(p.fechaOrden) >= since)
       .reduce((sum, p) => sum + Number(p.total || 0), 0),
   };
+}
+
+/** The number cards of the tab in sight: the ones of its list, or the orders' where there is none. */
+function TabCards() {
+  const data = useLoaderData<typeof purchasesLoader>();
+  if (data.purchaseList) return <PurchaseCards list={data.purchaseList} />;
+  if (data.supplierList) return <SupplierCards list={data.supplierList} />;
+  if (data.documentList) return <DocumentCards list={data.documentList} />;
+  if (data.payableList) return <PayableCards list={data.payableList} />;
+  const kpis = purchaseKpis(data.purchases);
+  return (
+    <KpiCards
+      label="Tus compras"
+      items={[
+        { icon: Truck, tone: 'blue', value: kpis.open, label: 'Por recibir', note: 'emitidas o recibidas en parte' },
+        { icon: FileText, tone: 'neutral', value: kpis.drafts, label: 'Borradores' },
+        { icon: Users, tone: 'green', value: data.suppliers.length, label: 'Proveedores' },
+        { icon: CircleDollarSign, tone: 'orange', value: formatMoney(kpis.last30), label: 'Comprado', note: 'últimos 30 días' },
+      ]}
+    />
+  );
 }
 
 /** Compras: suppliers, purchase orders (draft → issued) and goods receipt into stock. */
@@ -76,7 +112,15 @@ export function PurchasesPage() {
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const base = `/panel/compras`;
+  const { params } = useListParams();
   const tab = data.tab;
+  const opened = tab === 'proveedores' ? data.supplierId : data.selectedId;
+  // On a phone the record opens above the list: it is brought into view, as in Productos.
+  useEffect(() => {
+    if (!opened || !window.matchMedia('(max-width: 1023px)').matches) return;
+    document.getElementById(tab === 'proveedores' ? 'supplier-title' : 'purchase-title')
+      ?.closest('.ws-card')?.scrollIntoView({ block: 'start' });
+  }, [opened, tab]);
   const supplier = data.suppliers.find((s) => s.id === data.supplierId) ?? null;
   const productName = (id: string) => data.products.find((p) => p.id === id)?.nombre ?? 'Producto';
   const controlsExpiry = (id: string) => Boolean(data.products.find((p) => p.id === id)?.controlaVencimiento);
@@ -97,54 +141,30 @@ export function PurchasesPage() {
         title="Compras"
         lead="Pedidos a proveedores y recepción de mercadería. Al recibir, el stock entra al inventario."
         action={
-          can.purchases && activeSuppliers(data.suppliers).length > 0 ? (
+          tab === 'facturas' ? (
+            <Link className="ws-button ws-button--primary ws-button--auto" to={`${base}/documentos`}>
+              <Plus size={16} aria-hidden="true" /> {can.purchases ? 'Cargar factura' : 'Últimos documentos'}
+            </Link>
+          ) : can.purchases && activeSuppliers(data.suppliers).length > 0 ? (
             <Link className="ws-button ws-button--primary ws-button--auto" to={`${base}?nueva=1`}>
               <Plus size={16} aria-hidden="true" /> Nueva compra
             </Link>
           ) : null
         }
       />
-      {data.available ? (
-        <KpiCards
-          label="Tus compras"
-          items={[
-            { icon: Truck, tone: 'blue', value: purchaseKpis(data.purchases).open, label: 'Por recibir', note: 'emitidas o recibidas en parte' },
-            { icon: FileText, tone: 'neutral', value: purchaseKpis(data.purchases).drafts, label: 'Borradores' },
-            { icon: Users, tone: 'green', value: data.suppliers.length, label: 'Proveedores' },
-            { icon: CircleDollarSign, tone: 'orange', value: formatMoney(purchaseKpis(data.purchases).last30), label: 'Comprado', note: 'últimos 30 días' },
-          ]}
-        />
-      ) : null}
-
+      <TabCards />
       {result && (result.ok ? <output className="ws-success-note">{result.message}</output> : <p className="ws-alert" role="alert">{result.message}</p>)}
 
 
       {tab === 'proveedores' || data.suppliers.length === 0 ? (
         <div className="ws-columns">
-          <section className="ws-card" aria-labelledby="suppliers-title">
-            <h2 id="suppliers-title" className="ws-card__title">Proveedores</h2>
-            {data.suppliers.length === 0 ? (
-              <div className="ws-empty"><b>Todavía no hay proveedores.</b>Agrega el primero para poder cargar compras.</div>
-            ) : (
-              <div className="ws-list">
-                {data.suppliers.map((s) => (
-                  <Link key={s.id} className={`ws-list__row${s.id === data.supplierId ? ' is-selected' : ''}`} to={`${base}/proveedores?p=${s.id}`}>
-                    <span className="ws-list__main">
-                      <b>
-                        {s.nombre}
-                        {s.activo === false && <> <span className="ws-pill ws-pill--warning">Dado de baja</span></>}
-                      </b>
-                      <span>
-                        {[formatCuit(s.cuit) ? `CUIT ${formatCuit(s.cuit)}` : null, paymentTerms(s.plazoPagoDias), s.telefono, s.email]
-                          .filter(Boolean)
-                          .join(' · ') || 'Sin datos de contacto'}
-                      </span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </section>
+          {data.supplierList ? (
+            <SupplierSearchList list={data.supplierList} selectedId={data.supplierId} />
+          ) : (
+            <section className="ws-card" aria-label="Proveedores">
+              <div className="ws-empty"><b>Todavía no hay proveedores.</b>Agregá el primero para poder cargar compras.</div>
+            </section>
+          )}
           {supplier ? (
             <SupplierRecord
               supplier={supplier}
@@ -153,7 +173,7 @@ export function PurchasesPage() {
               catalog={data.products}
               canEdit={can.purchases}
               busy={busy}
-              close={`${base}/proveedores`}
+              close={recordHref(params, 'p', null)}
             />
           ) : can.purchases && (
             <section className="ws-card" aria-labelledby="new-supplier">
@@ -180,7 +200,9 @@ export function PurchasesPage() {
           )}
         </div>
       ) : tab === 'a-pagar' ? (
-        <PayablesView payables={data.payables} />
+        data.payableList && <PayableSearchList list={data.payableList} />
+      ) : tab === 'facturas' ? (
+        data.documentList && <DocumentSearchList list={data.documentList} canEdit={can.purchases} />
       ) : tab === 'documentos' ? (
         <SupplierDocumentLoader
           suppliers={data.suppliers}
@@ -208,46 +230,13 @@ export function PurchasesPage() {
         <NewPurchase suppliers={data.suppliers} products={data.products} busy={busy} close={base} />
       ) : (
         <div className={`ws-catalog ws-catalog--two${data.selected ? ' has-editor' : ''}`}>
-          <section className="ws-card" aria-label="Compras">
-            {data.purchases.length === 0 ? (
-              <div className="ws-empty"><b>Todavía no hay compras.</b>Usa "Nueva compra" para pedir mercadería a un proveedor.</div>
-            ) : (
-              <div className="ws-table-wrap">
-                <table className="ws-table">
-                  <thead>
-                    <tr>
-                      <th>Proveedor</th>
-                      <th>Fecha</th>
-                      <th className="is-num">Total</th>
-                      <th>Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.purchases.map((purchase) => {
-                      const state = PURCHASE_STATES[purchase.estado];
-                      return (
-                        <tr key={purchase.id} className={purchase.id === data.selectedId ? 'is-selected' : undefined}>
-                          <td>
-                            <Link className="ws-catalog__name" to={`${base}?c=${purchase.id}`}>{purchase.Proveedor.nombre}</Link>
-                            <small className="ws-catalog__brand">{purchaseNumberLabel(purchase)} · {purchase.CompraItem.length} {purchase.CompraItem.length === 1 ? 'producto' : 'productos'}</small>
-                          </td>
-                          <td>{formatDateTime(purchase.fechaOrden)}</td>
-                          <td className="is-num">{formatMoney(purchase.total)}</td>
-                          <td><span className={`ws-chip ws-chip--${state.tone}`}>{state.label}</span></td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+          {data.purchaseList && <PurchaseSearchList list={data.purchaseList} selectedId={data.selectedId} />}
 
           {data.selected && (
             <aside className="ws-card ws-catalog__editor ws-catalog__editor--wide" aria-labelledby="purchase-title">
               <div className="ws-card__head">
                 <h2 id="purchase-title" className="ws-card__title">{data.selected.numero ? `${purchaseNumberLabel(data.selected)} · ` : ''}Compra a {data.selected.Proveedor.nombre}</h2>
-                <Link className="ws-icon-button" to={base} aria-label="Cerrar"><X size={18} aria-hidden="true" /></Link>
+                <Link className="ws-icon-button" to={recordHref(params, 'c', null)} preventScrollReset aria-label="Cerrar"><X size={18} aria-hidden="true" /></Link>
               </div>
               <p className="ws-meta">
                 <span>{formatDateTime(data.selected.fechaOrden)} · Total {formatMoney(data.selected.total)}</span>
@@ -1345,67 +1334,6 @@ function SupplierReturns({
           )}
         </Form>
       )}
-    </section>
-  );
-}
-
-/** D-PROC-20 / PROC-V14: what is owed to suppliers, overdue first. */
-function PayablesView({ payables }: Readonly<{ payables: Payables | null }>) {
-  if (!payables) {
-    return <p className="ws-alert" role="alert">No pudimos cargar lo que hay que pagar.</p>;
-  }
-  if (payables.ordenes.length === 0) {
-    return <div className="ws-card"><div className="ws-empty"><b>No le debés nada a nadie.</b>Cuando recibas mercadería, la deuda aparece acá.</div></div>;
-  }
-  return (
-    <section className="ws-card" aria-label="A pagar">
-      <p className="ws-meta">
-        <span>Total {formatMoney(payables.total)}</span>
-        <span>Vencido {formatMoney(payables.vencido)}</span>
-        <span>Esta semana {formatMoney(payables.estaSemana)}</span>
-      </p>
-      {DUE_GROUPS.map((group) => {
-        const rows = payables.ordenes.filter((row) => row.grupo === group.key);
-        if (rows.length === 0) return null;
-        return (
-          <div key={group.key}>
-            <h2 className="ws-card__title">{group.label}</h2>
-            <div className="ws-table-wrap">
-              <table className="ws-table">
-                <thead>
-                  <tr>
-                    <th>Proveedor</th>
-                    <th>Vence</th>
-                    <th className="is-num">Saldo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.compraId}>
-                      <td>
-                        <Link className="ws-catalog__name" to={`/panel/compras?c=${row.compraId}`}>{row.proveedor.nombre}</Link>
-                        <small className="ws-catalog__brand">
-                          {purchaseNumberLabel(row)}
-                          {row.documento ? ` · ${row.documento}` : ' · sin factura'}
-                        </small>
-                      </td>
-                      <td>
-                        {dayLabel(row.vencimiento)}
-                        {row.diasAtraso > 0 ? <small> · {row.diasAtraso} {row.diasAtraso === 1 ? 'día' : 'días'} de atraso</small> : null}
-                      </td>
-                      <td className="is-num">
-                        {formatMoney(row.saldo)}
-                        <br />
-                        <Link className="ws-catalog__brand" to={`/panel/compras?c=${row.compraId}#pay-title`}>Pagar</Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        );
-      })}
     </section>
   );
 }

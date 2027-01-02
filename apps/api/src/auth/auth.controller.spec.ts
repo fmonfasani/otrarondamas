@@ -285,6 +285,7 @@ describe('AuthController GET /auth/me', () => {
           include: { Permiso: { select: { nombre: true } } },
         },
         RolNegocio: WITH_STORED_ROLE.RolNegocio,
+        Perfiles: WITH_STORED_ROLE.Perfiles,
       },
     });
     // OR-B4-084: no stored role, so what they can do comes from the fixed matrix.

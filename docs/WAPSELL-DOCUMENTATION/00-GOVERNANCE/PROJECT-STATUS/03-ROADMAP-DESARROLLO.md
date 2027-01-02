@@ -114,10 +114,10 @@ D-CAT-01..09 y D-INV-01..09 quedaron aprobadas el 2026-12-21 con la opción A.
 | 2.2 | Código de barras único en `Producto` (índice parcial) más el control contra presentaciones | D-CAT-08 (según el resultado de 1.5) | Catálogo | Sí |
 | 2.3 | Tipo y motivo de movimiento como enumerados | D-INV-04 | Inventario y los seis escritores | Sí, con mapeo de los textos actuales |
 | 2.4 | Un solo escritor de lotes, un módulo por PR: devoluciones, ventas, pedidos y, al final, compras | D-INV-01 + D-PROC-19 | `devoluciones`, `sales`, `orders`, `purchases` | No |
-| 2.5 | Ola 0 del panel desde la rama `feat/panel-ola0-base` | D-UI-01..03 (aprobadas 2026-12-18) | `PageParts.tsx`, `panel.css` | No |
-| 2.6 | Normalizar Inventario: `PageHeader` y pestañas Stock, Alertas, Carga inicial y Conteo | D-INV-08 | Panel | No |
-| 2.7 | Normalizar Mercadería por grupos: productos; precios y ofertas; carga (importar, catálogo base, actualizaciones, propuestas); resto | D-CAT-07 | Panel | No |
-| 2.8 | Normalizar Ventas: `PageHeader` en `ventas_.$id`, filtros y paginación en `ventas` | 02-ROADMAP Ola 1.4 | Panel | No |
+| 2.5 | Ola 0 del panel desde la rama `feat/panel-ola0-base` | D-UI-01..03 (aprobadas 2026-12-18) | `PageParts.tsx`, `panel.css` | No. **2027-01-02:** D-UI-01 ya estaba (`.ws-workspace`); D-UI-02 y D-UI-03 en PR |
+| 2.6 | Normalizar Inventario: `PageHeader` y pestañas Stock, Alertas, Carga inicial y Conteo | D-INV-08 | Panel | No. **2027-01-02:** ya tenía `PageHeader`; el Owner eligió sumar sólo la pestaña «Carga inicial» (las alertas quedan como tarjetas que filtran), en PR aparte |
+| 2.7 | Normalizar Mercadería por grupos: productos; precios y ofertas; carga (importar, catálogo base, actualizaciones, propuestas); resto | D-CAT-07 | Panel | No. **2027-01-02:** hecho por el trabajo del 02-ROADMAP; sólo «Nuevo producto» (alta rápida) arma su encabezado a mano porque lleva el enlace «← Productos», que `PageHeader` no tiene. Las otras rutas sin `PageHeader` descargan archivos |
+| 2.8 | Normalizar Ventas: `PageHeader` en `ventas_.$id`, filtros y paginación en `ventas` | 02-ROADMAP Ola 1.4 | Panel | No. **2027-01-02:** hecho: el historial tiene `PageHeader`, filtros y paginación; `ventas_.$id` queda exento (D-UI-06 A, Owner 2026-12-29) |
 
 ### Ola 3: espera piezas de afuera
 

@@ -83,7 +83,7 @@ test('compra de punta a punta: proveedor, orden, recepción, pago, devolución y
 
   await test.step('«A pagar» muestra lo que queda', async () => {
     await page.goto('/panel/compras/a-pagar');
-    const row = page.locator('tr', { hasText: supplier });
+    const row = page.locator('.ws-hit__row', { hasText: supplier });
     await expect(row).toContainText(/\$\s*4\.000,00/);
     await fitsTheScreen(page);
   });

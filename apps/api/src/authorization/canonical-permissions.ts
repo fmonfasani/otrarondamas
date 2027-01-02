@@ -236,48 +236,111 @@ export interface RoleHolder {
   storedPermissions: readonly string[] | null;
 }
 
-/** What to read next to `role`/`rol` in a Membership or Usuario, for holderOf. */
-export const WITH_STORED_ROLE = {
-  rolNegocioId: true,
-  RolNegocio: {
-    select: {
-      codigo: true,
-      nombre: true,
-      activo: true,
-      Permisos: { select: { permiso: true } },
-    },
+const ROLE_ROW = {
+  select: {
+    codigo: true,
+    nombre: true,
+    activo: true,
+    Permisos: { select: { permiso: true } },
   },
 } as const;
 
+/**
+ * What to read next to `role`/`rol` in a Membership or Usuario, for holderOf: the stored role and
+ * the profiles added to it (OR-B4-088 D-PRO-03).
+ */
+export const WITH_STORED_ROLE = {
+  rolNegocioId: true,
+  RolNegocio: ROLE_ROW,
+  Perfiles: {
+    where: { bajaAt: null },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, rolId: true, hasta: true, Rol: ROLE_ROW },
+  },
+} as const;
+
+export interface RoleRowPermissions {
+  activo: boolean;
+  Permisos: ReadonlyArray<{ permiso: string }>;
+}
+
+/** A profile someone holds besides their main role. */
+export interface AddedProfileRow {
+  hasta: Date | null;
+  Rol: RoleRowPermissions & { codigo: string };
+}
+
 export interface StoredRoleRow {
   rolNegocioId: string | null;
-  RolNegocio: { activo: boolean; Permisos: ReadonlyArray<{ permiso: string }> } | null;
+  RolNegocio: RoleRowPermissions | null;
+  Perfiles: ReadonlyArray<AddedProfileRow>;
+}
+
+type RoleName = { role: string } | { rol: string };
+const roleNameOf = (row: RoleName) => ('role' in row ? row.role : row.rol);
+
+/** The added profiles that count now: the ones whose end date has not passed. */
+export function profilesInForce<T extends { hasta: Date | null }>(
+  row: { Perfiles?: ReadonlyArray<T> },
+  now = new Date(),
+): T[] {
+  return (row.Perfiles ?? []).filter((p) => p.hasta === null || p.hasta > now);
 }
 
 /**
- * The permissions of the stored role in a row; null when they have none. Fails closed: a role that
- * was removed, or that could not be read, holds nothing (it never falls back to the base role).
+ * What an added profile lets do. One of the five fixed roles means the approved matrix, as when it
+ * is the main one (D-PRO-01), not its row; a removed profile holds nothing.
  */
-export function storedPermissionsOf(row: StoredRoleRow): readonly string[] | null {
+export function profilePermissions(rol: AddedProfileRow['Rol']): readonly string[] {
+  if (!rol.activo) return [];
+  if ((ROLES as readonly string[]).includes(rol.codigo))
+    return ROLE_PERMISSIONS[rol.codigo as Role];
+  return rol.Permisos.map((p) => p.permiso);
+}
+
+/** The main stored role's permissions; null with a fixed one. */
+function mainPermissions(row: Pick<StoredRoleRow, 'rolNegocioId' | 'RolNegocio'>) {
   if (!row.rolNegocioId) return null;
   return row.RolNegocio?.activo ? row.RolNegocio.Permisos.map((p) => p.permiso) : [];
 }
 
+/**
+ * The permissions stored for a person: their stored role's, plus those of each added profile in
+ * force. Null when they only have a fixed role, so the matrix decides. Fails closed: a role that
+ * was removed, or that could not be read, holds nothing (it never falls back to the base role).
+ */
+export function storedPermissionsOf(row: RoleName & StoredRoleRow): readonly string[] | null {
+  const main = mainPermissions(row);
+  const added = profilesInForce(row);
+  if (added.length === 0) return main;
+  const role = canonicalRoleFor(roleNameOf(row));
+  return [
+    ...new Set([
+      ...(main ?? (role ? ROLE_PERMISSIONS[role] : [])),
+      ...added.flatMap((p) => profilePermissions(p.Rol)),
+    ]),
+  ];
+}
+
 /** The holder behind a Membership or Usuario row read with WITH_STORED_ROLE. */
-export function holderOf(row: ({ role: string } | { rol: string }) & StoredRoleRow): RoleHolder {
+export function holderOf(row: RoleName & StoredRoleRow): RoleHolder {
   return {
-    role: 'role' in row ? row.role : row.rol,
+    role: roleNameOf(row),
     storedPermissions: storedPermissionsOf(row),
   };
 }
 
 /**
  * For what today's roles do without checking a permission (receiving a delivery or a chat): a
- * stored role must hold it; the fixed roles keep behaving as they did.
+ * stored role, or a profile added to it, must hold it; the fixed roles keep behaving as they did.
  */
 export function storedRoleAllows(row: StoredRoleRow, permission: Permission): boolean {
-  const stored = storedPermissionsOf(row);
-  return stored === null || stored.includes(permission);
+  const main = mainPermissions(row);
+  return (
+    main === null ||
+    main.includes(permission) ||
+    profilesInForce(row).some((p) => profilePermissions(p.Rol).includes(permission))
+  );
 }
 
 /** Everything a person holds, for the panel and for «never give more than you have». */

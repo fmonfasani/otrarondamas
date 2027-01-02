@@ -47,6 +47,8 @@ export interface RangeFilter {
   label: string;
   min: string;
   max: string;
+  /** Money when it is not said. */
+  kind?: 'date';
 }
 
 /** One tap for the most used filters. */
@@ -229,14 +231,11 @@ export function appliedFilters(params: URLSearchParams, def: ListSearchDefinitio
     applied.push({ id: choice.key, group: choice.label, label: chosen.label, without: withValue(params, choice.key, null) });
   }
   for (const range of def.ranges) {
-    const [min, max] = [amount(params.get(range.min)), amount(params.get(range.max))];
+    const read = range.kind === 'date' ? dayText : amountText;
+    const [min, max] = [read(params.get(range.min)), read(params.get(range.max))];
     if (min === null && max === null) continue;
-    const label =
-      min !== null && max !== null
-        ? `${PESOS.format(min)} a ${PESOS.format(max)}`
-        : min !== null
-          ? `desde ${PESOS.format(min)}`
-          : `hasta ${PESOS.format(max as number)}`;
+    let label = min === null ? `hasta ${max}` : `desde ${min}`;
+    if (min !== null && max !== null) label = `${min} a ${max}`;
     applied.push({ id: range.min, group: range.label, label, without: withValue(withValue(params, range.min, null), range.max, null) });
   }
   return applied;
@@ -247,6 +246,13 @@ function amount(value: string | null): number | null {
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
+
+const amountText = (value: string | null) => {
+  const n = amount(value);
+  return n === null ? null : PESOS.format(n);
+};
+/** «2027-01-02» as it is read; what is not a day filters nothing. */
+const dayText = (value: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split('-').reverse().join('/') : null);
 
 /** A filter nobody could use here is not shown: no options, or only «sin dato». */
 export const isUseful = (key: string, options: SearchOptions, params: URLSearchParams) =>
