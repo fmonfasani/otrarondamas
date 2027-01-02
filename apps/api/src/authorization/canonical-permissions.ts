@@ -64,6 +64,11 @@ export const PERMISSIONS = [
   // SSD-ATR-001 §6: what each creator sells; propose, pause and end their codes. Owner and Admin.
   'ATTRIBUTION_VIEW',
   'ATTRIBUTION_MANAGE',
+  // SSD-COL-001 §6 (D-COL-04 A): campaigns with creators. The Encargado sees them and approves what
+  // was delivered; only the Owner and the Admin commit the business to an agreement.
+  'CAMPAIGNS_VIEW',
+  'CAMPAIGNS_MANAGE',
+  'CAMPAIGNS_APPROVE_DELIVERABLES',
   // SSD-SUC-001 §6: see the branches one works in (Owner and Admin); create, edit and close them,
   // and say who works in each (the Owner's alone for now).
   'BRANCHES_VIEW',

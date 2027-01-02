@@ -1052,6 +1052,31 @@ export const MODULES: readonly Modulo[] = [
           },
         ],
       },
+      {
+        clave: 'campanas',
+        nombre: 'Campañas con creadores',
+        // No screen yet: it becomes '/campanas' with the panel's.
+        ruta: '#campanas',
+        subfunciones: [
+          {
+            clave: 'campanas.armar',
+            nombre: 'Armar campañas',
+            senales: [
+              audit('CAMPANA_CREADA', 'CAMPANA_EDITADA', 'CAMPANA_ABIERTA', 'CAMPANA_CANCELADA'),
+            ],
+          },
+          {
+            clave: 'campanas.acordar',
+            nombre: 'Proponer acuerdos a creadores',
+            senales: [audit('ACUERDO_PROPUESTO', 'ACUERDO_RETIRADO', 'ACUERDO_INCUMPLIDO')],
+          },
+          {
+            clave: 'campanas.revisar',
+            nombre: 'Revisar lo que entregan los creadores',
+            senales: [audit('ENTREGABLE_APROBADO', 'ENTREGABLE_CAMBIOS', 'ENTREGABLE_EXTENDIDO')],
+          },
+        ],
+      },
     ],
   },
   {
@@ -1302,6 +1327,17 @@ export const NOT_USAGE_ACTIONS: readonly string[] = [
   // SSD-ATR-001: the creator answers from the App, not someone of the Business.
   'ATRIBUCION_CODIGO_ACEPTADO',
   'ATRIBUCION_CODIGO_RECHAZADO',
+  // SSD-COL-001: the creator's answers, what either of them may do, and what the calendar does.
+  'ACUERDO_CONTRAPROPUESTO',
+  'ACUERDO_ACEPTADO',
+  'ACUERDO_RECHAZADO',
+  'ACUERDO_CANCELADO',
+  'ACUERDO_INICIADO',
+  'ACUERDO_CUMPLIDO',
+  'ENTREGABLE_ENVIADO',
+  'ENTREGABLE_VENCIDO',
+  'CAMPANA_POR_CERRAR',
+  'CAMPANA_CERRADA',
   // OR-B4-074: Mercado Pago's notices and the hourly sweep write these, not a person.
   'SUSCRIPCION_ACTIVA',
   'SUSCRIPCION_EN_MORA',

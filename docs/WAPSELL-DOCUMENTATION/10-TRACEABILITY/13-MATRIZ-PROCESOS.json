@@ -2255,7 +2255,7 @@
       "surface": "Ambos",
       "level": "🟩",
       "decisions": "APROBADAS 2026-12-17 (01-11 A, 12 B)",
-      "implementation": "IN_PROGRESS (tablas con RLS por negocio y por creador)",
+      "implementation": "IN_PROGRESS (tablas con RLS y API de los dos lados, con permisos y control del calendario)",
       "priority": "P0",
       "sources": [
         "docs\\WAPSELL-DOCUMENTATION\\06-SPECIFICATIONS\\DRAFTS\\DOMAIN-SPECS\\SSD-COL-001_Colaboraciones_v0.1.md"

@@ -183,7 +183,28 @@ export type AuditAction =
   | 'ATRIBUCION_CODIGO_RECHAZADO'
   | 'ATRIBUCION_CODIGO_PAUSADO'
   | 'ATRIBUCION_CODIGO_ACTIVADO'
-  | 'ATRIBUCION_CODIGO_BAJA';
+  | 'ATRIBUCION_CODIGO_BAJA'
+  // SSD-COL-001 §31: campaigns with creators.
+  | 'CAMPANA_CREADA'
+  | 'CAMPANA_EDITADA'
+  | 'CAMPANA_ABIERTA'
+  | 'CAMPANA_POR_CERRAR'
+  | 'CAMPANA_CERRADA'
+  | 'CAMPANA_CANCELADA'
+  | 'ACUERDO_PROPUESTO'
+  | 'ACUERDO_CONTRAPROPUESTO'
+  | 'ACUERDO_ACEPTADO'
+  | 'ACUERDO_RECHAZADO'
+  | 'ACUERDO_RETIRADO'
+  | 'ACUERDO_INICIADO'
+  | 'ACUERDO_CUMPLIDO'
+  | 'ACUERDO_INCUMPLIDO'
+  | 'ACUERDO_CANCELADO'
+  | 'ENTREGABLE_ENVIADO'
+  | 'ENTREGABLE_APROBADO'
+  | 'ENTREGABLE_CAMBIOS'
+  | 'ENTREGABLE_EXTENDIDO'
+  | 'ENTREGABLE_VENCIDO';
 
 export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   CUIT_CARGADO: { tema: 'negocio', nombre: 'Cargó el CUIT del negocio' },
@@ -303,6 +324,29 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
     nombre: 'Volvió a activar el código de un creador',
   },
   ATRIBUCION_CODIGO_BAJA: { tema: 'ventas', nombre: 'Se dio de baja el código de un creador' },
+  CAMPANA_CREADA: { tema: 'negocio', nombre: 'Creó una campaña con creadores' },
+  CAMPANA_EDITADA: { tema: 'negocio', nombre: 'Cambió una campaña' },
+  CAMPANA_ABIERTA: { tema: 'negocio', nombre: 'Abrió una campaña' },
+  CAMPANA_POR_CERRAR: { tema: 'negocio', nombre: 'Una campaña terminó con acuerdos pendientes' },
+  CAMPANA_CERRADA: { tema: 'negocio', nombre: 'Se cerró una campaña' },
+  CAMPANA_CANCELADA: { tema: 'negocio', nombre: 'Canceló una campaña' },
+  ACUERDO_PROPUESTO: { tema: 'negocio', nombre: 'Le propuso un acuerdo a un creador' },
+  ACUERDO_CONTRAPROPUESTO: {
+    tema: 'negocio',
+    nombre: 'Se propusieron otros términos en un acuerdo',
+  },
+  ACUERDO_ACEPTADO: { tema: 'negocio', nombre: 'Se aceptó un acuerdo con un creador' },
+  ACUERDO_RECHAZADO: { tema: 'negocio', nombre: 'El creador rechazó un acuerdo' },
+  ACUERDO_RETIRADO: { tema: 'negocio', nombre: 'Retiró la propuesta a un creador' },
+  ACUERDO_INICIADO: { tema: 'negocio', nombre: 'Empezó un acuerdo con un creador' },
+  ACUERDO_CUMPLIDO: { tema: 'negocio', nombre: 'Se cumplió un acuerdo con un creador' },
+  ACUERDO_INCUMPLIDO: { tema: 'negocio', nombre: 'Marcó un acuerdo como incumplido' },
+  ACUERDO_CANCELADO: { tema: 'negocio', nombre: 'Se canceló un acuerdo con un creador' },
+  ENTREGABLE_ENVIADO: { tema: 'negocio', nombre: 'El creador envió una publicación' },
+  ENTREGABLE_APROBADO: { tema: 'negocio', nombre: 'Aprobó una publicación' },
+  ENTREGABLE_CAMBIOS: { tema: 'negocio', nombre: 'Pidió cambios en una publicación' },
+  ENTREGABLE_EXTENDIDO: { tema: 'negocio', nombre: 'Dio más plazo para una publicación' },
+  ENTREGABLE_VENCIDO: { tema: 'negocio', nombre: 'Venció una publicación sin enviar' },
   CAJA_ABIERTA: { tema: 'caja', nombre: 'Abrió la caja' },
   CAJA_MOVIMIENTO: { tema: 'caja', nombre: 'Registró un movimiento de caja' },
   CAJA_ARQUEO: { tema: 'caja', nombre: 'Hizo un arqueo' },
