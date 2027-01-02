@@ -6,7 +6,7 @@ import { signStaffToken } from './helpers/staff-token.fixture';
 import { waitPort } from './helpers/store-catalog.fixture';
 
 /**
- * SSD-SRC-001 stage 1. The search of the Business's products: it filters before cutting the page
+ * SSD-SRC-001 stages 1 and 2. The search of the Business's products: it filters before cutting the page
  * (A5), never sees another Business, and the Vendedor does not get the cost anywhere (D-SRC-05 A).
  */
 describe('SSD-SRC-001 — buscar productos', () => {
@@ -61,8 +61,88 @@ describe('SSD-SRC-001 — buscar productos', () => {
     };
   }
 
-  const get = (who: string, path: string) =>
-    request(BASE).get(`/catalogo/productos${path}`).set('Authorization', people[who].auth);
+  const at = (who: string, path: string) =>
+    request(BASE).get(path).set('Authorization', people[who].auth);
+  const get = (who: string, path: string) => at(who, `/catalogo/productos${path}`);
+
+  /** Stage 2: lots, an offer, an inventory and the trail of both Businesses. */
+  async function stageTwo(drinks: string) {
+    const biscuits = await prisma.producto.findMany({
+      where: { businessId: company, nombre: { startsWith: 'Galletita' } },
+      orderBy: { nombre: 'asc' },
+      select: { id: true },
+    });
+    await prisma.producto.updateMany({
+      where: { id: { in: biscuits.slice(0, 60).map((p) => p.id) } },
+      data: { stockMinimo: 5 },
+    });
+    const DAY = 86_400_000;
+    await prisma.lote.createMany({
+      data: [
+        ...biscuits.map((p) => ({
+          businessId: company,
+          productoId: p.id,
+          numeroLote: '1',
+          cantidad: 2,
+        })),
+        {
+          businessId: company,
+          productoId: coca,
+          numeroLote: 'V',
+          cantidad: 3,
+          vencimiento: new Date(Date.now() + 2 * DAY),
+        },
+      ],
+    });
+    await prisma.oferta.create({
+      data: {
+        businessId: company,
+        nombre: 'Semana de bebidas',
+        tipo: 'PORCENTAJE',
+        descuentoPorcentaje: 20,
+        desde: new Date(Date.now() - DAY),
+        hasta: new Date(Date.now() + DAY),
+        familiaId: drinks,
+      },
+    });
+    const place = { businessId: company, nombre: 'Salón SRC' };
+    const ubicacion =
+      (await prisma.ubicacion.findFirst({ where: { businessId: company } })) ??
+      (await prisma.ubicacion.create({ data: { ...place, principal: true } }));
+    const sesion = await prisma.sesionInventario.create({
+      data: {
+        businessId: company,
+        ubicacionId: ubicacion.id,
+        creadaPorId: people.owner.usuarioId,
+        estado: 'APROBADA',
+        aprobadaAt: new Date(),
+        nota: 'Heladera',
+      },
+    });
+    await prisma.conteoInventario.create({
+      data: {
+        businessId: company,
+        sesionId: sesion.id,
+        productoId: coca,
+        cantidadContada: 3,
+        cantidadTeorica: 5,
+      },
+    });
+    const entry = { accion: 'PRODUCTO_EDITADO', entidadAfectada: 'Producto' };
+    await prisma.auditLog.createMany({
+      data: [
+        { ...entry, businessId: company, usuarioId: people.owner.usuarioId, entidadId: coca },
+        {
+          ...entry,
+          businessId: company,
+          usuarioId: people.seller.usuarioId,
+          entidadId: biscuits[0].id,
+        },
+        { ...entry, businessId: company, usuarioId: people.stranger.usuarioId, entidadId: coca },
+        { ...entry, businessId: other, usuarioId: people.stranger.usuarioId, motivo: 'ajeno' },
+      ],
+    });
+  }
 
   beforeAll(async () => {
     prisma = new PrismaService();
@@ -78,6 +158,7 @@ describe('SSD-SRC-001 — buscar productos', () => {
     other = await business('b');
     await person(company, 'OWNER', 'owner');
     await person(company, 'VENDEDOR', 'seller');
+    await person(other, 'OWNER', 'stranger');
     const drinks = await category(company, 'Bebidas');
     const snacks = await category(company, 'Snacks');
     const foreign = await category(other, 'Bebidas');
@@ -128,6 +209,7 @@ describe('SSD-SRC-001 — buscar productos', () => {
         codigoProveedor: 'DS-77',
       },
     });
+    await stageTwo(drinks.familiaId);
     server = spawnApi({ PORT });
     await waitPort(Number(PORT));
   }, 120000);
@@ -135,6 +217,11 @@ describe('SSD-SRC-001 — buscar productos', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     const where = { businessId: { in: [company, other].filter(Boolean) } };
+    await prisma.auditLog.deleteMany({ where });
+    await prisma.conteoInventario.deleteMany({ where });
+    await prisma.sesionInventario.deleteMany({ where });
+    await prisma.oferta.deleteMany({ where });
+    await prisma.lote.deleteMany({ where });
     await prisma.productoProveedor.deleteMany({ where });
     await prisma.proveedor.deleteMany({ where });
     await prisma.producto.deleteMany({ where });
@@ -191,6 +278,78 @@ describe('SSD-SRC-001 — buscar productos', () => {
       for (const field of COST) expect(product).not.toHaveProperty(field);
     }
     expect((await get('owner', `/${coca}`).expect(200)).body).toHaveProperty('costo');
+  });
+
+  it('Stock: «bajo mínimo» finds every product, not only the first 50 (A6)', async () => {
+    const path = '/inventario/stock/buscar?q=galletita&stock=bajo';
+    const { body } = await at('owner', path).expect(200);
+    expect([body.total, body.paginas, body.filas.length]).toEqual([60, 2, 50]);
+    expect(body.tarjetas).toMatchObject({ activos: 71, 'stock:bajo': 60, 'vencimiento:pronto': 1 });
+    expect(body.filas[0]).toMatchObject({ disponible: 2, stockMinimo: 5, nivel: 'bajo' });
+    const soon = (await at('owner', '/inventario/stock/buscar?vencimiento=pronto').expect(200))
+      .body;
+    expect(soon.filas.map((p: { productoId: string }) => p.productoId)).toEqual([coca]);
+    const counted = (await at('owner', '/inventario/stock/buscar?inventario=30d').expect(200)).body;
+    expect(counted.total).toBe(1);
+  });
+
+  it('Ofertas: an offer for a whole category reaches its products, also for a bulk action', async () => {
+    const { body } = await at('seller', '/ofertas/productos?oferta=vigente').expect(200);
+    expect(body.filas).toHaveLength(1);
+    expect(body.filas[0]).toMatchObject({ id: coca, ofertas: [{ nombre: 'Semana de bebidas' }] });
+    const ids = (await get('owner', '/buscar/ids?vista=ofertas&oferta=sin').expect(200)).body;
+    expect(ids.total).toBe(70);
+    expect(ids.ids).not.toContain(coca);
+  });
+
+  it('Precios: cost and markup, only for who may change prices, and a rule over what is filtered', async () => {
+    const { body } = await at('owner', '/catalogo/precios/productos?costo=cambio').expect(200);
+    expect(body.filas).toMatchObject([{ id: coca, costo: 100, precio: 150, ganancia: 50 }]);
+    await at('seller', '/catalogo/precios/productos').expect(403);
+    const preview = await request(BASE)
+      .post('/catalogo/precios/vista-previa')
+      .set('Authorization', people.owner.auth)
+      .send({ modo: 'porcentaje', valor: 10, redondeo: 1, filtros: 'marca=bagley&pagina=2' })
+      .expect(200);
+    expect(preview.body).toMatchObject({ cambian: 10 });
+    expect(preview.body.productos).toHaveLength(10);
+  });
+
+  it('Etiquetas, Inventarios and Categorías answer with the same shape', async () => {
+    const labels = (await at('owner', '/catalogo/identificacion?qr=sin&q=koka').expect(200)).body;
+    expect(labels.filas).toMatchObject([{ id: coca, qr: null }]);
+    const counts = (await at('owner', '/inventario/sesiones?diferencias=con').expect(200)).body;
+    expect(counts.filas).toMatchObject([{ nota: 'Heladera', productos: 1, conDiferencia: 1 }]);
+    expect((await at('stranger', '/inventario/sesiones').expect(200)).body.total).toBe(0);
+    const categories = (await at('owner', '/catalogo/jerarquia/buscar?q=snaks').expect(200)).body;
+    expect(categories.filas).toMatchObject([{ nombre: 'Snacks', productos: 70 }]);
+    expect(categories.tarjetas).toMatchObject({ todas: 2, sinSubcategorias: 2 });
+    const photos = (await at('owner', '/catalogo/fotos').expect(200)).body;
+    expect(photos.tarjetas).toMatchObject({ fotos: 0, productosSinFoto: 71 });
+  });
+
+  it('Actividad: the Owner sees everyone, the rest only their own, never another Business', async () => {
+    const path = '/auditoria/mercaderia';
+    const all = (await at('owner', path).expect(200)).body;
+    expect(all).toMatchObject({ total: 3, todo: true, tarjetas: { todo: 3, hoy: 3, precios: 3 } });
+    const names = all.opciones.persona.map((o: { etiqueta: string; cantidad: number }) => [
+      o.etiqueta,
+      o.cantidad,
+    ]);
+    expect(names).toEqual([
+      ['owner', 1],
+      ['seller', 1],
+      ['Wapsell', 1],
+    ]);
+    expect(JSON.stringify(all)).not.toContain(people.stranger.usuarioId);
+    expect((await at('owner', `${path}?q=koka`).expect(200)).body.total).toBe(2);
+    expect((await at('owner', `${path}?q=ajeno`).expect(200)).body.total).toBe(0);
+    expect((await at('owner', `${path}?tema=stock`).expect(200)).body.total).toBe(0);
+    const own = (await at('seller', path).expect(200)).body;
+    expect(own).toMatchObject({ total: 1, todo: false, opciones: { persona: [] } });
+    // The filter of a person never opens what is not one's own.
+    const asked = `${path}?persona=${people.owner.usuarioId}`;
+    expect((await at('seller', asked).expect(200)).body.total).toBe(0);
   });
 
   it('asks for a session', () => request(BASE).get('/catalogo/productos/buscar').expect(401));

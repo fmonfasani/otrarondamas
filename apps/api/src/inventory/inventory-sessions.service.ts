@@ -19,8 +19,6 @@ import { StockEntriesService } from './stock-entries.service';
 type CompanyScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
 type CompanyScopedTx = Parameters<Parameters<CompanyScopedClient['$transaction']>[0]>[0];
 
-/** Sessions per page of the history. */
-export const SESSION_PAGE = 30;
 /** Reads shown on a session (the latest). */
 export const LAST_READS = 20;
 
@@ -83,52 +81,6 @@ export class InventorySessionsService {
       return created;
     });
     return this.get(companyId, session.id);
-  }
-
-  async list(companyId: string, options: { estado?: string; pagina?: number }) {
-    const db = this.prismaFactory.forCompany(companyId);
-    const estado = (['ABIERTA', 'CERRADA', 'APROBADA', 'ANULADA'] as const).find(
-      (e) => e === options.estado,
-    );
-    const where: Prisma.SesionInventarioWhereInput = estado ? { estado } : {};
-    const page = Math.max(1, Math.floor(options.pagina ?? 1));
-    const [total, abiertas, cerradas, aprobadas, rows] = await Promise.all([
-      db.sesionInventario.count({ where }),
-      db.sesionInventario.count({ where: { estado: 'ABIERTA' } }),
-      db.sesionInventario.count({ where: { estado: 'CERRADA' } }),
-      db.sesionInventario.count({ where: { estado: 'APROBADA' } }),
-      db.sesionInventario.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip: (page - 1) * SESSION_PAGE,
-        take: SESSION_PAGE,
-        select: {
-          id: true,
-          estado: true,
-          nota: true,
-          createdAt: true,
-          cerradaAt: true,
-          aprobadaAt: true,
-          anuladaAt: true,
-          Ubicacion: { select: { nombre: true } },
-          CreadaPor: { select: { id: true, nombre: true } },
-          _count: { select: { Conteos: true, Lecturas: true } },
-        },
-      }),
-    ]);
-    return {
-      total,
-      pagina: page,
-      porPagina: SESSION_PAGE,
-      resumen: { abiertas, porAprobar: cerradas, aprobadas },
-      sesiones: rows.map(({ _count, Ubicacion, CreadaPor, ...s }) => ({
-        ...s,
-        ubicacion: Ubicacion.nombre,
-        creadaPor: CreadaPor,
-        productos: _count.Conteos,
-        lecturas: _count.Lecturas,
-      })),
-    };
   }
 
   async get(companyId: string, sessionId: string) {

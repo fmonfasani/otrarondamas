@@ -36,6 +36,15 @@ export class BulkPriceDto {
   @IsUUID()
   proveedorId?: string;
 
+  /**
+   * SSD-SRC-001 stage 2: the filters of the Precios screen, as its address has them. With it, the
+   * products are the ones that search finds; the three fields above stay for older callers.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  filtros?: string;
+
   @IsIn(['porcentaje', 'margen'])
   modo: 'porcentaje' | 'margen';
 

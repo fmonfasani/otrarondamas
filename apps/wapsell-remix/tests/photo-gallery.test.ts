@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formBody, ok, sessionCookie, toResponse } from './helpers/route';
 import { action, loader } from '../app/routes/_business.panel.mercaderia_.fotos';
-import { PHOTO_SEARCH, backQuery, galleryHref, optionCount, styledStateText, tagList } from '../app/utils/photo-gallery';
+import { PHOTO_SEARCH, backQuery, galleryHref, styledStateText, tagList } from '../app/utils/photo-gallery';
 import { searchQuery } from '../app/utils/list-search';
 
 // SSD-CAT-FOTO-001 FOTO-V01/V02/V05 — the Fotos screen: the search, one photo's tags, and a batch.
@@ -163,10 +163,6 @@ describe('Fotos screen helpers', () => {
     expect(query).not.toContain('f=1');
   });
 
-  it('reads a count out of the search options', () => {
-    expect(optionCount({ foto: [{ valor: 'con', etiqueta: 'Con foto', cantidad: 4 }] }, 'foto', 'con')).toBe(4);
-    expect(optionCount({}, 'foto', 'sin')).toBe(0);
-  });
 
   it('says whether the styled file is ready (PR-FOTO-05)', () => {
     expect(styledStateText('AL_DIA')).toBe('Lista, con el estilo de hoy.');

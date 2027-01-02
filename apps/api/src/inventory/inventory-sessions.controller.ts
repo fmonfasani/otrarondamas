@@ -19,8 +19,7 @@ import { BusinessContextService } from '../business-context/business-context.ser
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { CorrectCountDto, CreateInventorySessionDto, ScanDto } from './dto/inventory-session.dto';
 import { InventorySessionsService } from './inventory-sessions.service';
-
-const page = (value?: string) => (value && /^\d+$/.test(value) ? Number(value) : 1);
+import { SessionSearchService } from './session-search.service';
 
 /**
  * SSD-INV-QR-001 §10.2 — inventory sessions by scanning. Seeing them follows INVENTORY_VIEW;
@@ -35,6 +34,7 @@ export class InventorySessionsController {
   constructor(
     private readonly businessContext: BusinessContextService,
     private readonly sessions: InventorySessionsService,
+    private readonly sessionSearch: SessionSearchService,
   ) {}
 
   private async companyOf(user: AuthenticatedUser): Promise<string> {
@@ -44,12 +44,9 @@ export class InventorySessionsController {
 
   @CanonicalPermission('INVENTORY_VIEW')
   @Get()
-  async list(
-    @CurrentUser() user: AuthenticatedUser,
-    @Query('estado') estado?: string,
-    @Query('pagina') pagina?: string,
-  ) {
-    return this.sessions.list(await this.companyOf(user), { estado, pagina: page(pagina) });
+  async list(@CurrentUser() user: AuthenticatedUser, @Query() query: Record<string, unknown>) {
+    // SSD-SRC-001 stage 2: the search of every list; what it does not know is ignored.
+    return this.sessionSearch.search(await this.companyOf(user), query);
   }
 
   @CanonicalPermission('INVENTORY_ADJUST')

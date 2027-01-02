@@ -1,27 +1,32 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData } from 'react-router';
-import { ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
+import { Form, useActionData, useLoaderData, useNavigation, useRouteLoaderData } from 'react-router';
+import { ArrowDown, ArrowUp, CircleCheck, FolderOpen, FolderTree, Folders } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
-import { catalogAbilities, type Product } from '~/utils/catalog';
-import { categoryRows, type CategoryHierarchy } from '~/utils/categories';
+import { catalogAbilities } from '~/utils/catalog';
+import { destinationsOf, type CategoryHierarchy, type CategoryRow } from '~/utils/categories';
+import { cardLink, cleared, hrefOf, isFiltered, pageOf, searchQuery, type ListResults } from '~/utils/list-search';
+import { CATEGORY_SEARCH } from '~/utils/list-views';
 import type { loader as businessLoader } from './_business';
-import { PageHeader } from '~/components/panel/PageParts';
+import { KpiCards, PageHeader, Pagination } from '~/components/panel/PageParts';
+import { ListSearch, useListParams } from '~/components/panel/ListSearch';
+import { NothingFound } from '~/components/panel/ListPicks';
 
 export const meta: MetaFunction = () => [{ title: 'Categorías · Wapsell' }];
 export const handle = { pageHeader: true };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  const [hierarchy, products] = await Promise.all([
+  const url = new URL(request.url);
+  const [results, hierarchy] = await Promise.all([
+    settle(apiRequest<CategoryResults>(token, `/catalogo/jerarquia/buscar?${searchQuery(url.searchParams, CATEGORY_SEARCH)}`)),
+    // Every category, whatever the list shows: where products and subcategories can go.
     settle(apiRequest<CategoryHierarchy>(token, '/catalogo/jerarquia?inactivas=true')),
-    settle(apiRequest<Product[]>(token, '/catalogo/productos')),
   ]);
-  return data({
-    available: hierarchy !== null,
-    categories: hierarchy ? categoryRows(hierarchy, products ?? []) : [],
-  });
+  return data({ results, destinations: destinationsOf(hierarchy ?? { familias: [], subfamilias: [] }) });
 }
+
+type CategoryResults = ListResults<CategoryRow, 'todas' | 'activas' | 'vacias' | 'sinSubcategorias'>;
 
 type ActionData = { ok: boolean; message: string };
 
@@ -88,15 +93,16 @@ export async function action({ request }: ActionFunctionArgs) {
  * subcategories. Type and subtype stay automatic («General»). The API decides who may change them.
  */
 export default function CategoriesPage() {
-  const { available, categories } = useLoaderData<typeof loader>();
+  const { results, destinations } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
   const canManage = catalogAbilities(layout?.user).manageCategories;
   const busy = useNavigation().state !== 'idle';
-  const activeCategories = categories.filter((c) => c.activo);
-  const destinations = activeCategories.flatMap((c) =>
-    c.subcategorias.filter((s) => s.activo).map((s) => ({ id: s.id, label: `${c.nombre} › ${s.nombre}` })),
-  );
+  const { params } = useListParams();
+  const card = (key: string, value: string) => cardLink(params, CATEGORY_SEARCH, key, value);
+  const filtered = isFiltered(params, CATEGORY_SEARCH);
+  // The arrows move one place in the store's order: they only make sense when the list shows it.
+  const inOrder = !filtered && ['', 'propio'].includes(params.get('orden') ?? '');
 
   return (
     <div className="ws-page ws-page--wide">
@@ -104,11 +110,6 @@ export default function CategoriesPage() {
         eyebrow="Productos"
         title="Categorías"
         lead="Cambiá nombres, ordená con las flechas (así se ven en la tienda), desactivá lo que ya no usás y reordená tus productos. Una categoría con productos activos no se puede desactivar: primero mové sus productos a otra."
-        action={
-          <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
-            <ArrowLeft size={16} aria-hidden="true" /> Mercadería
-          </Link>
-        }
       />
 
       {result && (
@@ -116,23 +117,39 @@ export default function CategoriesPage() {
           {result.message}
         </p>
       )}
-      {!available && <p className="ws-alert" role="alert">No pudimos cargar las categorías.</p>}
-      {available && categories.length === 0 && (
-        <div className="ws-empty">
-          <b>Todavía no hay categorías.</b>Creá la primera desde Mercadería, al cargar un producto.
-        </div>
+      {!results && <p className="ws-alert" role="alert">No pudimos cargar las categorías.</p>}
+      {results && (
+        <>
+          <KpiCards
+            label="Tus categorías"
+            items={[
+              { icon: Folders, tone: 'blue', value: results.tarjetas.todas, label: 'Categorías', to: hrefOf(cleared(params, CATEGORY_SEARCH)) },
+              { icon: CircleCheck, tone: 'green', value: results.tarjetas.activas, label: 'Activas', ...card('activa', 'si') },
+              { icon: FolderOpen, tone: 'yellow', value: results.tarjetas.vacias, label: 'Vacías', ...card('productos', 'sin') },
+              { icon: FolderTree, tone: 'neutral', value: results.tarjetas.sinSubcategorias, label: 'Sin subcategorías', ...card('subcategorias', 'sin') },
+            ]}
+          />
+          <section className="ws-card" aria-label="Buscar categorías">
+            <ListSearch definition={CATEGORY_SEARCH} options={results.opciones} suggestions={results.sugerencias} total={results.total} />
+            {results.filas.length === 0 && (
+              <NothingFound clear={filtered ? hrefOf(cleared(params, CATEGORY_SEARCH)) : null}>
+                <b>Todavía no hay categorías.</b>Creá la primera desde Productos.
+              </NothingFound>
+            )}
+          </section>
+        </>
       )}
 
-      {categories.map((category, categoryIndex) => (
+      {results?.filas.map((category) => (
         <section key={category.id} className={`ws-card${category.activo ? '' : ' is-muted'}`} aria-labelledby={`cat-${category.id}`}>
           <div className="ws-categories__head">
-            {canManage && (
+            {canManage && inOrder && (
               <OrderArrows
                 intent="order-category"
                 id={category.id}
                 name={category.nombre}
-                first={categoryIndex === 0}
-                last={categoryIndex === categories.length - 1}
+                first={category.lugar === 0}
+                last={category.lugar === results.tarjetas.todas - 1}
                 busy={busy}
               />
             )}
@@ -214,7 +231,7 @@ export default function CategoriesPage() {
                               <input type="hidden" name="id" value={sub.id} />
                               <select name="destino" aria-label={`Mover los productos de ${sub.nombre} a`} required defaultValue="">
                                 <option value="" disabled>Mover productos a…</option>
-                                {destinations
+                                {destinations.subcategories
                                   .filter((d) => d.id !== sub.id)
                                   .map((d) => (
                                     <option key={d.id} value={d.id}>{d.label}</option>
@@ -223,13 +240,13 @@ export default function CategoriesPage() {
                               <button className="ws-button ws-button--outline ws-button--auto" disabled={busy}>Mover</button>
                             </Form>
                           )}
-                          {activeCategories.length > 1 && (
+                          {destinations.categories.length > 1 && (
                             <Form method="post" className="ws-inline-form">
                               <input type="hidden" name="intent" value="move-subcategory" />
                               <input type="hidden" name="id" value={sub.id} />
                               <select name="familiaId" aria-label={`Pasar ${sub.nombre} a otra categoría`} required defaultValue="">
                                 <option value="" disabled>Pasar a la categoría…</option>
-                                {activeCategories
+                                {destinations.categories
                                   .filter((c) => c.id !== category.id)
                                   .map((c) => (
                                     <option key={c.id} value={c.id}>{c.nombre}</option>
@@ -256,6 +273,7 @@ export default function CategoriesPage() {
           </div>
         </section>
       ))}
+      {results && <Pagination page={pageOf(results)} noun={results.total === 1 ? 'categoría' : 'categorías'} />}
     </div>
   );
 }

@@ -13,36 +13,21 @@ export interface CategoryHierarchy {
   subfamilias: Array<Level & { familiaId: string }>;
 }
 
-export interface SubcategoryRow extends Level {
-  productos: number;
-}
+/** GET /catalogo/jerarquia/buscar (SSD-SRC-001 stage 2). */
 export interface CategoryRow extends Level {
   productos: number;
-  subcategorias: SubcategoryRow[];
+  /** Its place in the Business's own order, from 0, whatever the filters. */
+  lugar: number;
+  subcategorias: Array<Level & { productos: number }>;
 }
 
-/**
- * In the business's own order (F1d: the API sends manual order, then name); counts only active
- * products.
- */
-export function categoryRows(
-  hierarchy: CategoryHierarchy,
-  products: Array<{ subfamiliaId: string; activo: boolean }>,
-): CategoryRow[] {
-  const perSub = new Map<string, number>();
-  for (const p of products) {
-    if (p.activo) perSub.set(p.subfamiliaId, (perSub.get(p.subfamiliaId) ?? 0) + 1);
-  }
-  return hierarchy.familias.map((family) => {
-    const subcategorias = hierarchy.subfamilias
-      .filter((s) => s.familiaId === family.id)
-      .map((s) => ({ id: s.id, nombre: s.nombre, activo: s.activo, productos: perSub.get(s.id) ?? 0 }));
-    return {
-      id: family.id,
-      nombre: family.nombre,
-      activo: family.activo,
-      productos: subcategorias.reduce((sum, s) => sum + s.productos, 0),
-      subcategorias,
-    };
-  });
+/** Where products or subcategories can go: every active category, whatever the list is showing. */
+export function destinationsOf(hierarchy: CategoryHierarchy) {
+  const categories = hierarchy.familias.filter((c) => c.activo).map(({ id, nombre }) => ({ id, nombre }));
+  return {
+    categories,
+    subcategories: categories.flatMap((c) =>
+      hierarchy.subfamilias.filter((s) => s.activo && s.familiaId === c.id).map((s) => ({ id: s.id, label: `${c.nombre} › ${s.nombre}` })),
+    ),
+  };
 }

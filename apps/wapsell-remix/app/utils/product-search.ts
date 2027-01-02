@@ -1,4 +1,4 @@
-import type { ListSearchDefinition, SearchOptions, SearchSuggestion } from './list-search';
+import { isUseful, renamedAddress, type ListResults, type ListSearchDefinition, type SearchOptions } from './list-search';
 import type { Product } from './catalog';
 
 /** SSD-SRC-001 §7: the search of Productos. */
@@ -77,35 +77,17 @@ export type FoundProduct = Product & {
 };
 
 /** GET /catalogo/productos/buscar. */
-export interface ProductResults {
-  filas: FoundProduct[];
-  total: number;
-  pagina: number;
-  paginas: number;
-  porPagina: number;
-  /** Of the whole Business, whatever the filters. */
-  tarjetas: {
-    activos: number;
-    enTienda: number;
-    sinPublicar: number;
-    sinFoto: number;
-    faltaFoto: number;
-    precioARevisar: number;
-  };
-  opciones: SearchOptions;
-  sugerencias: SearchSuggestion[];
-}
+export type ProductResults = ListResults<
+  FoundProduct,
+  'activos' | 'enTienda' | 'sinPublicar' | 'sinFoto' | 'faltaFoto' | 'precioARevisar'
+>;
+
+/** The API gives suppliers only to who may see purchases: the others are not offered them. */
+export const forRole = (def: ListSearchDefinition, options: SearchOptions, params: URLSearchParams): ListSearchDefinition =>
+  isUseful('proveedor', options, params) ? def : { ...def, placeholder: 'Nombre, código, marca…' };
 
 /** Names the address had before: `?cat=` is `?categoria=` (BR-SRC-015). Null when there is nothing to change. */
-export function currentAddress(url: URL): string | null {
-  const category = url.searchParams.get('cat');
-  if (category === null) return null;
-  const next = new URLSearchParams(url.searchParams);
-  next.delete('cat');
-  if (category && !next.has('categoria')) next.set('categoria', category);
-  const query = next.toString();
-  return query ? `${url.pathname}?${query}` : url.pathname;
-}
+export const currentAddress = (url: URL) => renamedAddress(url, [{ from: 'cat', to: 'categoria' }]);
 
 const UNIT: Record<string, string> = { UNIDAD: 'u.', KILOGRAMO: 'kg', LITRO: 'l', METRO: 'm', PACK: 'packs', CAJA: 'cajas' };
 const QUANTITY = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 3 });

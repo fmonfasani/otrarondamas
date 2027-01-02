@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
+import { CategorySearchService } from './category-search.service';
 import { CatalogStructureService } from './catalog-structure.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import {
@@ -54,6 +55,7 @@ export class CatalogHierarchyController {
     private readonly prismaFactory: CompanyScopedPrismaService,
     private readonly businessContext: BusinessContextService,
     private readonly structure: CatalogStructureService,
+    private readonly categorySearch: CategorySearchService,
   ) {}
 
   /**
@@ -78,6 +80,13 @@ export class CatalogHierarchyController {
       db.subtipo.findMany({ where, orderBy: { nombre: 'asc' } }),
     ]);
     return { familias: families, subfamilias: subfamilies, tipos: types, subtipos: subtypes };
+  }
+
+  /** SSD-SRC-001 stage 2: the Categorías screen; the deactivated ones are there too. */
+  @CanonicalPermission('CATALOG_VIEW')
+  @Get('buscar')
+  async search(@CurrentUser() user: AuthenticatedUser, @Query() query: Record<string, unknown>) {
+    return this.categorySearch.search(await this.resolveCompanyIdFromContext(user), query);
   }
 
   /**

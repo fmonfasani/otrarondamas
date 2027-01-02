@@ -14,7 +14,8 @@ import { PresentationsController } from './presentations.controller';
 import { PresentationsService } from './presentations.service';
 import { ProductIdentificationController } from './product-identification.controller';
 import { ProductIdentificationService } from './product-identification.service';
-import { ProductSearchService } from './product-search.service';
+import { ProductSearchModule } from './product-search.module';
+import { CategorySearchService } from './category-search.service';
 import { PhotoGalleryController } from './photo-gallery.controller';
 import { PhotoGalleryService } from './photo-gallery.service';
 import { PhotoAdjustController } from './photo-adjust.controller';
@@ -31,7 +32,7 @@ import { StyledPhotoController } from './styled-photo.controller';
 // MembershipModule + PrismaModule transitively; PrismaModule is still
 // imported explicitly because the controllers use it directly.
 @Module({
-  imports: [PrismaModule, BusinessContextModule, AiModule, StyledPhotoModule],
+  imports: [PrismaModule, BusinessContextModule, AiModule, StyledPhotoModule, ProductSearchModule],
   controllers: [
     CatalogController,
     CatalogHierarchyController,
@@ -54,7 +55,7 @@ import { StyledPhotoController } from './styled-photo.controller';
     BaseCatalogUpdatesService,
     ProductIdentificationService,
     LabelPrintService,
-    ProductSearchService,
+    CategorySearchService,
     PhotoGalleryService,
     PhotoAdjustService,
   ],

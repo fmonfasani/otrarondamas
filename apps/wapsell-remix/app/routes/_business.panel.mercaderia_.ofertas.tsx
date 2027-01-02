@@ -1,18 +1,20 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import {
   Form,
-  Link,
   useActionData,
   useLoaderData,
   useNavigation,
   useRouteLoaderData,
 } from 'react-router';
-import { ArrowLeft, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { CalendarClock, Package, Store, Tag, Tags } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatMoney } from '~/utils/format';
-import type { Hierarchy, Product } from '~/utils/catalog';
+import type { Hierarchy } from '~/utils/catalog';
+import { cardLink, cleared, filterQuery, hrefOf, isFiltered, pageOf, searchQuery, type ListResults } from '~/utils/list-search';
+import { forRole } from '~/utils/product-search';
+import { OFFER_SEARCH, type OfferProduct } from '~/utils/product-views';
 import {
   OFFER_STATES,
   canManageOffers,
@@ -24,25 +26,30 @@ import {
   type Offer,
 } from '~/utils/offers';
 import type { loader as businessLoader } from './_business';
-import { PageHeader } from '~/components/panel/PageParts';
+import { KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
+import { ListSearch, useListParams } from '~/components/panel/ListSearch';
+import { MAX_PICKED, NothingFound, PagePicker, PickBar, PickedFields, usePicks, type Picks } from '~/components/panel/ListPicks';
 
 export const meta: MetaFunction = () => [{ title: 'Ofertas · Wapsell' }];
 export const handle = { pageHeader: true };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
+  const url = new URL(request.url);
   const [offers, hierarchy, products] = await Promise.all([
     settle(apiRequest<Offer[]>(token, '/ofertas')),
     settle(apiRequest<Hierarchy>(token, '/catalogo/jerarquia')),
-    settle(apiRequest<Product[]>(token, '/catalogo/productos?activo=true')),
+    settle(apiRequest<OfferResults>(token, `/ofertas/productos?${searchQuery(url.searchParams, OFFER_SEARCH)}`)),
   ]);
   return data({
     available: offers !== null,
     offers: offers ?? [],
     categories: hierarchy?.familias ?? [],
-    products: (products ?? []).map((p) => ({ id: p.id, nombre: p.nombre, codigo: p.codigoInterno, precio: p.precioMinorista })),
+    products,
   });
 }
+
+type OfferResults = ListResults<OfferProduct, 'activos' | 'oferta:vigente' | 'oferta:programada' | 'oferta:sin' | 'tienda:publicados'>;
 
 type ActionData = { ok: boolean; message: string; at?: number };
 
@@ -53,6 +60,15 @@ export async function action({ request }: ActionFunctionArgs) {
   const fail = (message: string, status = 400) => data<ActionData>({ ok: false, message }, { status });
   try {
     if (intent === 'create') {
+      // BR-SRC-011: «every result» is worked out again by the API with the same filters.
+      if (form.get('todos') === '1' && form.get('alcance') !== 'categoria') {
+        const query = searchQuery(new URLSearchParams(String(form.get('filtros') ?? '')), OFFER_SEARCH);
+        const all = await apiRequest<{ ids: string[]; total: number }>(token, `/catalogo/productos/buscar/ids?vista=ofertas&${query}`);
+        if (all.total > MAX_PICKED) {
+          return fail(`Son ${all.total} productos y una oferta lleva hasta ${MAX_PICKED}. Achicá la búsqueda con un filtro.`);
+        }
+        for (const id of all.ids) form.append('productoId', id);
+      }
       const parsed = offerPayload(form);
       if (!parsed.ok) return fail(parsed.message);
       await apiRequest(token, '/ofertas', { method: 'POST', body: JSON.stringify(parsed.body) });
@@ -82,6 +98,12 @@ export default function OffersPage() {
   const canManage = canManageOffers(layout?.user);
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
+  const { params } = useListParams();
+  const { products } = data;
+  const search = filterQuery(params, OFFER_SEARCH);
+  const picks = usePicks(products?.filas.map((p) => p.id) ?? [], products?.total ?? 0, search, result?.at);
+  const form = useRef<HTMLDivElement>(null);
+  const card = (key: string, value: string) => cardLink(params, OFFER_SEARCH, key, value);
 
   return (
     <div className="ws-page ws-page--wide">
@@ -89,11 +111,6 @@ export default function OffersPage() {
         eyebrow="Productos"
         title="Ofertas"
         lead="Un precio especial entre dos fechas, que el cliente ve como «Oferta». Cuando termina, cada producto vuelve solo a su precio. Si un producto tiene su propio descuento, se cobra el más bajo de los dos: nunca se suman."
-        action={
-          <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia">
-            <ArrowLeft size={16} aria-hidden="true" /> Mercadería
-          </Link>
-        }
       />
 
       {result && (
@@ -103,14 +120,25 @@ export default function OffersPage() {
       )}
       {!data.available && <p className="ws-alert" role="alert">No pudimos cargar las ofertas.</p>}
 
-      {canManage && <NewOffer key={result?.at ?? 0} categories={data.categories} products={data.products} busy={busy} />}
+      {products && (
+        <KpiCards
+          label="Tus productos en oferta"
+          items={[
+            { icon: Package, tone: 'blue', value: products.tarjetas.activos, label: 'Productos activos', to: hrefOf(cleared(params, OFFER_SEARCH)) },
+            { icon: Tag, tone: 'green', value: products.tarjetas['oferta:vigente'], label: 'En oferta', ...card('oferta', 'vigente') },
+            { icon: CalendarClock, tone: 'yellow', value: products.tarjetas['oferta:programada'], label: 'Oferta programada', ...card('oferta', 'programada') },
+            { icon: Tags, tone: 'neutral', value: products.tarjetas['oferta:sin'], label: 'Sin oferta', ...card('oferta', 'sin') },
+            { icon: Store, tone: 'orange', value: products.tarjetas['tienda:publicados'], label: 'En la tienda', ...card('tienda', 'publicados') },
+          ]}
+        />
+      )}
 
       <section className="ws-card" aria-labelledby="offers-title">
         <h2 id="offers-title" className="ws-card__title">Tus ofertas</h2>
         {data.offers.length === 0 ? (
           <div className="ws-empty">
             <b>Todavía no hay ofertas.</b>
-            {canManage ? 'Creá la primera con el formulario de arriba.' : 'Las crea el Owner o un Administrador.'}
+            {canManage ? 'Marcá productos en la lista y creá la primera.' : 'Las crea el Owner o un Administrador.'}
           </div>
         ) : (
           <div className="ws-table-wrap">
@@ -158,30 +186,90 @@ export default function OffersPage() {
           </div>
         )}
       </section>
+
+      {products && (
+        <div className={canManage ? 'ws-workspace' : undefined}>
+          <section className="ws-card" aria-label="Productos">
+            <ListSearch
+              definition={forRole(OFFER_SEARCH, products.opciones, params)}
+              options={products.opciones}
+              suggestions={products.sugerencias}
+              total={products.total}
+              picker={canManage && products.filas.length > 0 ? <PagePicker picks={picks} /> : null}
+            />
+            {products.filas.length === 0 ? (
+              <NothingFound clear={isFiltered(params, OFFER_SEARCH) ? hrefOf(cleared(params, OFFER_SEARCH)) : null}>
+                <b>Todavía no hay productos activos.</b>
+              </NothingFound>
+            ) : (
+              <ul className="ws-hit">
+                {products.filas.map((product) => (
+                  <ProductLine key={product.id} product={product} picks={canManage ? picks : null} />
+                ))}
+              </ul>
+            )}
+            <Pagination page={pageOf(products)} noun={products.total === 1 ? 'producto' : 'productos'} />
+            <PickBar picks={picks} total={products.total}>
+              <button type="button" className="ws-button ws-button--primary ws-button--auto" onClick={() => form.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })}>
+                Crear oferta con {picks.count}
+              </button>
+            </PickBar>
+          </section>
+          {canManage && (
+            <div ref={form} className="ws-offer__side">
+              <NewOffer key={result?.at ?? 0} categories={data.categories} picks={picks} search={search} busy={busy} />
+            </div>
+          )}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** A product of the list with its offers, the ones running and the ones to come. */
+function ProductLine({ product: p, picks }: Readonly<{ product: OfferProduct; picks: Picks | null }>) {
+  return (
+    <li className={`ws-hit__row${picks ? ' has-pick' : ''}`}>
+      {picks && (
+        <label className="ws-search__pick">
+          <input type="checkbox" checked={picks.has(p.id)} aria-label={`Marcar ${p.nombre}`} onChange={() => picks.toggle(p.id)} />
+        </label>
+      )}
+      <div className="ws-hit__what">
+        <span className="ws-catalog__name">{p.nombre}</span>
+        <p className="ws-hit__meta">{[p.codigoInterno, p.marca, p.publicado ? null : 'sin publicar'].filter(Boolean).join(' · ')}</p>
+        {p.ofertas.length > 0 && (
+          <div className="ws-hit__marks">
+            {p.ofertas.map((offer) => (
+              <StatusPill key={`${offer.nombre}-${offer.estado}`} tone={OFFER_STATES[offer.estado].tone}>
+                {offer.nombre}: {offerWhat(offer)}
+                {offer.estado === 'programada' && ' (programada)'}
+              </StatusPill>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="ws-hit__figure">
+        <b>{formatMoney(p.precio)}</b>
+      </div>
+    </li>
   );
 }
 
 function NewOffer({
   categories,
-  products,
+  picks,
+  search,
   busy,
 }: {
   categories: Array<{ id: string; nombre: string }>;
-  products: Array<{ id: string; nombre: string; codigo: string; precio: string }>;
+  picks: Picks;
+  search: string;
   busy: boolean;
 }) {
   const [type, setType] = useState<'PORCENTAJE' | 'PRECIO'>('PORCENTAJE');
   const [scope, setScope] = useState<'productos' | 'categoria'>('productos');
-  const [filter, setFilter] = useState('');
-  const [picked, setPicked] = useState<string[]>([]);
   const today = todayAR();
-  const shown = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    const matching = q ? products.filter((p) => `${p.nombre} ${p.codigo}`.toLowerCase().includes(q)) : products;
-    return matching.slice(0, 100);
-  }, [filter, products]);
-  const toggle = (id: string) => setPicked((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   const byCategory = scope === 'categoria' && type === 'PORCENTAJE';
 
   return (
@@ -225,7 +313,7 @@ function NewOffer({
           <legend className="ws-field__label">Para qué productos</legend>
           <label className="ws-check">
             <input type="radio" name="alcance" value="productos" checked={!byCategory} onChange={() => setScope('productos')} />
-            <span><b>Los que elijo</b></span>
+            <span><b>Los que marqué en la lista</b></span>
           </label>
           <label className="ws-check">
             <input
@@ -250,33 +338,20 @@ function NewOffer({
             </span>
           </label>
         ) : (
-          <div className="ws-offer__picker">
-            <span className="ws-inbox__search">
-              <Search size={16} aria-hidden="true" />
-              <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Buscar producto" aria-label="Buscar producto" />
-            </span>
-            <p className="ws-meta">{picked.length === 0 ? 'Ningún producto marcado.' : `${picked.length} ${picked.length === 1 ? 'producto marcado' : 'productos marcados'}.`}</p>
-            {picked.filter((id) => !shown.some((p) => p.id === id)).map((id) => (
-              <input key={id} type="hidden" name="productoId" value={id} />
-            ))}
-            <ul className="ws-offer__list">
-              {shown.map((p) => (
-                <li key={p.id}>
-                  <label className="ws-offer__item">
-                    <input type="checkbox" name="productoId" value={p.id} checked={picked.includes(p.id)} onChange={() => toggle(p.id)} />
-                    <span>{p.nombre}</span>
-                    <small>{formatMoney(p.precio)}</small>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <>
+            <PickedFields picks={picks} search={search} name="productoId" />
+            <p className="ws-meta" aria-live="polite">
+              {picks.count === 0
+                ? 'Marcá los productos en la lista.'
+                : `${picks.count} ${picks.count === 1 ? 'producto marcado' : 'productos marcados'} en la lista.`}
+            </p>
+          </>
         )}
         <label className="ws-check">
           <input type="checkbox" name="soloTienda" value="true" />
           <span><b>Solo en la tienda online</b><small>Si no la marcás, rige también en el mostrador y en el chat.</small></span>
         </label>
-        <button className="ws-button ws-button--primary ws-button--auto" disabled={busy}>Crear oferta</button>
+        <button className="ws-button ws-button--primary ws-button--auto" disabled={busy || (!byCategory && picks.count === 0)}>Crear oferta</button>
       </Form>
     </section>
   );

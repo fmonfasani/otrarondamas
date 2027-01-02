@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import {
   Form,
   Link,
@@ -9,7 +9,7 @@ import {
   useRouteLoaderData,
   useSearchParams,
 } from 'react-router';
-import { AlertTriangle, Boxes, CalendarClock, ClipboardCheck, Filter, Layers, PackageX, PackagePlus, Truck, X } from 'lucide-react';
+import { AlertTriangle, Boxes, CalendarClock, ClipboardCheck, Layers, PackageX, PackagePlus, Truck, X } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
 import { formatDateTime, parseArsNumber } from '~/utils/format';
@@ -19,56 +19,53 @@ import {
   expiryLabel,
   inventoryAbilities,
   noticeDaysFrom,
-  stockCounts,
-  type Alerts,
   type Batch,
   type StockMovement,
   type StockRow,
 } from '~/utils/inventory';
 import type { loader as businessLoader } from './_business';
-import { FilterBar, KpiCards, PageHeader, Pagination } from '~/components/panel/PageParts';
-import { paginate } from '~/utils/panel-list';
+import { KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
+import { ListSearch, useListParams } from '~/components/panel/ListSearch';
+import { NothingFound } from '~/components/panel/ListPicks';
+import { cardLink, cleared, hrefOf, isFiltered, only, pageOf, renamedAddress, searchQuery, type ListResults } from '~/utils/list-search';
+import { forRole, stockText } from '~/utils/product-search';
+import { OLD_STOCK_NAMES, STOCK_SEARCH, type FoundStock } from '~/utils/product-views';
 
 export const meta: MetaFunction = () => [{ title: 'Inventario · Wapsell' }];
 export const handle = { pageHeader: true };
 
-/** D-INV-08: the stock table goes by pages, like every list of the panel. */
-export const PAGE_SIZE = 25;
+type StockResults = ListResults<FoundStock, 'activos' | 'stock:sin' | 'stock:bajo' | 'vencimiento:vencido' | 'vencimiento:pronto'> & {
+  /** How many days ahead «vence pronto» looks. */
+  diasAnticipacion: number;
+  /** Whether it sells by size, to offer the stock by model. */
+  porModelo: boolean;
+};
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const url = new URL(request.url);
-  const query = url.searchParams.get('q')?.trim() ?? '';
-  const onlyLow = url.searchParams.get('bajo') === '1';
+  const moved = renamedAddress(url, OLD_STOCK_NAMES);
+  if (moved) throw redirect(moved);
   const selectedId = url.searchParams.get('p');
-  const params = new URLSearchParams();
-  if (query) params.set('search', query);
-  if (onlyLow) params.set('soloConStockBajo', 'true');
-
   const id = selectedId ? encodeURIComponent(selectedId) : '';
-  const [stock, alerts, batches, movements] = await Promise.all([
-    settle(apiRequest<StockRow[]>(token, `/inventario/stock${params.size ? `?${params}` : ''}`)),
-    settle(apiRequest<Alerts>(token, '/inventario/alertas')),
+  const [results, batches, movements] = await Promise.all([
+    // SSD-SRC-001: filtered, counted and paged by the API, so «bajo mínimo» never misses a product.
+    settle(apiRequest<StockResults>(token, `/inventario/stock/buscar?${searchQuery(url.searchParams, STOCK_SEARCH)}`)),
     selectedId ? settle(apiRequest<Batch[]>(token, `/inventario/productos/${id}/lotes`)) : null,
     selectedId ? settle(apiRequest<StockMovement[]>(token, `/inventario/productos/${id}/movimientos`)) : null,
   ]);
-  const selected =
-    selectedId && (stock?.find((row) => row.productoId === selectedId) ??
-      (await settle(apiRequest<StockRow[]>(token, `/inventario/stock`)))?.find((row) => row.productoId === selectedId));
+  // The product open at the side may be out of the page in sight.
+  const selected: Detail | null = selectedId
+    ? (results?.filas.find((row) => row.productoId === selectedId) ??
+      (await settle(apiRequest<StockRow[]>(token, '/inventario/stock')))?.find((row) => row.productoId === selectedId) ??
+      null)
+    : null;
 
-  const page = paginate(stock ?? [], url.searchParams.get('pagina'), PAGE_SIZE);
-  return data({
-    available: stock !== null,
-    /** Whether it sells by size, to offer the stock by model. */
-    bySize: (stock ?? []).some((row) => row.variante),
-    page,
-    counts: stockCounts(stock ?? []),
-    alerts,
-    selected: selected || null,
-    batches: batches ?? [],
-    movements: movements ?? [],
-  });
+  return data({ results, selected, batches: batches ?? [], movements: movements ?? [] });
 }
+
+/** What the side needs of a product, from either list. */
+type Detail = Pick<StockRow, 'productoId' | 'nombre' | 'codigoInterno' | 'unidadBase' | 'stockTotal' | 'reservado' | 'disponible' | 'stockMinimo'>;
 
 type ActionData = { ok: boolean; message: string };
 
@@ -116,11 +113,6 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
-const STOCK_FILTERS = [
-  { value: '', label: 'Todos' },
-  { value: '1', label: 'Stock bajo' },
-];
-
 const qty = (value: number | string) => Number(value).toLocaleString('es-AR', { maximumFractionDigits: 3 });
 
 /** Inventario: consolidated stock, alerts, and per-product batches, movements and adjustments. */
@@ -132,6 +124,7 @@ export default function InventoryPage() {
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const [searchParams] = useSearchParams();
+  const { params } = useListParams();
   const base = `/panel/inventario`;
   const hrefWith = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams);
@@ -152,7 +145,8 @@ export default function InventoryPage() {
     />
   );
 
-  if (!data.available) {
+  const { results, selected } = data;
+  if (!results) {
     return (
       <div className="ws-page ws-page--wide">
         {header()}
@@ -161,16 +155,15 @@ export default function InventoryPage() {
     );
   }
 
-  const onlyLow = searchParams.get('bajo') === '1';
-  const query = searchParams.get('q') ?? '';
-  const alerts = data.alerts;
-  const selected = data.selected;
+  const { tarjetas } = results;
+  const card = (key: string, value: string) => cardLink(params, STOCK_SEARCH, key, value);
+  const expired = tarjetas['vencimiento:vencido'];
 
   return (
     <div className="ws-page ws-page--wide">
       {header(
         <>
-          {data.bySize && (
+          {results.porModelo && (
             <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/inventario/modelos">
               <Layers size={16} aria-hidden="true" /> Ver por modelo
             </Link>
@@ -195,40 +188,43 @@ export default function InventoryPage() {
 
       {result && <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>}
 
-      {alerts && (
-        <KpiCards
-          label="Alertas de stock"
-          items={[
-            { icon: Boxes, tone: 'blue', value: data.counts.productos, label: onlyLow || query ? 'Con este filtro' : 'Productos' },
-            {
-              icon: AlertTriangle,
-              tone: 'red',
-              value: alerts.stockBajo.length,
-              label: 'Stock bajo',
-              note: 'según el mínimo de cada producto',
-              to: hrefWith({ bajo: '1', p: null, pagina: null }),
-            },
-            {
-              icon: CalendarClock,
-              tone: 'yellow',
-              value: alerts.lotesPorVencer.length,
-              label: 'Lotes por vencer',
-              note: `próximos ${alerts.diasAnticipacion} días`,
-            },
-            { icon: PackageX, tone: 'neutral', value: data.counts.sinStock, label: 'Sin stock', note: 'productos en 0' },
-          ]}
-        />
+      <KpiCards
+        label="Tu stock"
+        items={[
+          { icon: Boxes, tone: 'blue', value: tarjetas.activos, label: 'Productos activos', to: hrefOf(cleared(params, STOCK_SEARCH)) },
+          { icon: PackageX, tone: 'neutral', value: tarjetas['stock:sin'], label: 'Sin stock', ...card('stock', 'sin') },
+          { icon: AlertTriangle, tone: 'red', value: tarjetas['stock:bajo'], label: 'Bajo mínimo', note: 'según el de cada producto', ...card('stock', 'bajo') },
+          {
+            icon: CalendarClock,
+            tone: 'yellow',
+            value: tarjetas['vencimiento:pronto'],
+            label: 'Vence pronto',
+            note: `próximos ${results.diasAnticipacion} días`,
+            ...card('vencimiento', 'pronto'),
+          },
+        ]}
+      />
+
+      {expired > 0 && !card('vencimiento', 'vencido').active && (
+        <p className="ws-catalog__notice">
+          <span>
+            <b>{expired === 1 ? '1 producto tiene mercadería vencida.' : `${expired} productos tienen mercadería vencida.`}</b> Revisala y sacala del stock.
+          </span>
+          <Link className="ws-button ws-button--outline ws-button--auto" to={hrefOf(only(params, STOCK_SEARCH, 'vencimiento', 'vencido'))}>
+            Ver cuáles
+          </Link>
+        </p>
       )}
 
-      {alerts && can.adjust && (
+      {can.adjust && (
         <details className="ws-catalog__add">
-          <summary>Aviso de vencimiento: {alerts.diasAnticipacion} días antes</summary>
-          <Form method="post" className="ws-form" key={alerts.diasAnticipacion}>
+          <summary>Aviso de vencimiento: {results.diasAnticipacion} días antes</summary>
+          <Form method="post" className="ws-form" key={results.diasAnticipacion}>
             <input type="hidden" name="intent" value="expiryNotice" />
             <label className="ws-field">
               <span className="ws-field__label">Avisar de los lotes que vencen en los próximos (días)</span>
               <span className="ws-field__control">
-                <input name="diasAvisoVencimiento" inputMode="numeric" required defaultValue={alerts.diasAnticipacion} />
+                <input name="diasAvisoVencimiento" inputMode="numeric" required defaultValue={results.diasAnticipacion} />
               </span>
             </label>
             <button className="ws-button ws-button--primary" disabled={busy}>Guardar</button>
@@ -236,82 +232,28 @@ export default function InventoryPage() {
         </details>
       )}
 
-      {alerts && alerts.lotesPorVencer.length > 0 && (
-        <section className="ws-card" aria-labelledby="expiring-title">
-          <h2 id="expiring-title" className="ws-card__title">Lotes por vencer</h2>
-          <div className="ws-list">
-            {alerts.lotesPorVencer.map((batch) => {
-              const expiry = expiryLabel(batch.vencimiento);
-              return (
-                <Link key={batch.loteId} className="ws-list__row" to={hrefWith({ p: batch.productoId })}>
-                  <span className="ws-list__main">
-                    <b>{batch.productoNombre}</b>
-                    <span>Lote {batch.numeroLote} · {qty(batch.cantidad)} unidades</span>
-                  </span>
-                  <span className={`ws-chip ws-chip--${expiry.tone}`}>{expiry.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
       {/* Marco estándar §3.2: list and detail 7/5; without a product open, the list takes the width. */}
       <div className={selected ? 'ws-workspace' : undefined}>
-        <section className="ws-card ws-card--table" aria-labelledby="stock-title">
-          <h2 id="stock-title" className="ws-card__title">Stock por producto</h2>
-          <FilterBar
-            search={{ placeholder: 'Buscar por nombre o código', value: query }}
-            selects={[{ name: 'bajo', label: 'Estado', icon: Filter, value: onlyLow ? '1' : '', options: STOCK_FILTERS }]}
+        <section className="ws-card ws-catalog__list" aria-label="Stock por producto">
+          <ListSearch
+            definition={forRole(STOCK_SEARCH, results.opciones, params)}
+            options={results.opciones}
+            suggestions={results.sugerencias}
+            total={results.total}
           />
-          {data.page.rows.length === 0 ? (
-            <div className="ws-empty">
-              <b>{onlyLow ? 'No hay productos con stock bajo.' : 'No hay productos activos.'}</b>
-              {!onlyLow && 'Carga productos en Mercadería; su stock entra con la carga inicial o con una compra.'}
-            </div>
+          {results.filas.length === 0 ? (
+            <NothingFound clear={isFiltered(params, STOCK_SEARCH) ? hrefOf(cleared(params, STOCK_SEARCH)) : null}>
+              <b>No hay productos activos.</b>
+              Cargá productos en «Productos»; su stock entra con la carga inicial o con una compra.
+            </NothingFound>
           ) : (
-            <div className="ws-table-wrap">
-              <table className="ws-table ws-table--stock">
-                <thead>
-                  <tr>
-                    <th>Producto</th>
-                    <th>Código</th>
-                    <th className="is-num">Stock</th>
-                    <th className="is-num">Reservado</th>
-                    <th className="is-num">Disponible</th>
-                    <th className="is-num">Mínimo</th>
-                    <th>Estado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.page.rows.map((row) => (
-                    <tr key={row.productoId} className={row.productoId === selected?.productoId ? 'is-selected' : undefined}>
-                      <td>
-                        <Link className="ws-catalog__name" to={hrefWith({ p: row.productoId })}>{row.nombre}</Link>
-                      </td>
-                      <td className="ws-catalog__code">{row.codigoInterno}</td>
-                      <td className="is-num">{qty(row.stockTotal)}</td>
-                      <td className="is-num">{row.reservado > 0 ? qty(row.reservado) : '—'}</td>
-                      <td className="is-num">{qty(row.disponible)}</td>
-                      <td className="is-num">{row.stockMinimo > 0 ? qty(row.stockMinimo) : '—'}</td>
-                      <td>
-                        {row.stockBajo ? (
-                          <span className="ws-chip ws-chip--warning">Stock bajo</span>
-                        ) : row.stockTotal <= 0 ? (
-                          <span className="ws-chip ws-chip--muted">Sin stock</span>
-                        ) : row.disponible <= 0 ? (
-                          <span className="ws-chip ws-chip--secondary">Todo reservado</span>
-                        ) : (
-                          <span className="ws-chip ws-chip--success">OK</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <Pagination page={data.page} noun="productos" />
-            </div>
+            <ul className="ws-hit">
+              {results.filas.map((row) => (
+                <StockLine key={row.productoId} row={row} selected={row.productoId === selected?.productoId} href={hrefWith({ p: row.productoId })} />
+              ))}
+            </ul>
           )}
+          <Pagination page={pageOf(results)} noun={results.total === 1 ? 'producto' : 'productos'} />
         </section>
 
         {selected && (
@@ -439,4 +381,42 @@ export default function InventoryPage() {
       </div>
     </div>
   );
+}
+
+/** A product of the list: what there is, what is held, its minimum and when it expires. */
+function StockLine({ row, selected, href }: Readonly<{ row: FoundStock; selected: boolean; href: string }>) {
+  const expiry = row.vencimiento ? expiryLabel(row.vencimiento) : null;
+  return (
+    <li className={`ws-hit__row${selected ? ' is-selected' : ''}`}>
+      <div className="ws-hit__what">
+        <Link className="ws-catalog__name" to={href} preventScrollReset aria-current={selected ? 'true' : undefined}>
+          {row.nombre}
+        </Link>
+        <p className="ws-hit__meta">
+          {[
+            row.codigoInterno,
+            row.marca,
+            row.reservado > 0 ? `${qty(row.stockTotal)} en total, ${qty(row.reservado)} reservado` : null,
+            row.stockMinimo > 0 ? `mínimo ${qty(row.stockMinimo)}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+        <div className="ws-hit__marks">
+          <StockState row={row} />
+          {expiry && <StatusPill tone={expiry.tone}>{expiry.label}</StatusPill>}
+        </div>
+      </div>
+      <div className="ws-hit__figure">
+        <b className={row.disponible <= 0 ? 'is-out' : undefined}>{stockText(row.disponible, row.unidadBase)}</b>
+        {row.disponible > 0 && <small>disponible</small>}
+      </div>
+    </li>
+  );
+}
+
+function StockState({ row }: Readonly<{ row: FoundStock }>) {
+  if (row.nivel === 'bajo') return <StatusPill tone="warning">Bajo mínimo</StatusPill>;
+  if (row.nivel === 'con') return <StatusPill tone="success">Con stock</StatusPill>;
+  return row.stockTotal > 0 ? <StatusPill tone="secondary">Todo reservado</StatusPill> : <StatusPill tone="danger">Sin stock</StatusPill>;
 }

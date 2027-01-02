@@ -23,6 +23,9 @@ import { OpeningStockDto } from './dto/opening-stock.dto';
 import { StockCountDto } from './dto/stock-count.dto';
 import { UpdateInventorySettingsDto } from './dto/update-inventory-settings.dto';
 import { StockEntriesService } from './stock-entries.service';
+import { ProductSearchService } from '../catalog/product-search.service';
+import { stockLevel } from '../catalog/product-search';
+import { variantOf } from '../catalog/product-variant';
 import { canSeeCost, hideCost } from '../catalog/cost-visibility';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 
@@ -44,6 +47,7 @@ export class InventoryController {
     private readonly prismaFactory: CompanyScopedPrismaService,
     private readonly businessContext: BusinessContextService,
     private readonly stockEntries: StockEntriesService,
+    private readonly productSearch: ProductSearchService,
   ) {}
 
   private async resolveCompanyIdFromContext(user: AuthenticatedUser): Promise<string> {
@@ -67,6 +71,46 @@ export class InventoryController {
       search,
       onlyLowStock === 'true',
     );
+  }
+
+  /**
+   * SSD-SRC-001 stage 2: the Stock screen, with the same search as Productos plus the expiry and
+   * the last inventory of each product. The whole query string is read by productSearchParams.
+   */
+  @CanonicalPermission('INVENTORY_VIEW')
+  @Get('stock/buscar')
+  async searchStock(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: Record<string, unknown>,
+  ) {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    const companyId = await this.businessContext.resolveCompanyId(context.businessId);
+    const { rows, filas, resultados, noticeDays } = await this.productSearch.view(
+      companyId,
+      context,
+      query,
+      'stock',
+    );
+    return {
+      ...resultados,
+      diasAnticipacion: noticeDays,
+      porModelo: rows.some((p) => p.activo && variantOf(p.atributos)),
+      filas: filas.map((p) => ({
+        productoId: p.id,
+        nombre: p.nombre,
+        codigoInterno: p.codigoInterno,
+        marca: p.marca,
+        unidadBase: p.unidadBase,
+        stockTotal: p.stock,
+        reservado: p.reservado,
+        disponible: p.disponible,
+        stockMinimo: p.stockMinimo,
+        nivel: stockLevel(p),
+        vencimiento: p.vencimientos?.length
+          ? new Date(Math.min(...p.vencimientos)).toISOString()
+          : null,
+      })),
+    };
   }
 
   // INV-CONS-02: batch detail of a product — where the total shown by
