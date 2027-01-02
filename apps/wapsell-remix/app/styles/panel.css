@@ -364,6 +364,8 @@
 .ws-table .is-num { text-align: right; white-space: nowrap; }
 .ws-button--outline { border: 1px solid var(--text-muted); background: var(--surface-card); color: var(--text-primary); }
 .ws-panel .ws-success-note { margin: 0; }
+/* Something to know that did not stop what was done (e.g. a sale recorded without its code). */
+.ws-warning-note { margin: 0; padding: var(--space-12); border-radius: var(--radius-control); background: var(--status-warning-bg); color: var(--text-primary); font-size: 13px; line-height: 1.5; }
 @media (min-width: 1024px) {
   .ws-columns { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); align-items: start; }
 }

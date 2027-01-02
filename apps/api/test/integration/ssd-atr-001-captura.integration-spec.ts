@@ -139,6 +139,7 @@ describe('SSD-ATR-001 — captura del código del creador', () => {
     const companies = [shop.id, other.id];
     const scope = { where: { businessId: { in: companies } } };
     await deleteMessagingOf(prisma, companies);
+    await prisma.attributionRecord.deleteMany(scope);
     await prisma.attributionCapture.deleteMany(scope);
     await prisma.attributionCode.deleteMany(scope);
     await prisma.auditLog.deleteMany(scope);

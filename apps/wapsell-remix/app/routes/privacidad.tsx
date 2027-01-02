@@ -79,6 +79,13 @@ export default function Privacidad() {
           por el chat. Sus pedidos y compras siguen igual.
         </li>
         <li>
+          <b>Códigos de creadores:</b> si entrás a una tienda por el link de un creador, guardamos en
+          tu navegador, durante 7 días, su código y cuándo entraste (una cookie propia, una por
+          tienda). Sirve para decirle a esa tienda que tu compra llegó por ese creador. El creador ve
+          el monto y la fecha de la compra; nunca quién sos ni qué compraste. Podés borrar el código
+          antes de confirmar el pedido.
+        </li>
+        <li>
           <b>Ubicación, solo si la permitís:</b> para mostrarte las tiendas cercanas la usamos en tu
           teléfono, sin guardarla. Si guardás una dirección de entrega, guardamos el punto que
           marcaste en el mapa, y lo ve la tienda a la que le comprás. Si repartís pedidos, mientras

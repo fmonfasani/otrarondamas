@@ -139,14 +139,21 @@ export interface FilterSelect {
   value: string;
 }
 
-/** Search box plus selects; changing a select applies it at once and goes back to page 1. */
+/**
+ * Search box plus selects; changing a select applies it at once and goes back to page 1. `keep`:
+ * what the address already says and the filters must not lose (e.g. which list is shown).
+ */
 export function FilterBar({
   search,
   selects,
-}: Readonly<{ search?: { placeholder: string; value: string }; selects: FilterSelect[] }>) {
+  keep,
+}: Readonly<{ search?: { placeholder: string; value: string }; selects: FilterSelect[]; keep?: Record<string, string> }>) {
   const submit = useSubmit();
   return (
     <Form method="get" className="ws-filters" role="search">
+      {Object.entries(keep ?? {}).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       {search ? (
         <label className="ws-filters__search">
           <Search size={18} aria-hidden="true" />

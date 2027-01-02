@@ -16,6 +16,7 @@ import { profileTabOf, StoreInfo, StoreProfileHeader, StoreReviews, SuspendedSto
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer, signOutCookie } from '~/services/customer-session.server';
 import { hasBlocked } from '~/services/blocks.server';
+import { creatorCodeFrom, openCreatorLink, savedCreatorCode } from '~/services/creator-link.server';
 import { whoIsIn, withCookie } from '~/services/store-entry.server';
 import { fetchStore, fetchStoreCatalog, fetchStoreCombos, fetchStoreRatings, loadServerCart, placeCustomerOrder } from '~/services/store.server';
 import { addCombo, cartCombos, comboWhat, type StoreCombo } from '~/utils/combos';
@@ -73,6 +74,8 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const slug = params.slug ?? '';
+  const opened = await openCreatorLink(request, slug);
+  if (opened) return opened;
   const url = new URL(request.url);
   const query = listingQuery(url);
   const tab = profileTabOf(url);
@@ -86,7 +89,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // P04-V05: the store's real ratings (header and Opiniones tab); a failed read shows none.
   const who = whoIsIn(request, slug);
-  const [catalog, { customer, buyer, cookie }, ratings, blocked, combos] = await Promise.all([
+  const [catalog, { customer, buyer, cookie }, ratings, blocked, combos, link] = await Promise.all([
     fetchStoreCatalog(slug, query).then(
       (listing) => ({ listing, error: null as string | null }),
       () => ({ listing: EMPTY_LISTING, error: 'No pudimos cargar el catálogo. Intentá nuevamente en unos minutos.' }),
@@ -96,8 +99,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     who.then((person) => hasBlocked(person, slug)),
     // SSD-CAT-COMBO-001 COMBO-V03: the store's combos; none when the read fails.
     store.suspendida ? Promise.resolve([] as StoreCombo[]) : fetchStoreCombos(slug),
+    savedCreatorCode(request, slug),
   ]);
-  const page = { store, blocked, ...catalog, query: query.toString(), tab, ratings, tiles: mapTiles(), combos };
+  const page = { store, blocked, ...catalog, query: query.toString(), tab, ratings, tiles: mapTiles(), combos, recomendado: link?.codigo ?? '' };
 
   let savedCart: CartLine[] = [];
   if (customer) {
@@ -141,7 +145,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
       const observaciones = String(form.get('observaciones') ?? '').trim().slice(0, 500);
       // D-PAY-22: Mercado Pago, or a transfer to the store's account (the API checks the store takes it).
       const medio = paymentMethodOf(form.get('medio'));
-      const placed = await placeCustomerOrder(customer.jwt, slug, items, entrega ?? undefined, observaciones || undefined, medio);
+      // SSD-ATR-001: who recommended the store; a bad code never stops the order.
+      const recomendado = await creatorCodeFrom(request, slug, form.get('codigoAtribucion'));
+      const placed = await placeCustomerOrder(customer.jwt, slug, items, entrega ?? undefined, observaciones || undefined, medio, recomendado);
       if (medio === 'transferencia') {
         return data({ intent, ok: true, message: 'Te mostramos los datos para transferir…', pagar: `/tienda/${slug}/transferencia/${placed.checkoutId}` });
       }
@@ -169,7 +175,7 @@ export default function StoreRoute() {
 }
 
 function Store() {
-  const { store, listing, error, query: queryString, tab, ratings, customer, buyer, savedCart, tiles, combos } = useLoaderData<typeof loader>();
+  const { store, listing, error, query: queryString, tab, ratings, customer, buyer, savedCart, tiles, combos, recomendado } = useLoaderData<typeof loader>();
   const query = new URLSearchParams(queryString);
   const base = `/tienda/${store.slug}`;
   const { products, nextPage, loadMore, loadingMore, moreError } = useListing(base, listing, query);
@@ -355,6 +361,10 @@ function Store() {
                     <label className="checkout-notes">
                       <span>Observaciones para el negocio (opcional)</span>
                       <textarea name="observaciones" maxLength={500} rows={2} placeholder="Ej.: sin hielo, tocar timbre 2B" />
+                    </label>
+                    <label className="checkout-notes">
+                      <span>¿Te recomendó alguien? Código (opcional)</span>
+                      <input name="codigoAtribucion" defaultValue={recomendado} maxLength={20} autoCapitalize="characters" autoComplete="off" placeholder="Ej.: JUANA10" />
                     </label>
                     <p className="checkout-as">Pedís como <strong>{customer?.nombre}</strong>. El comercio te contacta con los datos de tu cuenta.</p>
                     {methods.length > 1 ? (

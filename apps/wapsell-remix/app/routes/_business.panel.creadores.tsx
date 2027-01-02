@@ -6,7 +6,7 @@ import {
   type MetaFunction,
 } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useLocation, useNavigation, useRouteLoaderData, useSearchParams } from 'react-router';
-import { BadgeCheck, Eye, Heart, MapPin, MessageCircle, Share2, Sparkles, Tag, Users, X } from 'lucide-react';
+import { BadgeCheck, Eye, Heart, MapPin, MessageCircle, Share2, Sparkles, Tag, TicketPercent, Users, X } from 'lucide-react';
 import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { InstagramCard, type InstagramAccount } from '~/components/red/InstagramCard';
 import { requireAuth } from '~/services/auth.server';
@@ -439,6 +439,10 @@ export default function CreadoresPage() {
               <div className="ws-context__group">
                 <ContactButton alias={s.alias} accepts={s.creador.aceptaPropuestas} busy={busy} />
                 <FavoriteButton alias={s.alias} favorito={s.favorito} busy={busy} />
+                <Link className="ws-button ws-button--auto ws-button--outline" to={`/panel/atribucion?nuevo=${encodeURIComponent(s.alias)}`}>
+                  <TicketPercent size={16} aria-hidden="true" />
+                  Proponer código
+                </Link>
               </div>
             )}
             <ReportCreator key={`${s.alias}-${result?.ok}`} alias={s.alias} busy={busy} />
