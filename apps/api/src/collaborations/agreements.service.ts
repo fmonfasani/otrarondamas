@@ -9,6 +9,8 @@ import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.serv
 import { PersonScopedPrismaService } from '../prisma/person-scoped-prisma.service';
 import { AGREEMENT, type AgreementRow, agreementView, windowOf } from './agreement-view';
 import { CampaignMetricsService } from './campaign-metrics.service';
+import type { NoticeEvent } from './collaboration-notice';
+import { CollaborationNoticeService } from './collaboration-notice.service';
 import { type CampaignNames, CollaborationReader } from './collaboration.reader';
 import {
   assertTerms,
@@ -41,6 +43,7 @@ const notFound = () =>
 
 /** Who is acting: someone of the business, or the creator (no Usuario behind). */
 export type Actor = { party: 'COMERCIO'; usuarioId: string } | { party: 'CREADOR' };
+const otherThan = (party: Party): Party => (party === 'COMERCIO' ? 'CREADOR' : 'COMERCIO');
 const usuarioOf = (by: Actor) => (by.party === 'COMERCIO' ? by.usuarioId : null);
 
 const termsData = (t: TermsGiven, version: number, autor: Party) => ({
@@ -69,7 +72,21 @@ export class AgreementsService {
     private readonly people: AttributionPersonReader,
     private readonly reader: CollaborationReader,
     private readonly metrics: CampaignMetricsService,
+    private readonly notices: CollaborationNoticeService,
   ) {}
+
+  /** Once the change is saved: tells the other party, without making anybody wait for the mail. */
+  async thenTell<T extends { id: string }>(
+    businessId: string,
+    change: Promise<T>,
+    event: NoticeEvent | ((saved: T) => NoticeEvent),
+    to: Party,
+  ): Promise<T> {
+    const saved = await change;
+    const what = typeof event === 'function' ? event(saved) : event;
+    void this.notices.tell(businessId, saved.id, what, to);
+    return saved;
+  }
 
   /** UC-COL-02. A creator who is hidden, blocked the business or does not exist is the same 404. */
   async propose(
@@ -90,7 +107,7 @@ export class AgreementsService {
       throw conflict('NO_ACEPTA_PROPUESTAS', 'Este creador no está tomando propuestas por ahora.');
     }
     const creadorUserId = creator.userId;
-    return serializable(this.prismaFactory.forCompany(businessId), async (tx) => {
+    const change = serializable(this.prismaFactory.forCompany(businessId), async (tx) => {
       await lockCampaign(tx, businessId, campaignId);
       const campaign = await this.openCampaign(tx, campaignId);
       const deadlines = dto.entregables.map((d) => d.fechaLimite);
@@ -141,11 +158,12 @@ export class AgreementsService {
       });
       return { ...agreementView(await this.load(tx, id)), alias };
     });
+    return this.thenTell(businessId, change, 'PROPUESTA', 'CREADOR');
   }
 
   /** BR-COL-004/005: a new version, and now the other party answers. */
   counter(businessId: string, id: string, by: Actor, expectedVersion: number, terms: TermsGiven) {
-    return this.act(businessId, id, async (tx, a) => {
+    const change = this.act(businessId, id, async (tx, a) => {
       assertTurn(a, by.party, expectedVersion);
       const campaign = await this.openCampaign(tx, a.campaignId);
       assertTerms(
@@ -158,10 +176,10 @@ export class AgreementsService {
       await tx.agreementTerms.create({
         data: { businessId, agreementId: id, ...termsData(terms, version, by.party) },
       });
-      const turno: Party = by.party === 'COMERCIO' ? 'CREADOR' : 'COMERCIO';
-      await this.move(tx, a, { version, turno });
+      await this.move(tx, a, { version, turno: otherThan(by.party) });
       await this.log(tx, a, by, 'ACUERDO_CONTRAPROPUESTO', { version, por: by.party });
     });
+    return this.thenTell(businessId, change, 'CONTRAPROPUESTA', otherThan(by.party));
   }
 
   /** The terms agreed are the version they saw. The code that measures it is made sure of here. */
@@ -177,7 +195,7 @@ export class AgreementsService {
       this.people.aliasesOf([creadorUserId]),
     ]);
     const alias = aliases.get(creadorUserId);
-    return this.act(businessId, id, async (tx, a) => {
+    const change = this.act(businessId, id, async (tx, a) => {
       assertTurn(a, by.party, expectedVersion);
       if (!active || !alias) {
         throw by.party === 'CREADOR'
@@ -204,6 +222,7 @@ export class AgreementsService {
       await this.move(tx, a, { estado, codeId, aceptadoAt: new Date() });
       await this.log(tx, a, by, 'ACUERDO_ACEPTADO', { version: a.version, estado, por: by.party });
     });
+    return this.thenTell(businessId, change, 'ACEPTADO', otherThan(by.party));
   }
 
   /** The creator says no, whoever's turn it is. */
@@ -230,21 +249,23 @@ export class AgreementsService {
 
   /** BR-COL-011: either party, saying why. */
   cancel(businessId: string, id: string, by: Actor, why: EndDto) {
-    return this.act(businessId, id, async (tx, a) => {
+    const change = this.act(businessId, id, async (tx, a) => {
       if (a.estado !== 'ACEPTADO' && a.estado !== 'EN_CURSO') throw badMove();
       await this.end(tx, a, by, 'CANCELADO', why);
     });
+    return this.thenTell(businessId, change, 'CANCELADO', otherThan(by.party));
   }
 
   /** BR-COL-009: only with something that was not delivered in time. */
   breach(businessId: string, id: string, usuarioId: string, why: EndDto) {
-    return this.act(businessId, id, async (tx, a) => {
+    const change = this.act(businessId, id, async (tx, a) => {
       if (a.estado !== 'EN_CURSO') throw badMove();
       if (!a.Deliverable.some((d) => d.estado === 'VENCIDO')) {
         throw conflict('NADA_VENCIDO', 'Este acuerdo no tiene publicaciones vencidas.');
       }
       await this.end(tx, a, { party: 'COMERCIO', usuarioId }, 'INCUMPLIDO', why);
     });
+    return this.thenTell(businessId, change, 'INCUMPLIDO', 'CREADOR');
   }
 
   private async end(

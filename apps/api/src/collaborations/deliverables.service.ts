@@ -41,23 +41,29 @@ export class DeliverablesService {
       select: { businessId: true, agreementId: true },
     });
     if (!found) throw notFound();
-    return this.change(found, id, ['PENDIENTE', 'VENCIDO', 'CAMBIOS_PEDIDOS'], async (tx, a, d) => {
-      await this.move(tx, d, {
-        estado: 'ENVIADO',
-        evidenciaUrl,
-        // Its first sending says whether it was in time, however many changes came after.
-        enviadoAt: d.enviadoAt ?? new Date(),
-      });
-      await audit(tx, a.businessId, null, ['Deliverable', id], 'ENTREGABLE_ENVIADO', {
-        orden: d.orden,
-      });
-    });
+    const change = this.change(
+      found,
+      id,
+      ['PENDIENTE', 'VENCIDO', 'CAMBIOS_PEDIDOS'],
+      async (tx, a, d) => {
+        await this.move(tx, d, {
+          estado: 'ENVIADO',
+          evidenciaUrl,
+          // Its first sending says whether it was in time, however many changes came after.
+          enviadoAt: d.enviadoAt ?? new Date(),
+        });
+        await audit(tx, a.businessId, null, ['Deliverable', id], 'ENTREGABLE_ENVIADO', {
+          orden: d.orden,
+        });
+      },
+    );
+    return this.agreements.thenTell(found.businessId, change, 'ENVIADO', 'COMERCIO');
   }
 
   /** BR-COL-010: with the last one approved, the agreement is fulfilled. */
   async approve(businessId: string, usuarioId: string, id: string) {
     const found = await this.ofBusiness(businessId, id);
-    return this.change(found, id, ['ENVIADO'], async (tx, a, d) => {
+    const change = this.change(found, id, ['ENVIADO'], async (tx, a, d) => {
       await this.move(tx, d, { estado: 'APROBADO', revisadoAt: new Date() });
       await audit(tx, businessId, usuarioId, ['Deliverable', id], 'ENTREGABLE_APROBADO', {
         orden: d.orden,
@@ -70,11 +76,17 @@ export class DeliverablesService {
         await settleCampaign(tx, businessId, a.campaignId, false);
       }
     });
+    return this.agreements.thenTell(
+      businessId,
+      change,
+      (a) => (a.estado === 'CUMPLIDO' ? 'CUMPLIDO' : 'APROBADO'),
+      'CREADOR',
+    );
   }
 
   async askChanges(businessId: string, usuarioId: string, id: string, comentario: string) {
     const found = await this.ofBusiness(businessId, id);
-    return this.change(found, id, ['ENVIADO'], async (tx, _a, d) => {
+    const change = this.change(found, id, ['ENVIADO'], async (tx, _a, d) => {
       await this.move(tx, d, {
         estado: 'CAMBIOS_PEDIDOS',
         comentarioRevision: comentario,
@@ -84,6 +96,7 @@ export class DeliverablesService {
         orden: d.orden,
       });
     });
+    return this.agreements.thenTell(businessId, change, 'CAMBIOS', 'CREADOR');
   }
 
   /**

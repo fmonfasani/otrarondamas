@@ -503,10 +503,20 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
       .filter((m) => hasCanonicalPermission(holderOf(m), 'ORDER_CONFIRM'))
       .map((m) => m.userId);
     if (answerers.length === 0) return 0;
+    return this.pushToTeam(event.businessId, answerers, { ...notice, url: '/panel/pedidos/vivo' });
+  }
+
+  /** Something for these team members and not about a chat: to their browsers with the avisos on. */
+  async pushToTeam(
+    businessId: string,
+    userIds: string[],
+    notice: { title: string; body: string; url: string; tag: string },
+  ): Promise<number> {
+    if (!this.pushEnabled() || userIds.length === 0) return 0;
     const subscriptions = await this.prisma.pushSubscription.findMany({
-      where: { businessId: event.businessId, userId: { in: answerers } },
+      where: { businessId, userId: { in: userIds } },
     });
-    const payload = JSON.stringify({ ...notice, url: '/panel/pedidos/vivo' });
+    const payload = JSON.stringify(notice);
     return this.sendAll(subscriptions, () => payload);
   }
 

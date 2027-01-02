@@ -923,13 +923,22 @@ Las versiones de `AgreementTerms` son inmutables: son el historial de «quién p
 **Precisiones de las pantallas**, también a confirmar por el Owner:
 
 - Rutas: `/panel/campanas` y `/panel/campanas/:id` en el panel; `/cuenta/red/colaboraciones` y `/cuenta/red/colaboraciones/:id` en la App Cliente, junto a «Mis códigos y ventas». El acuerdo (COL-V05) y la revisión (COL-V06) se abren al costado del detalle de la campaña, no en un drawer.
-- COL-V01 suma un quinto indicador, «Propuestas por responder», porque todavía no hay avisos.
+- COL-V01 suma un quinto indicador, «Propuestas por responder».
 - Las acciones que no se deshacen se confirman en la página, desplegando la acción.
 - COL-V04 es un solo formulario: el creador se elige por alias, con los favoritos que aceptan propuestas como sugerencia. Falta la foto del creador en la tabla de COL-V03.
 - En el celular, la tabla se desliza de costado, como en el resto del panel.
 - **Sin flag `red.campanas`:** publicar las pantallas las habilita para todos los negocios.
 
-**Lo que sigue:** (D) chat del acuerdo, avisos y Process Intelligence.
+**Precisiones de los avisos**, también a confirmar por el Owner:
+
+- Se avisa a la otra parte, por el navegador (si activó los avisos) y por email, cuando hay propuesta, contrapropuesta, aceptación, publicación enviada, cambios pedidos, publicación aprobada, acuerdo cumplido o plazo vencido (este último, a las dos partes).
+- Se suman la cancelación y el incumplimiento, que §25 no listaba, para que nadie siga trabajando en algo que terminó. Rechazar, retirar y extender el plazo no avisan.
+- **En el negocio:** el aviso al navegador llega a quienes pueden actuar (`CAMPAIGNS_APPROVE_DELIVERABLES` para revisar, `CAMPAIGNS_MANAGE` para lo demás). El email va a quien creó la campaña; si ya no está o perdió el permiso, a los demás que lo tienen.
+- **Al creador:** el email va solo a una dirección confirmada. Como en Atribución, hay a lo sumo un aviso de propuesta por día de cada negocio; las demás se ven en «Mis colaboraciones».
+- Los comentarios, las notas y los motivos no viajan en el aviso: se leen en Wapsell.
+- Salen después de guardar el cambio y pueden perderse: no hay reintento hasta que exista el outbox.
+
+**Lo que sigue:** (D) chat del acuerdo y Process Intelligence.
 
 ## 37. Riesgos y decisiones
 
