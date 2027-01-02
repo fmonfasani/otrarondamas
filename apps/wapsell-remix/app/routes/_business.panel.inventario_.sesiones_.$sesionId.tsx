@@ -140,7 +140,7 @@ const newKey = () => crypto.randomUUID();
 export default function InventoryScanPage() {
   const { session } = useLoaderData<typeof loader>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = inventoryAbilities(layout?.user.rol ?? '');
+  const can = inventoryAbilities(layout?.user);
   const busy = useNavigation().state !== 'idle';
   const scan = useFetcher<ScanActionData>();
   const fix = useFetcher<ScanActionData>();

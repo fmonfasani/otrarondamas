@@ -40,8 +40,8 @@ export function codeFor(nombre: string) {
 /**
  * OR-B4-060 C3b (Owner 2026-12-03: «the Owner assigns, Wapsell designs») — the Wapsell team
  * designs a Business's roles from the platform admin. It works inside that Business (scoped
- * client + RLS). Nothing changes anyone's access until the switch-on: the current matrix still
- * decides; the shadow comparison shows the planned differences.
+ * client + RLS). OR-B4-084: a change applies at once to whoever holds that role; the five roles
+ * given by name still follow the fixed matrix, and for them the shadow shows the differences.
  */
 @Injectable()
 export class BusinessRolesDesignService {
@@ -170,6 +170,20 @@ export class BusinessRolesDesignService {
     }
     if (!rol.activo) throw new ConflictException('Ese rol ya está dado de baja');
     return db.$transaction(async (tx) => {
+      // OR-B4-084: whoever holds it would be left with no permissions at all.
+      const [people, invited] = await Promise.all([
+        tx.membership.count({
+          where: { businessId, rolNegocioId: rol.id, status: { not: 'INACTIVE' } },
+        }),
+        tx.invitacion.count({
+          where: { businessId, rolNegocioId: rol.id, usadaEn: null, expiraEn: { gt: new Date() } },
+        }),
+      ]);
+      if (people + invited > 0) {
+        throw new ConflictException(
+          'Ese rol lo tiene gente del equipo o una invitación pendiente: cambiales el rol antes',
+        );
+      }
       await tx.rolNegocio.update({
         where: { id: rol.id },
         data: { activo: false, bajaAt: new Date() },

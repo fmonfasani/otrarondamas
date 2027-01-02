@@ -205,16 +205,78 @@ export function roleHasPermission(role: Role, permission: Permission): boolean {
 }
 
 /**
- * Whether an AS-IS `RolUsuario` (Usuario.rol / Membership.role) holds a canonical permission
- * through the approved matrix. Unknown and non-Membership roles hold nothing. Used by
- * service-level rules that used to check `role === 'OWNER'` (OR-B4-027).
+ * Who is asked about: their role and, when their Business gave them one of its stored roles
+ * (OR-B4-084), that role's permissions. Both fields are required on purpose: a caller that only
+ * has the role name does not compile, so a stored role is never read as its base role.
+ */
+export interface RoleHolder {
+  role: string | null;
+  /** null: no stored role, the fixed matrix decides. An empty list holds nothing. */
+  storedPermissions: readonly string[] | null;
+}
+
+/** What to read next to `role`/`rol` in a Membership or Usuario, for holderOf. */
+export const WITH_STORED_ROLE = {
+  rolNegocioId: true,
+  RolNegocio: {
+    select: {
+      codigo: true,
+      nombre: true,
+      activo: true,
+      Permisos: { select: { permiso: true } },
+    },
+  },
+} as const;
+
+export interface StoredRoleRow {
+  rolNegocioId: string | null;
+  RolNegocio: { activo: boolean; Permisos: ReadonlyArray<{ permiso: string }> } | null;
+}
+
+/**
+ * The permissions of the stored role in a row; null when they have none. Fails closed: a role that
+ * was removed, or that could not be read, holds nothing (it never falls back to the base role).
+ */
+export function storedPermissionsOf(row: StoredRoleRow): readonly string[] | null {
+  if (!row.rolNegocioId) return null;
+  return row.RolNegocio?.activo ? row.RolNegocio.Permisos.map((p) => p.permiso) : [];
+}
+
+/** The holder behind a Membership or Usuario row read with WITH_STORED_ROLE. */
+export function holderOf(row: ({ role: string } | { rol: string }) & StoredRoleRow): RoleHolder {
+  return {
+    role: 'role' in row ? row.role : row.rol,
+    storedPermissions: storedPermissionsOf(row),
+  };
+}
+
+/**
+ * For what today's roles do without checking a permission (receiving a delivery or a chat): a
+ * stored role must hold it; the fixed roles keep behaving as they did.
+ */
+export function storedRoleAllows(row: StoredRoleRow, permission: Permission): boolean {
+  const stored = storedPermissionsOf(row);
+  return stored === null || stored.includes(permission);
+}
+
+/** Everything a person holds, for the panel and for «never give more than you have». */
+export function permissionsOf(holder: RoleHolder): readonly string[] {
+  return PERMISSIONS.filter((permission) => hasCanonicalPermission(holder, permission));
+}
+
+/**
+ * Whether someone holds a canonical permission: through their stored role when they have one
+ * (OR-B4-084), otherwise through the approved matrix. Unknown and non-Membership roles hold
+ * nothing. Used by service-level rules that used to check `role === 'OWNER'` (OR-B4-027).
  */
 export function hasCanonicalPermission(
-  legacyRole: string | null | undefined,
+  holder: RoleHolder | null | undefined,
   permission: Permission,
 ): boolean {
-  const role = legacyRole ? canonicalRoleFor(legacyRole) : undefined;
-  return role !== undefined && role !== null && roleHasPermission(role, permission);
+  const role = holder?.role ? canonicalRoleFor(holder.role) : undefined;
+  if (role === undefined || role === null) return false;
+  if (holder.storedPermissions) return holder.storedPermissions.includes(permission);
+  return roleHasPermission(role, permission);
 }
 
 /** Whether an AS-IS `RolUsuario` maps to one of the given canonical roles. */

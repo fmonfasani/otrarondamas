@@ -1,3 +1,4 @@
+import { allows } from '~/utils/viewer';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   data,
@@ -168,7 +169,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     settle(apiRequest<CustomerLabel[]>(token, '/messaging/etiquetas')),
   ]);
   // E6a: Owner and Admin give chats to the team.
-  const canManage = ['OWNER', 'ADMIN'].includes(String(me?.rol ?? ''));
+  const canManage = allows(me, 'MESSAGING_MANAGE', ['OWNER', 'ADMIN']);
   const team =
     canManage && selectedId
       ? await settle(apiRequest<TeamMember[]>(token, '/messaging/equipo'))
@@ -243,7 +244,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     composing,
     contacts: contacts ?? [],
     customers: customers ?? [],
-    canEditCart: canEditCustomerCart(String(me?.rol ?? '')),
+    canEditCart: canEditCustomerCart(me),
     quickReplies: quick?.items ?? [],
     found: found ?? [],
     starred: showStarred ? (starred ?? []) : null,

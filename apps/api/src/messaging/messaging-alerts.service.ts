@@ -15,7 +15,11 @@ import { notificationPreview } from './messaging.service';
 import { PerformanceCollector } from '../performance/performance.collector';
 import { escapeHtml } from '../common/escape-html';
 import { businessWebUrl, customerWebUrl } from '../common/web-sites';
-import { hasCanonicalPermission } from '../authorization/canonical-permissions';
+import {
+  WITH_STORED_ROLE,
+  hasCanonicalPermission,
+  holderOf,
+} from '../authorization/canonical-permissions';
 
 /**
  * E3 (messaging like WhatsApp) — alerts that reach a team member with Wapsell closed.
@@ -493,10 +497,10 @@ export class MessagingAlertsService implements OnModuleInit, OnModuleDestroy {
     if (!notice) return 0;
     const members = await this.prisma.membership.findMany({
       where: { businessId: event.businessId, status: 'ACTIVE' },
-      select: { userId: true, role: true },
+      select: { userId: true, role: true, ...WITH_STORED_ROLE },
     });
     const answerers = members
-      .filter((m) => hasCanonicalPermission(m.role, 'ORDER_CONFIRM'))
+      .filter((m) => hasCanonicalPermission(holderOf(m), 'ORDER_CONFIRM'))
       .map((m) => m.userId);
     if (answerers.length === 0) return 0;
     const subscriptions = await this.prisma.pushSubscription.findMany({

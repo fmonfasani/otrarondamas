@@ -1,3 +1,4 @@
+import { allows, type ViewerLike } from './viewer';
 import { formatMoney, parseArsNumber } from './format';
 import { paymentFrom, type PaymentInput } from './sales';
 
@@ -141,7 +142,7 @@ export function overCredit(credit: Credit, amount: number): string | null {
 }
 
 /** Mirrors the matrix: who sees the accounts collects; only Owner and Admin write a prior debt. */
-export const canWritePriorDebts = (role: string) => ['OWNER', 'ADMIN'].includes(role);
+export const canWritePriorDebts = (viewer: ViewerLike) => allows(viewer, 'RECEIVABLES_MANAGE', ['OWNER', 'ADMIN']);
 
 /** Today in Argentina, YYYY-MM-DD. */
 export const todayBA = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });

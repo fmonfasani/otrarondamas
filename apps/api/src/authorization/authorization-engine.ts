@@ -17,7 +17,7 @@ import {
 /**
  * The single authorization engine (Authorization spec §5.3; backlog #161).
  *
- * It resolves `role → matrix` and decides every staff request from the endpoint's
+ * It resolves `role → matrix` (or the person's stored role, OR-B4-084) and decides every staff request from the endpoint's
  * `@CanonicalPermission` declaration. Since stage 5 (Owner, 2026-12-29) there is no other
  * decider: the legacy per-user permissions (`UsuarioPermiso`) and the RoleTemplate /
  * CapabilityGrant overrides are no longer read, and `AUTHZ_ENGINE_MODE=shadow` no longer exists.
@@ -47,6 +47,8 @@ export interface CanonicalEvaluation {
 export interface EvaluationInput {
   /** AS-IS `RolUsuario` of the principal (Usuario.rol or Membership.role). */
   legacyRole: string | null | undefined;
+  /** OR-B4-084: the permissions of their stored role; null or absent = the matrix decides. */
+  storedPermissions?: readonly string[] | null;
   /** Whether the account / Membership is active. */
   active: boolean;
   /** Endpoint's `@CanonicalPermission`; `undefined` = the endpoint declares nothing. */
@@ -96,7 +98,10 @@ export function evaluate(input: EvaluationInput): CanonicalEvaluation {
   if (!input.active) return { ...base, decision: 'DENY', reason: 'INACTIVE' };
   if (mappedRole === undefined) return { ...base, decision: 'DENY', reason: 'UNKNOWN_ROLE' };
   if (mappedRole === null) return { ...base, decision: 'DENY', reason: 'NOT_A_MEMBERSHIP_ROLE' };
-  return declared.every((permission) => roleHasPermission(mappedRole, permission))
+  const stored = input.storedPermissions;
+  return declared.every((permission) =>
+    stored ? stored.includes(permission) : roleHasPermission(mappedRole, permission),
+  )
     ? { ...base, decision: 'ALLOW', reason: 'ROLE_HAS_PERMISSION' }
     : { ...base, decision: 'DENY', reason: 'ROLE_LACKS_PERMISSION' };
 }

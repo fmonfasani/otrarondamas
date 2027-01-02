@@ -2,6 +2,7 @@
  * Shapes of /inventario/* and /compras, /proveedores, and pure helpers for the
  * Inventario and Compras screens. No I/O, unit-tested directly.
  */
+import { allows, type ViewerLike } from './viewer';
 import { parseArsNumber } from './format';
 import type { ArcaCheck } from '~/utils/arca-check';
 import type { ProductVariant } from '~/utils/product-models';
@@ -382,12 +383,12 @@ export function supplierDocumentFrom(form: FormData):
 }
 
 /** Mirrors the canonical matrix (the API still decides). */
-export function inventoryAbilities(role: string) {
+export function inventoryAbilities(viewer: ViewerLike) {
   const stockRoles = ['OWNER', 'ADMIN', 'GESTOR_DE_STOCK'];
   return {
-    adjust: stockRoles.includes(role),
-    setMinimum: stockRoles.includes(role),
-    purchases: stockRoles.includes(role),
+    adjust: allows(viewer, 'INVENTORY_ADJUST', stockRoles),
+    setMinimum: allows(viewer, 'CATALOG_MANAGE', stockRoles),
+    purchases: allows(viewer, 'PURCHASES_MANAGE', stockRoles),
   };
 }
 

@@ -101,7 +101,7 @@ export default function BulkPricesPage() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = catalogAbilities(layout?.user.rol ?? '');
+  const can = catalogAbilities(layout?.user);
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const [searchParams] = useSearchParams();

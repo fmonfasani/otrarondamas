@@ -73,6 +73,7 @@ export class BusinessContextService {
       userId: user.id,
       membershipId: membership.id,
       role: membership.role,
+      storedPermissions: membership.storedPermissions ?? null,
       permissions,
       actorType: 'USER',
     };
@@ -103,6 +104,7 @@ export class BusinessContextService {
       userId: null,
       membershipId: null,
       role: null,
+      storedPermissions: null,
       permissions: [],
       actorType: 'CUSTOMER',
     };
@@ -130,6 +132,7 @@ export class BusinessContextService {
       userId: null,
       membershipId: null,
       role: null,
+      storedPermissions: null,
       permissions: [],
       actorType: 'ANONYMOUS',
     };

@@ -640,7 +640,7 @@ function CreditNotice({ clienteId, owes }: Readonly<{ clienteId: string; owes: n
   return (
     <>
       <p className="ws-alert" role="alert">{owed}{over}</p>
-      {canWritePriorDebts(layout?.user.rol ?? '') && (
+      {canWritePriorDebts(layout?.user) && (
         <label className="ws-check">
           <input type="checkbox" name="autorizarFiado" value="1" />
           <span>

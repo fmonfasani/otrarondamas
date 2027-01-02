@@ -91,7 +91,7 @@ export default function CategoriesPage() {
   const { available, categories } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const canManage = catalogAbilities(layout?.user.rol ?? '').manageCategories;
+  const canManage = catalogAbilities(layout?.user).manageCategories;
   const busy = useNavigation().state !== 'idle';
   const activeCategories = categories.filter((c) => c.activo);
   const destinations = activeCategories.flatMap((c) =>

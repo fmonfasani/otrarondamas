@@ -39,7 +39,7 @@ export class SuscripcionController {
   /** The Owner's Business, from the session; the role is checked against the matrix here too. */
   private async ownerBusiness(user: AuthenticatedUser) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    if (!hasCanonicalPermission(context.role, 'PAYMENTS_CONFIGURE')) {
+    if (!hasCanonicalPermission(context, 'PAYMENTS_CONFIGURE')) {
       throw new ForbiddenException('Solo el Owner del negocio puede ver y pagar el plan');
     }
     return context;

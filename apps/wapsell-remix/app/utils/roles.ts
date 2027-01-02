@@ -20,6 +20,24 @@ export interface RoleCatalog {
   total: number;
 }
 
+/** OR-B4-084: the catalogue with the Business's stored roles as more columns. */
+export function withStoredRoles(
+  catalog: RoleCatalog,
+  stored: ReadonlyArray<{ id: string; nombre: string; permisos: string[] }>,
+): RoleCatalog {
+  return {
+    ...catalog,
+    roles: [...catalog.roles, ...stored.map((r) => ({ rol: r.id, nombre: r.nombre, fijo: false }))],
+    areas: catalog.areas.map((area) => ({
+      ...area,
+      permisos: area.permisos.map((p) => ({
+        ...p,
+        roles: [...p.roles, ...stored.filter((r) => r.permisos.includes(p.codigo)).map((r) => r.id)],
+      })),
+    })),
+  };
+}
+
 export const LEVEL_LABELS: Record<Level, string> = {
   LEER: 'Leer',
   ESCRIBIR: 'Escribir',

@@ -156,7 +156,7 @@ export class OrdersController {
     const companyId = await this.businessContext.resolveCompanyId(context.businessId);
     return this.ordersService.history(id, companyId, {
       usuarioId: user.id,
-      todo: hasCanonicalPermission(context.role, 'AUDIT_VIEW_ALL'),
+      todo: hasCanonicalPermission(context, 'AUDIT_VIEW_ALL'),
     });
   }
 

@@ -18,7 +18,11 @@ import { UpdateCashSettingsDto } from './dto/update-cash-settings.dto';
 import { ReverseMovementDto } from './dto/reverse-movement.dto';
 import { SetCashPinDto } from './dto/set-cash-pin.dto';
 import { recordAudit } from '../auditoria/audit-catalog';
-import { hasCanonicalPermission } from '../authorization/canonical-permissions';
+import {
+  WITH_STORED_ROLE,
+  hasCanonicalPermission,
+  holderOf,
+} from '../authorization/canonical-permissions';
 import { lockCashRegister, type CashTx } from './cash-lock';
 import { nonCashSummary, nonCashWhere } from './non-cash-summary';
 import { openingReason } from './opening-amount';
@@ -630,7 +634,7 @@ export class CashRegisterService {
     const db = this.prismaFactory.forCompany(companyId);
     const people = await db.usuario.findMany({
       where: { activo: true, id: { not: outgoingUserId } },
-      select: { id: true, nombre: true, pinCajaHash: true, rol: true },
+      select: { id: true, nombre: true, pinCajaHash: true, rol: true, ...WITH_STORED_ROLE },
       orderBy: { nombre: 'asc' },
     });
     // D-CASH-05: the hash never leaves the service; the panel only needs to know it exists.
@@ -639,7 +643,7 @@ export class CashRegisterService {
       id: person.id,
       nombre: person.nombre,
       tienePin: Boolean(person.pinCajaHash),
-      puedeAbrirCaja: hasCanonicalPermission(person.rol, 'CASH_OPEN'),
+      puedeAbrirCaja: hasCanonicalPermission(holderOf(person), 'CASH_OPEN'),
     }));
   }
 
@@ -650,9 +654,9 @@ export class CashRegisterService {
   private async hasRelief(companyId: string, userId: string): Promise<boolean> {
     const others = await this.prismaFactory.forCompany(companyId).usuario.findMany({
       where: { activo: true, id: { not: userId } },
-      select: { rol: true },
+      select: { rol: true, ...WITH_STORED_ROLE },
     });
-    return others.some((person) => hasCanonicalPermission(person.rol, 'CASH_OPEN'));
+    return others.some((person) => hasCanonicalPermission(holderOf(person), 'CASH_OPEN'));
   }
 
   async listMovements(companyId: string) {

@@ -37,7 +37,7 @@ const PHOTOS_ACTION = '/panel/mercaderia/fotos';
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const me = await getCurrentUser(token);
-  if (!catalogAbilities(me?.rol ?? '').createProducts) throw redirect(BACK);
+  if (!catalogAbilities(me).createProducts) throw redirect(BACK);
   const hierarchy = await apiRequest<Hierarchy>(token, '/catalogo/jerarquia').catch(() => null);
   return data({ hierarchy: hierarchy ?? { familias: [], subfamilias: [], tipos: [], subtipos: [] }, available: hierarchy !== null });
 }

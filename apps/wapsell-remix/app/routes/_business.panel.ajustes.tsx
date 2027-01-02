@@ -1,3 +1,4 @@
+import { allows } from '~/utils/viewer';
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
@@ -80,15 +81,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return data({
     business,
     plazoDias: returns?.plazoDias ?? RETURN_WINDOW_DAYS,
-    manageReturns: canManageReturns(role),
+    manageReturns: canManageReturns(user),
     owner: role === 'OWNER',
     discountCap: salesSettings ? salesSettings.topeDescuentoManual : null,
-    editDiscountCap: canSetDiscountCap(role),
+    editDiscountCap: canSetDiscountCap(user),
     quickReplies: quick?.items ?? [],
     editQuickReplies: Boolean(quick?.puedeEditar),
     // E6a: Owner and Admin make the customer labels.
     labels: labels ?? [],
-    editLabels: ['OWNER', 'ADMIN'].includes(role),
+    editLabels: allows(user, 'MESSAGING_MANAGE', ['OWNER', 'ADMIN']),
     auto,
     chatLink,
     chatQr,

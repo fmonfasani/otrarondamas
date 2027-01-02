@@ -128,7 +128,7 @@ export default function InventoryPage() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = inventoryAbilities(layout?.user.rol ?? '');
+  const can = inventoryAbilities(layout?.user);
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const [searchParams] = useSearchParams();

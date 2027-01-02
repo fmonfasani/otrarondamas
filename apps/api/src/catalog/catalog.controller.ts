@@ -126,7 +126,7 @@ export class CatalogController {
   private async resolveActor(user: AuthenticatedUser) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
     const companyId = await this.businessContext.resolveCompanyId(context.businessId);
-    return { companyId, role: context.role };
+    return { companyId, holder: context };
   }
 
   /**
@@ -139,8 +139,8 @@ export class CatalogController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: Record<string, unknown>,
   ) {
-    const { companyId, role } = await this.resolveActor(user);
-    return this.productSearch.search(companyId, role, query);
+    const { companyId, holder } = await this.resolveActor(user);
+    return this.productSearch.search(companyId, holder, query);
   }
 
   /** BR-SRC-010: the products of every page, for an action over all the results. */
@@ -150,8 +150,8 @@ export class CatalogController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: Record<string, unknown>,
   ) {
-    const { companyId, role } = await this.resolveActor(user);
-    return this.productSearch.ids(companyId, role, query);
+    const { companyId, holder } = await this.resolveActor(user);
+    return this.productSearch.ids(companyId, holder, query);
   }
 
   @CanonicalPermission('CATALOG_VIEW')
@@ -161,7 +161,7 @@ export class CatalogController {
     @Query('activo') active?: string,
     @Query('search') search?: string,
   ) {
-    const { companyId, role } = await this.resolveActor(user);
+    const { companyId, holder } = await this.resolveActor(user);
     const db = this.prismaFactory.forCompany(companyId);
     const where: Prisma.ProductoWhereInput = {
       ...(active === undefined ? {} : { activo: active === 'true' }),
@@ -191,7 +191,7 @@ export class CatalogController {
       include: { _count: { select: { ProductoFoto: true } } },
       ...(search ? { take: 50 } : {}),
     });
-    const costs = canSeeCost(role);
+    const costs = canSeeCost(holder);
     return products.map((p) => hideCost(p, costs));
   }
 
@@ -202,7 +202,7 @@ export class CatalogController {
   @CanonicalPermission('CATALOG_VIEW')
   @Get('para-revisar')
   async toReview(@CurrentUser() user: AuthenticatedUser) {
-    const { companyId, role } = await this.resolveActor(user);
+    const { companyId, holder } = await this.resolveActor(user);
     const db = this.prismaFactory.forCompany(companyId);
     const products = await db.producto.findMany({
       where: { revisarDesdeDocumento: true, activo: true },
@@ -219,7 +219,7 @@ export class CatalogController {
         _count: { select: { ProductoFoto: true } },
       },
     });
-    const costs = canSeeCost(role);
+    const costs = canSeeCost(holder);
     return products.map((p) => hideCost(p, costs));
   }
 
@@ -256,13 +256,13 @@ export class CatalogController {
     // (see company-scope.extension.ts): if the product belongs to another
     // company, this query simply does not find it, without this controller
     // having to know anything about isolation.
-    const { companyId, role } = await this.resolveActor(user);
+    const { companyId, holder } = await this.resolveActor(user);
     const db = this.prismaFactory.forCompany(companyId);
     const product = await db.producto.findUnique({ where: { id } });
     if (!product) {
       throw new NotFoundException('Producto no encontrado');
     }
-    return hideCost(product, canSeeCost(role));
+    return hideCost(product, canSeeCost(holder));
   }
 
   /**
@@ -288,8 +288,8 @@ export class CatalogController {
     });
     return priceHistory(rows, {
       usuarioId: user.id,
-      todo: hasCanonicalPermission(context.role, 'AUDIT_VIEW_ALL'),
-      costos: canSeeCost(context.role),
+      todo: hasCanonicalPermission(context, 'AUDIT_VIEW_ALL'),
+      costos: canSeeCost(context),
     });
   }
 

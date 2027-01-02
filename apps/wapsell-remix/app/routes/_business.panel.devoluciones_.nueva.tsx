@@ -63,7 +63,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       lines,
       customers,
       window: returnWindow(sale.createdAt, new Date(), settings?.plazoDias),
-      canOverride: canManageReturns(String(user?.rol ?? '')),
+      canOverride: canManageReturns(user),
     });
   } catch (error) {
     if (error instanceof ApiError) throw new Response(error.message, { status: error.status });

@@ -79,7 +79,7 @@ export default function OffersPage() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const canManage = canManageOffers(layout?.user.rol ?? '');
+  const canManage = canManageOffers(layout?.user);
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
 

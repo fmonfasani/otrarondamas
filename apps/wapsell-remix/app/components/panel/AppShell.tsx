@@ -1,3 +1,4 @@
+import { roleName, type Viewer } from '~/utils/viewer';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Form, Link, useLocation, useMatches } from 'react-router';
 import type { LucideIcon } from 'lucide-react';
@@ -68,6 +69,11 @@ export interface NavItem {
   end?: boolean;
   /** Roles that can use the screen (mirrors the API role matrix); absent = every staff role. */
   roles?: readonly string[];
+  /**
+   * OR-B4-084: what the screen asks for, for whoever holds a stored role. Without it, a screen with
+   * `roles` is the fixed roles' alone and one without them is everybody's.
+   */
+  permission?: string;
 }
 
 /** A section of the side menu; its tabs are the screens shown inside it. */
@@ -93,17 +99,17 @@ function allGroups(): NavGroup[] {
   const base = '/panel';
   return [
     { key: 'inicio', label: 'Inicio', icon: House, tabs: [{ to: base, label: 'Inicio', icon: House, end: true }] },
-    { key: 'mensajeria', label: 'Mensajería', icon: MessageSquare, tabs: [{ to: `${base}/mensajes`, label: 'Mensajes', icon: MessageSquare }] },
+    { key: 'mensajeria', label: 'Mensajería', icon: MessageSquare, tabs: [{ to: `${base}/mensajes`, permission: 'MESSAGING_USE', label: 'Mensajes', icon: MessageSquare }] },
     {
       key: 'pedidos',
       label: 'Pedidos',
       icon: ShoppingBag,
       tabs: [
-        { to: `${base}/pedidos`, label: 'Pedidos', icon: ShoppingBag },
-        { to: `${base}/pedidos/vivo`, label: 'Pedidos en vivo', icon: Radio },
-        { to: `${base}/pedidos/entregas`, label: 'Entregas', icon: Truck },
+        { to: `${base}/pedidos`, permission: 'ORDERS_VIEW', label: 'Pedidos', icon: ShoppingBag },
+        { to: `${base}/pedidos/vivo`, permission: 'ORDERS_VIEW', label: 'Pedidos en vivo', icon: Radio },
+        { to: `${base}/pedidos/entregas`, permission: 'ORDERS_VIEW', label: 'Entregas', icon: Truck },
         // D-PAY-24/27: the transfers customers said they made, to confirm.
-        { to: `${base}/pedidos/transferencias`, label: 'Transferencias', icon: Banknote },
+        { to: `${base}/pedidos/transferencias`, permission: 'ORDERS_VIEW', label: 'Transferencias', icon: Banknote },
       ],
     },
     {
@@ -111,9 +117,9 @@ function allGroups(): NavGroup[] {
       label: 'Ventas',
       icon: ShoppingCart,
       tabs: [
-        { to: `${base}/ventas`, label: 'Ventas', icon: ShoppingCart, roles: SELLING },
-        { to: `${base}/ventas/historial`, label: 'Historial', icon: Receipt, roles: SELLING },
-        { to: `${base}/devoluciones`, label: 'Devoluciones', icon: RotateCcw, roles: SELLING },
+        { to: `${base}/ventas`, permission: 'SALES_CREATE', label: 'Ventas', icon: ShoppingCart, roles: SELLING },
+        { to: `${base}/ventas/historial`, permission: 'SALES_VIEW', label: 'Historial', icon: Receipt, roles: SELLING },
+        { to: `${base}/devoluciones`, permission: 'RETURNS_VIEW', label: 'Devoluciones', icon: RotateCcw, roles: SELLING },
       ],
     },
     {
@@ -122,10 +128,10 @@ function allGroups(): NavGroup[] {
       icon: Calculator,
       // Marco estándar: the module's tabs (the turno detail, /caja/turnos/:id, stays under «Caja»).
       tabs: [
-        { to: `${base}/caja`, label: 'Caja', icon: Wallet, roles: SELLING },
-        { to: `${base}/caja/movimientos`, label: 'Movimientos', icon: ArrowLeftRight, roles: SELLING },
-        { to: `${base}/caja/arqueo`, label: 'Arqueo', icon: Calculator, roles: SELLING },
-        { to: `${base}/caja/cierres`, label: 'Cierres', icon: History, roles: SELLING },
+        { to: `${base}/caja`, permission: 'CASH_VIEW', label: 'Caja', icon: Wallet, roles: SELLING },
+        { to: `${base}/caja/movimientos`, permission: 'CASH_VIEW', label: 'Movimientos', icon: ArrowLeftRight, roles: SELLING },
+        { to: `${base}/caja/arqueo`, permission: 'CASH_CLOSE', label: 'Arqueo', icon: Calculator, roles: SELLING },
+        { to: `${base}/caja/cierres`, permission: 'CASH_VIEW', label: 'Cierres', icon: History, roles: SELLING },
       ],
     },
     {
@@ -133,9 +139,9 @@ function allGroups(): NavGroup[] {
       label: 'Clientes',
       icon: Users,
       tabs: [
-        { to: `${base}/clientes`, label: 'Clientes', icon: Users, roles: SELLING },
+        { to: `${base}/clientes`, permission: 'CUSTOMERS_VIEW', label: 'Clientes', icon: Users, roles: SELLING },
         // OR-B4-081: who owes, since when, and collecting it.
-        { to: `${base}/clientes/cuenta-corriente`, label: 'Cuenta corriente', icon: NotebookPen, roles: SELLING },
+        { to: `${base}/clientes/cuenta-corriente`, permission: 'RECEIVABLES_VIEW', label: 'Cuenta corriente', icon: NotebookPen, roles: SELLING },
       ],
     },
     {
@@ -145,18 +151,18 @@ function allGroups(): NavGroup[] {
       label: 'Productos',
       icon: Package,
       tabs: [
-        { to: `${base}/mercaderia`, label: 'Productos', icon: Package },
+        { to: `${base}/mercaderia`, permission: 'CATALOG_VIEW', label: 'Productos', icon: Package },
         // SSD-INV-QR-001: product QR and labels (its URL moves in fase 2, D-PINV-02).
-        { to: `${base}/inventario/etiquetas`, label: 'Etiquetas y QR', icon: QrCode, roles: STOCK },
-        { to: `${base}/mercaderia/categorias`, label: 'Categorías', icon: FolderTree, roles: STOCK },
+        { to: `${base}/inventario/etiquetas`, permission: 'CATALOG_MANAGE', label: 'Etiquetas y QR', icon: QrCode, roles: STOCK },
+        { to: `${base}/mercaderia/categorias`, permission: 'CATALOG_MANAGE', label: 'Categorías', icon: FolderTree, roles: STOCK },
         // D-PINV-01 B (Owner, 2026-12-31): prices and offers go with the products.
-        { to: `${base}/mercaderia/ofertas`, label: 'Ofertas', icon: Tag },
+        { to: `${base}/mercaderia/ofertas`, permission: 'CATALOG_VIEW', label: 'Ofertas', icon: Tag },
         // SSD-CAT-COMBO-001: several products sold together at one price, apart from Ofertas.
-        { to: `${base}/mercaderia/combos`, label: 'Combos', icon: Boxes },
-        { to: `${base}/mercaderia/precios`, label: 'Precios', icon: Percent, roles: MANAGERS },
-        { to: `${base}/mercaderia/fotos`, label: 'Fotos', icon: Image, roles: PHOTO_VIEWERS },
-        { to: `${base}/mercaderia/importar`, label: 'Importar', icon: FileSpreadsheet, roles: MANAGERS },
-        { to: `${base}/mercaderia/actividad`, label: 'Actividad', icon: History, roles: STOCK },
+        { to: `${base}/mercaderia/combos`, permission: 'CATALOG_VIEW', label: 'Combos', icon: Boxes },
+        { to: `${base}/mercaderia/precios`, permission: 'PRICING_CHANGE', label: 'Precios', icon: Percent, roles: MANAGERS },
+        { to: `${base}/mercaderia/fotos`, permission: 'CATALOG_VIEW', label: 'Fotos', icon: Image, roles: PHOTO_VIEWERS },
+        { to: `${base}/mercaderia/importar`, permission: 'PRICING_CHANGE', label: 'Importar', icon: FileSpreadsheet, roles: MANAGERS },
+        { to: `${base}/mercaderia/actividad`, permission: 'CATALOG_MANAGE', label: 'Actividad', icon: History, roles: STOCK },
       ],
     },
     {
@@ -165,10 +171,10 @@ function allGroups(): NavGroup[] {
       label: 'Inventario',
       icon: Warehouse,
       tabs: [
-        { to: `${base}/inventario`, label: 'Stock', icon: Warehouse },
-        { to: `${base}/inventario/conteo`, label: 'Conteo', icon: ClipboardCheck, roles: STOCK },
+        { to: `${base}/inventario`, permission: 'INVENTORY_VIEW', label: 'Stock', icon: Warehouse },
+        { to: `${base}/inventario/conteo`, permission: 'INVENTORY_ADJUST', label: 'Conteo', icon: ClipboardCheck, roles: STOCK },
         // SSD-INV-QR-001: inventory by scanning.
-        { to: `${base}/inventario/sesiones`, label: 'Inventarios', icon: ScanLine, roles: STOCK },
+        { to: `${base}/inventario/sesiones`, permission: 'INVENTORY_ADJUST', label: 'Inventarios', icon: ScanLine, roles: STOCK },
       ],
     },
     {
@@ -178,15 +184,15 @@ function allGroups(): NavGroup[] {
       label: 'Compras',
       icon: Truck,
       tabs: [
-        { to: `${base}/compras`, label: 'Compras', icon: Truck, roles: STOCK },
-        { to: `${base}/compras/proveedores`, label: 'Proveedores', icon: Users, roles: STOCK },
-        { to: `${base}/compras/sugerencia`, label: 'Sugerencia', icon: ListChecks, roles: STOCK },
+        { to: `${base}/compras`, permission: 'PURCHASES_VIEW', label: 'Compras', icon: Truck, roles: STOCK },
+        { to: `${base}/compras/proveedores`, permission: 'PURCHASES_VIEW', label: 'Proveedores', icon: Users, roles: STOCK },
+        { to: `${base}/compras/sugerencia`, permission: 'PURCHASES_VIEW', label: 'Sugerencia', icon: ListChecks, roles: STOCK },
         // D-PROC-12 / PROC-V09: a product's suppliers side by side.
-        { to: `${base}/compras/comparar`, label: 'Comparar', icon: Scale, roles: STOCK },
+        { to: `${base}/compras/comparar`, permission: 'PURCHASES_VIEW', label: 'Comparar', icon: Scale, roles: STOCK },
         // D-PROC-20 / PROC-V14: what is owed to suppliers and when.
-        { to: `${base}/compras/a-pagar`, label: 'A pagar', icon: CalendarClock, roles: STOCK },
+        { to: `${base}/compras/a-pagar`, permission: 'PURCHASES_VIEW', label: 'A pagar', icon: CalendarClock, roles: STOCK },
         // SSD-PROC-DOC-001 E1: a supplier's invoice or delivery note loaded in one step.
-        { to: `${base}/compras/documentos`, label: 'Facturas y remitos', icon: ReceiptText, roles: STOCK },
+        { to: `${base}/compras/documentos`, permission: 'PURCHASES_VIEW', label: 'Facturas y remitos', icon: ReceiptText, roles: STOCK },
       ],
     },
     {
@@ -194,9 +200,9 @@ function allGroups(): NavGroup[] {
       label: 'Colaboradores',
       icon: IdCard,
       tabs: [
-        { to: `${base}/equipo`, label: 'Equipo', icon: UserCog, roles: MANAGERS },
+        { to: `${base}/equipo`, permission: 'USERS_VIEW', label: 'Equipo', icon: UserCog, roles: MANAGERS },
         { to: `${base}/mi-legajo`, label: 'Mi legajo', icon: FileUser },
-        { to: `${base}/roles`, label: 'Roles y permisos', icon: ShieldCheck, roles: MANAGERS },
+        { to: `${base}/roles`, permission: 'USERS_VIEW', label: 'Roles y permisos', icon: ShieldCheck, roles: MANAGERS },
       ],
     },
     {
@@ -205,10 +211,10 @@ function allGroups(): NavGroup[] {
       icon: Landmark,
       tabs: [
         // D-PAY-11: every role with PAYMENTS_VIEW.
-        { to: `${base}/cobros/movimientos`, label: 'Cobros', icon: Receipt, roles: SELLING },
+        { to: `${base}/cobros/movimientos`, permission: 'PAYMENTS_VIEW', label: 'Cobros', icon: Receipt, roles: SELLING },
         // D-PAY-13: refunds to give back by hand or that Mercado Pago could not make (PAYMENTS_REFUND).
-        { to: `${base}/cobros/reembolsos`, label: 'Reembolsos', icon: RotateCcw, roles: MANAGERS },
-        { to: `${base}/cobros`, label: 'Configuración · Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'], end: true },
+        { to: `${base}/cobros/reembolsos`, permission: 'PAYMENTS_REFUND', label: 'Reembolsos', icon: RotateCcw, roles: MANAGERS },
+        { to: `${base}/cobros`, permission: 'PAYMENTS_CONFIGURE', label: 'Configuración · Mercado Pago y CUIT', icon: CreditCard, roles: ['OWNER'], end: true },
       ],
     },
     {
@@ -217,9 +223,9 @@ function allGroups(): NavGroup[] {
       label: 'Red',
       icon: Sparkles,
       tabs: [
-        { to: `${base}/creadores`, label: 'Creadores', icon: Sparkles, roles: SELLING, end: true },
-        { to: `${base}/creadores/favoritos`, label: 'Favoritos', icon: Heart, roles: SELLING },
-        { to: `${base}/atribucion`, label: 'Atribución', icon: TicketPercent, roles: MANAGERS },
+        { to: `${base}/creadores`, permission: 'CREATORS_VIEW', label: 'Creadores', icon: Sparkles, roles: SELLING, end: true },
+        { to: `${base}/creadores/favoritos`, permission: 'CREATORS_VIEW', label: 'Favoritos', icon: Heart, roles: SELLING },
+        { to: `${base}/atribucion`, permission: 'ATTRIBUTION_VIEW', label: 'Atribución', icon: TicketPercent, roles: MANAGERS },
       ],
     },
     {
@@ -227,10 +233,10 @@ function allGroups(): NavGroup[] {
       label: 'Reportes',
       icon: BarChart3,
       tabs: [
-        { to: `${base}/reportes`, label: 'Reportes', icon: BarChart3, roles: MANAGERS },
+        { to: `${base}/reportes`, permission: 'REPORTS_VIEW', label: 'Reportes', icon: BarChart3, roles: MANAGERS },
         // OR-B4-083: what came in and went out, from every module; the Owner's alone (D-FIN-16 C).
         { to: `${base}/reportes/ingresos-y-gastos`, label: 'Ingresos y gastos', icon: CircleDollarSign, roles: ['OWNER'] },
-        { to: `${base}/auditoria`, label: 'Auditoría', icon: History },
+        { to: `${base}/auditoria`, permission: 'AUDIT_VIEW_OWN', label: 'Auditoría', icon: History },
         // SSD-RNT-001: what the business earns is the Owner's alone (D-FIN-16 C).
         { to: `${base}/reportes/rentabilidad`, label: 'Rentabilidad', icon: TrendingUp, roles: ['OWNER'] },
       ],
@@ -242,9 +248,9 @@ function allGroups(): NavGroup[] {
       footer: true,
       tabs: [
         { to: `${base}/ajustes`, label: 'Ajustes', icon: Settings, roles: MANAGERS },
-        { to: `${base}/marca`, label: 'Tu marca', icon: Palette, roles: ['OWNER'] },
+        { to: `${base}/marca`, permission: 'BRAND_MANAGE', label: 'Tu marca', icon: Palette, roles: ['OWNER'] },
         // OR-B4-074: the Wapsell plan and its monthly payment (PAYMENTS_CONFIGURE, Owner only).
-        { to: `${base}/plan`, label: 'Tu plan', icon: CreditCard, roles: ['OWNER'] },
+        { to: `${base}/plan`, permission: 'PAYMENTS_CONFIGURE', label: 'Tu plan', icon: CreditCard, roles: ['OWNER'] },
         { to: `${base}/pedidos-wapsell`, label: 'Pedidos a Wapsell', icon: LifeBuoy, roles: ['OWNER'] },
       ],
     },
@@ -256,22 +262,36 @@ function allGroups(): NavGroup[] {
  * still authorizes every call; this only avoids offering screens that would answer "no
  * access"). A section with no screen left is not shown.
  */
-export function navGroups(_lang: string, role?: string): NavGroup[] {
+export function navGroups(_lang: string, viewer?: Viewer | string): NavGroup[] {
   const groups = allGroups();
-  if (role === undefined) return groups;
+  if (viewer === undefined) return groups;
+  const role = typeof viewer === 'string' ? viewer : (viewer.rol ?? '');
+  if (typeof viewer !== 'string' && viewer.rolNegocio) return storedRoleGroups(groups, viewer);
   const canonical = CANONICAL_ROLE[role] ?? role;
   // Fase 5 (OR-B4-054): a courier only carries their own deliveries.
   if (canonical === 'REPARTIDOR') {
-    return [{ key: 'entregas', label: 'Mis entregas', icon: Bike, tabs: [{ to: '/panel/entregas', label: 'Mis entregas', icon: Bike, end: true }] }];
+    return [OWN_DELIVERIES];
   }
   return groups
     .map((group) => ({ ...group, tabs: group.tabs.filter((tab) => !tab.roles || tab.roles.includes(canonical)) }))
     .filter((group) => group.tabs.length > 0);
 }
 
+const OWN_DELIVERIES: NavGroup = { key: 'entregas', label: 'Mis entregas', icon: Bike, tabs: [{ to: '/panel/entregas', label: 'Mis entregas', icon: Bike, end: true }] };
+
+/** OR-B4-084: the menu of a stored role, by its permissions. */
+function storedRoleGroups(groups: NavGroup[], viewer: Viewer): NavGroup[] {
+  const can = (permission: string) => viewer.permisosRol?.includes(permission) ?? false;
+  const own = groups
+    .map((group) => ({ ...group, tabs: group.tabs.filter((tab) => (tab.permission ? can(tab.permission) : !tab.roles)) }))
+    .filter((group) => group.tabs.length > 0);
+  // Whoever assigns deliveries sees them in Pedidos; the rest need the screen of their own.
+  return can('DELIVERIES_OWN') && !can('ORDERS_VIEW') ? [...own, OWN_DELIVERIES] : own;
+}
+
 /** Every screen the person can open, in menu order. */
-export function navItems(lang: string, role?: string): NavItem[] {
-  return navGroups(lang, role).flatMap((group) => group.tabs);
+export function navItems(lang: string, viewer?: Viewer | string): NavItem[] {
+  return navGroups(lang, viewer).flatMap((group) => group.tabs);
 }
 
 function matches(item: NavItem, pathname: string): boolean {
@@ -290,7 +310,7 @@ export function activeNav(groups: NavGroup[], pathname: string): { group?: NavGr
   return best;
 }
 
-export interface ShellUser {
+export interface ShellUser extends Viewer {
   nombre: string;
   empresaNombre: string;
   rol: string;
@@ -338,7 +358,7 @@ export function AppShell({
   unread?: number;
   children: ReactNode;
 }) {
-  const groups = useMemo(() => navGroups(lang, user.rol), [lang, user.rol]);
+  const groups = useMemo(() => navGroups(lang, user), [lang, user]);
   const { pathname } = useLocation();
   const { group: currentGroup = groups[0], tab: currentTab } = useMemo(() => activeNav(groups, pathname), [groups, pathname]);
   const [collapsed, toggle] = useRailState();
@@ -385,7 +405,7 @@ export function AppShell({
               {unread > 0 ? <span className="ws-panel__bell-dot" aria-hidden="true" /> : null}
             </Link>
           ) : null}
-          <span className="ws-chip ws-chip--success">{ROLE_LABELS[user.rol] ?? user.rol}</span>
+          <span className="ws-chip ws-chip--success">{roleName(user, ROLE_LABELS)}</span>
           {/* Keyed by the path so it closes after choosing a link. */}
           <details className="ws-panel__menu" key={pathname}>
             <summary className="ws-avatar" aria-label={`Cuenta de ${user.nombre}`}>

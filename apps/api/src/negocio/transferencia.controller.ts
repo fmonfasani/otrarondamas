@@ -48,8 +48,8 @@ export class TransferenciaController {
   ) {}
 
   private async ownerCompany(user: AuthenticatedUser) {
-    const { companyId, role } = await teamContext(this.businessContext, user);
-    if (!hasCanonicalPermission(role, 'PAYMENTS_CONFIGURE')) {
+    const { companyId, holder } = await teamContext(this.businessContext, user);
+    if (!hasCanonicalPermission(holder, 'PAYMENTS_CONFIGURE')) {
       throw new ForbiddenException(
         'Solo el Owner del negocio configura el cobro por transferencia',
       );

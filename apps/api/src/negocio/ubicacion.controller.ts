@@ -85,10 +85,10 @@ export class UbicacionController {
   @Get()
   @ApiOperation({ summary: 'The store on the map, and the address to search it from' })
   async get(@CurrentUser() user: AuthenticatedUser) {
-    const { companyId, role } = await teamContext(this.businessContext, user);
+    const { companyId, holder } = await teamContext(this.businessContext, user);
     return {
       ...(await this.negocio.location(companyId)),
-      puedeEditar: hasCanonicalPermission(role, 'BRAND_MANAGE'),
+      puedeEditar: hasCanonicalPermission(holder, 'BRAND_MANAGE'),
     };
   }
 

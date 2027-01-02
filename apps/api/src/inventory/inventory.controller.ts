@@ -109,7 +109,7 @@ export class InventoryController {
       take: 100, // evita traer un historial ilimitado en un solo request
     });
     // SSD-SRC-001 D-SRC-05 A: the cost of each movement, only for who sees the purchases.
-    const costs = canSeeCost(context.role);
+    const costs = canSeeCost(context);
     return movements.map((m) => hideCost(m, costs));
   }
 

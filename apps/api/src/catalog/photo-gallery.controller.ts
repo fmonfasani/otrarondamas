@@ -28,15 +28,15 @@ export class PhotoGalleryController {
   private async resolveActor(user: AuthenticatedUser) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
     const companyId = await this.businessContext.resolveCompanyId(context.businessId);
-    return { companyId, role: context.role };
+    return { companyId, holder: context };
   }
 
   /** PR-FOTO-01: one page of photos, with the filters of Productos plus tags. */
   @CanonicalPermission('CATALOG_VIEW')
   @Get()
   async list(@CurrentUser() user: AuthenticatedUser, @Query() query: Record<string, unknown>) {
-    const { companyId, role } = await this.resolveActor(user);
-    return this.gallery.list(companyId, role, query);
+    const { companyId, holder } = await this.resolveActor(user);
+    return this.gallery.list(companyId, holder, query);
   }
 
   /** PR-FOTO-02 / BR-FOTO-013: adds and takes away tags in up to 100 photos. */

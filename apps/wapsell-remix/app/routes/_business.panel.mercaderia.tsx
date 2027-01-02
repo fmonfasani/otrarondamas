@@ -126,7 +126,7 @@ export async function action({ request }: ActionFunctionArgs) {
     if (intent === 'createProduct' || intent === 'updateProduct') {
       // The role comes from the API (/auth/me), never from the form.
       const me = await getCurrentUser(token);
-      const abilities = catalogAbilities(me?.rol ?? '');
+      const abilities = catalogAbilities(me);
       const hierarchy = await apiRequest<Hierarchy>(token, '/catalogo/jerarquia');
       const productId = String(form.get('productId') ?? '');
       const current = intent === 'updateProduct' ? await apiRequest<Product>(token, `/catalogo/productos/${encodeURIComponent(productId)}`) : undefined;
@@ -208,8 +208,7 @@ export default function MercaderiaPage() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const role = layout?.user.rol ?? '';
-  const can = catalogAbilities(role);
+  const can = catalogAbilities(layout?.user);
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const [searchParams] = useSearchParams();

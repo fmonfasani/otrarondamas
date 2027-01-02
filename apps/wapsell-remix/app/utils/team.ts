@@ -7,6 +7,8 @@ export type TeamMember = {
   nombre: string;
   email: string;
   role: string;
+  /** OR-B4-084: the stored role that decides for them; null with a fixed one. */
+  rolNegocio?: { id: string; nombre: string | null } | null;
   status: 'ACTIVE' | 'SUSPENDED' | 'INACTIVE' | string;
   estadoLegajo: 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | string | null;
   since: string;
@@ -54,6 +56,8 @@ export type Invitation = {
   email: string;
   /** null on a wholesale customer invitation (OR-B4-080). */
   rol: string | null;
+  /** OR-B4-084: the stored role it gives, if any. */
+  RolNegocio?: { id: string; nombre: string } | null;
   mayorista?: boolean;
   expiraEn: string;
   usadaEn: string | null;
@@ -92,6 +96,41 @@ export const ROLE_LABELS: Record<string, string> = {
   GESTOR_DE_STOCK: 'Gestor de stock',
   REPARTIDOR: 'Repartidor',
 };
+
+/** One choice of role in the forms: a fixed role by name, or `rol:<id>` for a stored one. */
+export type RoleOption = { value: string; label: string; help: string };
+
+/** A role stored for the Business that the viewer may give (GET /memberships/roles-asignables). */
+export type StoredRole = { id: string; codigo: string; nombre: string; permisos: string[] };
+
+const STORED = 'rol:';
+const STORED_HELP: Record<string, string> = {
+  ENCARGADO_LOCAL:
+    'Para quien está a cargo del local: vende, atiende y además resuelve cancelaciones, devoluciones y diferencias de caja.',
+  CAJERO: 'Para la caja: vender en el mostrador, cobrar, y abrir y cerrar la caja.',
+  GERENTE_COMPRAS: 'Para comprar: compras, proveedores, stock y reportes.',
+};
+
+/** OR-B4-084: the stored roles as choices, after the fixed ones. */
+export function storedRoleOptions(roles: readonly StoredRole[]): RoleOption[] {
+  return roles.map((r) => ({
+    value: `${STORED}${r.id}`,
+    label: r.nombre,
+    help: STORED_HELP[r.codigo] ?? `Rol a medida de tu negocio, con ${r.permisos.length} permisos.`,
+  }));
+}
+
+/** The choice as the API takes it; null when it is none (the API checks the rest). */
+export function roleChoice(value: string): { rol: string } | { rolNegocioId: string } | null {
+  if (value.startsWith(STORED) && value.length > STORED.length) return { rolNegocioId: value.slice(STORED.length) };
+  return INVITABLE_ROLES.some((r) => r.value === value) ? { rol: value } : null;
+}
+
+/** The choice that is today's role of a person. */
+export const currentChoice = (member: TeamMember) => (member.rolNegocio ? `${STORED}${member.rolNegocio.id}` : member.role);
+
+export const memberRoleLabel = (member: TeamMember) =>
+  member.rolNegocio ? (member.rolNegocio.nombre ?? 'Rol del negocio') : (ROLE_LABELS[member.role] ?? member.role);
 
 export const STATUS_INFO: Record<string, { label: string; tone: string }> = {
   ACTIVE: { label: 'Activo', tone: 'success' },
@@ -132,9 +171,9 @@ export function missingSentence(missing: string[]): string {
 }
 
 /** What the invitation gives: a team role, or a wholesale customer account (OR-B4-080). */
-export function invitationRoleLabel(invitation: Pick<Invitation, 'rol' | 'mayorista'>) {
+export function invitationRoleLabel(invitation: Pick<Invitation, 'rol' | 'mayorista' | 'RolNegocio'>) {
   if (invitation.mayorista || !invitation.rol) return 'Cliente mayorista';
-  return ROLE_LABELS[invitation.rol] ?? invitation.rol;
+  return invitation.RolNegocio?.nombre ?? ROLE_LABELS[invitation.rol] ?? invitation.rol;
 }
 
 export function invitationState(invitation: Invitation, now = new Date()) {

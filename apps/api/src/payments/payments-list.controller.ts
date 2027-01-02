@@ -34,7 +34,7 @@ export class PaymentsListController {
    */
   private async companyOf(user: AuthenticatedUser): Promise<string> {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    if (!hasCanonicalPermission(context.role, 'PAYMENTS_VIEW')) {
+    if (!hasCanonicalPermission(context, 'PAYMENTS_VIEW')) {
       throw new ForbiddenException('Tu rol no puede ver los cobros');
     }
     return this.businessContext.resolveCompanyId(context.businessId);

@@ -1,9 +1,17 @@
 import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useLoaderData } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
-import { apiRequest } from '~/services/api.server';
+import { apiRequest, settle } from '~/services/api.server';
 import { PageHeader } from '~/components/panel/PageParts';
-import { LEVEL_LABELS, areaCount, areaLevel, type Level, type RoleCatalog } from '~/utils/roles';
+import {
+  LEVEL_LABELS,
+  areaCount,
+  areaLevel,
+  withStoredRoles,
+  type Level,
+  type RoleCatalog,
+} from '~/utils/roles';
+import type { StoredRole } from '~/utils/team';
 
 export const meta: MetaFunction = () => [{ title: 'Roles y permisos · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -14,8 +22,12 @@ export const handle = { pageHeader: true };
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  const catalog = await apiRequest<RoleCatalog>(token, '/memberships/roles');
-  return data({ catalog });
+  const [catalog, stored] = await Promise.all([
+    apiRequest<RoleCatalog>(token, '/memberships/roles'),
+    // OR-B4-084: the roles this person may give, next to the fixed ones.
+    settle(apiRequest<StoredRole[]>(token, '/memberships/roles-asignables')),
+  ]);
+  return data({ catalog: withStoredRoles(catalog, stored ?? []) });
 }
 
 type Catalog = RoleCatalog;
@@ -87,8 +99,8 @@ export default function RolesPage() {
         .
       </p>
       <p className="ws-notice">
-        Esto es lo que hoy puede hacer cada rol. Por ahora no se puede cambiar: crear y editar roles
-        y perfiles llega en la próxima etapa. Borrar nunca elimina: deja el registro anulado.
+        Esto es lo que hoy puede hacer cada rol. Los das desde Equipo; si necesitás cambiar uno, lo
+        arma Wapsell. Borrar nunca elimina: deja el registro anulado.
       </p>
 
       <RoleTable

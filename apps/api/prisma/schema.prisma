@@ -1022,6 +1022,9 @@ model Invitacion {
   email         String
   /// The team role it gives; null for a wholesale customer invitation (OR-B4-080).
   rol           RolUsuario?
+  /// OR-B4-084: the stored role it gives; `rol` is then that role's base.
+  rolNegocioId  String?
+  RolNegocio    RolNegocio? @relation(fields: [businessId, rolNegocioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   /// OR-B4-080: a wholesale customer invitation (it creates a Cliente, never a team member).
   mayorista     Boolean    @default(false)
   token         String     @unique
@@ -1112,6 +1115,9 @@ model Membership {
   bajaAt                  DateTime?
   /// OR-B4-060 C2 — the Owner let this Administrador assign (lesser) roles. Only the Owner sets it.
   asignaRoles             Boolean                   @default(false)
+  /// OR-B4-084: the stored role that decides for this person; null = today's fixed matrix.
+  rolNegocioId            String?
+  RolNegocio              RolNegocio? @relation(fields: [businessId, rolNegocioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   ConversationParticipant ConversationParticipant[]
   Empresa                 Empresa                   @relation(fields: [businessId], references: [id])
   User                    User                      @relation(fields: [userId], references: [id])
@@ -1128,6 +1134,7 @@ model Membership {
   /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
   @@unique([businessId, id])
   @@index([businessId, userId])
+  @@index([businessId, rolNegocioId])
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -2338,6 +2345,9 @@ model Usuario {
   googleId                                         String?                  @unique
   estadoLegajo                                     EstadoLegajo             @default(APROBADO)
   rol                                              RolUsuario               @default(OWNER)
+  /// OR-B4-084: mirrors Membership.rolNegocioId, as `rol` mirrors its role.
+  rolNegocioId                                     String?
+  RolNegocio                                       RolNegocio? @relation(fields: [businessId, rolNegocioId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   /// D-CASH-05 (Owner, 2026-12-15): 4-digit PIN to receive the cash in a shift change (bcrypt hash).
   pinCajaHash                                      String?
   /// Failed PIN attempts in a row; at 5 the PIN locks for 15 minutes.
@@ -3453,6 +3463,10 @@ model RolNegocio {
   updatedAt   DateTime            @updatedAt
   Empresa     Empresa             @relation(fields: [businessId], references: [id])
   Permisos    RolNegocioPermiso[]
+  /// OR-B4-084: who holds it, and the invitations that give it.
+  Memberships  Membership[]
+  Usuarios     Usuario[]
+  Invitaciones Invitacion[]
 
   @@unique([businessId, codigo])
   @@unique([businessId, id])
