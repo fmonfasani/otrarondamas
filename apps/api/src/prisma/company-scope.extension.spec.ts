@@ -1,5 +1,6 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import {
+  companyScopeExtension,
   enforceTenantOnUpdateData,
   GLOBAL_MODELS,
   isUniqueReadOwnedByTenant,
@@ -117,5 +118,21 @@ describe('companyScopeExtension unique-read ownership', () => {
     await expect(
       isUniqueReadOwnedByTenant(client, 'Usuario', { id: 'missing' }, 'empresa-a'),
     ).resolves.toBe(true);
+  });
+});
+
+describe('companyScopeExtension grouped reads', () => {
+  it('groups only the rows of the authenticated tenant, whatever business is asked for', async () => {
+    // The second extension answers in place of the database, with what would reach it.
+    const db = new PrismaClient()
+      .$extends(companyScopeExtension('empresa-a'))
+      .$extends({ query: { auditLog: { groupBy: async ({ args }) => args as never } } });
+    const reached = (where: Prisma.AuditLogWhereInput) =>
+      db.auditLog.groupBy({ by: ['accion'], where }) as unknown as Promise<{ where: unknown }>;
+    expect((await reached({})).where).toEqual({ businessId: 'empresa-a' });
+    expect((await reached({ businessId: 'empresa-b', accion: 'X' })).where).toEqual({
+      businessId: 'empresa-a',
+      accion: 'X',
+    });
   });
 });

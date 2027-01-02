@@ -50,19 +50,10 @@ export class ProductIdentificationController {
 
   @CanonicalPermission('CATALOG_VIEW')
   @Get('identificacion')
-  async list(
-    @CurrentUser() user: AuthenticatedUser,
-    @Query('search') search?: string,
-    @Query('filtro') filtro?: string,
-    @Query('familiaId') familiaId?: string,
-    @Query('pagina') pagina?: string,
-  ) {
-    return this.identification.list(await this.companyOf(user), {
-      search,
-      filtro,
-      familiaId,
-      pagina: page(pagina),
-    });
+  async list(@CurrentUser() user: AuthenticatedUser, @Query() query: Record<string, unknown>) {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    const companyId = await this.businessContext.resolveCompanyId(context.businessId);
+    return this.identification.list(companyId, context, query);
   }
 
   @CanonicalPermission('CATALOG_VIEW')

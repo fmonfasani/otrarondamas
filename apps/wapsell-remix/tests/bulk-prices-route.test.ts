@@ -2,7 +2,7 @@ import { runRoute, toResponse } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commitSession, getSession } from '../app/services/auth.server';
 import { action } from '../app/routes/_business.panel.mercaderia_.precios';
-import { brandsOf, bulkItemsFrom, bulkMessage, bulkRuleFrom } from '../app/utils/catalog';
+import { bulkItemsFrom, bulkMessage, bulkRuleFrom } from '../app/utils/catalog';
 
 // Bulk price update (OR-B4-046 §4.3, stage C2), wired to /catalogo/precios.
 describe('bulk price helpers', () => {
@@ -12,14 +12,14 @@ describe('bulk price helpers', () => {
     expect(rule({ modo: 'porcentaje' })).toBeNull();
   });
 
-  it('reads a percent, a margin, the rounding and the filters', () => {
-    expect(rule({ modo: 'porcentaje', valor: '10', redondeo: '10', cat: 'f-1' })).toEqual({
+  it('reads a percent, a margin and the rounding', () => {
+    expect(rule({ modo: 'porcentaje', valor: '10', redondeo: '10' })).toEqual({
       ok: true,
-      rule: { modo: 'porcentaje', valor: 10, redondeo: 10, familiaId: 'f-1' },
+      rule: { modo: 'porcentaje', valor: 10, redondeo: 10 },
     });
-    expect(rule({ modo: 'margen', valor: '42,5 %', marca: 'Tambo Lindo', proveedor: 's-1' })).toEqual({
+    expect(rule({ modo: 'margen', valor: '42,5 %' })).toEqual({
       ok: true,
-      rule: { modo: 'margen', valor: 42.5, redondeo: 1, marca: 'Tambo Lindo', proveedorId: 's-1' },
+      rule: { modo: 'margen', valor: 42.5, redondeo: 1 },
     });
     expect(rule({ valor: '-5' })).toEqual({ ok: true, rule: { modo: 'porcentaje', valor: -5, redondeo: 1 } });
   });
@@ -31,7 +31,7 @@ describe('bulk price helpers', () => {
     expect(rule({ modo: 'margen', valor: '-1' })).toEqual({ ok: false, message: 'La ganancia va de 0 a 1000 %.' });
   });
 
-  it('reads the confirmed products, the message and the brands', () => {
+  it('reads the confirmed products and the message', () => {
     const form = new FormData();
     form.append('productoId', 'p-1');
     form.append('precioActual', '1500');
@@ -44,7 +44,6 @@ describe('bulk price helpers', () => {
     expect(bulkMessage(2, '+10 %')).toBe('Listo: 2 precios actualizados (+10 %).');
     expect(bulkMessage(1, 'costo + 40 %')).toBe('Listo: 1 precio actualizado (costo + 40 %).');
     expect(bulkMessage(0, '+10 %')).toBe('No cambió ningún precio.');
-    expect(brandsOf([{ marca: 'Zeta' }, { marca: null }, { marca: 'arcor' }, { marca: 'Arcor' }])).toEqual(['arcor', 'Zeta']);
   });
 });
 
@@ -84,7 +83,7 @@ describe('bulk price action', () => {
   it('applies the rule to the products seen, then shows the rule without its value', async () => {
     api.mockResolvedValueOnce(ok({ actualizados: 2, regla: '+10 %' }));
     const response = await post([
-      ['cat', 'f-1'],
+      ['filtros', 'categoria=f-1&pagina=3&intruso=1'],
       ['modo', 'porcentaje'],
       ['valor', '10'],
       ['redondeo', '1'],
@@ -101,7 +100,7 @@ describe('bulk price action', () => {
           modo: 'porcentaje',
           valor: 10,
           redondeo: 1,
-          familiaId: 'f-1',
+          filtros: 'categoria=f-1',
           items: [
             { productoId: 'p-1', precioActual: 1500 },
             { productoId: 'p-2', precioActual: 900 },
@@ -113,7 +112,7 @@ describe('bulk price action', () => {
     const location = new URL(response.headers.get('Location') ?? '', 'http://app.test');
     expect(location.pathname).toBe('/panel/mercaderia/precios');
     expect(Object.fromEntries(location.searchParams)).toEqual({
-      cat: 'f-1',
+      categoria: 'f-1',
       modo: 'porcentaje',
       redondeo: '1',
       listo: '2',

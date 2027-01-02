@@ -9,6 +9,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -20,6 +21,7 @@ import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { recordAudit } from '../auditoria/audit-catalog';
+import { ProductSearchService } from '../catalog/product-search.service';
 import { CreateOfferDto } from './dto/create-offer.dto';
 import { offerState, offerWindow } from './offer-price';
 
@@ -36,6 +38,7 @@ export class OffersController {
   constructor(
     private readonly prismaFactory: CompanyScopedPrismaService,
     private readonly businessContext: BusinessContextService,
+    private readonly productSearch: ProductSearchService,
   ) {}
 
   private async companyOf(user: AuthenticatedUser): Promise<string> {
@@ -70,6 +73,32 @@ export class OffersController {
       categoria: o.Familia,
       productos: o.OfertaProducto.map((link) => link.Producto),
     }));
+  }
+
+  /** SSD-SRC-001 stage 2: the products of the Ofertas screen, each with its offers. */
+  @CanonicalPermission('CATALOG_VIEW')
+  @Get('productos')
+  async products(@CurrentUser() user: AuthenticatedUser, @Query() query: Record<string, unknown>) {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    const companyId = await this.businessContext.resolveCompanyId(context.businessId);
+    const { filas, resultados } = await this.productSearch.view(
+      companyId,
+      context,
+      query,
+      'ofertas',
+    );
+    return {
+      ...resultados,
+      filas: filas.map((p) => ({
+        id: p.id,
+        nombre: p.nombre,
+        codigoInterno: p.codigoInterno,
+        marca: p.marca,
+        precio: p.precio,
+        publicado: p.publicado,
+        ofertas: (p.ofertas ?? []).filter((o) => o.estado !== 'terminada'),
+      })),
+    };
   }
 
   @CanonicalPermission('PROMOTIONS_MANAGE')

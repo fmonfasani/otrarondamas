@@ -23,11 +23,6 @@ export interface StockRow {
   stockBajo: boolean;
 }
 
-/** D-INV-08: the Stock screen's counts, over every product the search returns (not one page). */
-export function stockCounts(rows: ReadonlyArray<Pick<StockRow, 'stockTotal'>>): { productos: number; sinStock: number } {
-  return { productos: rows.length, sinStock: rows.filter((row) => row.stockTotal <= 0).length };
-}
-
 export interface Batch {
   id: string;
   numeroLote: string;
@@ -45,11 +40,6 @@ export interface StockMovement {
   createdAt: string;
   loteId: string | null;
   loteVencidoAlMomento: boolean;
-}
-export interface Alerts {
-  diasAnticipacion: number;
-  stockBajo: Array<{ productoId: string; nombre: string; codigoInterno: string; stockTotal: number; stockMinimo: number }>;
-  lotesPorVencer: Array<{ loteId: string; productoId: string; productoNombre: string; numeroLote: string; vencimiento: string; cantidad: string }>;
 }
 export interface Supplier {
   id: string;
