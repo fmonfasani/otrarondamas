@@ -492,6 +492,50 @@ describe('SSD-COL-001 — campañas, acuerdos y entregables', () => {
     expect(await estado()).toBe('CERRADA');
   });
 
+  it('BR-COL-015: one chat per agreement, opened with the proposal, for its two sides only', async () => {
+    const id = await campaign();
+    const { body: a } = await propose(id, offer('juana', 0, 5)).expect(201);
+    const open = async (who: string, path: string, status = 200) =>
+      (await as(who, 'post', path).expect(status)).body.conversationId as string;
+    const panel = `/acuerdos/${a.id}/chat`;
+    const own = `/creador/colaboraciones/${a.id}/chat`;
+    const link = await prisma.conversationAssociation.findFirstOrThrow({
+      where: { entityType: 'CAMPAIGN_AGREEMENT', entityId: a.id },
+    });
+    const both = await Promise.all([open('owner', panel), open('juana', own)]);
+    expect(both).toEqual([link.conversationId, link.conversationId]);
+    const people = await prisma.conversationParticipant.findMany({
+      where: { conversationId: link.conversationId },
+    });
+    expect(people).toHaveLength(2);
+    expect(people.map((p) => p.externalUserId).filter(Boolean)).toEqual([userIds.juana]);
+    await open('pedro', own, 404);
+    await open('rival', panel, 404);
+    await open('manager', panel, 403);
+
+    // The creator writes, sees which campaign it is, and the business reads it.
+    const { body: chats } = await as('juana', 'get', '/chats').expect(200);
+    const { nombre } = await prisma.campaign.findUniqueOrThrow({ where: { id } });
+    expect(chats.find((c: { id: string }) => c.id === link.conversationId).campana).toBe(nombre);
+    await as('juana', 'post', `/chats/${link.conversationId}/mensajes`)
+      .send({ clientMessageId: 'hola-1', content: 'Hola' })
+      .expect(201);
+    const seen = await request(BASE)
+      .get(`/messaging/conversations/${link.conversationId}`)
+      .set('Authorization', auth.owner)
+      .expect(200);
+    expect(seen.body.nombre).toBe(nombre);
+
+    // An agreement whose chat was deleted, or that never had one, gets a new one: only one.
+    await prisma.conversation.update({
+      where: { id: link.conversationId },
+      data: { deletedAt: new Date() },
+    });
+    const [again, same] = await Promise.all([open('juana', own), open('owner', panel)]);
+    expect(again).toBe(same);
+    expect(again).not.toBe(link.conversationId);
+  });
+
   it('tells who may act on it, and nobody else', async () => {
     const id = await campaign();
     const { id: agreement } = await agreed(id, 'juana', 0, 20);

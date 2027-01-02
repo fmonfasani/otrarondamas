@@ -23,7 +23,7 @@ const CREATOR = { party: 'CREADOR' } as const;
  * SSD-COL-001 §24 — the creator's side, from the App Cliente. As in /red/creador/codigos, the person
  * comes from the buyer session joined to its User, never from the request; what is not theirs is 404.
  *   GET  /red/creador/colaboraciones · /:id
- *   POST /red/creador/colaboraciones/:id/{aceptar,rechazar,contrapropuesta,cancelar}
+ *   POST /red/creador/colaboraciones/:id/{aceptar,rechazar,contrapropuesta,cancelar,chat}
  *   POST /red/creador/entregables/:id/enviar
  */
 @ApiTags('red-colaboraciones')
@@ -76,6 +76,17 @@ export class CreatorCollaborationsController {
     return this.inMine(authorization, id, (businessId) =>
       this.agreements.accept(businessId, id, CREATOR, dto.expectedVersion),
     );
+  }
+
+  @Public()
+  @Post('colaboraciones/:id/chat')
+  @HttpCode(HttpStatus.OK)
+  async chat(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('authorization') authorization?: string,
+  ) {
+    const person = await this.person(authorization);
+    return this.agreements.chat(await this.agreements.businessOf(person, id), id, CREATOR);
   }
 
   @Public()

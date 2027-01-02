@@ -7,6 +7,7 @@ import { normalizeAlias } from '../network-profiles/profile-rules';
 import { argentinaToday } from '../payments/payments-query.service';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { PersonScopedPrismaService } from '../prisma/person-scoped-prisma.service';
+import { ensureChat } from './agreement-chat';
 import { AGREEMENT, type AgreementRow, agreementView, windowOf } from './agreement-view';
 import { CampaignMetricsService } from './campaign-metrics.service';
 import type { NoticeEvent } from './collaboration-notice';
@@ -107,6 +108,7 @@ export class AgreementsService {
       throw conflict('NO_ACEPTA_PROPUESTAS', 'Este creador no está tomando propuestas por ahora.');
     }
     const creadorUserId = creator.userId;
+    const member = await this.memberFor(businessId, usuarioId);
     const change = serializable(this.prismaFactory.forCompany(businessId), async (tx) => {
       await lockCampaign(tx, businessId, campaignId);
       const campaign = await this.openCampaign(tx, campaignId);
@@ -151,6 +153,8 @@ export class AgreementsService {
           fechaLimite: toDate(d.fechaLimite),
         })),
       });
+      const chat = { businessId, agreementId: id, creadorUserId, campana: campaign.nombre };
+      await ensureChat(tx, chat, member);
       await audit(tx, businessId, usuarioId, ['CampaignAgreement', id], 'ACUERDO_PROPUESTO', {
         creador: alias,
         version: 1,
@@ -289,6 +293,37 @@ export class AgreementsService {
     await settleCampaign(tx, a.businessId, a.campaignId, false);
   }
 
+  /**
+   * «Abrir chat», from either side. An agreement from before the chat existed gets its own here; if
+   * the creator is the one who opens it, whoever made the campaign is there to answer.
+   */
+  async chat(businessId: string, id: string, by: Actor) {
+    const db = this.prismaFactory.forCompany(businessId);
+    const a = await db.campaignAgreement.findFirst({
+      where: { id },
+      select: {
+        creadorUserId: true,
+        Campaign: { select: { nombre: true, creadoPorUsuarioId: true } },
+      },
+    });
+    if (!a) throw notFound();
+    const { creadorUserId, Campaign } = a;
+    const member = await this.memberFor(
+      businessId,
+      usuarioOf(by) ?? Campaign.creadoPorUsuarioId,
+      by.party === 'CREADOR',
+    );
+    const chat = { businessId, agreementId: id, creadorUserId, campana: Campaign.nombre };
+    return { conversationId: await serializable(db, (tx) => ensureChat(tx, chat, member)) };
+  }
+
+  /** The person behind a Usuario who may run campaigns; if they left, somebody else who may. */
+  private async memberFor(businessId: string, usuarioId: string, orAnyone = false) {
+    const team = await this.reader.teamWith(businessId, 'CAMPAIGNS_MANAGE');
+    const own = team.find((m) => m.usuarioId === usuarioId) ?? (orAnyone ? team[0] : undefined);
+    return own?.userId ?? null;
+  }
+
   /** COL-V05. */
   async detail(businessId: string, id: string) {
     const db = this.prismaFactory.forCompany(businessId);
@@ -383,10 +418,10 @@ export class AgreementsService {
     return audit(tx, a.businessId, usuarioOf(by), ['CampaignAgreement', a.id], accion, despues);
   }
 
-  private async openCampaign(tx: Tx, id: string): Promise<Window> {
+  private async openCampaign(tx: Tx, id: string): Promise<Window & { nombre: string }> {
     const campaign = await tx.campaign.findFirst({
       where: { id },
-      select: { estado: true, desde: true, hasta: true },
+      select: { nombre: true, estado: true, desde: true, hasta: true },
     });
     if (!campaign) {
       throw new NotFoundException({
@@ -397,7 +432,8 @@ export class AgreementsService {
     if (campaign.estado !== 'ABIERTA') {
       throw conflict('CAMPANA_NO_ABIERTA', 'La campaña no está abierta.');
     }
-    return { desde: toDay(campaign.desde), hasta: toDay(campaign.hasta) };
+    const { nombre, desde, hasta } = campaign;
+    return { nombre, desde: toDay(desde), hasta: toDay(hasta) };
   }
 
   /** BR-COL-003: no day of this creator is already taken by another agreement of the business. */

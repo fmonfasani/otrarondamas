@@ -157,6 +157,7 @@ export function CampaignAgreement({ a, campaign, canManage, canReview, busy, clo
         {a.metricas.medicion === 'ACTIVA' ? `${formatMoney(a.metricas.neto)} en ${salesText(a.metricas.ventas)}` : 'sin medición todavía'}
       </p>
       <EarlierTerms versions={a.versiones} authors={AUTHORS} />
+      {canManage && a.alias && <Act intent="chat" id={a.id} label="Abrir chat" busy={busy} />}
       {canManage && <AgreementMoves key={`${a.estado}-${a.version}`} a={a} campaign={campaign} busy={busy} />}
       <h3 className="ws-card__title">Publicaciones</h3>
       <ul className="ws-batches">

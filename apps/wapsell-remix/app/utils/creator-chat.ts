@@ -7,6 +7,8 @@
 export type CreatorChatRow = {
   id: string;
   negocio: { nombre: string; slug: string };
+  /** SSD-COL-001: the campaign the chat is about; null in the general one. */
+  campana?: string | null;
   ultimoMensaje: { tipo: string; texto: string | null; fecha: string; mio: boolean } | null;
   sinLeer: number;
   actualizado: string;
@@ -47,13 +49,17 @@ export function creatorTabOf(raw: string | null): CreatorChatTab {
   return CREATOR_CHAT_TABS.some(([key]) => key === raw) ? (raw as CreatorChatTab) : 'todos';
 }
 
-/** «Todos» hides archived chats, like WhatsApp; the search looks at the business name. */
+/** «Kiosco · Verano»: the business, and the campaign when the chat is about one. */
+export const creatorChatName = (row: Pick<CreatorChatRow, 'negocio' | 'campana'>) =>
+  row.campana ? `${row.negocio.nombre} · ${row.campana}` : row.negocio.nombre;
+
+/** «Todos» hides archived chats, like WhatsApp; the search looks at the name it shows. */
 export function filterCreatorChats(rows: CreatorChatRow[], tab: CreatorChatTab, q: string) {
   const term = q.trim().toLocaleLowerCase('es');
   return rows.filter((row) => {
     if (tab === 'archivados' ? !row.archivado : row.archivado) return false;
     if (tab === 'no-leidos' && row.sinLeer === 0) return false;
-    return !term || row.negocio.nombre.toLocaleLowerCase('es').includes(term);
+    return !term || creatorChatName(row).toLocaleLowerCase('es').includes(term);
   });
 }
 

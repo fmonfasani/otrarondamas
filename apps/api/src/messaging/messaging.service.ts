@@ -3865,7 +3865,8 @@ export class MessagingService {
         }));
         break;
       case MessagingAssociationType.CREATOR:
-        // SSD-CRE-001: only «Contactar» creates it (openCreatorConversation), never by hand.
+      case MessagingAssociationType.CAMPAIGN_AGREEMENT:
+        // SSD-CRE-001, SSD-COL-001: only «Contactar» and the agreement create them, never by hand.
         exists = false;
         break;
     }
@@ -3922,6 +3923,13 @@ export class MessagingService {
           select: { alias: true },
         });
         return row ? `Creador · @${row.alias}` : 'Creador no disponible';
+      }
+      case MessagingAssociationType.CAMPAIGN_AGREEMENT: {
+        const row = await db.campaignAgreement.findFirst({
+          where: { id: entityId, businessId },
+          select: { Campaign: { select: { nombre: true } } },
+        });
+        return row ? `Campaña · ${row.Campaign.nombre}` : 'Acuerdo no disponible';
       }
     }
     return 'Entidad comercial no disponible';

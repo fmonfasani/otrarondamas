@@ -29,7 +29,7 @@ export const links = () => [
 ];
 export const meta: MetaFunction<typeof loader> = ({ loaderData: d }) => [{ title: `${d?.negocio?.nombre ?? 'Chat'} · Wapsell` }];
 
-type Page = { negocio: { nombre: string; slug: string } | null; bloqueada?: boolean; sinEscribir?: string | null; hayMas: boolean; mensajes: CreatorMessage[] };
+type Page = { negocio: { nombre: string; slug: string } | null; campana?: string | null; bloqueada?: boolean; sinEscribir?: string | null; hayMas: boolean; mensajes: CreatorMessage[] };
 type ActionResult = { ok: boolean; message: string; intent: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -61,6 +61,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     {
       id,
       negocio: page.data.negocio,
+      campana: page.data.campana ?? null,
       mensajes: page.data.mensajes,
       hayMas: page.data.hayMas,
       bloqueada: page.data.bloqueada === true,
@@ -132,7 +133,7 @@ function Attachment({ chatId, file }: Readonly<{ chatId: string; file: { id: str
 }
 
 export default function CreatorChat() {
-  const { id, negocio, mensajes, hayMas, bloqueada, sinEscribir, older, polls, prefs } = useLoaderData<typeof loader>();
+  const { id, negocio, campana, mensajes, hayMas, bloqueada, sinEscribir, older, polls, prefs } = useLoaderData<typeof loader>();
   const send = useFetcher<ActionResult>();
   const act = useFetcher<ActionResult>();
   const read = useFetcher();
@@ -186,7 +187,7 @@ export default function CreatorChat() {
           </Link>
           <div className="chat-head__who">
             <h1>{name}</h1>
-            <span className="chat-head__status">{bloqueada ? 'Bloqueado' : (muted ?? 'Negocio de Wapsell')}</span>
+            <span className="chat-head__status">{bloqueada ? 'Bloqueado' : (muted ?? (campana ? `Campaña «${campana}»` : 'Negocio de Wapsell'))}</span>
           </div>
           <div className="chat-head__actions">
             <button type="button" className="chat-head__action" aria-pressed={prefs.fijado} aria-label={prefs.fijado ? 'Desfijar chat' : 'Fijar chat'} onClick={() => toggle('fijar', !prefs.fijado)}>

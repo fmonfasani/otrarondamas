@@ -902,7 +902,7 @@ Las versiones de `AgreementTerms` son inmutables: son el historial de «quién p
 - D-COL-11 A se aplica con políticas separadas: el creador **lee y responde** sus acuerdos, agrega versiones con autor `CREADOR` y envía sus entregables. No puede crear acuerdos ni entregables, borrar nada, ni leer la campaña: el servicio le muestra solo lo que dice BR-COL-014.
 - Las versiones de los términos no se editan ni se borran, tampoco desde el negocio (`grants.sql`).
 - El largo máximo de 180 días (D-COL-10) y que las ventanas no se superpongan (BR-COL-003) se validan en el servicio, no en la base.
-- `conversationId` y el valor `CAMPAIGN_AGREEMENT` se agregan con el chat del acuerdo (D-COL-09); los permisos, con la API.
+- El valor `CAMPAIGN_AGREEMENT` se agrega con el chat del acuerdo (D-COL-09), sin la columna `conversationId`; los permisos, con la API.
 
 **Precisiones de la API**, también a confirmar por el Owner:
 
@@ -938,7 +938,17 @@ Las versiones de `AgreementTerms` son inmutables: son el historial de «quién p
 - Los comentarios, las notas y los motivos no viajan en el aviso: se leen en Wapsell.
 - Salen después de guardar el cambio y pueden perderse: no hay reintento hasta que exista el outbox.
 
-**Lo que sigue:** (D) chat del acuerdo y Process Intelligence.
+**Precisiones del chat del acuerdo (BR-COL-015)**, también a confirmar por el Owner:
+
+- Se abre vacío al proponer, con quien propuso y el creador, y es distinto del chat general de «Contactar». «Abrir chat» está en COL-V05 y COL-V08, en cualquier estado del acuerdo.
+- En las dos bandejas lleva el nombre de la campaña, para distinguirlo del general. Si la campaña cambia de nombre después, el chat conserva el que tenía.
+- En el negocio lo abre quien tiene `CAMPAIGNS_MANAGE`; otra persona del equipo que lo abre se suma.
+- Si el creador abre el de un acuerdo anterior a esta versión, del otro lado queda quien creó la campaña o, si ya no está, otra persona con el permiso.
+- No se agregó la columna `conversationId`: el vínculo es la asociación `CAMPAIGN_AGREEMENT`, con un índice que permite uno solo por acuerdo.
+- No cuenta para el límite de 20 contactos por día (BR-CRE-013): lo limita el de propuestas por hora (D-COL-10).
+- Como en el chat general, los mensajes nuevos no avisan al creador por navegador ni por email.
+
+**Lo que sigue:** (D) Process Intelligence.
 
 ## 37. Riesgos y decisiones
 
