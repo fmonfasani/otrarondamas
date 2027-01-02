@@ -1,5 +1,9 @@
 import type { ChildProcess } from 'node:child_process';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
 import { JwtService } from '@nestjs/jwt';
+import sharp from 'sharp';
 import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
@@ -14,6 +18,7 @@ import { waitPort } from './helpers/store-catalog.fixture';
 describe('SSD-CRE-001 — vidriera del creador por la API', () => {
   const PORT = '3495';
   const BASE = `http://127.0.0.1:${PORT}`;
+  const storage = mkdtempSync(path.join(tmpdir(), 'p53-creadores-'));
   let prisma: PrismaService;
   let server: ChildProcess;
   let suffix: string;
@@ -65,12 +70,13 @@ describe('SSD-CRE-001 — vidriera del creador por la API', () => {
         select: { id: true },
       })
     ).id;
-    server = spawnApi({ PORT });
+    server = spawnApi({ PORT, CATALOG_STORAGE_DIR: storage });
     await waitPort(Number(PORT));
   }, 120000);
 
   afterAll(async () => {
     if (server && !server.killed) server.kill();
+    rmSync(storage, { recursive: true, force: true });
     const users = Object.values(people).map((p) => p.userId);
     const mine = { where: { userId: { in: users } } };
     await prisma.creatorRubro.deleteMany(mine);
@@ -201,5 +207,101 @@ describe('SSD-CRE-001 — vidriera del creador por la API', () => {
     const after = (await as('juana').get('/red/creador/vidriera').expect(200)).body;
     expect(after.servicios[0].titulo).toBe('Reel de 30 s');
     expect(after.portfolio).toHaveLength(1);
+  });
+
+  const photo = () =>
+    sharp({ create: { width: 40, height: 30, channels: 3, background: '#cc3300' } })
+      .withExif({
+        IFD0: { Make: 'TelefonoDePrueba' },
+        IFD3: { GPSLatitudeRef: 'S', GPSLatitude: '32/1 57/1 0/1' },
+      })
+      .jpeg()
+      .toBuffer();
+  const files = () =>
+    readdirSync(storage, { recursive: true }).filter((f) => String(f).endsWith('.jpg'));
+
+  it('D-CRE-08: a photo joins the portfolio without where it was taken', async () => {
+    const taken = await photo();
+    expect(taken.includes('TelefonoDePrueba')).toBe(true);
+    const added = await as('juana')
+      .post('/red/creador/portfolio/foto')
+      .field('titulo', 'Plato del día')
+      .field('marcaMencionada', 'Café X')
+      .attach('archivo', taken, 'plato.jpg')
+      .expect(201);
+    const item = added.body.portfolio[1];
+    expect(item).toMatchObject({ tipo: 'FOTO', url: null, titulo: 'Plato del día' });
+    expect(JSON.stringify(added.body)).not.toMatch(/fotoKey|perfiles\//);
+
+    const own = await as('juana').get(`/red/creador/portfolio/foto/${item.foto}`).expect(200);
+    expect(own.headers['content-type']).toBe('image/jpeg');
+    expect(own.headers['cache-control']).toContain('private');
+    expect((await sharp(own.body).metadata()).exif).toBeUndefined();
+    expect((own.body as Buffer).includes('TelefonoDePrueba')).toBe(false);
+    // Nobody else's, and only with the session.
+    await as('otro').get(`/red/creador/portfolio/foto/${item.foto}`).expect(404);
+    await request(BASE).get(`/red/creador/portfolio/foto/${item.foto}`).expect(401);
+
+    await as('juana').post('/red/creador/portfolio/foto').expect(400);
+    await as('juana')
+      .post('/red/creador/portfolio/foto')
+      .attach('archivo', Buffer.from('<svg/>'), 'x.svg')
+      .expect(400);
+    expect(files()).toHaveLength(1);
+  });
+
+  it('D-CRE-08: anyone sees the photo only while the showcase is published', async () => {
+    const page = `/red/@/juana_${suffix}`;
+    const [, item] = (await as('juana').get('/red/creador/vidriera').expect(200)).body.portfolio;
+    await request(BASE).get(`${page}/portfolio/foto/${item.foto}`).expect(404);
+    await as('juana').post('/red/creador/vidriera/publicar').expect(200);
+    const pub = (await request(BASE).get(page).expect(200)).body.creador.portfolio;
+    expect(pub[1]).toEqual({
+      tipo: 'FOTO',
+      url: null,
+      foto: item.foto,
+      titulo: 'Plato del día',
+      marcaMencionada: 'Café X',
+    });
+    await request(BASE).get(`${page}/portfolio/foto/${item.foto}`).expect(200);
+    await request(BASE).get(`${page}/portfolio/foto/otra`).expect(404);
+  });
+
+  it('D-CRE-08: 24 works at most, and a deleted photo leaves the disk', async () => {
+    const { userId } = people.juana;
+    await prisma.creatorPortfolioItem.createMany({
+      data: Array.from({ length: 22 }, (_, i) => ({
+        userId,
+        tipo: 'LINK',
+        url: `https://mi-blog.com.ar/${i}`,
+        orden: i + 2,
+      })),
+    });
+    const full = await as('juana')
+      .post('/red/creador/portfolio/foto')
+      .attach('archivo', await photo(), 'otra.jpg')
+      .expect(409);
+    expect(full.body.code).toBe('LIMITE_PORTFOLIO');
+    expect(files()).toHaveLength(1);
+
+    const [, item] = (await as('juana').get('/red/creador/vidriera').expect(200)).body.portfolio;
+    await as('otro').del(`/red/creador/portfolio/${item.id}`).expect(404);
+    expect(files()).toHaveLength(1);
+    await as('juana').del(`/red/creador/portfolio/${item.id}`).expect(200);
+    expect(files()).toHaveLength(0);
+    await as('juana').get(`/red/creador/portfolio/foto/${item.foto}`).expect(404);
+  });
+
+  it('BR-PRF-008: deleting the account takes the photos of their works from the disk', async () => {
+    await as('juana')
+      .post('/red/creador/portfolio/foto')
+      .attach('archivo', await photo(), 'plato.jpg')
+      .expect(201);
+    expect(files()).toHaveLength(1);
+    await as('juana')
+      .post('/auth/comprador/eliminar-cuenta')
+      .send({ confirmacion: 'ELIMINAR' })
+      .expect(200);
+    expect(files()).toHaveLength(0);
   });
 });

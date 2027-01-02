@@ -867,6 +867,10 @@
 .ws-instagram p { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .ws-instagram a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-position: from-font; }
 .ws-instagram__bio { white-space: pre-line; }
+.ws-work { display: grid; gap: 4px; max-width: 320px; margin: 0; }
+.ws-switch-account .ws-work { margin-inline: auto; }
+.ws-work img { display: block; width: 100%; height: auto; border-radius: 12px; background: var(--background-default); }
+.ws-work figcaption { font-size: 14px; overflow-wrap: anywhere; }
 
 /* SSD-STL-001 · a month's account between a business and a creator: its lines and its payments. */
 .ws-account { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; font-size: 14px; }

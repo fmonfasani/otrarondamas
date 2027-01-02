@@ -45,7 +45,13 @@ export async function buyerSignOutCookie(request: Request) {
 
 type Result<T> = { ok: true; data: T } | { ok: false; status: number; message: string };
 
-type CallInit = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown; jwt?: string };
+type CallInit = {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  body?: unknown;
+  /** A form with files, sent as it is instead of `body`. */
+  form?: FormData;
+  jwt?: string;
+};
 
 /** A call to /auth/comprador…; messages are fit to show the buyer. */
 export function buyerApi<T>(path: string, init: CallInit = {}): Promise<Result<T>> {
@@ -58,6 +64,11 @@ export function redApi<T>(
   init: CallInit = {},
 ): Promise<Result<T> & { code?: string }> {
   return personCall<T>(`/red${path}`, init);
+}
+
+/** SSD-CRE-001 D-CRE-08 — adds a photo (multipart) to the creator's portfolio. */
+export function addWorkPhoto(jwt: string, form: FormData) {
+  return personCall<unknown>('/red/creador/portfolio/foto', { method: 'POST', jwt, form });
 }
 
 /** Any call to the API with the same result shape; without `jwt`, as a visitor. */
@@ -74,7 +85,7 @@ export async function personCall<T>(
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
         ...(init.jwt ? { Authorization: `Bearer ${init.jwt}` } : {}),
       },
-      body: init.body ? JSON.stringify(init.body) : undefined,
+      body: init.form ?? (init.body ? JSON.stringify(init.body) : undefined),
     });
   } catch {
     return {

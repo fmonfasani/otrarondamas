@@ -4,13 +4,14 @@ import * as path from 'node:path';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PHOTO_MAX_BYTES, photoPath, photoStorageDir, sniffPhoto } from '../catalog/product-photos';
 import { requirePhotoDir } from '../catalog/product-photos.service';
+import { cleanPhoto } from './clean-photo';
 import { downloadLink } from '../catalog/import/photo-url';
 
 /**
- * Whose photo: a work account (`User`, the chat identity of staff), a buyer (`Comprador`) or the
- * Instagram a creator connected.
+ * Whose photo: a work account (`User`, the chat identity of staff), a buyer (`Comprador`), the
+ * Instagram a creator connected, or a work in a creator's portfolio.
  */
-export type PhotoOwner = { kind: 'user' | 'comprador' | 'instagram'; id: string };
+export type PhotoOwner = { kind: 'user' | 'comprador' | 'instagram' | 'trabajo'; id: string };
 
 const MIME_OF: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
@@ -43,21 +44,43 @@ export class ProfilePhotoService {
   /** The guarded downloader (replaceable in tests). */
   protected download: (url: string) => Promise<Buffer> = (url) => downloadLink(url);
 
-  /** Writes a checked photo and points the row to it; the previous file is removed after. */
-  private async store(rows: PhotoRowStore, buffer: Buffer, data: Partial<PhotoRow>) {
-    const owner = rows.owner;
+  /** Writes a photo under a new random name and returns its key. */
+  private async write(owner: PhotoOwner, buffer: Buffer): Promise<string> {
     const kind = sniffPhoto(buffer);
     if (!kind) throw new BadRequestException('Solo se pueden subir fotos JPG, PNG o WebP.');
-    const root = requirePhotoDir();
     const key = `perfiles/${owner.kind}/${owner.id}/${randomUUID()}.${kind.ext}`;
-    const full = photoPath(root, key) as string;
+    const full = photoPath(requirePhotoDir(), key) as string;
     await fs.mkdir(path.dirname(full), { recursive: true });
     await fs.writeFile(full, buffer);
+    return key;
+  }
+
+  /**
+   * SSD-CRE-001 D-CRE-08 — a photo of a creator's work, cleaned of where it was taken. `save`
+   * writes its row; if it fails, the file goes too.
+   */
+  async addWork(
+    userId: string,
+    file: { buffer: Buffer; size: number } | undefined,
+    save: (fotoKey: string) => Promise<void>,
+  ): Promise<void> {
+    const key = await this.write({ kind: 'trabajo', id: userId }, await cleanPhoto(file));
+    try {
+      await save(key);
+    } catch (error) {
+      await this.removeFile(key);
+      throw error;
+    }
+  }
+
+  /** Writes a checked photo and points the row to it; the previous file is removed after. */
+  private async store(rows: PhotoRowStore, buffer: Buffer, data: Partial<PhotoRow>) {
+    const key = await this.write(rows.owner, buffer);
     const before = await rows.read();
     try {
       await rows.save({ ...data, fotoKey: key });
     } catch (error) {
-      await fs.rm(full, { force: true });
+      await this.removeFile(key);
       throw error;
     }
     await this.removeFile(before?.fotoKey ?? null);
@@ -115,10 +138,8 @@ export class ProfilePhotoService {
 
   /** The person's own photo: replaces whatever there was, and Google will leave it alone. */
   async upload(rows: PhotoRowStore, file: { buffer: Buffer; size: number } | undefined) {
-    if (!file?.buffer?.length) throw new BadRequestException('Elegí una foto.');
-    if (file.size > PHOTO_MAX_BYTES)
-      throw new BadRequestException('La foto puede pesar hasta 5 MB.');
-    const key = await this.store(rows, file.buffer, { fotoPropia: true });
+    // D-CRE-08: without the place the phone wrote in the file.
+    const key = await this.store(rows, await cleanPhoto(file), { fotoPropia: true });
     return { foto: photoVersion(key) };
   }
 

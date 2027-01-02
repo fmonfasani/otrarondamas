@@ -59,11 +59,15 @@ export class CreatorServiceDto {
   @IsOptional() @IsBoolean() activo?: boolean;
 }
 
-/** POST /red/creador/portfolio — a link item (photos come with the photo pipeline). */
-export class PortfolioLinkDto {
-  @IsString() @MaxLength(500) url!: string;
+/** POST /red/creador/portfolio/foto — what goes with the photo (field `archivo`). */
+export class PortfolioPhotoDto {
   @IsOptional() @IsString() @MaxLength(80) titulo?: string;
   @IsOptional() @IsString() @MaxLength(80) marcaMencionada?: string;
+}
+
+/** POST /red/creador/portfolio — a link item. */
+export class PortfolioLinkDto extends PortfolioPhotoDto {
+  @IsString() @MaxLength(500) url!: string;
 }
 
 /** PUT /red/creador/portfolio/orden — every item id, in the new order. */

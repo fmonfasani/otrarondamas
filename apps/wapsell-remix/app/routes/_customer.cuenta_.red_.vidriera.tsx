@@ -1,3 +1,4 @@
+import type { FormEvent } from 'react';
 import {
   data,
   redirect,
@@ -12,11 +13,14 @@ import {
   useLoaderData,
   useNavigation,
   useSearchParams,
+  useSubmit,
 } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import type { InstagramAccount } from '~/components/red/InstagramCard';
 import { INSTAGRAM_SAYS, MyInstagram } from '~/components/red/MyInstagram';
-import { getBuyer, redApi } from '~/services/buyer-session.server';
+import { shrink } from '~/components/panel/ProductPhotos';
+import { WorkItem, type Work } from '~/components/red/Works';
+import { addWorkPhoto, getBuyer, redApi } from '~/services/buyer-session.server';
 
 export const meta: MetaFunction = () => [{ title: 'Mi vidriera de creador · Wapsell' }];
 
@@ -31,7 +35,7 @@ type Servicio = {
   plazoDias: number | null;
   activo: boolean;
 };
-type Trabajo = { id: string; url: string | null; titulo: string; marcaMencionada: string | null };
+type Trabajo = Work & { id: string };
 type Vidriera = {
   titular: string;
   presentacion: string;
@@ -101,9 +105,8 @@ const LOGIN = '/es/auth/login?redirectTo=%2Fcuenta%2Fred%2Fvidriera';
 /**
  * SSD-CRE-001 CRE-V03..V06 — the creator's showcase in the App Cliente: state and checklist,
  * text and niches, the connected Instagram (OR-B4-061), the other networks with declared
- * followers, services with a «from $» price, portfolio links, and publishing. Only with the
- * CREADOR capability on; otherwise it sends back to the
- * profile. Photos of the portfolio come with the photo pipeline (next step).
+ * followers, services with a «from $» price, the portfolio (links and photos, D-CRE-08), and
+ * publishing. Only with the CREADOR capability on; otherwise it sends back to the profile.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const buyer = await getBuyer(request);
@@ -191,6 +194,17 @@ export async function action({ request }: ActionFunctionArgs) {
       },
     });
     done = 'Agregamos el trabajo.';
+  } else if (intent === 'trabajo-foto') {
+    const file = form.get('archivo');
+    if (!(file instanceof File) || file.size === 0) {
+      return data<Result>({ ok: false, message: 'Elegí una foto.' }, { status: 400 });
+    }
+    const upload = new FormData();
+    upload.append('titulo', text('titulo'));
+    upload.append('marcaMencionada', text('marcaMencionada'));
+    upload.append('archivo', file, file.name);
+    result = await addWorkPhoto(jwt, upload);
+    done = 'Agregamos la foto.';
   } else if (intent === 'trabajo-borrar') {
     result = await redApi(`/creador/portfolio/${id}`, { method: 'DELETE', jwt });
     done = 'Borramos el trabajo.';
@@ -213,6 +227,17 @@ export default function MiVidriera() {
   const [search] = useSearchParams();
   const result = useActionData<typeof action>() ?? INSTAGRAM_SAYS[search.get('instagram') ?? ''];
   const busy = useNavigation().state !== 'idle';
+  const submit = useSubmit();
+  /** A photo of the phone is made lighter before it goes up. */
+  const sendPhoto = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const body = new FormData(form);
+    const file = body.get('archivo');
+    if (file instanceof File && file.size > 0) body.set('archivo', await shrink(file), file.name);
+    await submit(body, { method: 'post', encType: 'multipart/form-data' });
+    form.reset();
+  };
   const editable = v.estado !== 'SUSPENDIDO';
   const redDe = (red: string) => v.redes.find((r) => r.red === red);
 
@@ -436,14 +461,7 @@ export default function MiVidriera() {
               <ul className="ws-switch-account">
                 {v.portfolio.map((t) => (
                   <li key={t.id}>
-                    {t.url ? (
-                      <a href={t.url} target="_blank" rel="noopener noreferrer nofollow">
-                        {t.titulo || t.url}
-                      </a>
-                    ) : (
-                      t.titulo
-                    )}
-                    {t.marcaMencionada ? ` · con ${t.marcaMencionada}` : ''}{' '}
+                    <WorkItem work={t} photos="/cuenta/red/trabajo" />{' '}
                     <Form method="post" style={{ display: 'inline' }}>
                       <input type="hidden" name="intent" value="trabajo-borrar" />
                       <input type="hidden" name="id" value={t.id} />
@@ -471,6 +489,37 @@ export default function MiVidriera() {
               </label>
               <button type="submit" className="ws-button" disabled={busy}>
                 Agregar trabajo
+              </button>
+            </Form>
+            <Form
+              method="post"
+              encType="multipart/form-data"
+              className="ws-form"
+              onSubmit={sendPhoto}
+            >
+              <input type="hidden" name="intent" value="trabajo-foto" />
+              <label className="ws-field">
+                <span className="ws-field__label">O subí una foto</span>
+                <input
+                  type="file"
+                  name="archivo"
+                  accept="image/jpeg,image/png,image/webp"
+                  required
+                />
+                <small className="ws-meta">
+                  JPG, PNG o WebP de hasta 5 MB. Le sacamos la ubicación y los datos de la cámara.
+                </small>
+              </label>
+              <label className="ws-field">
+                <span className="ws-field__label">Qué se ve en la foto (opcional)</span>
+                <input name="titulo" maxLength={80} />
+              </label>
+              <label className="ws-field">
+                <span className="ws-field__label">Marca con la que trabajaste (opcional)</span>
+                <input name="marcaMencionada" maxLength={80} />
+              </label>
+              <button type="submit" className="ws-button" disabled={busy}>
+                Subir foto
               </button>
             </Form>
           </section>

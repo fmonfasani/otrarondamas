@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import bcrypt from 'bcryptjs';
+import sharp from 'sharp';
 import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
@@ -20,7 +21,7 @@ import { waitPort } from './helpers/store-catalog.fixture';
 describe('P40 — foto de perfil en los chats', () => {
   const PORT = '3491';
   const BASE = `http://127.0.0.1:${PORT}`;
-  const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70]);
+  let JPG: Buffer;
   const storage = mkdtempSync(path.join(tmpdir(), 'p40-perfil-'));
   let prisma: PrismaService;
   let server: ChildProcess;
@@ -61,6 +62,9 @@ describe('P40 — foto de perfil en los chats', () => {
       .set('Authorization', auth);
 
   beforeAll(async () => {
+    JPG = await sharp({ create: { width: 20, height: 20, channels: 3, background: '#336699' } })
+      .jpeg()
+      .toBuffer();
     prisma = new PrismaService();
     await prisma.$connect();
     suffix = Date.now();

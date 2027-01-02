@@ -23,7 +23,7 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | M02 | [Identidad y acceso](#m02) | P0 | 🟩 | IN_PROGRESS | `auth`, `authorization`, `authorizations`, `membership`, `invitations`, `users` | 30 | 11 | 11 | 32 | 21 | 0 |
 | M03 | [Arquitectura y contrato de eventos](#m03) | P0 | 🟩 | IN_PROGRESS | `network-profiles` | 3 | 3 | 4 | 11 | 0 | 0 |
 | M04 | [Identidad única](#m04) | P0 | ↪ | IN_PROGRESS | `auth` | 14 | 8 | 12 | 12 | 0 | 0 |
-| M05 | [N1 Perfiles de la Red](#m05) | P0 | 🟩 | IN_PROGRESS | `network-profiles`, `profile-photo` | 4 | 7 | 9 | 18 | 12 | 0 |
+| M05 | [N1 Perfiles de la Red](#m05) | P0 | 🟩 | IN_PROGRESS | `network-profiles`, `profile-photo` | 5 | 7 | 9 | 18 | 12 | 0 |
 | M06 | [N3 Colaboraciones](#m06) | P0 | 🟩 | IN_PROGRESS | — (sin código) | — | 5 | 8 | 20 | 8 | 0 |
 | M07 | [Caja](#m07) | P1 | 🟩 | IN_PROGRESS | `cash-register` | 9 | 12 | 14 | 36 | 27 | 11 |
 | M08 | [Ventas](#m08) | P1 | 🟩 | IN_PROGRESS | `sales`, `devoluciones` | 4 | 8 | 13 | 13 | 25 | 0 |
@@ -35,7 +35,7 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | M14 | [N2 Creadores](#m14) | P1 | 🟩 | IN_PROGRESS | `network-profiles` | 3 | 8 | 10 | 30 | 21 | 0 |
 | M15 | [N9 Comisiones de vendedores (ERP)](#m15) | P1 | 🟩 | NOT_STARTED | — (sin código) | — | 3 | 6 | 11 | 0 | 0 |
 | M16 | [N8 Trabajo](#m16) | P1 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 6 | 11 | 0 | 0 |
-| M17 | [Compras y proveedores](#m17) | P2 | 🟩 | IN_PROGRESS | `purchases` | 13 | 9 | 15 | 47 | 20 | 0 |
+| M17 | [Compras y proveedores](#m17) | P2 | 🟩 | IN_PROGRESS | `purchases` | 14 | 9 | 15 | 47 | 20 | 0 |
 | M18 | [Mensajería](#m18) | P2 | 🟩 | IMPLEMENTED | `messaging` | 14 | 15 | 10 | 19 | 14 | 0 |
 | M19 | [Clientes](#m19) | P2 | 🟩 | IN_PROGRESS | `customers` | 3 | 8 | 6 | 12 | 6 | 0 |
 | M20 | [Carrito y checkout](#m20) | P2 | 🟩 | IMPLEMENTED | `cart` | 0 | 11 | 10 | 23 | 11 | 0 |
@@ -58,7 +58,7 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | M37 | [Cupones de creador y premios](#m37) | P3 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 4 | 8 | 0 | 0 |
 | M38 | [Smart Inventory Vision (conteo por CCTV y visión clásica)](#m38) | P2 | 🟨 | NOT_STARTED | — (sin código) | — | 2 | 2 | 6 | 0 | 0 |
 | M39 | [Alta rápida de productos (foto, sugerencia, código y QR)](#m39) | P1 | 🟩 | IN_PROGRESS | `catalog` | 22 | 6 | 10 | 10 | 6 | 0 |
-| M40 | [Carga desde documentos del proveedor (foto de la factura → compra, control y stock)](#m40) | P1 | 🟩 | IN_PROGRESS | `purchases` | 13 | 6 | 10 | 10 | 6 | 0 |
+| M40 | [Carga desde documentos del proveedor (foto de la factura → compra, control y stock)](#m40) | P1 | 🟩 | IN_PROGRESS | `purchases` | 14 | 6 | 10 | 10 | 6 | 0 |
 | M41 | [Explorar (marketplace AS-IS)](#m41) | P3 | ⬜ | IMPLEMENTED | `explorer` | 5 | 4 | 4 | 11 | 0 | 0 |
 | M42 | [Ofertas y Fidelización](#m42) | P3 | ⬜ | IMPLEMENTED | `offers`, `loyalty` | 3 | 4 | 3 | 16 | 0 | 13 |
 | M43 | [Correo de Plataforma (buzones, envíos masivos y automatizaciones)](#m43) | P2 | 🟧 | IMPLEMENTED | `platform-mail`, `mass-mail` | 12 | 5 | 3 | 11 | 0 | 0 |

@@ -94,8 +94,8 @@ export default function Privacidad() {
         </li>
         <li>
           <b>Cámara, micrófono y archivos, solo si los usás:</b> guardamos las fotos, los audios y
-          los archivos que enviás en un chat, y las fotos que cargás de tus productos o de tu
-          perfil. Al escanear un código, la imagen de la cámara no sale de tu teléfono.
+          los archivos que enviás en un chat, y las fotos que cargás de tus productos, de tu
+          perfil o de tus trabajos como creador. Al escanear un código, la imagen de la cámara no sale de tu teléfono.
         </li>
         <li>
           <b>Avisos, solo si los activás:</b> guardamos la dirección que tu navegador nos da para

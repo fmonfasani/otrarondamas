@@ -744,6 +744,10 @@ export class CompradorService {
       where: { userId: { in: persons } },
       select: { fotoKey: true },
     });
+    const works = await this.prisma.creatorPortfolioItem.findMany({
+      where: { userId: { in: persons }, tipo: 'FOTO' },
+      select: { fotoKey: true },
+    });
     await this.prisma.$transaction(async (tx) => {
       const ids = (await tx.message.findMany({ where: written, select: { id: true } })).map(
         (m) => m.id,
@@ -827,7 +831,8 @@ export class CompradorService {
         }
       }
     });
-    for (const key of [account.fotoKey, instagram?.fotoKey ?? null]) {
+    const files = [account.fotoKey, instagram?.fotoKey ?? null, ...works.map((w) => w.fotoKey)];
+    for (const key of files) {
       await this.photos
         .removeFile(key)
         .catch((error: Error) =>

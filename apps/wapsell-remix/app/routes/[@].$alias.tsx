@@ -2,6 +2,7 @@ import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, isRouteErrorResponse, useLoaderData, useRouteError } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { InstagramCard, type InstagramAccount } from '~/components/red/InstagramCard';
+import { WorkList, type Work } from '~/components/red/Works';
 import { redApi } from '~/services/buyer-session.server';
 import { reportHref } from '~/utils/reportes';
 
@@ -36,7 +37,7 @@ type Creador = {
     precioDesde: string | null;
     plazoDias: number | null;
   }[];
-  portfolio: { url: string | null; titulo: string; marcaMencionada: string | null }[];
+  portfolio: Work[];
 };
 
 const RED_NOMBRE: Record<string, string> = {
@@ -89,20 +90,7 @@ function VidrieraCreador({ c, alias }: Readonly<{ c: Creador; alias: string }>) 
         </ul>
       )}
       {c.portfolio.length > 0 && (
-        <ul className="ws-switch-account" aria-label="Trabajos">
-          {c.portfolio.map((t) => (
-            <li key={`${t.url}-${t.titulo}`}>
-              {t.url ? (
-                <a href={t.url} {...ext}>
-                  {t.titulo || t.url}
-                </a>
-              ) : (
-                t.titulo
-              )}
-              {t.marcaMencionada ? ` · con ${t.marcaMencionada}` : ''}
-            </li>
-          ))}
-        </ul>
+        <WorkList works={c.portfolio} photos={`/@/${alias}/trabajo`} className="ws-switch-account" />
       )}
       {!c.aceptaPropuestas && <p className="ws-switch-account">No está tomando propuestas.</p>}
     </section>
