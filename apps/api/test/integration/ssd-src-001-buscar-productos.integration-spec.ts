@@ -6,7 +6,7 @@ import { signStaffToken } from './helpers/staff-token.fixture';
 import { waitPort } from './helpers/store-catalog.fixture';
 
 /**
- * SSD-SRC-001 stage 1. The search of the Business's products: it filters before cutting the page
+ * SSD-SRC-001 stages 1 and 2. The search of the Business's products: it filters before cutting the page
  * (A5), never sees another Business, and the Vendedor does not get the cost anywhere (D-SRC-05 A).
  */
 describe('SSD-SRC-001 — buscar productos', () => {
@@ -61,8 +61,88 @@ describe('SSD-SRC-001 — buscar productos', () => {
     };
   }
 
-  const get = (who: string, path: string) =>
-    request(BASE).get(`/catalogo/productos${path}`).set('Authorization', people[who].auth);
+  const at = (who: string, path: string) =>
+    request(BASE).get(path).set('Authorization', people[who].auth);
+  const get = (who: string, path: string) => at(who, `/catalogo/productos${path}`);
+
+  /** Stage 2: lots, an offer, an inventory and the trail of both Businesses. */
+  async function stageTwo(drinks: string) {
+    const biscuits = await prisma.producto.findMany({
+      where: { businessId: company, nombre: { startsWith: 'Galletita' } },
+      orderBy: { nombre: 'asc' },
+      select: { id: true },
+    });
+    await prisma.producto.updateMany({
+      where: { id: { in: biscuits.slice(0, 60).map((p) => p.id) } },
+      data: { stockMinimo: 5 },
+    });
+    const DAY = 86_400_000;
+    await prisma.lote.createMany({
+      data: [
+        ...biscuits.map((p) => ({
+          businessId: company,
+          productoId: p.id,
+          numeroLote: '1',
+          cantidad: 2,
+        })),
+        {
+          businessId: company,
+          productoId: coca,
+          numeroLote: 'V',
+          cantidad: 3,
+          vencimiento: new Date(Date.now() + 2 * DAY),
+        },
+      ],
+    });
+    await prisma.oferta.create({
+      data: {
+        businessId: company,
+        nombre: 'Semana de bebidas',
+        tipo: 'PORCENTAJE',
+        descuentoPorcentaje: 20,
+        desde: new Date(Date.now() - DAY),
+        hasta: new Date(Date.now() + DAY),
+        familiaId: drinks,
+      },
+    });
+    const place = { businessId: company, nombre: 'Salón SRC' };
+    const ubicacion =
+      (await prisma.ubicacion.findFirst({ where: { businessId: company } })) ??
+      (await prisma.ubicacion.create({ data: { ...place, principal: true } }));
+    const sesion = await prisma.sesionInventario.create({
+      data: {
+        businessId: company,
+        ubicacionId: ubicacion.id,
+        creadaPorId: people.owner.usuarioId,
+        estado: 'APROBADA',
+        aprobadaAt: new Date(),
+        nota: 'Heladera',
+      },
+    });
+    await prisma.conteoInventario.create({
+      data: {
+        businessId: company,
+        sesionId: sesion.id,
+        productoId: coca,
+        cantidadContada: 3,
+        cantidadTeorica: 5,
+      },
+    });
+    const entry = { accion: 'PRODUCTO_EDITADO', entidadAfectada: 'Producto' };
+    await prisma.auditLog.createMany({
+      data: [
+        { ...entry, businessId: company, usuarioId: people.owner.usuarioId, entidadId: coca },
+        {
+          ...entry,
+          businessId: company,
+          usuarioId: people.seller.usuarioId,
+          entidadId: biscuits[0].id,
+        },
+        { ...entry, businessId: company, usuarioId: people.stranger.usuarioId, entidadId: coca },
+        { ...entry, businessId: other, usuarioId: people.stranger.usuarioId, motivo: 'ajeno' },
+      ],
+    });
+  }
 
   beforeAll(async () => {
     prisma = new PrismaService();
@@ -78,6 +158,7 @@ describe('SSD-SRC-001 — buscar productos', () => {
     other = await business('b');
     await person(company, 'OWNER', 'owner');
     await person(company, 'VENDEDOR', 'seller');
+    await person(other, 'OWNER', 'stranger');
     const drinks = await category(company, 'Bebidas');
     const snacks = await category(company, 'Snacks');
     const foreign = await category(other, 'Bebidas');
@@ -128,6 +209,7 @@ describe('SSD-SRC-001 — buscar productos', () => {
         codigoProveedor: 'DS-77',
       },
     });
+    await stageTwo(drinks.familiaId);
     server = spawnApi({ PORT });
     await waitPort(Number(PORT));
   }, 120000);
@@ -135,6 +217,11 @@ describe('SSD-SRC-001 — buscar productos', () => {
   afterAll(async () => {
     if (server && !server.killed) server.kill();
     const where = { businessId: { in: [company, other].filter(Boolean) } };
+    await prisma.auditLog.deleteMany({ where });
+    await prisma.conteoInventario.deleteMany({ where });
+    await prisma.sesionInventario.deleteMany({ where });
+    await prisma.oferta.deleteMany({ where });
+    await prisma.lote.deleteMany({ where });
     await prisma.productoProveedor.deleteMany({ where });
     await prisma.proveedor.deleteMany({ where });
     await prisma.producto.deleteMany({ where });

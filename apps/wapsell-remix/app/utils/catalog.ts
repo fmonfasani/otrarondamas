@@ -309,9 +309,6 @@ export function reviewMessage(applied: boolean, price: string | null | undefined
 
 /** OR-B4-046 §4.3, stage C2: the rule of a bulk price update, as the API takes it. */
 export type BulkRule = {
-  familiaId?: string;
-  marca?: string;
-  proveedorId?: string;
   modo: 'porcentaje' | 'margen';
   valor: number;
   redondeo: 1 | 10 | 100;
@@ -350,12 +347,6 @@ export function bulkRuleFrom(params: URLSearchParams): { ok: true; rule: BulkRul
     valor: Math.round(valor * 100) / 100,
     redondeo: step === 10 || step === 100 ? step : 1,
   };
-  const familiaId = params.get('cat')?.trim();
-  const marca = params.get('marca')?.trim();
-  const proveedorId = params.get('proveedor')?.trim();
-  if (familiaId) rule.familiaId = familiaId;
-  if (marca) rule.marca = marca;
-  if (proveedorId) rule.proveedorId = proveedorId;
   return { ok: true, rule };
 }
 
@@ -370,16 +361,6 @@ export function bulkItemsFrom(form: FormData): Array<{ productoId: string; preci
 export function bulkMessage(updated: number, rule: string): string {
   if (updated === 0) return 'No cambió ningún precio.';
   return `Listo: ${updated === 1 ? '1 precio actualizado' : `${updated} precios actualizados`} (${rule}).`;
-}
-
-/** The brands of the products, without repeats, in order. */
-export function brandsOf(products: Array<{ marca: string | null }>): string[] {
-  const seen = new Map<string, string>();
-  for (const p of products) {
-    const brand = p.marca?.trim();
-    if (brand && !seen.has(brand.toLowerCase())) seen.set(brand.toLowerCase(), brand);
-  }
-  return [...seen.values()].sort((a, b) => a.localeCompare(b, 'es'));
 }
 
 /** Mercadería F1 — a presentation of a product (pack x6…), as /presentaciones answers it. */

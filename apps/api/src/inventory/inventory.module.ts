@@ -5,12 +5,19 @@ import { StockEntriesService } from './stock-entries.service';
 import { InventorySessionsController } from './inventory-sessions.controller';
 import { InventorySessionsService } from './inventory-sessions.service';
 import { PrismaModule } from '../prisma/prisma.module';
+import { ProductSearchModule } from '../catalog/product-search.module';
+import { SessionSearchService } from './session-search.service';
 import { BusinessContextModule } from '../business-context/business-context.module';
 
 @Module({
-  imports: [PrismaModule, BusinessContextModule],
+  imports: [PrismaModule, BusinessContextModule, ProductSearchModule],
   controllers: [InventoryController, InventorySessionsController],
-  providers: [InventoryService, StockEntriesService, InventorySessionsService],
+  providers: [
+    InventoryService,
+    StockEntriesService,
+    InventorySessionsService,
+    SessionSearchService,
+  ],
   // StoreModule reuses consolidatedStock() for public availability (RF-06)
   // — see store.service.ts.
   exports: [InventoryService],

@@ -1,4 +1,4 @@
-import type { ListSearchDefinition, SearchOptions, SearchSuggestion } from './list-search';
+import { isUseful, renamedAddress, type ListResults, type ListSearchDefinition, type SearchOptions } from './list-search';
 import type { Product } from './catalog';
 
 /** SSD-SRC-001 §7: the search of Productos. */
@@ -101,15 +101,7 @@ export interface ProductResults {
 }
 
 /** Names the address had before: `?cat=` is `?categoria=` (BR-SRC-015). Null when there is nothing to change. */
-export function currentAddress(url: URL): string | null {
-  const category = url.searchParams.get('cat');
-  if (category === null) return null;
-  const next = new URLSearchParams(url.searchParams);
-  next.delete('cat');
-  if (category && !next.has('categoria')) next.set('categoria', category);
-  const query = next.toString();
-  return query ? `${url.pathname}?${query}` : url.pathname;
-}
+export const currentAddress = (url: URL) => renamedAddress(url, [{ from: 'cat', to: 'categoria' }]);
 
 const UNIT: Record<string, string> = { UNIDAD: 'u.', KILOGRAMO: 'kg', LITRO: 'l', METRO: 'm', PACK: 'packs', CAJA: 'cajas' };
 const QUANTITY = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 3 });

@@ -5,11 +5,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { RoleHolder } from '../authorization/canonical-permissions';
 import { Prisma, type OrigenIdentificador } from '@prisma/client';
 import { DEFAULT_WEB_APP_URL } from '../auth/password-reset.service';
 import { recordAudit, recordAuditMany, type AuditEntry } from '../auditoria/audit-catalog';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { resolveCode } from './code-resolver';
+import { ProductSearchService } from './product-search.service';
 import type { AddIdentifierDto, ExternalType } from './dto/identification.dto';
 import {
   LABEL,
@@ -27,12 +29,7 @@ type CompanyScopedClient = ReturnType<CompanyScopedPrismaService['forCompany']>;
 type CompanyScopedTx = Parameters<Parameters<CompanyScopedClient['$transaction']>[0]>[0];
 type Db = Pick<CompanyScopedTx, 'identificadorProducto' | 'producto' | 'auditLog' | 'empresa'>;
 
-/** Products per page of the identification list. */
-export const IDENTIFICATION_PAGE = 50;
-
 export type QrView = { identificadorId: string; token: string; codigo: string; url: string };
-
-export type IdentificationFilter = 'con-qr' | 'sin-qr' | 'sin-codigo';
 
 const QR_ACTIVE = { tipo: 'QR_WAPSELL', activo: true } as const;
 
@@ -53,7 +50,10 @@ const ORIGIN: Record<ExternalType, OrigenIdentificador> = {
  */
 @Injectable()
 export class ProductIdentificationService {
-  constructor(private readonly prismaFactory: CompanyScopedPrismaService) {}
+  constructor(
+    private readonly prismaFactory: CompanyScopedPrismaService,
+    private readonly productSearch: ProductSearchService,
+  ) {}
 
   private webBase() {
     return (process.env.WEB_APP_URL || DEFAULT_WEB_APP_URL).replace(/\/+$/, '');
@@ -78,61 +78,26 @@ export class ProductIdentificationService {
     };
   }
 
-  /** §11 Vista 1: active products with their identification, and the coverage for the KPIs. */
-  async list(
-    companyId: string,
-    options: { search?: string; filtro?: string; familiaId?: string; pagina?: number },
-  ) {
-    const db = this.prismaFactory.forCompany(companyId);
-    const term = options.search?.trim();
-    const base: Prisma.ProductoWhereInput = {
-      activo: true,
-      ...(options.familiaId ? { familiaId: options.familiaId } : {}),
-      ...(term
-        ? {
-            OR: [
-              { nombre: { contains: term, mode: 'insensitive' } },
-              { codigoInterno: { contains: term, mode: 'insensitive' } },
-              { codigoBarras: { contains: term } },
-            ],
-          }
-        : {}),
-    };
-    const withQr: Prisma.ProductoWhereInput = { IdentificadorProducto: { some: QR_ACTIVE } };
-    const withoutQr: Prisma.ProductoWhereInput = { IdentificadorProducto: { none: QR_ACTIVE } };
-    // «Sin código de fabricante»: no GTIN on the product, its presentations or its identifiers.
-    const withoutGtin: Prisma.ProductoWhereInput = {
-      codigoBarras: null,
-      Presentacion: { none: { codigoBarras: { not: null } } },
-      IdentificadorProducto: {
-        none: { tipo: { in: ['EAN13', 'EAN8', 'UPC', 'GTIN14'] }, activo: true },
-      },
-    };
-    const filter =
-      options.filtro === 'con-qr'
-        ? withQr
-        : options.filtro === 'sin-qr'
-          ? withoutQr
-          : options.filtro === 'sin-codigo'
-            ? withoutGtin
-            : {};
-    const where: Prisma.ProductoWhereInput = { AND: [base, filter] };
-    const page = Math.max(1, Math.floor(options.pagina ?? 1));
-    const [total, all, conQr, sinCodigo, rows, slug] = await Promise.all([
-      db.producto.count({ where }),
-      db.producto.count({ where: { activo: true } }),
-      db.producto.count({ where: { AND: [{ activo: true }, withQr] } }),
-      db.producto.count({ where: { AND: [{ activo: true }, withoutGtin] } }),
+  /**
+   * §11 Vista 1, with the search of SSD-SRC-001 stage 2: which products are identified. «Sin código
+   * de barras» is without a maker's code on the product, its presentations or its identifiers.
+   */
+  async list(companyId: string, holder: RoleHolder, query: Record<string, unknown>) {
+    const { db, filas, resultados } = await this.productSearch.view(
+      companyId,
+      holder,
+      query,
+      'etiquetas',
+    );
+    const [rows, slug] = await Promise.all([
       db.producto.findMany({
-        where,
-        orderBy: { nombre: 'asc' },
-        skip: (page - 1) * IDENTIFICATION_PAGE,
-        take: IDENTIFICATION_PAGE,
+        where: { id: { in: filas.map((p) => p.id) } },
         select: {
           id: true,
           nombre: true,
           codigoInterno: true,
           codigoBarras: true,
+          marca: true,
           unidadBase: true,
           Familia: { select: { nombre: true } },
           IdentificadorProducto: {
@@ -143,23 +108,26 @@ export class ProductIdentificationService {
       }),
       this.slugOf(db, companyId),
     ]);
+    const byId = new Map(rows.map((p) => [p.id, p]));
     return {
-      total,
-      pagina: page,
-      porPagina: IDENTIFICATION_PAGE,
-      resumen: { productos: all, conQr, sinQr: all - conQr, sinCodigoFabricante: sinCodigo },
-      productos: rows.map((p) => {
+      ...resultados,
+      filas: filas.flatMap(({ id }) => {
+        const p = byId.get(id);
+        if (!p) return [];
         const qr = p.IdentificadorProducto.find((i) => i.tipo === 'QR_WAPSELL');
-        return {
-          id: p.id,
-          nombre: p.nombre,
-          codigoInterno: p.codigoInterno,
-          codigoBarras: p.codigoBarras,
-          unidadBase: p.unidadBase,
-          familia: p.Familia.nombre,
-          qr: qr ? this.qrView(qr.id, qr.valor, slug) : null,
-          otrosCodigos: p.IdentificadorProducto.filter((i) => i.tipo !== 'QR_WAPSELL').length,
-        };
+        return [
+          {
+            id: p.id,
+            nombre: p.nombre,
+            codigoInterno: p.codigoInterno,
+            codigoBarras: p.codigoBarras,
+            marca: p.marca,
+            unidadBase: p.unidadBase,
+            familia: p.Familia.nombre,
+            qr: qr ? this.qrView(qr.id, qr.valor, slug) : null,
+            otrosCodigos: p.IdentificadorProducto.filter((i) => i.tipo !== 'QR_WAPSELL').length,
+          },
+        ];
       }),
     };
   }

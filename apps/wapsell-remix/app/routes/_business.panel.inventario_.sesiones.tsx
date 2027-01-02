@@ -1,33 +1,24 @@
 import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData } from 'react-router';
-import { ClipboardCheck, ClipboardList, Filter, QrCode, ScanLine } from 'lucide-react';
+import { ClipboardCheck, ClipboardList, QrCode, Scale, ScanLine } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
-import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
-import { SESSION_STATES, type SessionDetail, type SessionList } from '~/utils/identification';
+import { KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
+import { ListSearch, useListParams } from '~/components/panel/ListSearch';
+import { NothingFound } from '~/components/panel/ListPicks';
+import { cardLink, cleared, hrefOf, isFiltered, pageOf, searchQuery } from '~/utils/list-search';
+import { SESSION_SEARCH } from '~/utils/list-views';
+import { SESSION_STATES, type SessionDetail, type SessionList, type SessionRow } from '~/utils/identification';
 import { inventoryAbilities } from '~/utils/inventory';
-import type { Page } from '~/utils/panel-list';
 import type { loader as businessLoader } from './_business';
 
 export const handle = { pageHeader: true };
 export const meta: MetaFunction = () => [{ title: 'Inventarios por escaneo · Wapsell' }];
 
-const STATE_FILTERS = [
-  { value: '', label: 'Todos' },
-  { value: 'ABIERTA', label: 'Contando' },
-  { value: 'CERRADA', label: 'Por aprobar' },
-  { value: 'APROBADA', label: 'Aprobados' },
-  { value: 'ANULADA', label: 'Anulados' },
-];
-
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const url = new URL(request.url);
-  const estado = url.searchParams.get('estado') ?? '';
-  const params = new URLSearchParams({ pagina: url.searchParams.get('pagina') ?? '1' });
-  if (estado) params.set('estado', estado);
-  const list = await settle(apiRequest<SessionList>(token, `/inventario/sesiones?${params}`));
-  return data({ list, estado });
+  return data({ list: await settle(apiRequest<SessionList>(token, `/inventario/sesiones?${searchQuery(url.searchParams, SESSION_SEARCH)}`)) });
 }
 
 type ActionData = { ok: boolean; message: string };
@@ -52,21 +43,13 @@ const when = (value: string | null) => (value ? new Date(value).toLocaleString('
 
 /** §11 Vista 6: the inventory sessions, and the way to start one. */
 export default function InventorySessionsPage() {
-  const { list, estado } = useLoaderData<typeof loader>();
+  const { list } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
   const can = inventoryAbilities(layout?.user);
   const busy = useNavigation().state !== 'idle';
-  const page: Page<unknown> | null = list
-    ? {
-        rows: list.sesiones,
-        page: list.pagina,
-        pages: Math.max(1, Math.ceil(list.total / list.porPagina)),
-        total: list.total,
-        from: list.total === 0 ? 0 : (list.pagina - 1) * list.porPagina + 1,
-        to: (list.pagina - 1) * list.porPagina + list.sesiones.length,
-      }
-    : null;
+  const { params } = useListParams();
+  const card = (key: string, value: string) => cardLink(params, SESSION_SEARCH, key, value);
 
   return (
     <div className="ws-page ws-page--wide">
@@ -85,52 +68,30 @@ export default function InventorySessionsPage() {
         <KpiCards
           label="Inventarios"
           items={[
-            { icon: ClipboardList, tone: 'blue', value: list.total, label: estado ? 'Con este filtro' : 'Inventarios' },
-            { icon: ScanLine, tone: 'orange', value: list.resumen.abiertas, label: 'Contando ahora', to: '?estado=ABIERTA' },
-            { icon: ClipboardCheck, tone: 'yellow', value: list.resumen.porAprobar, label: 'Por aprobar', to: '?estado=CERRADA' },
-            { icon: ClipboardCheck, tone: 'green', value: list.resumen.aprobadas, label: 'Ajustes aprobados', to: '?estado=APROBADA' },
+            { icon: ClipboardList, tone: 'blue', value: list.tarjetas.todos, label: 'Inventarios', to: hrefOf(cleared(params, SESSION_SEARCH)) },
+            { icon: ScanLine, tone: 'orange', value: list.tarjetas.contando, label: 'Contando ahora', ...card('estado', 'ABIERTA') },
+            { icon: ClipboardCheck, tone: 'yellow', value: list.tarjetas.porAprobar, label: 'Por aprobar', ...card('estado', 'CERRADA') },
+            { icon: Scale, tone: 'red', value: list.tarjetas.conDiferencias, label: 'Con diferencias', ...card('diferencias', 'con') },
           ]}
         />
       ) : null}
       {result && !result.ok ? <p className="ws-alert" role="alert">{result.message}</p> : null}
       {list ? (
         <div className="ws-workspace">
-          <section className="ws-card ws-card--table" aria-labelledby="sessions-title">
-            <h2 id="sessions-title" className="ws-card__title">Historial</h2>
-            <FilterBar selects={[{ name: 'estado', label: 'Estado', icon: Filter, value: estado, options: STATE_FILTERS }]} />
-            {list.sesiones.length === 0 ? (
-              <div className="ws-empty"><b>{estado ? 'No hay inventarios con ese estado.' : 'Todavía no hiciste un inventario por escaneo.'}</b></div>
+          <section className="ws-card" aria-label="Inventarios">
+            <ListSearch definition={SESSION_SEARCH} options={list.opciones} suggestions={list.sugerencias} total={list.total} />
+            {list.filas.length === 0 ? (
+              <NothingFound clear={isFiltered(params, SESSION_SEARCH) ? hrefOf(cleared(params, SESSION_SEARCH)) : null}>
+                <b>Todavía no hiciste un inventario por escaneo.</b>
+              </NothingFound>
             ) : (
-              <div className="ws-table-wrap">
-                <table className="ws-table ws-table--list">
-                  <thead>
-                    <tr>
-                      <th>Empezado</th>
-                      <th>Nota</th>
-                      <th>Quién</th>
-                      <th className="is-num">Productos</th>
-                      <th>Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {list.sesiones.map((s) => (
-                      <tr key={s.id}>
-                        <td>
-                          <Link className="ws-link" to={s.estado === 'ABIERTA' ? `/panel/inventario/sesiones/${s.id}` : `/panel/inventario/sesiones/${s.id}/diferencias`}>
-                            {when(s.createdAt)}
-                          </Link>
-                        </td>
-                        <td>{s.nota ?? '—'}</td>
-                        <td>{s.creadaPor.nombre}</td>
-                        <td className="is-num">{s.productos}</td>
-                        <td><StatusPill tone={SESSION_STATES[s.estado].tone}>{SESSION_STATES[s.estado].label}</StatusPill></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {page ? <Pagination page={page} noun="inventarios" /> : null}
-              </div>
+              <ul className="ws-hit">
+                {list.filas.map((session) => (
+                  <SessionLine key={session.id} session={session} />
+                ))}
+              </ul>
             )}
+            <Pagination page={pageOf(list)} noun={list.total === 1 ? 'inventario' : 'inventarios'} />
           </section>
           {can.adjust ? (
             <aside className="ws-stack">
@@ -150,5 +111,29 @@ export default function InventorySessionsPage() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** An inventory of the list: when, who, how it stands and how much came out different. */
+function SessionLine({ session: s }: Readonly<{ session: SessionRow }>) {
+  const open = `/panel/inventario/sesiones/${s.id}`;
+  return (
+    <li className="ws-hit__row">
+      <div className="ws-hit__what">
+        <Link className="ws-catalog__name" to={s.estado === 'ABIERTA' ? open : `${open}/diferencias`}>
+          {s.nota || `Inventario del ${when(s.createdAt)}`}
+        </Link>
+        <p className="ws-hit__meta">{[s.nota ? when(s.createdAt) : null, s.creadaPor.nombre, s.ubicacion].filter(Boolean).join(' · ')}</p>
+        <div className="ws-hit__marks">
+          <StatusPill tone={SESSION_STATES[s.estado].tone}>{SESSION_STATES[s.estado].label}</StatusPill>
+        </div>
+      </div>
+      <div className="ws-hit__figure">
+        <b>
+          {s.productos} {s.productos === 1 ? 'producto' : 'productos'}
+        </b>
+        {s.conDiferencia !== null && <small>{s.conDiferencia === 0 ? 'sin diferencias' : `${s.conDiferencia} con diferencia`}</small>}
+      </div>
+    </li>
   );
 }

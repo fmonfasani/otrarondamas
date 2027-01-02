@@ -6,6 +6,7 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { hasCanonicalPermission } from '../authorization/canonical-permissions';
+import { ActivitySearchService } from './activity-search.service';
 import { AuditoriaService, type AuditFilters, type AuditViewer } from './auditoria.service';
 
 /**
@@ -13,6 +14,8 @@ import { AuditoriaService, type AuditFilters, type AuditViewer } from './auditor
  *   GET /auditoria            the trail: the Owner sees everything (AUDIT_VIEW_ALL), the rest
  *                             only their own entries (AUDIT_VIEW_OWN); filters desde, hasta
  *                             (AAAA-MM-DD), usuarioId (Owner only), tema, page
+ *   GET /auditoria/mercaderia what happened to the merchandise and its stock, with the search of
+ *                             every list (SSD-SRC-001 stage 2); the same rule on who sees what
  *   GET /auditoria/exportar   the same filters as CSV — Owner only; the download is recorded
  *   GET /auditoria/:id        one entry with what changed, secrets hidden
  * Permissions are also checked against the role matrix here, so they hold in every
@@ -24,6 +27,7 @@ import { AuditoriaService, type AuditFilters, type AuditViewer } from './auditor
 export class AuditoriaController {
   constructor(
     private readonly auditoria: AuditoriaService,
+    private readonly activity: ActivitySearchService,
     private readonly businessContext: BusinessContextService,
   ) {}
 
@@ -56,6 +60,17 @@ export class AuditoriaController {
   async list(@CurrentUser() user: AuthenticatedUser, @Query() q: Record<string, string>) {
     const { companyId, viewer } = await this.scope(user);
     return this.auditoria.list(companyId, viewer, this.filters(q));
+  }
+
+  @CanonicalPermission('AUDIT_VIEW_OWN')
+  @Get('mercaderia')
+  @ApiOperation({ summary: 'What changed in the merchandise and the stock (SSD-SRC-001)' })
+  async merchandise(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: Record<string, unknown>,
+  ) {
+    const { companyId, viewer } = await this.scope(user);
+    return this.activity.search(companyId, viewer, query);
   }
 
   @CanonicalPermission('AUDIT_VIEW_ALL')

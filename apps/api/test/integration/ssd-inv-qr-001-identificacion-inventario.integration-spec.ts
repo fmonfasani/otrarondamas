@@ -5,6 +5,7 @@ import { ProductIdentificationService } from '../../src/catalog/product-identifi
 import { InventoryService } from '../../src/inventory/inventory.service';
 import { InventorySessionsService } from '../../src/inventory/inventory-sessions.service';
 import { COUNT_REASON, StockEntriesService } from '../../src/inventory/stock-entries.service';
+import { ProductSearchService } from '../../src/catalog/product-search.service';
 import { CompanyScopedPrismaService } from '../../src/prisma/company-scoped-prisma.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { givePhoto } from './helpers/store-catalog.fixture';
@@ -87,7 +88,7 @@ describe('SSD-INV-QR-001 — identificación QR, etiquetas e inventario por esca
     prisma = new PrismaService();
     await prisma.$connect();
     const scoped = new CompanyScopedPrismaService(prisma);
-    identification = new ProductIdentificationService(scoped);
+    identification = new ProductIdentificationService(scoped, new ProductSearchService(scoped));
     labels = new LabelPrintService(scoped, identification);
     entries = new StockEntriesService(scoped, new InventoryService(scoped));
     sessions = new InventorySessionsService(scoped, entries);
@@ -282,9 +283,9 @@ describe('SSD-INV-QR-001 — identificación QR, etiquetas e inventario por esca
     });
 
     it('lists coverage for the KPIs and filters products without QR', async () => {
-      const list = await identification.list(company, { filtro: 'sin-qr' });
-      expect(list.productos.map((p) => p.id)).toEqual([leche]);
-      expect(list.resumen).toMatchObject({ productos: 3, conQr: 2, sinQr: 1 });
+      const list = await identification.list(company, 'OWNER', { qr: 'sin' });
+      expect(list.filas.map((p) => p.id)).toEqual([leche]);
+      expect(list.tarjetas).toMatchObject({ activos: 3, 'qr:con': 2, 'qr:sin': 1 });
     });
   });
 

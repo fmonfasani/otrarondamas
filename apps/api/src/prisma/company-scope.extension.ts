@@ -241,6 +241,7 @@ const OPERATIONS_WITH_WHERE = new Set([
   'deleteMany',
   'count',
   'aggregate',
+  'groupBy',
 ]);
 
 const OPERATIONS_FIND_UNIQUE = new Set(['findUnique', 'findUniqueOrThrow']);

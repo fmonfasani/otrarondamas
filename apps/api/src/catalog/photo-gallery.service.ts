@@ -18,11 +18,14 @@ export class PhotoGalleryService {
   ) {}
 
   async list(companyId: string, holder: RoleHolder, query: Record<string, unknown>) {
-    const { db, ids, opciones, sugerencias, products } = await this.productSearch.matching(
-      companyId,
-      holder,
-      query,
-    );
+    const { db, ids, opciones, sugerencias, products, tarjetas } =
+      await this.productSearch.matching(companyId, holder, query);
+    // The cards count every photo of the Business, whatever the filters.
+    const [total, sinFondo, sinEtiqueta] = await Promise.all([
+      db.productoFoto.count(),
+      db.productoFoto.count({ where: { sinFondoKey: { not: null } } }),
+      db.productoFoto.count({ where: { etiquetas: { isEmpty: true } } }),
+    ]);
     const photos = ids.length
       ? await db.productoFoto.findMany({
           where: { productoId: { in: ids } },
@@ -38,6 +41,17 @@ export class PhotoGalleryService {
       galleryParams(query),
       styles,
     );
-    return { ...page, opciones: { ...opciones, etiqueta, fondo }, sugerencias };
+    return {
+      ...page,
+      tarjetas: {
+        fotos: total,
+        fondoSacado: sinFondo,
+        conFondo: total - sinFondo,
+        sinEtiqueta,
+        productosSinFoto: tarjetas.sinFoto,
+      },
+      opciones: { ...opciones, etiqueta, fondo },
+      sugerencias,
+    };
   }
 }

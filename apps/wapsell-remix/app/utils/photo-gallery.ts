@@ -1,4 +1,4 @@
-import type { ListSearchDefinition, SearchOptions, SearchSuggestion } from './list-search';
+import type { ListResults, ListSearchDefinition } from './list-search';
 import { PRODUCT_SEARCH } from './product-search';
 import type { Ajuste } from '~/utils/photo-adjust';
 
@@ -59,14 +59,9 @@ export interface GalleryPhoto {
   updatedAt: string;
 }
 
-export interface GalleryResults {
+export interface GalleryResults
+  extends Omit<ListResults<GalleryPhoto, 'fotos' | 'fondoSacado' | 'conFondo' | 'sinEtiqueta' | 'productosSinFoto'>, 'filas'> {
   fotos: GalleryPhoto[];
-  total: number;
-  pagina: number;
-  paginas: number;
-  porPagina: number;
-  opciones: SearchOptions;
-  sugerencias: SearchSuggestion[];
 }
 
 /** «promo, frente» → ['promo', 'frente']: commas separate, empty pieces are dropped. */
@@ -102,11 +97,6 @@ export function backgroundEditorHref(photo: Pick<GalleryPhoto, 'productoId' | 'i
 export function adjustEditorHref(photo: Pick<GalleryPhoto, 'productoId' | 'id'>, back: string): string {
   const query = backQuery(back);
   return `/panel/mercaderia/fotos/${encodeURIComponent(photo.productoId)}/${encodeURIComponent(photo.id)}/ajuste${query ? `?${query}` : ''}`;
-}
-
-/** How many of a product's options would stay, from the search options («con foto» / «sin foto»). */
-export function optionCount(options: SearchOptions, key: string, value: string): number {
-  return options[key]?.find((o) => o.valor === value)?.cantidad ?? 0;
 }
 
 /** SSD-CAT-FOTO-001 BR-FOTO-008: whether the styled file is drawn and up to date. */

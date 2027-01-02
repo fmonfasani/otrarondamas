@@ -5,11 +5,11 @@ import { useEffect, useState } from 'react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload, settle } from '~/services/api.server';
 import { MAX_PHOTOS, PHOTO_UPLOAD_MAX_BYTES, catalogAbilities, panelPhotoSrc } from '~/utils/catalog';
-import { searchQuery } from '~/utils/list-search';
+import { cardLink, cleared, hrefOf, pageOf, searchQuery } from '~/utils/list-search';
 import { ListSearch, useListParams } from '~/components/panel/ListSearch';
 import { KpiCards, PageHeader, Pagination, ResultNote, type Kpi } from '~/components/panel/PageParts';
 import { ADJUST_LEVELS, adjustStyle, signed } from '~/utils/photo-adjust';
-import { MAX_BATCH, MAX_TAGS, PHOTO_SEARCH, TAG_MAX_LENGTH, adjustEditorHref, backQuery, backgroundEditorHref, galleryHref, optionCount, tagList, type GalleryPhoto, type GalleryResults, styledStateText } from '~/utils/photo-gallery';
+import { MAX_BATCH, MAX_TAGS, PHOTO_SEARCH, TAG_MAX_LENGTH, adjustEditorHref, backQuery, backgroundEditorHref, galleryHref, tagList, type GalleryPhoto, type GalleryResults, styledStateText } from '~/utils/photo-gallery';
 import type { loader as businessLoader } from './_business';
 
 export const handle = { pageHeader: true };
@@ -193,12 +193,14 @@ export default function PhotosPage() {
       </div>
     );
   }
+  const { tarjetas } = results;
+  const card = (key: string, value: string) => cardLink(params, PHOTO_SEARCH, key, value);
   const kpis: Kpi[] = [
-    { icon: Images, tone: 'blue', value: results.total, label: results.total === 1 ? 'Foto con estos filtros' : 'Fotos con estos filtros' },
-    { icon: Wand2, tone: 'green', value: optionCount(results.opciones, 'fondo', 'sacado'), label: 'Con el fondo sacado', to: '?fondo=sacado', active: params.getAll('fondo').includes('sacado') },
-    { icon: Scissors, tone: 'yellow', value: optionCount(results.opciones, 'fondo', 'con-fondo'), label: 'Falta sacar el fondo', to: '?fondo=con-fondo', active: params.getAll('fondo').includes('con-fondo') },
-    { icon: ImageOff, tone: 'orange', value: optionCount(results.opciones, 'foto', 'sin'), label: 'Productos sin foto', to: '/panel/mercaderia?foto=sin' },
-    { icon: Tags, tone: 'neutral', value: optionCount(results.opciones, 'etiqueta', 'sin-etiqueta'), label: 'Fotos sin etiqueta', to: '?etiqueta=sin-etiqueta', active: params.getAll('etiqueta').includes('sin-etiqueta') },
+    { icon: Images, tone: 'blue', value: tarjetas.fotos, label: 'Fotos', to: hrefOf(cleared(params, PHOTO_SEARCH)) },
+    { icon: Wand2, tone: 'green', value: tarjetas.fondoSacado, label: 'Con el fondo sacado', ...card('fondo', 'sacado') },
+    { icon: Scissors, tone: 'yellow', value: tarjetas.conFondo, label: 'Falta sacar el fondo', ...card('fondo', 'con-fondo') },
+    { icon: ImageOff, tone: 'orange', value: tarjetas.productosSinFoto, label: 'Productos sin foto', to: '/panel/mercaderia?foto=sin' },
+    { icon: Tags, tone: 'neutral', value: tarjetas.sinEtiqueta, label: 'Fotos sin etiqueta', ...card('etiqueta', 'sin-etiqueta') },
   ];
 
   return (
@@ -228,7 +230,7 @@ export default function PhotosPage() {
           {photos.length === 0 ? (
             <p className="ws-empty">
               {results.total === 0 && params.toString() === '' ? (
-                <><b>Todavía no subiste fotos.</b> Empezá desde un producto en <Link to="/panel/mercaderia">Productos</Link>.</>
+                <><b>Todavía no subiste fotos.</b> <span>Empezá desde un producto en <Link to="/panel/mercaderia">Productos</Link>.</span></>
               ) : (
                 <><b>No hay fotos con estos filtros.</b> <Link to=".">Quitar filtros</Link></>
               )}
@@ -259,14 +261,7 @@ export default function PhotosPage() {
           )}
           <Pagination
             noun={results.total === 1 ? 'foto' : 'fotos'}
-            page={{
-              rows: photos,
-              page: results.pagina,
-              pages: results.paginas,
-              total: results.total,
-              from: (results.pagina - 1) * results.porPagina + 1,
-              to: (results.pagina - 1) * results.porPagina + photos.length,
-            }}
+            page={pageOf({ ...results, filas: photos })}
           />
         </section>
         <aside className="ws-card">
