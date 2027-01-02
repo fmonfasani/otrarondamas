@@ -96,3 +96,28 @@ describe('the cover', () => {
     expect(html(BrandPage, '/panel/marca', brand())).not.toContain('Sacar la portada');
   });
 });
+
+// SSD-ATR-001 §28.D — a creator's code with many sales taken back, on Inicio.
+describe('the creator code to review', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const inicio = async (rol: string) => {
+    const api = stubApi(rol);
+    api.mockImplementation(async (url) =>
+      url.endsWith('/red/atribucion/alertas') ? ok([{ id: 'c-1', codigo: 'JUANA10', ventas: 10, revertidas: 3, porcentaje: 30 }]) : new Response('{}', { status: 500 }),
+    );
+    const request = new Request('http://app.test/panel', { headers: { Cookie: await sessionCookie() } });
+    const loaded = await toResponse(await runRoute(homeLoader as Parameters<typeof runRoute>[0], { request, params: {}, context: {} })).json();
+    return { page: html(Dashboard, '/panel', loaded), asked: api.mock.calls.some(([url]) => url.endsWith('/red/atribucion/alertas')) };
+  };
+
+  it('is shown to Owner and Admin with the way to it, and not asked for a seller', async () => {
+    for (const rol of ['OWNER', 'ADMIN']) {
+      const { page } = await inicio(rol);
+      expect(page).toContain('Revisá el código JUANA10.');
+      expect(page).toContain('href="/panel/atribucion?c=c-1"');
+    }
+    const seller = await inicio('VENDEDOR');
+    expect(seller.asked).toBe(false);
+    expect(seller.page).not.toContain('Revisá el código');
+  });
+});

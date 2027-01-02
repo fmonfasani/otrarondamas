@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { ACTIONS } from '../auditoria/audit-catalog';
 import { argentinaToday, periodRange } from '../payments/payments-query.service';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
-import { balanceOf, totalsOf } from './attribution-amounts';
+import { balanceOf, totalsOf, toReview } from './attribution-amounts';
 import { isCode, normalizeCode } from './attribution-capture';
 import { AttributionPersonReader } from './attribution-person.reader';
 import type { AttributedSalesDto, AttributionPeriodDto } from './attribution.dto';
@@ -116,6 +116,30 @@ export class AttributionQueryService {
       porcentajeConCodigo: sales ? Math.round((total.ventas / sales) * 1000) / 10 : 0,
       codigos: codes.map((c) => ({ ...c, ...totalsOf(byCode.get(c.id) ?? []) })),
     };
+  }
+
+  /**
+   * §28.D — the live codes with many sales voided or returned in the last 30 days. It is about the
+   * code, never a score of the person, and it changes nothing by itself: the business decides.
+   */
+  async alerts(businessId: string, now = new Date()) {
+    const { from, to } = periodOf({}, now);
+    const records = await this.prismaFactory.forCompany(businessId).attributionRecord.findMany({
+      where: { createdAt: { gte: from, lt: to }, AttributionCode: { estado: 'ACTIVO' } },
+      select: { codeId: true, estado: true, AttributionCode: { select: { codigo: true } } },
+    });
+    const byCode = new Map<string, typeof records>();
+    for (const r of records) {
+      const list = byCode.get(r.codeId);
+      if (list) list.push(r);
+      else byCode.set(r.codeId, [r]);
+    }
+    return [...byCode]
+      .flatMap(([id, rows]) => {
+        const review = toReview(rows);
+        return review ? [{ id, codigo: rows[0].AttributionCode.codigo, ...review }] : [];
+      })
+      .sort((a, b) => b.porcentaje - a.porcentaje || a.codigo.localeCompare(b.codigo));
   }
 
   async sales(businessId: string, dto: AttributedSalesDto) {

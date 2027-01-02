@@ -10,7 +10,7 @@ import { action as creatorAction, loader as creatorLoader } from '../app/routes/
 import { loader as resultsLoader } from '../app/routes/_customer.cuenta_.red_.resultados';
 import { creatorCodeFrom, openCreatorLink, savedCreatorCode } from '../app/services/creator-link.server';
 import { signInCookie } from '../app/services/customer-session.server';
-import { apiPage, creatorLink, filterCodes, movesOf, suggestedCode } from '../app/utils/atribucion';
+import { alertText, apiPage, creatorLink, filterCodes, movesOf, suggestedCode } from '../app/utils/atribucion';
 
 const code = (codigo: string, alias: string | null, estado = 'ACTIVO') => ({ id: codigo, codigo, alias, estado, propuestoAt: '2027-01-01T12:00:00Z', aceptadoAt: null, ventas: 0, montoNeto: '0.00', reversiones: 0 });
 
@@ -74,6 +74,16 @@ describe('SSD-ATR-001 — panel', () => {
     const urls = api.mock.calls.map(([url]) => url);
     expect(urls.some((u) => /\/red\/atribucion\/resumen\?desde=\d{4}-\d\d-\d\d&hasta=/.test(u))).toBe(true);
     expect(urls.some((u) => u.endsWith('/red/atribucion/codigos/JUANA10/historial'))).toBe(true);
+  });
+
+  it('warns of the codes worth a look', async () => {
+    const alerta = { id: 'JUANA10', codigo: 'JUANA10', ventas: 10, revertidas: 3, porcentaje: 30 };
+    api.mockImplementation(async (url) => (url.endsWith('/alertas') ? ok([alerta]) : ok(summary)));
+    expect(await load(panelLoader, '')).toMatchObject({ alerts: [alerta] });
+    expect(alertText(alerta)).toBe('3 de sus 10 ventas de los últimos 30 días (30%) se anularon o devolvieron.');
+    // Without an answer the page still opens.
+    api.mockImplementation(async (url) => (url.endsWith('/alertas') ? new Response('{}', { status: 500 }) : ok(summary)));
+    expect(await load(panelLoader, '')).toMatchObject({ alerts: [], failed: false });
   });
 
   it('says so when the API does not answer, instead of showing zeros', async () => {
