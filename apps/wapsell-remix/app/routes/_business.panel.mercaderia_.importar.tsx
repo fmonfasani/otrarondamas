@@ -181,7 +181,7 @@ export default function ImportGoodsPage() {
   const { view, error } = useLoaderData<typeof loader>();
   const failed = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = catalogAbilities(layout?.user.rol ?? '');
+  const can = catalogAbilities(layout?.user);
   const busy = useNavigation().state !== 'idle';
   const [searchParams] = useSearchParams();
   const onlyErrors = searchParams.get('ver') === 'errores';
@@ -189,7 +189,7 @@ export default function ImportGoodsPage() {
   const head = (
     <>
       <PageHeader
-        eyebrow={layout?.user.empresaNombre}
+        eyebrow="Productos"
         title="Importar mercadería"
         lead="Cargá o actualizá muchos productos con un Excel. Primero revisás cada fila; nada cambia hasta que confirmes."
         action={

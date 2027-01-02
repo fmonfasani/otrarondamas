@@ -49,3 +49,7 @@ export function apiPage<T>(rows: T[], total: number, page: number, size: number)
   const from = rows.length === 0 ? 0 : (page - 1) * size + 1;
   return { rows, page, pages: Math.max(1, Math.ceil(total / size)), total, from, to: rows.length === 0 ? 0 : from + rows.length - 1 };
 }
+
+/** A code with many sales voided or returned in the last 30 days (§28.D). */
+export type CodeAlert = { id: string; codigo: string; ventas: number; revertidas: number; porcentaje: number };
+export const alertText = (a: CodeAlert) => `${a.revertidas} de sus ${a.ventas} ventas de los últimos 30 días (${a.porcentaje}%) se anularon o devolvieron.`;

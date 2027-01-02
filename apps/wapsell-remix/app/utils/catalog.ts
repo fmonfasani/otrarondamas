@@ -4,6 +4,7 @@
  * Subtipo the model requires are the "General" ones of each subcategory). OR-B4-046: the
  * Mercadería is every product; the Catálogo is what the Business publishes in its store.
  */
+import { allows, type ViewerLike } from './viewer';
 import { parseArsNumber } from './format';
 import type { Ajuste } from '~/utils/photo-adjust';
 
@@ -124,9 +125,9 @@ export const UNITS = [
 ];
 
 /** Who can do what, mirroring the canonical matrix (the API still decides). */
-export function catalogAbilities(role: string) {
-  const manage = ['OWNER', 'ADMIN', 'GESTOR_DE_STOCK'].includes(role);
-  const pricing = ['OWNER', 'ADMIN'].includes(role);
+export function catalogAbilities(viewer: ViewerLike) {
+  const manage = allows(viewer, 'CATALOG_MANAGE', ['OWNER', 'ADMIN', 'GESTOR_DE_STOCK']);
+  const pricing = allows(viewer, 'PRICING_CHANGE', ['OWNER', 'ADMIN']);
   return { manageCategories: manage, createProducts: manage && pricing, editProducts: manage, changePrices: pricing };
 }
 

@@ -1,3 +1,4 @@
+import { allows, type ViewerLike } from '~/utils/viewer';
 import {
   data,
   redirect,
@@ -80,11 +81,11 @@ export const LEVELS: Record<string, { label: string; tone: string }> = {
 };
 
 /** Mirrors the matrix: Owner, Admin and Vendedor manage customers; the API decides. */
-export function customerAbilities(role: string) {
+export function customerAbilities(viewer: ViewerLike) {
   return {
-    manage: ['OWNER', 'ADMIN', 'VENDEDOR', 'ASISTENTE_LOCAL'].includes(role),
+    manage: allows(viewer, 'CUSTOMERS_MANAGE', ['OWNER', 'ADMIN', 'VENDEDOR', 'ASISTENTE_LOCAL']),
     // OR-B4-051: marking a wholesale customer is a price decision (PRICING_CHANGE).
-    wholesale: ['OWNER', 'ADMIN'].includes(role),
+    wholesale: allows(viewer, 'PRICING_CHANGE', ['OWNER', 'ADMIN']),
   };
 }
 
@@ -250,7 +251,7 @@ export default function CustomersPage() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = customerAbilities(layout?.user.rol ?? '');
+  const can = customerAbilities(layout?.user);
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const [searchParams] = useSearchParams();

@@ -51,7 +51,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       found.estado === 'RECIBIDA' && search.length >= 2
         ? ((await settle(apiRequest<SearchProduct[]>(token, `/ventas/productos?search=${encodeURIComponent(search)}`))) ?? [])
         : [];
-    return data({ found, role: String(user?.rol ?? ''), method: paid[0]?.medio ?? null, paidBy, search, products });
+    return data({ found, manage: canManageReturns(user), receive: canReceiveReturns(user), method: paid[0]?.medio ?? null, paidBy, search, products });
   } catch (error) {
     if (error instanceof ApiError) throw new Response(error.message, { status: error.status });
     throw error;
@@ -135,15 +135,13 @@ const STEPS = [
 ] as const;
 
 export default function ReturnPage() {
-  const { found, role, method, paidBy, search, products } = useLoaderData<typeof loader>();
+  const { found, manage, receive, method, paidBy, search, products } = useLoaderData<typeof loader>();
   const splitDefaults = proportionalSplits(paidBy, Number(found.montoReembolsable));
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const [params] = useSearchParams();
   const state = returnState(found);
   const closed = isClosedWithoutRefund(found);
-  const manage = canManageReturns(role);
-  const receive = canReceiveReturns(role);
   const busy = navigation.state !== 'idle';
   const steps = closed ? [...STEPS.slice(0, 3).filter((s) => found[s.key]), { key: 'fechaProcesada', label: state.label } as const] : STEPS;
 

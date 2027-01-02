@@ -140,7 +140,7 @@ const newKey = () => crypto.randomUUID();
 export default function InventoryScanPage() {
   const { session } = useLoaderData<typeof loader>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = inventoryAbilities(layout?.user.rol ?? '');
+  const can = inventoryAbilities(layout?.user);
   const busy = useNavigation().state !== 'idle';
   const scan = useFetcher<ScanActionData>();
   const fix = useFetcher<ScanActionData>();
@@ -210,7 +210,7 @@ export default function InventoryScanPage() {
     // Browsers play sound only after a touch or a key press; the first one turns the beep on.
     <div className="ws-page ws-page--wide" onPointerDownCapture={unlockFeedback} onKeyDownCapture={unlockFeedback}>
       <PageHeader
-        eyebrow="Inventario por escaneo"
+        eyebrow="Inventario · Escaneo"
         title={session.nota ?? 'Inventario'}
         lead={`${session.ubicacion.nombre} · empezado por ${session.creadaPor.nombre} el ${new Date(session.createdAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}. Contar no cambia el stock: los ajustes se aprueban al final.`}
         selectors={<StatusPill tone={state.tone}>{state.label}</StatusPill>}

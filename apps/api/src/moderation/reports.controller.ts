@@ -113,12 +113,12 @@ export class ReportsController {
     @Body() dto: ReportDto,
   ) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    const { businessId, userId, role } = context;
+    const { businessId, userId } = context;
     if (!userId) throw new ForbiddenException('Solo para el equipo');
     const team = {
       businessId,
       userId,
-      readsAll: hasCanonicalPermission(role, 'MESSAGING_MANAGE'),
+      readsAll: hasCanonicalPermission(context, 'MESSAGING_MANAGE'),
     };
     return this.reports.report(
       { usuarioId: user.id },

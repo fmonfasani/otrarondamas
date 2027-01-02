@@ -29,7 +29,7 @@ import { MessagingAlertsService } from './messaging-alerts.service';
 import { CustomerNoticeService } from '../customer-notices/customer-notice.service';
 import { PerformanceCollector } from '../performance/performance.collector';
 import { OrderEventsService } from '../orders/order-events.service';
-import { hasCanonicalPermission } from '../authorization/canonical-permissions';
+import { hasCanonicalPermission, type RoleHolder } from '../authorization/canonical-permissions';
 
 interface MessagingSocketData {
   authenticatedUser: AuthenticatedUser;
@@ -72,8 +72,8 @@ export function ordersRoom(businessId: string): string {
 }
 
 /** Fase 3 — staff who may see orders (ORDERS_VIEW); never a customer. */
-export function canSeeOrders(context: { role: string | null; userId: string | null }): boolean {
-  return context.userId !== null && hasCanonicalPermission(context.role, 'ORDERS_VIEW');
+export function canSeeOrders(context: RoleHolder & { userId: string | null }): boolean {
+  return context.userId !== null && hasCanonicalPermission(context, 'ORDERS_VIEW');
 }
 
 /**

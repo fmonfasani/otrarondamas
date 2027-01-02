@@ -221,13 +221,13 @@ export class CashRegisterController {
     @Query('hasta') hasta?: string,
   ) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    if (!hasCanonicalPermission(context.role, 'CASH_VIEW')) {
+    if (!hasCanonicalPermission(context, 'CASH_VIEW')) {
       throw new ForbiddenException('Requiere el permiso CASH_VIEW');
     }
     const companyId = await this.businessContext.resolveCompanyId(context.businessId);
     return this.cashRegisterService.history(
       companyId,
-      { usuarioId: user.id, todo: hasCanonicalPermission(context.role, 'CASH_ADJUST') },
+      { usuarioId: user.id, todo: hasCanonicalPermission(context, 'CASH_ADJUST') },
       { desde: text(desde), hasta: text(hasta) },
     );
   }
@@ -237,13 +237,13 @@ export class CashRegisterController {
   @Get('turnos/:id')
   async shiftDetail(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    if (!hasCanonicalPermission(context.role, 'CASH_VIEW')) {
+    if (!hasCanonicalPermission(context, 'CASH_VIEW')) {
       throw new ForbiddenException('Requiere el permiso CASH_VIEW');
     }
     const companyId = await this.businessContext.resolveCompanyId(context.businessId);
     return this.cashRegisterService.shiftDetail(companyId, id, {
       usuarioId: user.id,
-      todo: hasCanonicalPermission(context.role, 'CASH_ADJUST'),
+      todo: hasCanonicalPermission(context, 'CASH_ADJUST'),
     });
   }
 

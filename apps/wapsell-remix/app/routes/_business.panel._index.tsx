@@ -1,3 +1,4 @@
+import { allows } from '~/utils/viewer';
 import { data, type LoaderFunctionArgs, type MetaFunction, redirect } from 'react-router';
 import { Link, useLoaderData, useRouteLoaderData } from 'react-router';
 import { AlertTriangle, ImagePlus, ShoppingBag, Users, Wallet } from 'lucide-react';
@@ -6,7 +7,9 @@ import { apiRequest, screenVisit, settle } from '~/services/api.server';
 import { formatDateTime, formatMoney, orderState } from '~/utils/format';
 import { onboardingProgress, onboardingSteps, type OnboardingStep } from '~/utils/onboarding';
 import { missingPhoto, type Product } from '~/utils/catalog';
+import { CodeAlerts } from '~/components/panel/CodeAlerts';
 import { MissingPhotosNotice } from '~/components/panel/MissingPhotosNotice';
+import type { CodeAlert } from '~/utils/atribucion';
 import type { DeliveryPanel } from '~/utils/envios';
 import { KpiCards, PageHeader, StatusPill, type Kpi } from '~/components/panel/PageParts';
 import { panelCoverUrl, type BrandPanel } from '~/utils/marca';
@@ -43,9 +46,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const user = await getCurrentUser(token);
   // Fase 5: a courier's panel is their deliveries.
-  if (user?.rol === 'REPARTIDOR') throw redirect('/panel/entregas');
+  if (user?.rol === 'REPARTIDOR' && !user.rolNegocio) throw redirect('/panel/entregas');
   const owner = user?.rol === 'OWNER';
-  const [orders, cash, alerts, customers, products, business, sales, mercadoPago, delivery, cuit, brand] = await Promise.all([
+  const [orders, cash, alerts, customers, products, business, sales, mercadoPago, delivery, cuit, brand, codeAlerts] = await Promise.all([
     settle(apiRequest<Order[]>(token, '/pedidos')),
     settle(apiRequest<CashStatus>(token, '/caja/estado')),
     settle(apiRequest<Alerts>(token, '/inventario/alertas')),
@@ -57,6 +60,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     owner ? settle(apiRequest<DeliveryPanel>(token, '/negocio/envios')) : null,
     owner ? settle(apiRequest<CuitStatus>(token, '/negocio/cuit')) : null,
     settle(apiRequest<BrandPanel>(token, '/negocio/marca', { headers: screenVisit('/') })),
+    // SSD-ATR-001 §28.D: who can act on a creator's code (ATTRIBUTION_VIEW).
+    allows(user, 'ATTRIBUTION_VIEW', ['OWNER', 'ADMIN']) ? settle(apiRequest<CodeAlert[]>(token, '/red/atribucion/alertas')) : null,
   ]);
   // Onboarding: the Owner sees the guide until every step is done; each one ticks from real data.
   const welcome = new URL(request.url).searchParams.get('bienvenida') === '1';
@@ -87,6 +92,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     cuitNotice: cuit && (cuit.avisar || cuit.limitado) ? { limitado: cuit.limitado, dias: cuit.diasRestantes } : null,
     // Owner 2026-12-28: warn about published products that the store hides for lack of a photo.
     missingPhotos: products ? products.filter(missingPhoto).length : 0,
+    codeAlerts: codeAlerts ?? [],
   });
 }
 
@@ -133,6 +139,8 @@ export default function DashboardHome() {
       ) : null}
 
       <MissingPhotosNotice count={data.missingPhotos} to={`${base}/mercaderia?tienda=falta-foto`} action="Agregar las fotos" />
+
+      <CodeAlerts alerts={data.codeAlerts} />
 
       {data.firstSteps && <FirstSteps steps={data.firstSteps.steps} welcome={data.firstSteps.welcome} />}
 

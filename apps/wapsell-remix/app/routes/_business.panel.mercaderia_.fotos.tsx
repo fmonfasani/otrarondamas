@@ -155,7 +155,7 @@ export default function PhotosPage() {
   const { results, saved } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const canManage = catalogAbilities(layout?.user.rol ?? '').editProducts;
+  const canManage = catalogAbilities(layout?.user).editProducts;
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const { params, loading } = useListParams();
@@ -180,7 +180,7 @@ export default function PhotosPage() {
 
   const header = (
     <PageHeader
-      eyebrow="Gestión de Inventario"
+      eyebrow="Productos"
       title="Fotos de tus productos"
       lead="Todas las fotos juntas: buscalas con los mismos filtros de Productos y ordenalas con etiquetas."
     />

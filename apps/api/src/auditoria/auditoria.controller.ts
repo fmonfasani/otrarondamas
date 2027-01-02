@@ -29,8 +29,8 @@ export class AuditoriaController {
 
   private async scope(user: AuthenticatedUser, needAll = false) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    const todo = hasCanonicalPermission(context.role, 'AUDIT_VIEW_ALL');
-    if (!hasCanonicalPermission(context.role, 'AUDIT_VIEW_OWN') || (needAll && !todo)) {
+    const todo = hasCanonicalPermission(context, 'AUDIT_VIEW_ALL');
+    if (!hasCanonicalPermission(context, 'AUDIT_VIEW_OWN') || (needAll && !todo)) {
       throw new ForbiddenException(
         `Requiere el permiso ${needAll ? 'AUDIT_VIEW_ALL' : 'AUDIT_VIEW_OWN'}`,
       );

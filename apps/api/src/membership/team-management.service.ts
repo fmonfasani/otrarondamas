@@ -9,12 +9,17 @@ import { MembershipStatus } from '@prisma/client';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
-import { hasCanonicalPermission } from '../authorization/canonical-permissions';
+import {
+  WITH_STORED_ROLE,
+  hasCanonicalPermission,
+  holderOf,
+  storedRoleAllows,
+  type RoleHolder,
+} from '../authorization/canonical-permissions';
 import { recordAudit } from '../auditoria/audit-catalog';
-import { grantRefusal } from './role-grants';
 import { INVITABLE_ROLES } from '../invitations/dto/create-invitation.dto';
-
-export type AssignableRole = (typeof INVITABLE_ROLES)[number];
+import { managesTeam, storedGrantRefusal, type Granter } from './role-grants';
+import { ROLE_FOR_GRANT, resolveGrant, type RoleChoice } from './role-assignment';
 
 type ScopedDb = ReturnType<CompanyScopedPrismaService['forCompany']>;
 type Tx = Parameters<Parameters<ScopedDb['$transaction']>[0]>[0];
@@ -41,25 +46,42 @@ export class TeamManagementService {
 
   private async managerContext(auth: AuthenticatedUser) {
     const context = await this.businessContext.resolveForAuthenticatedUser(auth);
-    if (!hasCanonicalPermission(context.role, 'USERS_MANAGE')) {
+    if (!hasCanonicalPermission(context, 'USERS_MANAGE')) {
       throw new ForbiddenException('Requiere el permiso USERS_MANAGE para gestionar el equipo');
     }
     return context;
   }
 
   /** The acting manager, as grantRefusal needs them (role + Owner's delegation). */
-  private async granter(context: {
-    businessId: string;
-    membershipId: string | null;
-    role: string | null;
-  }) {
+  private async granter(
+    context: RoleHolder & { businessId: string; membershipId: string | null },
+  ): Promise<Granter> {
     const own = context.membershipId
       ? await this.prismaFactory.forCompany(context.businessId).membership.findFirst({
           where: { id: context.membershipId, businessId: context.businessId },
           select: { asignaRoles: true },
         })
       : null;
-    return { role: context.role ?? '', asignaRoles: own?.asignaRoles ?? false };
+    return {
+      role: context.role ?? '',
+      storedPermissions: context.storedPermissions,
+      asignaRoles: own?.asignaRoles ?? false,
+    };
+  }
+
+  /** OR-B4-084: the Business's stored roles this person may give, for the panel's choices. */
+  async storedRoles(auth: AuthenticatedUser) {
+    const context = await this.managerContext(auth);
+    const granter = await this.granter(context);
+    const rows = await this.prismaFactory.forCompany(context.businessId).rolNegocio.findMany({
+      where: { businessId: context.businessId, activo: true, fijo: false },
+      orderBy: [{ plantilla: 'desc' }, { nombre: 'asc' }],
+      select: ROLE_FOR_GRANT,
+    });
+    return rows
+      .map((row) => ({ ...row, permisos: row.Permisos.map((p) => p.permiso) }))
+      .filter((role) => storedGrantRefusal(granter, role) === null)
+      .map(({ id, codigo, nombre, base, permisos }) => ({ id, codigo, nombre, base, permisos }));
   }
 
   /**
@@ -106,6 +128,7 @@ export class TeamManagementService {
         userId: true,
         role: true,
         status: true,
+        ...WITH_STORED_ROLE,
         User: { select: { nombre: true, email: true, usuarioId: true } },
       },
     });
@@ -114,9 +137,9 @@ export class TeamManagementService {
   }
 
   /** Changes the role of a team member (never to or from Owner). */
-  async changeRole(auth: AuthenticatedUser, membershipId: string, role: AssignableRole) {
+  async changeRole(auth: AuthenticatedUser, membershipId: string, choice: RoleChoice) {
     const context = await this.managerContext(auth);
-    if (!(INVITABLE_ROLES as readonly string[]).includes(role)) {
+    if (choice.rol && !(INVITABLE_ROLES as readonly string[]).includes(choice.rol)) {
       throw new BadRequestException('Ese rol no se puede asignar desde el equipo');
     }
     const member = await this.target(context.businessId, membershipId);
@@ -127,21 +150,33 @@ export class TeamManagementService {
       throw new ForbiddenException('El rol del Owner no se cambia desde el equipo');
     }
     // OR-B4-060 C2: the Owner, or an Administrador the Owner let assign (lesser roles only).
-    const refusal = grantRefusal(await this.granter(context), role);
-    if (refusal) throw new ForbiddenException(refusal);
-    if (member.role === 'ADMIN' && context.role !== 'OWNER') {
+    const db = this.prismaFactory.forCompany(context.businessId);
+    const granted = await resolveGrant(await this.granter(context), choice, (id) =>
+      db.rolNegocio.findFirst({
+        where: { id, businessId: context.businessId },
+        select: ROLE_FOR_GRANT,
+      }),
+    );
+    const { role, rolNegocioId } = granted;
+    if (managesTeam(holderOf(member)) && context.role !== 'OWNER') {
       throw new ForbiddenException('Solo el Owner quita el rol de Administrador');
     }
-    if (member.role === role) {
+    const current = member.rolNegocioId ?? null;
+    if (member.role === role && current === rolNegocioId) {
       throw new ConflictException('Esa persona ya tiene ese rol');
     }
-    const db = this.prismaFactory.forCompany(context.businessId);
     await db.$transaction(async (tx) => {
       // Compare-and-set: a concurrent change of the same person loses with a conflict.
       const changed = await tx.membership.updateMany({
-        where: { id: member.id, businessId: context.businessId, role: member.role },
+        where: {
+          id: member.id,
+          businessId: context.businessId,
+          role: member.role,
+          rolNegocioId: current,
+        },
         // Whoever stops being Administrador loses the delegation to assign roles.
-        data: role === 'ADMIN' ? { role } : { role, asignaRoles: false },
+        data:
+          role === 'ADMIN' ? { role, rolNegocioId } : { role, rolNegocioId, asignaRoles: false },
       });
       if (changed.count !== 1) {
         throw new ConflictException(
@@ -152,7 +187,7 @@ export class TeamManagementService {
       if (member.User.usuarioId) {
         await tx.usuario.updateMany({
           where: { id: member.User.usuarioId, businessId: context.businessId },
-          data: { rol: role },
+          data: { rol: role, rolNegocioId },
         });
         await tx.userEmpresa.updateMany({
           where: { usuarioId: member.User.usuarioId, businessId: context.businessId },
@@ -163,11 +198,15 @@ export class TeamManagementService {
         accion: 'EQUIPO_ROL_CAMBIADO',
         entidad: 'Membership',
         entidadId: member.id,
-        antes: { nombre: member.User.nombre, rol: member.role },
-        despues: { nombre: member.User.nombre, email: member.User.email, rol: role },
+        antes: { nombre: member.User.nombre, rol: member.RolNegocio?.nombre ?? member.role },
+        despues: {
+          nombre: member.User.nombre,
+          email: member.User.email,
+          rol: granted.nombre ?? role,
+        },
       });
     });
-    return { membershipId: member.id, role };
+    return { membershipId: member.id, role, rolNegocioId };
   }
 
   /** What a person still has in their hands: chats assigned to them and deliveries. */
@@ -224,6 +263,9 @@ export class TeamManagementService {
       where: { businessId: context.businessId, assignedUserId: from.userId },
       select: { id: true, createdAt: true },
     });
+    if (conversations.length && !storedRoleAllows(to, 'MESSAGING_USE')) {
+      throw new BadRequestException('El rol de esa persona no atiende chats');
+    }
     for (const conversation of conversations) {
       const present = await tx.conversationParticipant.findFirst({
         where: {
@@ -247,7 +289,7 @@ export class TeamManagementService {
         });
       }
       // The previous person leaves the chat unless they read every chat anyway.
-      if (!hasCanonicalPermission(from.role, 'MESSAGING_MANAGE')) {
+      if (!hasCanonicalPermission(holderOf(from), 'MESSAGING_MANAGE')) {
         await tx.conversationParticipant.updateMany({
           where: {
             conversationId: conversation.id,
@@ -268,30 +310,7 @@ export class TeamManagementService {
       });
     }
 
-    let deliveries = 0;
-    if (fromUsuario) {
-      const waiting = await tx.pedido.count({
-        where: { repartidorId: fromUsuario, estado: { in: [...HANDED_OVER] } },
-      });
-      if (waiting) {
-        const courier = toUsuario
-          ? await tx.usuario.findFirst({
-              where: { id: toUsuario, activo: true, estadoLegajo: 'APROBADO' },
-              select: { id: true },
-            })
-          : null;
-        if (!courier) {
-          throw new BadRequestException(
-            'Esa persona todavía no puede llevar pedidos (su legajo no está aprobado)',
-          );
-        }
-        const result = await tx.pedido.updateMany({
-          where: { repartidorId: fromUsuario, estado: { in: [...HANDED_OVER] } },
-          data: { repartidorId: courier.id },
-        });
-        deliveries = result.count;
-      }
-    }
+    const deliveries = fromUsuario ? await this.moveDeliveries(tx, fromUsuario, toUsuario) : 0;
 
     await recordAudit(tx, context.businessId, auth.id, {
       accion: 'EQUIPO_TRASPASO',
@@ -305,6 +324,31 @@ export class TeamManagementService {
       },
     });
     return { chats: conversations.length, entregas: deliveries };
+  }
+
+  /** The deliveries of moveWork: to an active, approved person whose role may carry them. */
+  private async moveDeliveries(tx: Tx, fromUsuario: string, toUsuario: string | null) {
+    const waiting = { repartidorId: fromUsuario, estado: { in: [...HANDED_OVER] } };
+    if (!(await tx.pedido.count({ where: waiting }))) return 0;
+    const courier = toUsuario
+      ? await tx.usuario.findFirst({
+          where: { id: toUsuario, activo: true, estadoLegajo: 'APROBADO' },
+          select: { id: true, ...WITH_STORED_ROLE },
+        })
+      : null;
+    if (!courier) {
+      throw new BadRequestException(
+        'Esa persona todavía no puede llevar pedidos (su legajo no está aprobado)',
+      );
+    }
+    if (!storedRoleAllows(courier, 'DELIVERIES_OWN')) {
+      throw new BadRequestException('El rol de esa persona no lleva pedidos');
+    }
+    const result = await tx.pedido.updateMany({
+      where: waiting,
+      data: { repartidorId: courier.id },
+    });
+    return result.count;
   }
 
   /**
@@ -322,7 +366,7 @@ export class TeamManagementService {
     if (from.role === 'OWNER') {
       throw new ForbiddenException('Al Owner no se lo da de baja desde el equipo');
     }
-    if (from.role === 'ADMIN' && context.role !== 'OWNER') {
+    if (managesTeam(holderOf(from)) && context.role !== 'OWNER') {
       throw new ForbiddenException('Solo el Owner da de baja a un Administrador');
     }
     if (from.status === MembershipStatus.INACTIVE) {
@@ -373,7 +417,11 @@ export class TeamManagementService {
         accion: 'EQUIPO_BAJA',
         entidad: 'Membership',
         entidadId: from.id,
-        antes: { nombre: from.User.nombre, rol: from.role, estado: from.status },
+        antes: {
+          nombre: from.User.nombre,
+          rol: from.RolNegocio?.nombre ?? from.role,
+          estado: from.status,
+        },
         despues: {
           nombre: from.User.nombre,
           email: from.User.email,

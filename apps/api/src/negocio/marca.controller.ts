@@ -198,14 +198,14 @@ export class MarcaController {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
     if (!context.role) throw new ForbiddenException('Solo el equipo del negocio');
     return {
-      role: context.role,
+      holder: context,
       companyId: await this.businessContext.resolveCompanyId(context.businessId),
     };
   }
 
   private async owner(user: AuthenticatedUser) {
-    const { companyId, role } = await this.context(user);
-    if (!hasCanonicalPermission(role, 'BRAND_MANAGE')) {
+    const { companyId, holder } = await this.context(user);
+    if (!hasCanonicalPermission(holder, 'BRAND_MANAGE')) {
       throw new ForbiddenException('Solo el Owner cambia la marca del negocio');
     }
     return companyId;
@@ -215,10 +215,10 @@ export class MarcaController {
   @Get()
   @ApiOperation({ summary: 'The store palette, logo and document settings' })
   async get(@CurrentUser() user: AuthenticatedUser) {
-    const { companyId, role } = await this.context(user);
+    const { companyId, holder } = await this.context(user);
     return {
       ...(await this.negocio.brand(companyId)),
-      puedeEditar: hasCanonicalPermission(role, 'BRAND_MANAGE'),
+      puedeEditar: hasCanonicalPermission(holder, 'BRAND_MANAGE'),
     };
   }
 

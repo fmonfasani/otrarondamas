@@ -88,7 +88,7 @@ export function participantKind(p: {
 export const CREATOR_CONTACTS_PER_DAY = 20;
 
 export function canReadAllConversations(context: BusinessContext): boolean {
-  return hasCanonicalPermission(context.role, 'MESSAGING_MANAGE') && context.userId !== null;
+  return hasCanonicalPermission(context, 'MESSAGING_MANAGE') && context.userId !== null;
 }
 
 const MAX_GROUP_PARTICIPANTS = 50;
@@ -1314,12 +1314,12 @@ export class MessagingService {
           )
           .map((r) => ({ titulo: r.titulo, texto: r.texto }))
       : [];
-    return { items, puedeEditar: hasCanonicalPermission(context.role, 'MESSAGING_MANAGE') };
+    return { items, puedeEditar: hasCanonicalPermission(context, 'MESSAGING_MANAGE') };
   }
 
   async setQuickReplies(auth: AuthenticatedUser, items: Array<{ titulo: string; texto: string }>) {
     const context = await this.resolveContext(auth);
-    if (!context.userId || !hasCanonicalPermission(context.role, 'MESSAGING_MANAGE')) {
+    if (!context.userId || !hasCanonicalPermission(context, 'MESSAGING_MANAGE')) {
       throw new ForbiddenException('Requiere el permiso MESSAGING_MANAGE');
     }
     const clean = items
@@ -1352,14 +1352,14 @@ export class MessagingService {
     });
     return {
       ...autoRepliesOf(business?.configuracion ?? null),
-      puedeEditar: hasCanonicalPermission(context.role, 'MESSAGING_MANAGE'),
+      puedeEditar: hasCanonicalPermission(context, 'MESSAGING_MANAGE'),
     };
   }
 
   /** E6b — Owner/Admin save the automatic messages (checked here whatever the route guard). */
   async setAutoReplies(auth: AuthenticatedUser, value: AutoReplies) {
     const context = await this.resolveContext(auth);
-    if (!context.userId || !hasCanonicalPermission(context.role, 'MESSAGING_MANAGE')) {
+    if (!context.userId || !hasCanonicalPermission(context, 'MESSAGING_MANAGE')) {
       throw new ForbiddenException('Solo el dueño o un administrador');
     }
     const clean: AutoReplies = {
@@ -2004,7 +2004,7 @@ export class MessagingService {
       type: 'usuario',
     } as unknown as AuthenticatedUser;
     const context = await this.resolveContext(auth);
-    if (!hasCanonicalPermission(context.role, 'MESSAGING_USE'))
+    if (!hasCanonicalPermission(context, 'MESSAGING_USE'))
       throw new ForbiddenException('Sin permiso para usar mensajería');
     return auth;
   }
@@ -3623,7 +3623,7 @@ export class MessagingService {
     cantidad: number,
   ) {
     const context = await this.resolveContext(auth);
-    if (!context.userId || !hasCanonicalPermission(context.role, 'SALES_CREATE')) {
+    if (!context.userId || !hasCanonicalPermission(context, 'SALES_CREATE')) {
       throw new ForbiddenException('Requiere el permiso SALES_CREATE');
     }
     const conversation = await this.prisma.conversation.findFirst({
@@ -4533,7 +4533,7 @@ export class MessagingService {
     context: BusinessContext,
   ) {
     // OR-B4-027: MESSAGING_MANAGE (Owner and Admin), plus the conversation admin flag below.
-    if (!hasCanonicalPermission(context.role, 'MESSAGING_MANAGE')) {
+    if (!hasCanonicalPermission(context, 'MESSAGING_MANAGE')) {
       throw new ForbiddenException(
         'Requiere el permiso MESSAGING_MANAGE para administrar la conversación',
       );

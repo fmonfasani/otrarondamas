@@ -11,7 +11,7 @@
 | Estado | **DRAFT**. El Owner pidió implementarlo (2026-12-21 22:28 UTC, «quiero que agregues esta implementación al gestión de inventario») y aplicarlo al terminar (22:31 UTC). D-INVQR-01, 02, 04..07 **APROBADAS A** por el Owner el 2026-12-23 (§37.2), la opción sugerida que el PR ya implementaba. **v0.3**: el Owner pidió el escáner para iPhone, Android y pistola (2026-12-22, «quiero que el scanner sirva para un telegono iphon, o android, y quiero que sirva para la pistolita») y eligió las opciones de D-INVQR-08..11; D-INVQR-03 pasa a **APROBADA B** |
 | Fecha | 2026-12-22 (v0.3); 2026-12-21 (v0.2) |
 | Dominio | Productos (catálogo) e Inventario. Extiende SSD-INV-001 y SPEC-CAT-001; no crea un dominio nuevo |
-| Se usa en | **Panel del negocio**: Gestión de Inventario › Etiquetas y QR, Inventarios. **Tienda pública**: la URL del QR (`/tienda/:slug/p/:token`) |
+| Se usa en | **Panel del negocio**: Productos › Etiquetas y QR; Inventario › Inventarios. **Tienda pública**: la URL del QR (`/tienda/:slug/p/:token`) |
 | Patrón | Skill `ssd-modulo` (40 secciones), skill `panel-layout` (marco v1.1) para las vistas |
 | Depende de | SSD-INV-001 (stock por lote, conteo físico P-INV-07, D-INV-01..09), SPEC-CAT-001 (producto, presentación, GTIN F1 D5), SPEC-IAM-001 (permisos canónicos) |
 | AS-IS verificado | `origin/main` `74d710e` (merge de #649), 2026-12-21 |
@@ -497,7 +497,7 @@ Rutas en `apps/wapsell-remix/app/routes/` bajo `_business.panel.inventario_.*`, 
 
 ```mermaid
 flowchart TD
-  NAV[Gestión de Inventario] --> V01[QR-V01 Etiquetas y QR]
+  NAV[Productos e Inventario] --> V01[QR-V01 Etiquetas y QR]
   NAV --> V04[QR-V04 Inventarios]
   V01 --> V02[QR-V02 Detalle del producto]
   V01 --> V03[QR-V03 Imprimir trabajo]

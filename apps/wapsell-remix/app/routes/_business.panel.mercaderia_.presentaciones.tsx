@@ -33,7 +33,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
     // The role comes from the API (/auth/me), never from the form.
     const me = await getCurrentUser(token);
-    const parsed = presentationPayload(form, { changePrices: catalogAbilities(me?.rol ?? '').changePrices });
+    const parsed = presentationPayload(form, { changePrices: catalogAbilities(me).changePrices });
     if (!parsed.ok) return answer(false, parsed.message);
     if (intent === 'create') {
       await apiRequest(token, base, { method: 'POST', body: JSON.stringify(parsed.body) });

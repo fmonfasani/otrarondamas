@@ -128,7 +128,7 @@ export default function InventoryPage() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = inventoryAbilities(layout?.user.rol ?? '');
+  const can = inventoryAbilities(layout?.user);
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const [searchParams] = useSearchParams();
@@ -145,7 +145,7 @@ export default function InventoryPage() {
 
   const header = (actions?: ReactNode) => (
     <PageHeader
-      eyebrow={layout?.user.empresaNombre}
+      eyebrow="Inventario"
       title="Stock"
       lead="Stock por producto, sumando todos sus lotes. La mercadería entra con una compra, con la carga inicial o con un conteo."
       action={actions}

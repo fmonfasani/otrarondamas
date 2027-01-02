@@ -50,7 +50,7 @@ export class TransferConfirmationsController {
 
   private async companyFor(user: AuthenticatedUser, permission: Permission) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    if (!hasCanonicalPermission(context.role, permission)) {
+    if (!hasCanonicalPermission(context, permission)) {
       throw new ForbiddenException('No tenés permiso para las transferencias de los pedidos');
     }
     return this.businessContext.resolveCompanyId(context.businessId);

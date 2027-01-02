@@ -2,12 +2,13 @@ import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type 
 import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParams, useSubmit } from 'react-router';
 import { useState } from 'react';
 import { CalendarDays, ListFilter, Percent, Receipt, Sparkles, TicketPercent, Wallet, X } from 'lucide-react';
+import { CodeAlerts } from '~/components/panel/CodeAlerts';
 import { CopyLink } from '~/components/panel/CopyLink';
 import { FilterBar, KpiCards, PageHeader, Pagination, ResultNote, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, screenVisit, settle } from '~/services/api.server';
 import { customerSite } from '~/services/sitio.server';
-import { apiPage, CODE_STATES, codeState, creatorLink, filterCodes, movesOf, recordState, suggestedCode } from '~/utils/atribucion';
+import { alertText, type CodeAlert, apiPage, CODE_STATES, codeState, creatorLink, filterCodes, movesOf, recordState, suggestedCode } from '~/utils/atribucion';
 import { formatDateTime, formatMoney } from '~/utils/format';
 import { paginate } from '~/utils/panel-list';
 import { PERIODS, periodFrom } from '~/utils/reports';
@@ -68,10 +69,11 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
   const asked = Math.max(1, Math.trunc(Number(params.get('pagina'))) || 1);
   const selectedId = params.get('c');
   const salesQuery = new URLSearchParams({ desde, hasta, page: String(asked), ...(q ? { codigo: q } : {}) });
-  const [summary, business, sales] = await Promise.all([
+  const [summary, business, sales, alerts] = await Promise.all([
     settle(apiRequest<Summary>(token, `/red/atribucion/resumen?${period}`, { headers: screenVisit('/atribucion') })),
     settle(apiRequest<{ slug: string }>(token, '/negocio')),
     vista === 'ventas' ? settle(apiRequest<Sales>(token, `/red/atribucion/ventas?${salesQuery}`)) : null,
+    settle(apiRequest<CodeAlert[]>(token, '/red/atribucion/alertas')),
   ]);
   const codes = summary?.codigos ?? [];
   const selected = codes.find((c) => c.id === selectedId) ?? null;
@@ -87,6 +89,7 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
     summary,
     codes: paginate(filterCodes(codes, q, estado), asked, PAGE_SIZE),
     sales: apiPage(sales?.ventas ?? [], sales?.total ?? 0, sales?.pagina ?? 1, sales?.porPagina ?? PAGE_SIZE),
+    alerts: alerts ?? [],
     selected,
     history,
     proposing: params.get('nuevo'),
@@ -175,7 +178,7 @@ function NewCode({ alias, slug, site, busy, closeTo }: Readonly<{ alias: string;
 }
 
 /** One code: when it was accepted, its link, its history and what can be done with it. */
-function CodeDetail({ code, history, slug, site, busy, closeTo }: Readonly<{ code: CodeRow; history: HistoryRow[] | null; slug: string | null; site: string; busy: boolean; closeTo: string }>) {
+function CodeDetail({ code, alert, history, slug, site, busy, closeTo }: Readonly<{ code: CodeRow; alert?: CodeAlert; history: HistoryRow[] | null; slug: string | null; site: string; busy: boolean; closeTo: string }>) {
   const state = codeState(code.estado);
   const moves = movesOf(code.estado);
   return (
@@ -192,6 +195,11 @@ function CodeDetail({ code, history, slug, site, busy, closeTo }: Readonly<{ cod
       <p className="ws-meta">
         {code.aceptadoAt ? `${aliasText(code.alias)} lo aceptó el ${formatDateTime(code.aceptadoAt)}` : `Propuesto a ${aliasText(code.alias)} el ${formatDateTime(code.propuestoAt)}`}
       </p>
+      {alert && (
+        <p className="ws-warning-note">
+          {alertText(alert)} Mirá esas ventas antes de decidir; si algo no cierra, podés pausarlo.
+        </p>
+      )}
       {code.estado === 'ACTIVO' && slug && (
         <div className="ws-context__group">
           <h3>Link del creador</h3>
@@ -378,7 +386,7 @@ function SalesList({ d }: Readonly<{ d: PageData }>) {
 function asideOf(d: PageData, busy: boolean, closeTo: string) {
   const common = { slug: d.slug, site: d.site, busy, closeTo };
   if (d.proposing !== null) return <NewCode key={d.proposing} alias={d.proposing} {...common} />;
-  return d.selected && <CodeDetail code={d.selected} history={d.history} {...common} />;
+  return d.selected && <CodeDetail code={d.selected} alert={d.alerts.find((a) => a.id === d.selected?.id)} history={d.history} {...common} />;
 }
 
 export default function AttributionPage() {
@@ -420,6 +428,8 @@ export default function AttributionPage() {
           ]}
         />
       )}
+
+      <CodeAlerts alerts={d.alerts.filter((a) => a.id !== d.selected?.id)} />
 
       <div aria-live="polite">
         {proposed && <ResultNote ok message={`Código propuesto a ${aliasText(proposed.alias)}, espera que lo acepte.`} />}

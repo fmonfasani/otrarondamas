@@ -1,3 +1,4 @@
+import { roleName } from '~/utils/viewer';
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import type { JSX } from 'react';
 import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
@@ -43,7 +44,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     mfa,
     nombre: String(user.nombre ?? ''),
     email: String(user.email ?? ''),
-    rol: ROLE_LABELS[String(user.rol ?? '')] ?? String(user.rol ?? ''),
+    rol: roleName(user, ROLE_LABELS),
     negocio: String(user.empresaNombre ?? ''),
     google: user.metodoLogin === 'google',
     foto: typeof user.foto === 'string' ? user.foto : null,

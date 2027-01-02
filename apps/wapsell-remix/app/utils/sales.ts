@@ -1,4 +1,5 @@
 /** Pure helpers of the counter sale screen (Ventas / POS), wired to /ventas on the API. */
+import { allows, type ViewerLike } from './viewer';
 import { formatMoney, parseArsNumber } from './format';
 
 export type SearchProduct = {
@@ -73,7 +74,7 @@ export function lineDiscount(value: string | undefined): number {
 }
 
 /** D-SAL-06: who may change the manual-discount cap (SALES_ADJUST). The API decides anyway. */
-export const canSetDiscountCap = (role: string) => ['OWNER', 'ADMIN'].includes(role);
+export const canSetDiscountCap = (viewer: ViewerLike) => allows(viewer, 'SALES_ADJUST', ['OWNER', 'ADMIN']);
 
 /** D-SAL-06: the cap as typed in Ajustes, a percentage from 0 to 100 with up to 2 decimals; null when invalid. */
 export function discountCapFrom(raw: FormDataEntryValue | null): number | null {
@@ -357,7 +358,7 @@ export function salesKpis(sales: ReadonlyArray<{ total: string; saldo: string }>
 const dayBA = (at: Date) => at.toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
 
 /** D-SAL-02: who may void a sale (SALES_CANCEL in the role matrix). The API decides anyway. */
-export const canVoidSales = (role: string) => ['OWNER', 'ADMIN'].includes(role);
+export const canVoidSales = (viewer: ViewerLike) => allows(viewer, 'SALES_CANCEL', ['OWNER', 'ADMIN']);
 
 /** D-SAL-02: a counter sale standing, made today in Argentina, without an order behind it. */
 export function voidableToday(

@@ -37,7 +37,7 @@ export class RefundsTrayController {
    */
   private async companyOf(user: AuthenticatedUser): Promise<string> {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    if (!hasCanonicalPermission(context.role, 'PAYMENTS_REFUND')) {
+    if (!hasCanonicalPermission(context, 'PAYMENTS_REFUND')) {
       throw new ForbiddenException('Tu rol no puede gestionar reembolsos');
     }
     return this.businessContext.resolveCompanyId(context.businessId);

@@ -9,11 +9,19 @@ import {
   ROLES,
   canonicalRoleFor,
   hasCanonicalPermission,
+  holderOf,
   isPermission,
   permissionsForRole,
+  permissionsOf,
   roleHasPermission,
+  storedRoleAllows,
   type Permission,
 } from './canonical-permissions';
+import { evaluate } from './authorization-engine';
+import { ROLE_TEMPLATES } from './role-templates';
+
+/** Someone with one of the fixed roles and no stored one. */
+const fixed = (role: string | null) => ({ role, storedPermissions: null });
 
 // Pins the Role → Permission matrix approved by the Owner (Authorization spec v0.2 §4,
 // OR-B4-024). Changing a row must be a deliberate, reviewed change to this test.
@@ -183,14 +191,14 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
 
   describe('legacy roles (OR-B4-006)', () => {
     it('answers service-level permission checks by legacy role (OR-B4-027)', () => {
-      expect(hasCanonicalPermission('OWNER', 'MESSAGING_MANAGE')).toBe(true);
-      expect(hasCanonicalPermission('ADMIN', 'MESSAGING_MANAGE')).toBe(true);
-      expect(hasCanonicalPermission('ADMIN', 'BRAND_MANAGE')).toBe(false);
-      expect(hasCanonicalPermission('VENDEDOR', 'USERS_MANAGE')).toBe(false);
-      expect(hasCanonicalPermission('ASISTENTE_LOCAL', 'SALES_CREATE')).toBe(true);
-      expect(hasCanonicalPermission('PROVEEDOR', 'CATALOG_VIEW')).toBe(false);
-      expect(hasCanonicalPermission(null, 'CATALOG_VIEW')).toBe(false);
-      expect(hasCanonicalPermission('SUPERUSER', 'CATALOG_VIEW')).toBe(false);
+      expect(hasCanonicalPermission(fixed('OWNER'), 'MESSAGING_MANAGE')).toBe(true);
+      expect(hasCanonicalPermission(fixed('ADMIN'), 'MESSAGING_MANAGE')).toBe(true);
+      expect(hasCanonicalPermission(fixed('ADMIN'), 'BRAND_MANAGE')).toBe(false);
+      expect(hasCanonicalPermission(fixed('VENDEDOR'), 'USERS_MANAGE')).toBe(false);
+      expect(hasCanonicalPermission(fixed('ASISTENTE_LOCAL'), 'SALES_CREATE')).toBe(true);
+      expect(hasCanonicalPermission(fixed('PROVEEDOR'), 'CATALOG_VIEW')).toBe(false);
+      expect(hasCanonicalPermission(fixed(null), 'CATALOG_VIEW')).toBe(false);
+      expect(hasCanonicalPermission(fixed('SUPERUSER'), 'CATALOG_VIEW')).toBe(false);
     });
 
     it('maps the canonical roles to themselves (OR-B4-027)', () => {
@@ -237,5 +245,60 @@ describe('canonical authorization model (Authorization spec v0.2)', () => {
       walk(root);
       expect(found).toEqual([]);
     });
+  });
+});
+
+describe('stored roles decide for whoever holds one (OR-B4-084)', () => {
+  const cajero = ROLE_TEMPLATES.find((t) => t.codigo === 'CAJERO');
+  const row = (over: object = {}) => ({
+    rol: 'VENDEDOR',
+    rolNegocioId: 'rol-1',
+    RolNegocio: { activo: true, Permisos: cajero.permisos.map((permiso) => ({ permiso })) },
+    ...over,
+  });
+
+  it('decides with its own permissions, never with its base role', () => {
+    const holder = holderOf(row());
+    expect([...permissionsOf(holder)].sort()).toEqual([...cajero.permisos].sort());
+    expect(hasCanonicalPermission(fixed('VENDEDOR'), 'ORDERS_VIEW')).toBe(true);
+    expect(hasCanonicalPermission(holder, 'ORDERS_VIEW')).toBe(false);
+  });
+
+  it('holds nothing when the role was removed, is empty or could not be read', () => {
+    for (const RolNegocio of [
+      { activo: false, Permisos: [{ permiso: 'SALES_CREATE' }] },
+      { activo: true, Permisos: [] },
+      null,
+    ]) {
+      expect(permissionsOf(holderOf(row({ RolNegocio })))).toEqual([]);
+    }
+  });
+
+  it('without a stored role the fixed matrix decides, as before', () => {
+    for (const role of ROLES) {
+      const holder = holderOf({ role, rolNegocioId: null, RolNegocio: null });
+      expect(permissionsOf(holder)).toEqual(
+        PERMISSIONS.filter((p) => ROLE_PERMISSIONS[role].includes(p)),
+      );
+    }
+  });
+
+  it('a stored role receives chats and deliveries only when it holds them', () => {
+    expect(storedRoleAllows(row(), 'DELIVERIES_OWN')).toBe(false);
+    expect(storedRoleAllows({ rolNegocioId: null, RolNegocio: null }, 'DELIVERIES_OWN')).toBe(true);
+  });
+
+  it('the route engine decides the same way', () => {
+    const ask = (storedPermissions: string[] | null) =>
+      evaluate({
+        legacyRole: 'VENDEDOR',
+        storedPermissions,
+        active: true,
+        declared: 'ORDERS_VIEW',
+      }).decision;
+    expect(ask(null)).toBe('ALLOW');
+    expect(ask(['SALES_CREATE'])).toBe('DENY');
+    expect(ask([])).toBe('DENY');
+    expect(ask(['ORDERS_VIEW'])).toBe('ALLOW');
   });
 });

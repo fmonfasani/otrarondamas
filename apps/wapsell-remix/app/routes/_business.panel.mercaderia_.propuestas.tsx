@@ -45,13 +45,13 @@ export default function BaseProposalsPage() {
   const { proposals, productId, productName } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = catalogAbilities(layout?.user.rol ?? '');
+  const can = catalogAbilities(layout?.user);
   const busy = useNavigation().state !== 'idle';
 
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow={layout?.user.empresaNombre}
+        eyebrow="Productos"
         title="Propuestas al catálogo base"
         lead="Si vendés un producto que no está en los catálogos de Wapsell, proponelo. Viaja solo el producto (nombre, marca, código y packs), nunca tu precio ni tu costo."
         action={

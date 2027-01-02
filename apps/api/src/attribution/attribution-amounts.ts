@@ -43,3 +43,15 @@ export function totalsOf(rows: readonly RecordRow[]): Totals {
     reversiones: rows.length - standing.length,
   };
 }
+
+/** §28.D (Owner 2027-01-02): a code is worth a look from this many sales and this share taken back. */
+export const REVIEW = { ventas: 10, porcentaje: 30 } as const;
+
+/** What a code brought in, if enough of it was voided or returned whole; null when all is well. */
+export function toReview(rows: readonly { estado: string }[]) {
+  const ventas = rows.length;
+  const revertidas = rows.filter((r) => r.estado === 'REVERTIDA').length;
+  // Compared without rounding: 29.6% is not 30%.
+  if (ventas < REVIEW.ventas || revertidas * 100 < ventas * REVIEW.porcentaje) return null;
+  return { ventas, revertidas, porcentaje: Math.round((revertidas / ventas) * 100) };
+}

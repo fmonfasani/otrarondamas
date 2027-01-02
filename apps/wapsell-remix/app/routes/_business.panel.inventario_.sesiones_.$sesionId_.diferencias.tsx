@@ -51,7 +51,7 @@ export default function ReconciliationPage() {
   const { rows } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = inventoryAbilities(layout?.user.rol ?? '');
+  const can = inventoryAbilities(layout?.user);
   const busy = useNavigation().state !== 'idle';
   const { sesion, resumen, filas } = rows;
   const state = SESSION_STATES[sesion.estado];
@@ -62,7 +62,7 @@ export default function ReconciliationPage() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow="Inventario por escaneo"
+        eyebrow="Inventario · Escaneo"
         title="Diferencias"
         lead={
           sesion.estado === 'ABIERTA'

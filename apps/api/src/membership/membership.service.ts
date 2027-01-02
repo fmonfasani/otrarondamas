@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { WITH_STORED_ROLE, storedPermissionsOf } from '../authorization/canonical-permissions';
 
 // S-V1-01 — Memberships read (read-only).
 //
@@ -30,12 +31,16 @@ export class MembershipService {
   async getMembershipsForUser(userId: string) {
     const memberships = await this.prisma.membership.findMany({
       where: { userId },
-      include: { Empresa: { select: { id: true, nombre: true } } },
+      include: {
+        Empresa: { select: { id: true, nombre: true } },
+        RolNegocio: WITH_STORED_ROLE.RolNegocio,
+      },
       orderBy: { createdAt: 'asc' },
     });
     return memberships.map((m) => ({
       id: m.id,
       role: m.role,
+      storedPermissions: storedPermissionsOf(m),
       status: m.status,
       businessId: m.businessId,
       businessNombre: m.Empresa.nombre,

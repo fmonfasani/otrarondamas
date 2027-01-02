@@ -56,7 +56,7 @@ export class DevolucionClienteController {
   /** The caller's company, after checking the role holds `permission`. */
   private async companyFor(user: AuthenticatedUser, permission: Permission): Promise<string> {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    if (!hasCanonicalPermission(context.role, permission)) {
+    if (!hasCanonicalPermission(context, permission)) {
       throw new ForbiddenException(`Requiere el permiso ${permission}`);
     }
     return this.businessContext.resolveCompanyId(context.businessId);
@@ -77,7 +77,7 @@ export class DevolucionClienteController {
       user.id,
       dto,
       new Date(),
-      hasCanonicalPermission(context.role, 'REFUNDS_MANAGE'),
+      hasCanonicalPermission(context, 'REFUNDS_MANAGE'),
     );
   }
 
@@ -212,7 +212,7 @@ export class DevolucionClienteController {
   ) {
     const companyId = await this.companyFor(user, 'PAYMENTS_REFUND');
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    if (!hasCanonicalPermission(context.role, 'SALES_CREATE')) {
+    if (!hasCanonicalPermission(context, 'SALES_CREATE')) {
       throw new ForbiddenException('Requiere el permiso SALES_CREATE');
     }
     return this.devolucionesService.exchange(companyId, id, user.id, dto);

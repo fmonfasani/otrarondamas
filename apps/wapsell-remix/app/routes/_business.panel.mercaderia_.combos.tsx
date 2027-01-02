@@ -152,7 +152,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 /**
- * SSD-CAT-COMBO-001 — Gestión de Inventario › Combos: several products sold together at one price.
+ * SSD-CAT-COMBO-001 — Productos › Combos: several products sold together at one price.
  * COMBO-V01 lists them with their price, what they save, the profit and how many today's stock
  * completes; COMBO-V02 arms one with the search of Productos and the calculator (total price or
  * percent). Everyone who sees the offers sees them; the Owner and the Admin change them.
@@ -161,7 +161,7 @@ export default function CombosPage() {
   const page = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const canManage = canManageCombos(layout?.user.rol ?? '');
+  const canManage = canManageCombos(layout?.user);
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const [params] = useSearchParams();
@@ -176,7 +176,7 @@ export default function CombosPage() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow="Gestión de Inventario"
+        eyebrow="Productos"
         title="Combos"
         lead="Varios productos juntos a un precio: elegís los productos y ponés el precio total o el descuento."
         action={

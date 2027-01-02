@@ -118,7 +118,7 @@ export class CustomersController {
   async debt(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     // Checked here too, so the rule holds in every authorization mode (OR-B4-027 pattern).
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    if (!context.role || !hasCanonicalPermission(context.role, 'RECEIVABLES_VIEW')) {
+    if (!context.role || !hasCanonicalPermission(context, 'RECEIVABLES_VIEW')) {
       throw new ForbiddenException('Tu rol no ve lo que deben los clientes');
     }
     return this.customersService.debtOf(
@@ -137,7 +137,7 @@ export class CustomersController {
   private async assertCanSetWholesale(user: AuthenticatedUser, dto: { esMayorista?: boolean }) {
     if (dto.esMayorista === undefined) return;
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    if (!context.role || !hasCanonicalPermission(context.role, 'PRICING_CHANGE')) {
+    if (!context.role || !hasCanonicalPermission(context, 'PRICING_CHANGE')) {
       throw new ForbiddenException('Solo el Owner o un Administrador marcan clientes mayoristas');
     }
   }

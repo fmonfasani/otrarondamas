@@ -36,7 +36,7 @@ export class AiController {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
     if (!context.role) throw new ForbiddenException('Solo el equipo del negocio');
     return {
-      role: context.role,
+      holder: context,
       companyId: await this.businessContext.resolveCompanyId(context.businessId),
     };
   }
@@ -45,10 +45,10 @@ export class AiController {
   @Get()
   @ApiOperation({ summary: 'Whether AI suggestions are available and on, and the monthly quota' })
   async get(@CurrentUser() user: AuthenticatedUser) {
-    const { companyId, role } = await this.context(user);
+    const { companyId, holder } = await this.context(user);
     return {
       ...(await this.readings.status(companyId)),
-      puedeCambiar: hasCanonicalPermission(role, 'BRAND_MANAGE'),
+      puedeCambiar: hasCanonicalPermission(holder, 'BRAND_MANAGE'),
     };
   }
 
@@ -56,8 +56,8 @@ export class AiController {
   @Put()
   @ApiOperation({ summary: 'Turn AI suggestions on or off (Owner)' })
   async update(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateAiDto) {
-    const { companyId, role } = await this.context(user);
-    if (!hasCanonicalPermission(role, 'BRAND_MANAGE')) {
+    const { companyId, holder } = await this.context(user);
+    if (!hasCanonicalPermission(holder, 'BRAND_MANAGE')) {
       throw new ForbiddenException('Solo el Owner activa las Sugerencias con IA');
     }
     return {

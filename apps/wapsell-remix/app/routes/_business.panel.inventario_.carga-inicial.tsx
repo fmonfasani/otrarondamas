@@ -62,14 +62,14 @@ export default function OpeningStockPage() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = inventoryAbilities(layout?.user.rol ?? '');
+  const can = inventoryAbilities(layout?.user);
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const [searchParams] = useSearchParams();
 
   const head = (
     <PageHeader
-      eyebrow={layout?.user.empresaNombre}
+      eyebrow="Inventario"
       title="Carga inicial"
       lead="El stock con el que arrancás, sin inventar una compra. Aparecen los productos que todavía no tuvieron ventas, compras, ajustes ni conteos; después, su stock se corrige con un conteo físico."
       action={

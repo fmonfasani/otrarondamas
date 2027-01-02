@@ -40,6 +40,7 @@ describe('InvitationsService — cancel and resend (OR-B4-060)', () => {
     });
     expect(prisma.invitacion.findFirst).toHaveBeenCalledWith({
       where: { id: 'inv-1', businessId: 'business-a', mayorista: false },
+      include: { RolNegocio: { select: { nombre: true } } },
     });
     expect(prisma.invitacion.updateMany).toHaveBeenCalledWith({
       where: { id: 'inv-1', businessId: 'business-a', usadaEn: null },

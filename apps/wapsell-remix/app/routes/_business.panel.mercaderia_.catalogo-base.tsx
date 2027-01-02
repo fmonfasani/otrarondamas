@@ -105,14 +105,14 @@ export default function BaseCatalogPage() {
   const { catalogs, items, chosen, q, rubro, suppliers, hierarchy } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = catalogAbilities(layout?.user.rol ?? '');
+  const can = catalogAbilities(layout?.user);
   const busy = useNavigation().state !== 'idle';
   const base = '/panel/mercaderia/catalogo-base';
 
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow={layout?.user.empresaNombre}
+        eyebrow="Productos"
         title="Catálogos base"
         lead="Productos ya cargados por Wapsell (marcas y plantillas por rubro). Elegí los que vendés, poné tu costo y tu precio, y se copian a tu Mercadería."
         action={

@@ -422,6 +422,7 @@ El puerto devuelve `NO_VALIDA` en vez de lanzar error (BR-ATR-005). Es la única
 | `POST /red/atribucion/codigos` | `ATTRIBUTION_MANAGE` (OWNER, ADMIN) | `{ creadorAlias, codigo }` → `PROPUESTO`. Errores: 404 `CREADOR_NO_ENCONTRADO`, 409 `CODIGO_EN_USO`, 409 `CREADOR_YA_TIENE_CODIGO` |
 | `POST /red/atribucion/codigos/:id/{pausar,activar,baja}` | `ATTRIBUTION_MANAGE` | Cambios de estado |
 | `GET /red/atribucion/resumen?desde&hasta` | `ATTRIBUTION_VIEW` | Por creador: ventas, monto neto, reversiones (suma en JS: la extensión no soporta `groupBy`) |
+| `GET /red/atribucion/alertas` | `ATTRIBUTION_VIEW` | Códigos activos para revisar (§28.D): desde 10 ventas en 30 días y 30% anuladas o devueltas |
 | `GET /red/atribucion/ventas?codigo&desde&hasta&page` | `ATTRIBUTION_VIEW` | Detalle por venta (N.º, fecha, monto, estado) |
 | `GET /red/creador/codigos` | Persona con CREADOR | Sus códigos en todos los negocios, con su estado |
 | `POST /red/creador/codigos/:businessId/:id/{aceptar,rechazar}` | Persona dueña del código | Verifica pertenencia (R-RED-008) |
@@ -623,6 +624,8 @@ Columnas: `case_id`, `activity`, `timestamp`, `businessId`, `via`, `monto`. Sin 
 
 Patrones de proceso por código: picos de ventas atribuidas seguidos de anulaciones; muchas ventas mínimas con un mismo código. Son **alertas al comercio sobre el código, nunca puntajes de personas** (D-CASH-20).
 
+**Umbral (Owner, 2027-01-02):** se avisa de un código `ACTIVO` que en los últimos 30 días juntó 10 ventas o más y tiene el 30% o más revertidas. El aviso no pausa nada: decide el comercio.
+
 ### 28.E Process Mining
 
 Descubrimiento del camino checkout → pedido → entrega → venta con captura, para medir cuántas capturas se pierden en pedidos cancelados o vencidos.
@@ -721,7 +724,8 @@ AuditLog: `ATRIBUCION_CODIGO_PROPUESTO`, `ATRIBUCION_CODIGO_ACEPTADO`, `ATRIBUCI
 - Las notificaciones del navegador se guardan por tienda donde la persona es cliente: a un creador que no es cliente de ninguna le llega solo el email.
 - **Registros de §28.A:** `attribution-event-log.ts` y `attribution-process.service.ts`, `--attribution-log` en `process-check.cli.ts`, el análisis de §28.C en su reporte y dos flujos («Códigos de creadores» y «Ventas con código») en Plataforma › Uso › Flujos.
 - `AttributionRejected` no lleva motivo: no se guarda si fue autocompra o una cuenta borrada. `NO_CAPTURE` no se registra, porque sería cada venta sin código.
-- **Queda pendiente:** las alertas al comercio de §28.D (falta decidir desde cuántas ventas y qué porcentaje de anulaciones avisar) y la serie semanal en Reportes de §28.F (se define con SSD-RPT-001).
+- **Alertas de §28.D (2027-01-02):** aviso en Inicio y en Atribución, para Owner y Admin. Cuenta las ventas que quedaron revertidas enteras (anuladas o devueltas del todo); una devolución parcial no suma. No se avisa por email. La alerta por muchas ventas mínimas con un mismo código no se hizo: no tiene umbral definido.
+- **Queda pendiente:** la serie semanal en Reportes de §28.F (se define con SSD-RPT-001).
 
 **Plan B si D2 se demora** (SSD-RED-000 §19): el consumidor de PR C lee las ventas nuevas desde la tabla, con una marca de agua por `createdAt` e id. Se cambia a eventos cuando exista el outbox, sin cambiar las tablas.
 

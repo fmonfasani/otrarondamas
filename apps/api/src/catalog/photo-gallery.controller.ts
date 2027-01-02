@@ -10,7 +10,7 @@ import { PhotoGalleryService } from './photo-gallery.service';
 import { ProductPhotosService } from './product-photos.service';
 
 /**
- * SSD-CAT-FOTO-001 — the Fotos screen of Gestión de Inventario: every photo of the Business's
+ * SSD-CAT-FOTO-001 — the Fotos screen of Productos: every photo of the Business's
  * products and the actions over several of them. The Business always comes from the actor's
  * membership, never from the request, as in CatalogController.
  */
@@ -28,15 +28,15 @@ export class PhotoGalleryController {
   private async resolveActor(user: AuthenticatedUser) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
     const companyId = await this.businessContext.resolveCompanyId(context.businessId);
-    return { companyId, role: context.role };
+    return { companyId, holder: context };
   }
 
   /** PR-FOTO-01: one page of photos, with the filters of Productos plus tags. */
   @CanonicalPermission('CATALOG_VIEW')
   @Get()
   async list(@CurrentUser() user: AuthenticatedUser, @Query() query: Record<string, unknown>) {
-    const { companyId, role } = await this.resolveActor(user);
-    return this.gallery.list(companyId, role, query);
+    const { companyId, holder } = await this.resolveActor(user);
+    return this.gallery.list(companyId, holder, query);
   }
 
   /** PR-FOTO-02 / BR-FOTO-013: adds and takes away tags in up to 100 photos. */

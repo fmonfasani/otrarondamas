@@ -61,12 +61,12 @@ export default function BaseUpdatesPage() {
   const { updates } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = catalogAbilities(layout?.user.rol ?? '');
+  const can = catalogAbilities(layout?.user);
   const busy = useNavigation().state !== 'idle';
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow="MERCADERÍA"
+        eyebrow="Productos"
         title="Actualizaciones del catálogo base"
         lead="Wapsell cambió productos que copiaste. Elegí si los actualizás; tu precio y tu costo no cambian."
         action={

@@ -56,10 +56,10 @@ export class EnviosController {
   @Get()
   @ApiOperation({ summary: 'Delivery and pickup of the store' })
   async get(@CurrentUser() user: AuthenticatedUser) {
-    const { companyId, role } = await teamContext(this.businessContext, user);
+    const { companyId, holder } = await teamContext(this.businessContext, user);
     return {
       ...(await this.negocio.delivery(companyId)),
-      puedeEditar: hasCanonicalPermission(role, 'BRAND_MANAGE'),
+      puedeEditar: hasCanonicalPermission(holder, 'BRAND_MANAGE'),
     };
   }
 

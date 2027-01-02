@@ -1,3 +1,4 @@
+import { WITH_STORED_ROLE, holderOf, permissionsOf } from '../authorization/canonical-permissions';
 import {
   Optional,
   Body,
@@ -150,6 +151,7 @@ export class AuthController {
         UsuarioPermiso: {
           include: { Permiso: { select: { nombre: true } } },
         },
+        RolNegocio: WITH_STORED_ROLE.RolNegocio,
       },
     });
     if (!userRecord) {
@@ -174,6 +176,11 @@ export class AuthController {
       // precisely to reflect changes without waiting for a new login (see
       // the JwtPayload class comment about this limitation).
       rol: userRecord.rol,
+      // OR-B4-084: the stored role that decides for them, if any, and what they can do.
+      rolNegocio: userRecord.rolNegocioId
+        ? { id: userRecord.rolNegocioId, nombre: userRecord.RolNegocio?.nombre ?? null }
+        : null,
+      permisosRol: permissionsOf(holderOf(userRecord)),
       estadoLegajo: userRecord.estadoLegajo,
       type: 'usuario' as const,
       // Profile photo (Owner, 2026-12-11): the version of the stored copy, or null.

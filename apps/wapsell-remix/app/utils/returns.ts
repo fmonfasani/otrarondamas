@@ -1,4 +1,5 @@
 /** Shapes of /devoluciones and the pure helpers of the Devoluciones screens (OR-B4-034, OR-B4-035). */
+import { allows, type ViewerLike } from './viewer';
 import { formatMoney, parseArsNumber } from './format';
 
 export type ReturnItem = {
@@ -240,7 +241,7 @@ export function refundDescription(r: Pick<CustomerReturn, 'reembolso' | 'montoRe
   return `Se registra para que lo devuelvas por ${METHOD_LABELS[method] ?? method} fuera de Wapsell.`;
 }
 
-export const canManageReturns = (role: string) => role === 'OWNER' || role === 'ADMIN';
+export const canManageReturns = (viewer: ViewerLike) => allows(viewer, 'REFUNDS_MANAGE', ['OWNER', 'ADMIN']);
 /** OR-B4-035 rule 11 — receiving and inspecting also belongs to the Gestor de stock. */
-export const canReceiveReturns = (role: string) => canManageReturns(role) || role === 'GESTOR_DE_STOCK';
-export const canRegisterReturns = (role: string) => ['OWNER', 'ADMIN', 'VENDEDOR', 'ASISTENTE_LOCAL'].includes(role);
+export const canReceiveReturns = (viewer: ViewerLike) => allows(viewer, 'RETURNS_RECEIVE', ['OWNER', 'ADMIN', 'GESTOR_DE_STOCK']);
+export const canRegisterReturns = (viewer: ViewerLike) => allows(viewer, 'SALES_CREATE', ['OWNER', 'ADMIN', 'VENDEDOR', 'ASISTENTE_LOCAL']);

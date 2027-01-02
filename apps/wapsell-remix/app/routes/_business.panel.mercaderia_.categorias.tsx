@@ -91,7 +91,7 @@ export default function CategoriesPage() {
   const { available, categories } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const canManage = catalogAbilities(layout?.user.rol ?? '').manageCategories;
+  const canManage = catalogAbilities(layout?.user).manageCategories;
   const busy = useNavigation().state !== 'idle';
   const activeCategories = categories.filter((c) => c.activo);
   const destinations = activeCategories.flatMap((c) =>
@@ -101,7 +101,7 @@ export default function CategoriesPage() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow={layout?.user.empresaNombre}
+        eyebrow="Productos"
         title="Categorías"
         lead="Cambiá nombres, ordená con las flechas (así se ven en la tienda), desactivá lo que ya no usás y reordená tus productos. Una categoría con productos activos no se puede desactivar: primero mové sus productos a otra."
         action={

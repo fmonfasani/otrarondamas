@@ -2,14 +2,15 @@
  * Orders in the panel (#168, OR-B4-049): what each role can do, the moves offered from each state,
  * and how the order's stock stands. Pure helpers; the API checks every move again.
  */
+import { allows, type ViewerLike } from './viewer';
 import type { OrderState } from './format';
 
 /** Mirrors the canonical matrix: confirm (ORDER_CONFIRM), cancel (ORDER_CANCEL), fulfill (ORDERS_MANAGE). */
-export function orderAbilities(role: string) {
+export function orderAbilities(viewer: ViewerLike) {
   return {
-    confirm: ['OWNER', 'ADMIN', 'VENDEDOR'].includes(role),
-    cancel: ['OWNER', 'ADMIN'].includes(role),
-    fulfill: ['OWNER', 'ADMIN', 'VENDEDOR', 'GESTOR_DE_STOCK'].includes(role),
+    confirm: allows(viewer, 'ORDER_CONFIRM', ['OWNER', 'ADMIN', 'VENDEDOR']),
+    cancel: allows(viewer, 'ORDER_CANCEL', ['OWNER', 'ADMIN']),
+    fulfill: allows(viewer, 'ORDERS_MANAGE', ['OWNER', 'ADMIN', 'VENDEDOR', 'GESTOR_DE_STOCK']),
   };
 }
 

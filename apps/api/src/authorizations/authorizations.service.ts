@@ -1,6 +1,10 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma, type Autorizacion } from '@prisma/client';
-import { hasCanonicalPermission, type Permission } from '../authorization/canonical-permissions';
+import {
+  hasCanonicalPermission,
+  holderOf,
+  type Permission,
+} from '../authorization/canonical-permissions';
 import { AuthService } from '../auth/auth.service';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { RequestAuthorizationDto } from './dto/request-authorization.dto';
@@ -94,7 +98,7 @@ export class AuthorizationsService {
     }
 
     const requiredPermission = REQUIRED_PERMISSION_BY_OPERATION[dto.operacion];
-    if (!hasCanonicalPermission(authorizer.rol, requiredPermission)) {
+    if (!hasCanonicalPermission(holderOf(authorizer), requiredPermission)) {
       throw new ForbiddenException(
         `El usuario autorizador no tiene el permiso requerido ('${requiredPermission}') para autorizar '${dto.operacion}'.`,
       );

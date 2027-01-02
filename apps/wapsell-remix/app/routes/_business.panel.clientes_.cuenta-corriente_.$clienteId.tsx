@@ -87,7 +87,7 @@ export default function CustomerAccountPage() {
   const { account, page, today } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const canWrite = canWritePriorDebts(layout?.user.rol ?? '');
+  const canWrite = canWritePriorDebts(layout?.user);
 
   if (!account || !page) {
     return (

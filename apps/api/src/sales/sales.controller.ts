@@ -71,7 +71,7 @@ export class SalesController {
   async create(@Body() dto: CreateSaleDto, @CurrentUser() user: AuthenticatedUser) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
     // D-SAL-04: charging with the sale also needs the permission of POST /ventas/:id/pagos.
-    if (dto.pagos?.length && !hasCanonicalPermission(context.role, 'PAYMENTS_REGISTER')) {
+    if (dto.pagos?.length && !hasCanonicalPermission(context, 'PAYMENTS_REGISTER')) {
       throw new ForbiddenException('PERMISO_COBRO_REQUERIDO');
     }
     const companyId = await this.businessContext.resolveCompanyId(context.businessId);
@@ -80,9 +80,9 @@ export class SalesController {
       dto,
       companyId,
       user.id,
-      hasCanonicalPermission(context.role, 'SALES_ADJUST'),
+      hasCanonicalPermission(context, 'SALES_ADJUST'),
       // OR-B4-082: what stays owed follows the customer's credit rule.
-      { puedeAutorizar: hasCanonicalPermission(context.role, 'RECEIVABLES_MANAGE') },
+      { puedeAutorizar: hasCanonicalPermission(context, 'RECEIVABLES_MANAGE') },
     );
   }
 

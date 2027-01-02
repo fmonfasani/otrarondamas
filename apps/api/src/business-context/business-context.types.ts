@@ -18,6 +18,8 @@ export interface BusinessContext {
   membershipId: string | null;
   // Present only for USER contexts.
   role: string | null;
+  // OR-B4-084: permissions of the person's stored role; null = the fixed matrix decides.
+  storedPermissions: readonly string[] | null;
   // Legacy permission source for USER contexts. Anonymous contexts are
   // deliberately permission-less and are never treated as staff sessions.
   permissions: string[];

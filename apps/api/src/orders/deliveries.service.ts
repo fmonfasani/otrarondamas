@@ -11,6 +11,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
+import { WITH_STORED_ROLE, storedRoleAllows } from '../authorization/canonical-permissions';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { lockOpenRegisterForCash } from '../cash-register/cash-lock';
 import { locationOf } from '../negocio/ubicacion';
@@ -69,7 +70,7 @@ export class DeliveriesService {
     const [people, busy] = await Promise.all([
       db.usuario.findMany({
         where: { activo: true, estadoLegajo: 'APROBADO' },
-        select: { id: true, nombre: true, rol: true },
+        select: { id: true, nombre: true, rol: true, ...WITH_STORED_ROLE },
         orderBy: { nombre: 'asc' },
       }),
       db.pedido.findMany({
@@ -83,7 +84,8 @@ export class DeliveriesService {
         carrying.set(row.repartidorId, (carrying.get(row.repartidorId) ?? 0) + 1);
     }
     return people
-      .map((person) => ({ ...person, llevando: carrying.get(person.id) ?? 0 }))
+      .filter((person) => storedRoleAllows(person, 'DELIVERIES_OWN'))
+      .map(({ id, nombre, rol }) => ({ id, nombre, rol, llevando: carrying.get(id) ?? 0 }))
       .sort((a, b) => Number(b.rol === 'REPARTIDOR') - Number(a.rol === 'REPARTIDOR'));
   }
 
@@ -104,9 +106,9 @@ export class DeliveriesService {
           activo: true,
           estadoLegajo: 'APROBADO',
         },
-        select: { id: true, nombre: true },
+        select: { id: true, nombre: true, ...WITH_STORED_ROLE },
       });
-      if (!courier)
+      if (!courier || !storedRoleAllows(courier, 'DELIVERIES_OWN'))
         throw new BadRequestException('Esa persona no puede llevar pedidos de este negocio.');
       const claimed = await tx.pedido.updateMany({
         where: { id: orderId, estado: current.estado },

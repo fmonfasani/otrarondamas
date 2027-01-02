@@ -35,12 +35,12 @@ const qty = (value: number) => value.toLocaleString('es-AR', { maximumFractionDi
 export default function StockByModelPage() {
   const { available, units, page } = useLoaderData<typeof loader>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = inventoryAbilities(layout?.user.rol ?? '');
+  const can = inventoryAbilities(layout?.user);
   const [params] = useSearchParams();
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow={layout?.user.empresaNombre}
+        eyebrow="Inventario"
         title="Stock por modelo"
         lead="Lo disponible de cada modelo, por color y talle. Los talles en 0 son los que te faltan."
         action={

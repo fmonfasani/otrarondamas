@@ -29,6 +29,13 @@ export class MembershipController {
     return roleCatalog();
   }
 
+  /** OR-B4-084: the Business's stored roles that whoever asks may give. */
+  @CanonicalPermission('USERS_MANAGE')
+  @Get('roles-asignables')
+  storedRoles(@CurrentUser() user: AuthenticatedUser) {
+    return this.teamManagement.storedRoles(user);
+  }
+
   /** The Business's team (Equipo screen). */
   @CanonicalPermission('USERS_VIEW')
   @Get()
@@ -56,7 +63,7 @@ export class MembershipController {
     @Body() dto: ChangeRoleDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.teamManagement.changeRole(user, membershipId, dto.rol);
+    return this.teamManagement.changeRole(user, membershipId, dto);
   }
 
   /** OR-B4-060: what the person still has in their hands (chats and deliveries). */

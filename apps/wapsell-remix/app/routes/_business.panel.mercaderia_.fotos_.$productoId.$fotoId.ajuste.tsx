@@ -115,7 +115,7 @@ export default function AdjustPage() {
 
   return (
     <div className="ws-page ws-page--wide">
-      <PageHeader eyebrow="Gestión de Inventario · Fotos" title="Ajustar la foto" lead={`${product.nombre}: brillo, contraste, color y calidez. El archivo no cambia: la tienda aplica el ajuste al mostrarla.`} action={<Link to={gallery} className="ws-button ws-button--outline ws-button--auto">Volver a Fotos</Link>} />
+      <PageHeader eyebrow="Productos · Fotos" title="Ajustar la foto" lead={`${product.nombre}: brillo, contraste, color y calidez. El archivo no cambia: la tienda aplica el ajuste al mostrarla.`} action={<Link to={gallery} className="ws-button ws-button--outline ws-button--auto">Volver a Fotos</Link>} />
       {result && !result.ok && 'message' in result ? <ResultNote ok={false} message={result.message} /> : null}
       <section className="ws-card ws-adjust">
         <div className="ws-adjust__pair">

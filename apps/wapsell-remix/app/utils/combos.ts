@@ -3,6 +3,7 @@
  * (COMBO-V03), wired to /combos and /tienda/:slug/combos. The calculator mirrors the API's
  * combo-price.ts so the panel shows the same numbers before saving; the API decides.
  */
+import { allows, type ViewerLike } from './viewer';
 import { formatMoney, parseArsNumber } from './format';
 
 export type ComboVigencia = 'rige' | 'programado' | 'vencido' | 'pausado' | 'terminado';
@@ -76,7 +77,7 @@ export const REVIEW: Record<string, string> = {
 };
 
 /** Who arms and changes combos (PROMOTIONS_MANAGE, D-COMBO-14): the Owner and the Admin. */
-export const canManageCombos = (role: string) => ['OWNER', 'ADMIN'].includes(role);
+export const canManageCombos = (viewer: ViewerLike) => allows(viewer, 'PROMOTIONS_MANAGE', ['OWNER', 'ADMIN']);
 
 /** «3 × Speed · 1 × Vodka». */
 export const comboWhat = (parts: ReadonlyArray<{ cantidad: number; nombre: string }>) =>

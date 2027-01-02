@@ -212,8 +212,9 @@ describe('SSD-SRC-001 — the search of products', () => {
 
 describe('SSD-SRC-001 D-SRC-05 A — who sees the cost', () => {
   it('hides the cost fields from the Vendedor only', () => {
-    expect(['OWNER', 'ADMIN', 'GESTOR_DE_STOCK'].every(canSeeCost)).toBe(true);
-    expect(canSeeCost('VENDEDOR')).toBe(false);
+    const sees = (role: string) => canSeeCost({ role, storedPermissions: null });
+    expect(['OWNER', 'ADMIN', 'GESTOR_DE_STOCK'].every(sees)).toBe(true);
+    expect(sees('VENDEDOR')).toBe(false);
     const product = { id: '1', costo: 1, costoPromedio: 2, precioSugerido: 3, precioMinorista: 4 };
     expect(hideCost(product, false)).toEqual({ id: '1', precioMinorista: 4 });
     expect(hideCost(product, true)).toBe(product);
