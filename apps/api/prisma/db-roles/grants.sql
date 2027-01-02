@@ -26,6 +26,10 @@ REVOKE UPDATE, DELETE ON "LecturaInventario" FROM wapsell_app;
 -- and read.
 REVOKE UPDATE, DELETE ON "AttributionCapture" FROM wapsell_app;
 
+-- SSD-COL-001: each version of an agreement's terms is the record of who proposed what; the business
+-- and the creator only add new ones.
+REVOKE UPDATE, DELETE ON "AgreementTerms" FROM wapsell_app;
+
 -- Global catalogs: read-only inside a business; they change through migrations.
 REVOKE INSERT, UPDATE, DELETE ON "Permiso", "CapabilityDefinition", "RoleCapability" FROM wapsell_app;
 
