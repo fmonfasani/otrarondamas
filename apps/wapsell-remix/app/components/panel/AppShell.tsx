@@ -81,6 +81,8 @@ export interface NavItem {
    * `roles` is the fixed roles' alone and one without them is everybody's.
    */
   permission?: string;
+  /** SSD-SUC-001: only for a business with more than one branch. */
+  severalBranches?: boolean;
 }
 
 /** A section of the side menu; its tabs are the screens shown inside it. */
@@ -182,6 +184,8 @@ function allGroups(): NavGroup[] {
         { to: `${base}/inventario/conteo`, permission: 'INVENTORY_ADJUST', label: 'Conteo', icon: ClipboardCheck, roles: STOCK },
         // SSD-INV-QR-001: inventory by scanning.
         { to: `${base}/inventario/sesiones`, permission: 'INVENTORY_ADJUST', label: 'Inventarios', icon: ScanLine, roles: STOCK },
+        // SSD-SUC-001 E3: goods from one branch to another.
+        { to: `${base}/inventario/transferencias`, permission: 'INVENTORY_VIEW', label: 'Transferencias', icon: ArrowLeftRight, roles: STOCK, severalBranches: true },
       ],
     },
     {
@@ -273,9 +277,9 @@ function allGroups(): NavGroup[] {
  * still authorizes every call; this only avoids offering screens that would answer "no
  * access"). A section with no screen left is not shown.
  */
-export function navGroups(_lang: string, viewer?: Viewer | string): NavGroup[] {
-  const groups = allGroups();
-  if (viewer === undefined) return groups;
+export function navGroups(_lang: string, viewer?: Viewer | string, severalBranches = false): NavGroup[] {
+  if (viewer === undefined) return allGroups();
+  const groups = allGroups().map((group) => ({ ...group, tabs: group.tabs.filter((tab) => severalBranches || !tab.severalBranches) }));
   const role = typeof viewer === 'string' ? viewer : (viewer.rol ?? '');
   if (typeof viewer !== 'string' && byPermission(viewer)) return storedRoleGroups(groups, viewer);
   const canonical = CANONICAL_ROLE[role] ?? role;
@@ -363,6 +367,7 @@ export function AppShell({
   unread = 0,
   branches = [],
   branch = null,
+  severalBranches = false,
   children,
 }: {
   user: ShellUser;
@@ -372,9 +377,11 @@ export function AppShell({
   /** SSD-SUC-001 — the branches the person works in, and the one chosen (null: all of them). */
   branches?: BranchOption[];
   branch?: string | null;
+  /** The business has more than one, even if this person works in only one. */
+  severalBranches?: boolean;
   children: ReactNode;
 }) {
-  const groups = useMemo(() => navGroups(lang, user), [lang, user]);
+  const groups = useMemo(() => navGroups(lang, user, severalBranches), [lang, user, severalBranches]);
   const { pathname } = useLocation();
   const { group: currentGroup = groups[0], tab: currentTab } = useMemo(() => activeNav(groups, pathname), [groups, pathname]);
   const [collapsed, toggle] = useRailState();

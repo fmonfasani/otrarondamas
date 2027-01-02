@@ -217,6 +217,7 @@ describe('SSD-SUC-001 E1 — sucursales', () => {
     expect((await sell(seller, centro)).status).toBe(404);
     const context = await call('get', '/sucursales/mi-contexto', seller);
     expect(context.body.sucursales.map((b: { id: string }) => b.id)).toEqual([main]);
+    expect(context.body.hayVarias).toBe(true);
     // Without choosing, they work in their only one.
     const own = await sell(seller);
     expect(own.status).toBe(201);

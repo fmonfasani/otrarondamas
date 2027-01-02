@@ -95,7 +95,8 @@ export class BranchesService {
       select: { id: true, codigo: true, nombre: true, principal: true, estado: true },
       orderBy: [{ principal: 'desc' }, { codigo: 'asc' }],
     });
-    return { sucursales: branches };
+    // There is a scope only with more than one branch: whoever works in one still moves goods to another.
+    return { sucursales: branches, hayVarias: currentBranchScope(businessId) !== undefined };
   }
 
   async list(user: AuthenticatedUser) {
