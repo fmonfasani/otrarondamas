@@ -1,3 +1,5 @@
+import { AttributionEvent, attributionAnalysis } from './attribution-event-log';
+import { AttributionProcessService } from './attribution-process.service';
 import { CashEvent, cashVariants } from './cash-event-log';
 import { CashProcessService } from './cash-process.service';
 import { OrderEvent } from './order-event-log';
@@ -220,6 +222,50 @@ export function purchasesEventLogCsv(
           e.detail ?? '',
           e.at.toISOString(),
           e.actorId ?? '',
+          e.source,
+        ].join(','),
+      );
+  return lines.join('\n') + '\n';
+}
+
+/** SSD-ATR-001 §28: Attribution of one Business — codes, sales with a code and what they became. */
+export interface AttributionReport {
+  atribucion: { codigos: number; eventos: number } & ReturnType<typeof attributionAnalysis>;
+}
+
+export async function attributionReport(
+  attribution: AttributionProcessService,
+  businessId: string,
+): Promise<{ report: AttributionReport; log: AttributionEvent[] }> {
+  const codes = await attribution.codeLog(businessId);
+  const sales = await attribution.eventLog(businessId);
+  return {
+    report: {
+      atribucion: {
+        codigos: new Set(codes.map((e) => e.caseId)).size,
+        eventos: codes.length + sales.length,
+        ...attributionAnalysis(codes, sales),
+      },
+    },
+    log: [...codes, ...sales],
+  };
+}
+
+/** §28.B: the only log with amounts (what was attributed), and nobody's id. */
+export function attributionEventLogCsv(
+  rows: { businessId: string; log: AttributionEvent[] }[],
+): string {
+  const lines = ['empresa_id,case_id,activity,via,monto,timestamp,source'];
+  for (const { businessId, log } of rows)
+    for (const e of log)
+      lines.push(
+        [
+          businessId,
+          e.caseId,
+          e.activity,
+          e.via ?? '',
+          e.monto ?? '',
+          e.at.toISOString(),
           e.source,
         ].join(','),
       );

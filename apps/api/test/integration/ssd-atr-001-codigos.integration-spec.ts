@@ -4,6 +4,8 @@ import request from 'supertest';
 import { AttributionRecorderService } from '../../src/attribution/attribution-recorder.service';
 import { AttributionUpkeepService } from '../../src/attribution/attribution-upkeep.service';
 import { CompanyScopedPrismaService } from '../../src/prisma/company-scoped-prisma.service';
+import { AttributionProcessService } from '../../src/process-intelligence/attribution-process.service';
+import { attributionReport } from '../../src/process-intelligence/process-report';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { TenantPrismaService } from '../../src/prisma/tenant-prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
@@ -27,6 +29,7 @@ describe('SSD-ATR-001 — códigos, atribuciones y tableros', () => {
   let app: TenantPrismaService;
   let recorder: AttributionRecorderService;
   let server: ChildProcess;
+  let output = '';
   let suffix: string;
   let shop: string;
   let other: string;
@@ -192,7 +195,8 @@ describe('SSD-ATR-001 — códigos, atribuciones y tableros', () => {
     await creator('oculta', 'OCULTO');
     product = (await createStoreProduct(prisma, shop, 'ATRC', 'A', Date.now())).id;
     await prisma.lote.updateMany({ where: { productoId: product }, data: { cantidad: 500 } });
-    server = spawnApi({ PORT });
+    server = spawnApi({ PORT }, 'pipe');
+    for (const out of [server.stdout, server.stderr]) out?.on('data', (d) => (output += d));
     await waitPort(Number(PORT));
   }, 120000);
 
@@ -260,6 +264,13 @@ describe('SSD-ATR-001 — códigos, atribuciones y tableros', () => {
     const ventaId = await sell('JUANA10');
     await recorder.tick();
     expect(await recordOf(ventaId)).toMatchObject({ estado: 'VIGENTE' });
+  });
+
+  it('PR D: the creator is told of a proposal, once a day at most from the same business', async () => {
+    // No mail provider here: the API says to whom it could not write.
+    const tried = () => output.split(`exhausted for atrc-c-juana-${suffix}@`).length - 1;
+    for (let i = 0; i < 50 && tried() === 0; i += 1) await new Promise((r) => setTimeout(r, 100));
+    expect(tried()).toBe(1);
   });
 
   it('refuses what the rules refuse, each with its reason', async () => {
@@ -430,6 +441,29 @@ describe('SSD-ATR-001 — códigos, atribuciones y tableros', () => {
     expect(JSON.stringify(mine.body)).not.toContain('secreta');
     const nobody = await as('pedro', 'get', '/red/creador/atribuciones').expect(200);
     expect(nobody.body.comercios).toEqual([]);
+  });
+
+  it('§28: the process logs tell the same story, inside the business and with nobody named', async () => {
+    const process = new AttributionProcessService(new CompanyScopedPrismaService(app));
+    const { report, log } = await attributionReport(process, shop);
+    expect(report.atribucion).toMatchObject({ codigos: expect.any(Number), atribuidas: 5 });
+    const juana = await prisma.attributionCode.findFirstOrThrow({
+      where: { businessId: shop, codigo: 'JUANA10' },
+    });
+    expect(log.filter((e) => e.caseId === juana.id).map((e) => e.activity)).toEqual([
+      'CodeProposed',
+      'CodeAccepted',
+    ]);
+    expect(report.atribucion.reversionPorCodigo).toEqual([
+      { codeId: juana.id, atribuidas: 5, revertidas: 3, porcentaje: 60 },
+    ]);
+    // Her own purchase: a capture that never counted, once the recorder had its time.
+    const later = await process.eventLog(shop, new Date(Date.now() + 3_600_000));
+    expect(later.filter((e) => e.activity === 'AttributionRejected')).toHaveLength(1);
+    const text = JSON.stringify([report, log]);
+    expect(text).not.toContain(people.juana.userId);
+    expect(text).not.toContain('secreta');
+    expect((await attributionReport(process, other)).log).toEqual([]);
   });
 
   it('the business pauses and resumes; the trail tells who did it', async () => {

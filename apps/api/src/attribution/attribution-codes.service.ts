@@ -10,6 +10,7 @@ import { CreatorDirectoryReader } from '../network-profiles/creator-directory.re
 import { normalizeAlias } from '../network-profiles/profile-rules';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { isCode, normalizeCode } from './attribution-capture';
+import { AttributionNoticeService } from './attribution-notice.service';
 import { AttributionPersonReader } from './attribution-person.reader';
 import { AttributionUpkeepService } from './attribution-upkeep.service';
 
@@ -41,6 +42,7 @@ export class AttributionCodesService {
     private readonly directory: CreatorDirectoryReader,
     private readonly people: AttributionPersonReader,
     private readonly upkeep: AttributionUpkeepService,
+    private readonly notices: AttributionNoticeService,
   ) {}
 
   /** BR-ATR-002. A creator who blocked the business answers like one that does not exist (BR-ATR-017). */
@@ -64,7 +66,7 @@ export class AttributionCodesService {
     }
     await this.assertFree(businessId, codigo, creadorUserId);
     try {
-      return await this.prismaFactory.forCompany(businessId).$transaction(async (tx) => {
+      const proposal = await this.prismaFactory.forCompany(businessId).$transaction(async (tx) => {
         const code = await tx.attributionCode.create({
           data: { businessId, creadorUserId, codigo, creadoPorUsuarioId: usuarioId },
           select: { id: true, codigo: true, estado: true },
@@ -77,6 +79,9 @@ export class AttributionCodesService {
         });
         return { ...code, alias };
       });
+      // Once it is saved, and without making the business wait for the mail.
+      void this.notices.proposed(businessId, creadorUserId, proposal);
+      return proposal;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         // Two proposals at once: say which of the two rules the other one took.
