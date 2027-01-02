@@ -220,7 +220,8 @@ describe('P18-5 — claves compuestas: compras y stock (ADR-DAT-020)', () => {
     const movement = (extra: Record<string, string>) => ({
       businessId: A.id,
       productoId: A.product,
-      tipoMovimiento: 'AJUSTE',
+      tipoMovimiento: 'ENTRADA' as const,
+      causa: 'OTRO' as const,
       cantidad: 1,
       motivo: 'p18-5',
       ...extra,

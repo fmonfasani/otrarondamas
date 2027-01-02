@@ -383,7 +383,7 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
       businessId: companyA.id,
       productoId: freshProduct.id,
       loteId: batchA.id,
-      tipoMovimiento: 'Salida',
+      tipoMovimiento: 'SALIDA',
       motivo: 'Venta',
       usuarioId: usuarioA.id,
     });

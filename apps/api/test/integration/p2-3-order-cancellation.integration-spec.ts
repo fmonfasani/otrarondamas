@@ -215,7 +215,7 @@ describe('P2-3 — Cancelación de Pedidos (Order Cancellation)', () => {
     prisma.movimientoStock.count({ where: { referenciaId: orderId } });
 
   const entradaCount = (orderId: string) =>
-    prisma.movimientoStock.count({ where: { referenciaId: orderId, tipoMovimiento: 'Entrada' } });
+    prisma.movimientoStock.count({ where: { referenciaId: orderId, tipoMovimiento: 'ENTRADA' } });
 
   /**
    * An order confirmed before stage B3 (OR-B4-049): the old confirmation deducted its stock at
@@ -236,7 +236,8 @@ describe('P2-3 — Cancelación de Pedidos (Order Cancellation)', () => {
           businessId: companyA.id,
           productoId: exit.productId,
           loteId: exit.batchId,
-          tipoMovimiento: 'Salida',
+          tipoMovimiento: 'SALIDA',
+          causa: 'VENTA',
           cantidad: exit.quantity,
           motivo: 'Venta',
           referenciaId: orderId,

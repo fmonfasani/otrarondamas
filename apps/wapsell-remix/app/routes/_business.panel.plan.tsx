@@ -10,6 +10,9 @@ import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { formatDateTime, formatMoney } from '~/utils/format';
 import { PageHeader } from '~/components/panel/PageParts';
+import { useInAndroidApp } from '~/hooks/useInAndroidApp';
+import type { WapsellInvoice } from '~/utils/facturas-wapsell';
+import { formatDay } from '~/utils/cuenta-corriente';
 
 export const meta: MetaFunction = () => [{ title: 'Tu plan · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -35,6 +38,8 @@ export interface PlanStatus {
   montoAPagar?: number | null;
   /** A plan the Owner chose, from its next debit (or the 1st of next month). */
   planSiguiente?: null | { plan: PlanId; desde: string | null };
+  /** OR-B4-086: the invoices Wapsell made to this Business, newest first. */
+  facturas?: WapsellInvoice[];
   planes: Array<{ id: PlanId; nombre: string; precioMensual: number | null; precioConGratificacion?: number | null }>;
   suscripcion: null | {
     id: string;
@@ -74,6 +79,7 @@ export function planName(status: PlanStatus, id: PlanId): string {
 /**
  * Tu plan — OR-B4-074 (Owner 2026-12-30): the Owner pays the Wapsell plan with a monthly debit on
  * a card, through Mercado Pago. Wapsell never sees the card: the Owner enters it in Mercado Pago.
+ * OR-B4-085: inside the Android app it only shows the plan; it is chosen, changed and paid on the web.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
@@ -127,6 +133,7 @@ export default function TuPlan() {
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
+  const inApp = useInAndroidApp();
   const sub = status?.suscripcion ?? null;
   const paying = sub !== null && sub.estado !== 'PENDIENTE';
   // OR-B4-076: Wapsell pays the whole plan, so there is no card to enter.
@@ -139,7 +146,7 @@ export default function TuPlan() {
       <PageHeader
         eyebrow="Wapsell"
         title="Tu plan"
-        lead="Pagá tu plan de Wapsell con débito automático en tu tarjeta, a través de Mercado Pago."
+        lead={inApp ? 'El plan de Wapsell de tu negocio.' : 'Pagá tu plan de Wapsell con débito automático en tu tarjeta, a través de Mercado Pago.'}
       />
 
       {result?.message ? <output className={result.ok ? 'ws-notice' : 'ws-alert'}>{result.message}</output> : null}
@@ -148,8 +155,9 @@ export default function TuPlan() {
 
       {status?.aviso?.motivo === 'SIN_TARJETA' ? (
         <p className="ws-alert" role="alert">
-          Para empezar a usar Wapsell, cargá una tarjeta de crédito o débito. Los primeros {status.diasDePrueba} días son gratis: el primer débito llega después.
-          Hasta entonces el resto del panel y tu tienda online quedan cerrados.
+          {inApp
+            ? 'Tu negocio todavía no está habilitado: el resto del panel y tu tienda online están cerrados. No se puede habilitar desde la app.'
+            : `Para empezar a usar Wapsell, cargá una tarjeta de crédito o débito. Los primeros ${status.diasDePrueba} días son gratis: el primer débito llega después. Hasta entonces el resto del panel y tu tienda online quedan cerrados.`}
         </p>
       ) : null}
       {status?.pausada && status.aviso?.motivo !== 'SIN_TARJETA' ? (
@@ -200,10 +208,13 @@ export default function TuPlan() {
               ) : null}
               {sub.estado === 'EN_MORA' && sub.pausaEl && !status.pausada ? (
                 <p className="ws-alert">
-                  Mercado Pago no pudo cobrar el plan y lo va a volver a intentar. Revisá la tarjeta en Mercado Pago: si sigue sin pagarse, la tienda se pausa el {formatDateTime(sub.pausaEl)}.
+                  {inApp
+                    ? 'No se pudo cobrar el plan y se va a volver a intentar'
+                    : 'Mercado Pago no pudo cobrar el plan y lo va a volver a intentar. Revisá la tarjeta en Mercado Pago'}
+                  : si sigue sin pagarse, la tienda se pausa el {formatDateTime(sub.pausaEl)}.
                 </p>
               ) : null}
-              {sub.estado === 'PENDIENTE' ? (
+              {sub.estado === 'PENDIENTE' && !inApp ? (
                 <p className="ws-notice">Todavía no cargaste la tarjeta en Mercado Pago. Podés volver a elegir el plan abajo.</p>
               ) : null}
               {paying ? (
@@ -216,13 +227,28 @@ export default function TuPlan() {
                 </Form>
               ) : null}
             </>
-          ) : (
+          ) : inApp ? null : (
             <p>Todavía no pagás el plan con débito automático.</p>
           )}
+          {inApp ? <p className="ws-meta">Desde la app no se puede contratar ni cambiar el plan.</p> : null}
         </section>
       ) : null}
 
-      {status && canChangePlan ? (
+      {status?.facturas?.length ? (
+        <section className="ws-card" aria-labelledby="facturas-wapsell">
+          <h2 id="facturas-wapsell" className="ws-card__title">Facturas de Wapsell</h2>
+          <ul>
+            {status.facturas.map((f) => (
+              <li key={f.id}>
+                {formatDay(f.fecha)} · {formatMoney(f.monto)} ·{' '}
+                <a className="ws-link ws-link--inline" href={`/panel/plan/factura/${f.id}`} download>Descargar {f.numero}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {status && canChangePlan && !inApp ? (
         <section className="ws-card" aria-labelledby="cambiar-plan">
           <h2 id="cambiar-plan" className="ws-card__title">Cambiar de plan</h2>
           <p>
@@ -254,7 +280,7 @@ export default function TuPlan() {
         </section>
       ) : null}
 
-      {status && !paying && !fullyGranted ? (
+      {status && !paying && !fullyGranted && !inApp ? (
         status.disponible ? (
           <section className="ws-card" aria-labelledby="elegir-plan">
             <h2 id="elegir-plan" className="ws-card__title">Elegí tu plan</h2>

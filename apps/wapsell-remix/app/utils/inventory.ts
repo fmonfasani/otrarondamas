@@ -37,7 +37,9 @@ export interface Batch {
 }
 export interface StockMovement {
   id: string;
-  tipoMovimiento: string;
+  /** D-INV-04 A: the direction and the cause are fixed lists; `motivo` is the detail in words. */
+  tipoMovimiento: 'ENTRADA' | 'SALIDA';
+  causa?: string;
   cantidad: string;
   motivo: string;
   createdAt: string;
@@ -426,7 +428,17 @@ export function purchaseActions(purchase: Pick<Purchase, 'estado' | 'RecepcionCo
   };
 }
 
-export const ADJUSTMENT_REASONS = ['Conteo físico', 'Rotura', 'Vencimiento', 'Robo o pérdida', 'Consumo interno', 'Otro'];
+/** D-INV-04 A (Owner 2027-01-01): the causes of a manual adjustment. «Otro» needs the reason in words. */
+export const ADJUSTMENT_CAUSES = [
+  { value: 'CONTEO', label: 'Conteo físico' },
+  { value: 'ROTURA', label: 'Rotura' },
+  { value: 'VENCIMIENTO', label: 'Vencimiento' },
+  { value: 'ROBO_PERDIDA', label: 'Robo o pérdida' },
+  { value: 'CONSUMO_INTERNO', label: 'Consumo interno' },
+  { value: 'ERROR', label: 'Error de carga' },
+  { value: 'OTRO', label: 'Otro' },
+] as const;
+export type AdjustmentCause = (typeof ADJUSTMENT_CAUSES)[number]['value'];
 
 export function pendingOf(item: PurchaseItem): number {
   return Math.max(0, Number(item.cantidadPedida) - Number(item.cantidadRecibida));
@@ -578,16 +590,19 @@ export function quantityProblem(unit: string | null | undefined, value: number):
  * Signed adjustment from direction + quantity. SSD-INV-001 D-INV-05 A: it follows the product's
  * unit, so a product sold by the kilo takes up to 3 decimals ("0,350") and any other stays whole.
  */
-export function adjustmentFrom(form: FormData): { ok: true; cantidad: number; motivo: string } | { ok: false; message: string } {
+export function adjustmentFrom(
+  form: FormData,
+): { ok: true; cantidad: number; causa: AdjustmentCause; motivo?: string } | { ok: false; message: string } {
   const qty = parseArsNumber(form.get('cantidad')) ?? Number.NaN;
   const unit = form.get('unidadBase');
   const problem = quantityProblem(typeof unit === 'string' ? unit : '', qty);
   if (problem) return { ok: false, message: problem };
-  const reason = String(form.get('motivo') ?? '').trim();
+  const causa = ADJUSTMENT_CAUSES.find((c) => c.value === String(form.get('causa') ?? ''))?.value;
+  if (!causa) return { ok: false, message: 'Elige el motivo del ajuste.' };
   const detail = String(form.get('detalle') ?? '').trim();
-  const motivo = reason === 'Otro' ? detail : detail ? `${reason}: ${detail}` : reason;
-  if (!motivo) return { ok: false, message: 'Indica el motivo del ajuste.' };
-  return { ok: true, cantidad: form.get('direccion') === 'salida' ? -qty : qty, motivo };
+  if (causa === 'OTRO' && !detail) return { ok: false, message: 'Indica el motivo del ajuste.' };
+  const cantidad = form.get('direccion') === 'salida' ? -qty : qty;
+  return detail ? { ok: true, cantidad, causa, motivo: detail } : { ok: true, cantidad, causa };
 }
 
 /* ---------------------------------------------------------------- Opening stock and count (D8) */

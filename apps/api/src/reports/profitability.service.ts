@@ -34,7 +34,7 @@ export class ProfitabilityService {
       for (const row of rows) {
         exits.push({
           productoId: row.productoId,
-          cantidad: Number(row.cantidad) * (row.tipoMovimiento === 'Salida' ? 1 : -1),
+          cantidad: Number(row.cantidad) * (row.tipoMovimiento === 'SALIDA' ? 1 : -1),
           costoUnitario: row.costoUnitario === null ? null : Number(row.costoUnitario),
         });
       }
@@ -65,8 +65,8 @@ export class ProfitabilityService {
       db.movimientoStock.findMany({
         where: {
           businessId: companyId,
-          tipoMovimiento: 'Entrada',
-          motivo: { startsWith: 'Devolución' },
+          tipoMovimiento: 'ENTRADA',
+          causa: 'DEVOLUCION',
           createdAt: { gte: from, lt: to },
         },
         select: { cantidad: true, costoUnitario: true },

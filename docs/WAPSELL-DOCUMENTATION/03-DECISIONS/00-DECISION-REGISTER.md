@@ -1970,6 +1970,29 @@ No debt from the notebooks is loaded by this ruling.
 advice, until each business turns them on; a customer is judged after 5 counted debts, and an unpaid one counts after 30 days;
 installments carry no interest; a suspension is lifted by hand only. The code already worked this way, so nothing changed in it.
 
+### OR-B4-083 — Ingresos y gastos: the money that came in and went out, in one screen — 2027-01-01
+
+**Status:** APPROVED — OWNER RULING. The proposal was shown with its rules; the Owner's answer: «si, acordate que de ahora en mas
+las compras y los ingresos deben impacrat en la misma pantalla».
+
+- **Income is money that came in:** sales collected and debts paid. What is sold on credit counts when it is paid. Returns are
+  taken off.
+- **An expense is money that went out:** payments to suppliers, couriers, expenses from the cash register, and those written by
+  hand (rent, services, wages, taxes, goods without an invoice, others).
+- **Money the owner takes out of the register** (or puts in) is shown apart: it is not an expense of the business.
+- **Nothing is typed twice:** the screen reads what sales, collections, purchases and the register already wrote. A purchase not
+  paid yet shows as «Compras sin pagar» and becomes an expense when it is paid.
+- **Days kept on paper before Wapsell** count only what the paper says; debts copied from the notebooks are not added again.
+- **Only the Owner** sees it and writes expenses, with no new permission, as D-FIN-16 C rules for Finanzas. The first proposal
+  included the Admin; the Owner's ruling after seeing both: «si, dejala solo para el dueño y subila a github».
+
+The difference is not called profit: it is one only when every expense is written. New tables `Gasto` and `IngresoAnotado`; they
+touch neither the register, the stock nor the sales. This adds tables to Reportes, which D-RPT-06 kept calculated only: the sums
+still are, and the tables hold what no other module records. Loading the paper sheets is a separate step, after release.
+
+This is a first step before SSD-FIN-001, which stays as approved. When its phases F1 and F2 are built, the rows of both tables
+move to `MovimientoFondos` (D-FIN-02, D-FIN-04) and the tables are retired.
+
 ### OR-B4-084 — Branches: several tills, warehouses and one set of books, and the stored roles start to be assigned — 2027-01-01
 
 **Status:** APPROVED — OWNER RULING. The Owner was shown the 14 decisions of SSD-SUC-001 §20, each with a suggested option, and
@@ -1991,3 +2014,34 @@ Cajero and Gerente de compras. The five roles of today keep being decided by the
 shows no differences for 14 days. D-PRO-02..06 stay open.
 
 OR-B4-060 is cited by the code and the specifications but has no entry of its own in this register. That gap is still open.
+
+### OR-B4-085 — The Android app shows the Wapsell plan and does not sell it — 2027-01-02
+
+**Status:** APPROVED — OWNER RULING. Asked: "¿Saco el botón de pagar de la app del celular y lo dejo solo en la página web?" Answer:
+"si, de hecho, quiero que se guarden las facturas de wapsell" (Wapsell's invoices are OR-B4-086).
+
+- Inside «Wapsell Negocios» for Android the Wapsell plan (OR-B4-074..076) is not chosen, changed nor paid, and no price, card nor
+  Mercado Pago is mentioned to do it: Google Play wants what an app sells inside it charged through Google. The web stays the same.
+- The app still shows the plan in force, what is paid, and «Dar de baja el débito».
+
+How it is built (engineering choices within that ruling):
+
+- The app is known by its cookie (`__wapsell_app`) and by not being a browser tab: the app and Chrome share their cookies on the
+  phone, and paying from the phone's browser has to stay possible.
+- It is what the screens show, not a permission: the API accepts the same requests as before.
+
+### OR-B4-086 — Wapsell's invoices for the plan are kept and the Owner downloads them — 2027-01-02
+
+**Status:** APPROVED — OWNER RULING. Request (verbatim): "quiero que se guarden las facturas de wapsell". Two ways were offered:
+upload by hand the PDF made in ARCA, or have Wapsell issue it by itself. Asked whether to start with the first; answer: "Si empezá".
+
+- Wapsell makes the invoice in ARCA, as always, and uploads its PDF with number, date and amount from the Business's page in the
+  platform administration.
+- The Owner of that Business sees its invoices in «Tu plan» and downloads them. Nobody else in the team does, nor another Business.
+- Issuing them in ARCA automatically (D-PLT-08) stays for later.
+
+How it is built (engineering choices within that ruling):
+
+- `FacturaWapsell`, private files next to the supplier documents, PDF only, up to 10 MB. Uploading and taking one back are written
+  to the Business's audit log. One taken back is hidden, not deleted, and its number can be uploaded again.
+- An invoice is not matched with its charge (`PagoSuscripcion`), and no notice is sent when it is uploaded.
