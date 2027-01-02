@@ -883,6 +883,8 @@ export const MODULES: readonly Modulo[] = [
                 'EQUIPO_SUSPENDIDO',
                 'EQUIPO_REACTIVADO',
                 'EQUIPO_ROL_CAMBIADO',
+                'EQUIPO_PERFIL_SUMADO',
+                'EQUIPO_PERFIL_QUITADO',
                 'EQUIPO_DELEGACION_ROLES',
                 'EQUIPO_BAJA',
                 'EQUIPO_TRASPASO',
