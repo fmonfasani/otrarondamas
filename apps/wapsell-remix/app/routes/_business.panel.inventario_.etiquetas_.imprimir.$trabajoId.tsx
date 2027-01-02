@@ -75,7 +75,7 @@ export default function PrintLabelsPage() {
   return (
     <div className="ws-page ws-page--wide ws-print-area">
       <PageHeader
-        eyebrow="Etiquetas y QR"
+        eyebrow="Productos · Etiquetas y QR"
         title={`Imprimir ${job.totalEtiquetas} ${job.totalEtiquetas === 1 ? 'etiqueta' : 'etiquetas'}`}
         lead={`Papel de ${job.anchoPapel} mm${job.impresora ? ` · ${job.impresora}` : ''}. En el diálogo de impresión elegí la ticketera, sin márgenes y a escala 100 %.`}
         action={

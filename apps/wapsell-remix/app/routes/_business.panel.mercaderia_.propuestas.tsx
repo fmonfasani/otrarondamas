@@ -51,7 +51,7 @@ export default function BaseProposalsPage() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow={layout?.user.empresaNombre}
+        eyebrow="Productos"
         title="Propuestas al catálogo base"
         lead="Si vendés un producto que no está en los catálogos de Wapsell, proponelo. Viaja solo el producto (nombre, marca, código y packs), nunca tu precio ni tu costo."
         action={

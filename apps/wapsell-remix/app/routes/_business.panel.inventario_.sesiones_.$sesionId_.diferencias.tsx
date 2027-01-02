@@ -62,7 +62,7 @@ export default function ReconciliationPage() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow="Inventario por escaneo"
+        eyebrow="Inventario · Escaneo"
         title="Diferencias"
         lead={
           sesion.estado === 'ABIERTA'

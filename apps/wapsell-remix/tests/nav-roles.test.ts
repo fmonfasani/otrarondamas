@@ -7,12 +7,12 @@ const sections = (role?: string) => navGroups('es', role).map((group) => group.l
 describe('panel menu by role (mirrors the API role matrix)', () => {
   it('shows the Owner every section, in the Owner-approved order, with Ajustes at the bottom', () => {
     expect(sections('OWNER')).toEqual([
-      'Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Compras', 'Colaboradores', 'Pasarelas de pago', 'Red', 'Reportes', 'Ajustes',
+      'Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Productos', 'Inventario', 'Compras', 'Colaboradores', 'Pasarelas de pago', 'Red', 'Reportes', 'Ajustes',
     ]);
     expect(navGroups('es', 'OWNER').filter((group) => group.footer).map((group) => group.label)).toEqual(['Ajustes']);
     expect(labels('OWNER')).toEqual([
       'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Transferencias', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes', 'Cuenta corriente',
-      'Productos', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Combos', 'Precios', 'Importar', 'Fotos', 'Actividad', 'Compras', 'Proveedores', 'Sugerencia', 'Comparar', 'A pagar', 'Facturas y remitos', 'Equipo', 'Mi legajo', 'Roles y permisos',
+      'Productos', 'Etiquetas y QR', 'Categorías', 'Ofertas', 'Combos', 'Precios', 'Fotos', 'Importar', 'Actividad', 'Stock', 'Conteo', 'Inventarios', 'Compras', 'Proveedores', 'Sugerencia', 'Comparar', 'A pagar', 'Facturas y remitos', 'Equipo', 'Mi legajo', 'Roles y permisos',
       'Cobros', 'Reembolsos', 'Configuración · Mercado Pago y CUIT', 'Creadores', 'Favoritos', 'Atribución', 'Reportes', 'Auditoría', 'Ajustes', 'Tu marca', 'Tu plan', 'Pedidos a Wapsell',
 
     ]);
@@ -32,21 +32,33 @@ describe('panel menu by role (mirrors the API role matrix)', () => {
   });
 
   it('shows the Vendedor selling screens and the payments list, not purchases, team, prices or the payment account', () => {
-    expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Gestión de Inventario', 'Colaboradores', 'Pasarelas de pago', 'Red', 'Reportes']);
+    expect(sections('VENDEDOR')).toEqual(['Inicio', 'Mensajería', 'Pedidos', 'Ventas', 'Caja', 'Clientes', 'Productos', 'Inventario', 'Colaboradores', 'Pasarelas de pago', 'Red', 'Reportes']);
     expect(labels('VENDEDOR')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Transferencias', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes', 'Cuenta corriente', 'Productos', 'Stock', 'Ofertas', 'Combos', 'Fotos', 'Mi legajo', 'Cobros', 'Creadores', 'Favoritos', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Transferencias', 'Ventas', 'Historial', 'Devoluciones', 'Caja', 'Movimientos', 'Arqueo', 'Cierres', 'Clientes', 'Cuenta corriente', 'Productos', 'Ofertas', 'Combos', 'Fotos', 'Stock', 'Mi legajo', 'Cobros', 'Creadores', 'Favoritos', 'Auditoría',
     ]);
     expect(labels('ASISTENTE_LOCAL')).toEqual(labels('VENDEDOR'));
   });
 
   it('shows the Gestor de stock stock screens, not selling, customers or cash', () => {
     expect(labels('GESTOR_DE_STOCK')).toEqual([
-      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Transferencias', 'Productos', 'Stock', 'Etiquetas y QR', 'Inventarios', 'Categorías', 'Ofertas', 'Combos', 'Fotos', 'Actividad', 'Compras', 'Proveedores', 'Sugerencia', 'Comparar', 'A pagar', 'Facturas y remitos', 'Mi legajo', 'Auditoría',
+      'Inicio', 'Mensajes', 'Pedidos', 'Pedidos en vivo', 'Entregas', 'Transferencias', 'Productos', 'Etiquetas y QR', 'Categorías', 'Ofertas', 'Combos', 'Fotos', 'Actividad', 'Stock', 'Conteo', 'Inventarios', 'Compras', 'Proveedores', 'Sugerencia', 'Comparar', 'A pagar', 'Facturas y remitos', 'Mi legajo', 'Auditoría',
     ]);
   });
 
   it('keeps every screen when the role is unknown to the caller', () => {
-    expect(labels()).toHaveLength(47); // SSD-CAT-COMBO-001 adds Combos, OR-B4-081 adds Cuenta corriente, D-PAY-24 adds Transferencias, OR-B4-074 adds Tu plan, D-PROC-12 adds Comparar, SSD-PROC-DOC-001 adds Facturas y remitos, D-PROC-02 adds Proveedores + Sugerencia, D-PROC-20 adds A pagar, D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3, SSD-CRE-001 adds Creadores + Favoritos, SSD-ATR-001 adds Atribución, SSD-INV-QR-001 adds Etiquetas y QR + Inventarios
+    expect(labels()).toHaveLength(48); // SSD-PINV-001 adds Conteo, SSD-CAT-COMBO-001 adds Combos, OR-B4-081 adds Cuenta corriente, D-PAY-24 adds Transferencias, OR-B4-074 adds Tu plan, D-PROC-12 adds Comparar, SSD-PROC-DOC-001 adds Facturas y remitos, D-PROC-02 adds Proveedores + Sugerencia, D-PROC-20 adds A pagar, D-PAY-11 adds Cobros, D-PAY-13 adds Reembolsos, the Caja tabs add 3, SSD-CRE-001 adds Creadores + Favoritos, SSD-ATR-001 adds Atribución, SSD-INV-QR-001 adds Etiquetas y QR + Inventarios
+  });
+
+  it('splits Gestión de Inventario into Productos and Inventario, each screen in one section (SSD-PINV-001)', () => {
+    const tabs = (role: string, key: string) => navGroups('es', role).find((group) => group.key === key)?.tabs.map((tab) => tab.label);
+    expect(tabs('OWNER', 'productos')).toEqual(['Productos', 'Etiquetas y QR', 'Categorías', 'Ofertas', 'Combos', 'Precios', 'Fotos', 'Importar', 'Actividad']);
+    expect(tabs('OWNER', 'inventario')).toEqual(['Stock', 'Conteo', 'Inventarios']);
+    expect(tabs('GESTOR_DE_STOCK', 'inventario')).toEqual(['Stock', 'Conteo', 'Inventarios']);
+    expect(tabs('VENDEDOR', 'productos')).toEqual(['Productos', 'Ofertas', 'Combos', 'Fotos']);
+    expect(tabs('VENDEDOR', 'inventario')).toEqual(['Stock']);
+    expect(sections()).not.toContain('Gestión de Inventario');
+    const urls = navItems('es').map((item) => item.to);
+    expect(new Set(urls).size).toBe(urls.length);
   });
 
   it('keeps Compras apart from the inventory, for stock roles only (D-PROC-02)', () => {
@@ -73,10 +85,17 @@ describe('active section and tab', () => {
     expect(at('/panel/pedidos/vivo')).toEqual(['Pedidos', 'Pedidos en vivo']);
     expect(at('/panel/pedidos/entregas')).toEqual(['Pedidos', 'Entregas']);
     expect(at('/panel/pedidos/abc-123')).toEqual(['Pedidos', 'Pedidos']);
-    expect(at('/panel/mercaderia/ofertas')).toEqual(['Gestión de Inventario', 'Ofertas']);
-    expect(at('/panel/mercaderia/combos')).toEqual(['Gestión de Inventario', 'Combos']);
-    expect(at('/panel/mercaderia')).toEqual(['Gestión de Inventario', 'Productos']);
-    expect(at('/panel/inventario/conteo')).toEqual(['Gestión de Inventario', 'Stock']);
+    expect(at('/panel/mercaderia/ofertas')).toEqual(['Productos', 'Ofertas']);
+    expect(at('/panel/mercaderia/combos')).toEqual(['Productos', 'Combos']);
+    expect(at('/panel/mercaderia')).toEqual(['Productos', 'Productos']);
+    expect(at('/panel/mercaderia/nuevo')).toEqual(['Productos', 'Productos']);
+    // The labels keep their URL until fase 2, and still belong to Productos.
+    expect(at('/panel/inventario/etiquetas/p-1')).toEqual(['Productos', 'Etiquetas y QR']);
+    expect(at('/panel/inventario')).toEqual(['Inventario', 'Stock']);
+    expect(at('/panel/inventario/carga-inicial')).toEqual(['Inventario', 'Stock']);
+    expect(at('/panel/inventario/modelos')).toEqual(['Inventario', 'Stock']);
+    expect(at('/panel/inventario/sesiones/s-1/diferencias')).toEqual(['Inventario', 'Inventarios']);
+    expect(at('/panel/inventario/conteo')).toEqual(['Inventario', 'Conteo']);
     expect(at('/panel/auditoria/xyz')).toEqual(['Reportes', 'Auditoría']);
     expect(at('/panel/caja')).toEqual(['Caja', 'Caja']);
     expect(at('/panel/caja/movimientos')).toEqual(['Caja', 'Movimientos']);

@@ -1879,7 +1879,7 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
 .ws-adjust__why { margin: 0; padding: 8px 12px; border-radius: var(--radius-control); background: var(--nav-active-bg); font-weight: 600; }
 .ws-adjust__swatch { display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; border: 1px solid var(--border-default); border-radius: 4px; }
 
-/* SSD-CAT-COMBO-001 — Gestión de Inventario › Combos (COMBO-V01/V02). Tokens only. */
+/* SSD-CAT-COMBO-001 — Productos › Combos (COMBO-V01/V02). Tokens only. */
 .ws-combo__what { display: block; margin-top: var(--space-4); color: var(--text-secondary); font-size: 13px; }
 .ws-combo__note { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
 .ws-combo__parts { display: grid; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }

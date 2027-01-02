@@ -82,7 +82,7 @@ export default function ProductIdentificationPage() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow="Etiquetas y QR"
+        eyebrow="Productos · Etiquetas y QR"
         title={producto.nombre}
         lead={`Código interno ${producto.codigoInterno}. El QR no cambia aunque cambies el nombre o el precio.`}
         action={

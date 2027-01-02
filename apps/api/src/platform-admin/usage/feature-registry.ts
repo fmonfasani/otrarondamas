@@ -471,9 +471,10 @@ export const MODULES: readonly Modulo[] = [
       },
     ],
   },
+  // SSD-PINV-001 (fase 1): the same two sections as the panel's menu.
   {
-    clave: 'inventario',
-    nombre: 'Gestión de Inventario',
+    clave: 'productos',
+    nombre: 'Productos',
     funciones: [
       {
         clave: 'productos',
@@ -528,23 +529,6 @@ export const MODULES: readonly Modulo[] = [
         ],
       },
       {
-        clave: 'stock',
-        nombre: 'Stock',
-        ruta: '/inventario',
-        subfunciones: [
-          {
-            clave: 'stock.ajustar',
-            nombre: 'Ajustar y contar stock',
-            senales: [audit('STOCK_AJUSTE', 'STOCK_CONTEO')],
-          },
-          {
-            clave: 'stock.carga-inicial',
-            nombre: 'Carga inicial',
-            senales: [audit('STOCK_CARGA_INICIAL')],
-          },
-        ],
-      },
-      {
         clave: 'etiquetas',
         nombre: 'Etiquetas y QR',
         ruta: '/inventario/etiquetas',
@@ -567,32 +551,6 @@ export const MODULES: readonly Modulo[] = [
               table('TrabajoImpresion', { persona: 'creadoPorId' }),
               audit('ETIQUETAS_IMPRESION'),
             ],
-          },
-        ],
-      },
-      {
-        clave: 'inventarios',
-        nombre: 'Inventarios',
-        ruta: '/inventario/sesiones',
-        subfunciones: [
-          {
-            clave: 'inventarios.sesiones',
-            nombre: 'Inventarios por escaneo',
-            senales: [
-              table('SesionInventario', { persona: 'creadaPorId' }),
-              audit(
-                'INVENTARIO_SESION_INICIADA',
-                'INVENTARIO_SESION_CERRADA',
-                'INVENTARIO_SESION_REABIERTA',
-                'INVENTARIO_SESION_APROBADA',
-                'INVENTARIO_SESION_ANULADA',
-              ),
-            ],
-          },
-          {
-            clave: 'inventarios.escanear',
-            nombre: 'Escanear productos',
-            senales: [table('LecturaInventario', { persona: 'usuarioId' })],
           },
         ],
       },
@@ -677,6 +635,14 @@ export const MODULES: readonly Modulo[] = [
         ],
       },
       {
+        clave: 'fotos',
+        nombre: 'Fotos',
+        ruta: '/mercaderia/fotos',
+        subfunciones: [
+          { clave: 'fotos.cargar', nombre: 'Cargar fotos', senales: [table('ProductoFoto')] },
+        ],
+      },
+      {
         clave: 'importar',
         nombre: 'Importar',
         ruta: '/mercaderia/importar',
@@ -689,14 +655,6 @@ export const MODULES: readonly Modulo[] = [
         ],
       },
       {
-        clave: 'fotos',
-        nombre: 'Fotos',
-        ruta: '/mercaderia/fotos',
-        subfunciones: [
-          { clave: 'fotos.cargar', nombre: 'Cargar fotos', senales: [table('ProductoFoto')] },
-        ],
-      },
-      {
         clave: 'actividad',
         nombre: 'Actividad',
         ruta: '/mercaderia/actividad',
@@ -705,6 +663,67 @@ export const MODULES: readonly Modulo[] = [
             clave: 'actividad.ver',
             nombre: 'Consultar la actividad',
             senales: [screen('/mercaderia/actividad')],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    clave: 'inventario',
+    nombre: 'Inventario',
+    funciones: [
+      {
+        clave: 'stock',
+        nombre: 'Stock',
+        ruta: '/inventario',
+        subfunciones: [
+          {
+            clave: 'stock.ajustar',
+            nombre: 'Ajustar stock',
+            senales: [audit('STOCK_AJUSTE')],
+          },
+          {
+            clave: 'stock.carga-inicial',
+            nombre: 'Carga inicial',
+            senales: [audit('STOCK_CARGA_INICIAL')],
+          },
+        ],
+      },
+      {
+        clave: 'conteo',
+        nombre: 'Conteo',
+        ruta: '/inventario/conteo',
+        subfunciones: [
+          {
+            clave: 'conteo.contar',
+            nombre: 'Contar stock',
+            senales: [audit('STOCK_CONTEO')],
+          },
+        ],
+      },
+      {
+        clave: 'inventarios',
+        nombre: 'Inventarios',
+        ruta: '/inventario/sesiones',
+        subfunciones: [
+          {
+            clave: 'inventarios.sesiones',
+            nombre: 'Inventarios por escaneo',
+            senales: [
+              table('SesionInventario', { persona: 'creadaPorId' }),
+              audit(
+                'INVENTARIO_SESION_INICIADA',
+                'INVENTARIO_SESION_CERRADA',
+                'INVENTARIO_SESION_REABIERTA',
+                'INVENTARIO_SESION_APROBADA',
+                'INVENTARIO_SESION_ANULADA',
+              ),
+            ],
+          },
+          {
+            clave: 'inventarios.escanear',
+            nombre: 'Escanear productos',
+            senales: [table('LecturaInventario', { persona: 'usuarioId' })],
           },
         ],
       },

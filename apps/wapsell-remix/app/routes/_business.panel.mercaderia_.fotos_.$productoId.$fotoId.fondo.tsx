@@ -58,7 +58,7 @@ export default function BackgroundPage() {
   // A retouch starts from the original: the brush works over the whole photo again.
   return (
     <div className="ws-page ws-page--wide">
-      <PageHeader eyebrow="Gestión de Inventario · Fotos" title="Sacar el fondo" lead={`${product.nombre}: la foto original queda igual; esto guarda otra versión sin fondo.`} action={<Link to={gallery} className="ws-button ws-button--outline ws-button--auto">Volver a Fotos</Link>} />
+      <PageHeader eyebrow="Productos · Fotos" title="Sacar el fondo" lead={`${product.nombre}: la foto original queda igual; esto guarda otra versión sin fondo.`} action={<Link to={gallery} className="ws-button ws-button--outline ws-button--auto">Volver a Fotos</Link>} />
       {result ? <ResultNote ok={result.ok} message={result.message} /> : null}
       <section className="ws-card">
         <BackgroundEraser
