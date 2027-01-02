@@ -83,6 +83,8 @@ describe('P69 — roles asignables', () => {
       companies.push(made.businessId);
     }
     [shop, other] = companies;
+    // Room for more people than the first plan's team.
+    await prisma.empresa.update({ where: { id: shop }, data: { plan: 'CADENA' } });
     sellerMembership = await addPerson('seller', 'VENDEDOR');
     adminMembership = await addPerson('admin', 'ADMIN');
     owner = await tokenFor(mail('a'));
@@ -133,15 +135,13 @@ describe('P69 — roles asignables', () => {
     expect(me.body.permisosRol).toContain('CASH_OPEN');
     expect(me.body.permisosRol).not.toContain('ORDERS_VIEW');
 
-    const rows = await prisma.membership.findUniqueOrThrow({
+    // The Membership and the legacy account hold the same role.
+    const { rolNegocioId } = await prisma.membership.findUniqueOrThrow({
       where: { id: sellerMembership },
-      select: {
-        rolNegocioId: true,
-        User: { select: { Usuario: { select: { rolNegocioId: true } } } },
-      },
     });
-    expect(rows.rolNegocioId).toBeTruthy();
-    expect(rows.User.Usuario?.rolNegocioId).toBe(rows.rolNegocioId);
+    const account = await prisma.usuario.findUniqueOrThrow({ where: { email: mail('seller') } });
+    expect(rolNegocioId).toBeTruthy();
+    expect(account.rolNegocioId).toBe(rolNegocioId);
   });
 
   it("refuses another Business's role, in the API and in the database", async () => {
@@ -201,7 +201,7 @@ describe('P69 — roles asignables', () => {
     const token = new URL(invited.body.linkActivacion).searchParams.get('token');
     await request(BASE)
       .post('/invitaciones/activar')
-      .send({ token, nombre: 'Nueva', password: 'Clave-segura-2027' })
+      .send({ token, nombre: 'Nueva', password: `A1-${randomUUID()}` })
       .expect(200);
     const person = await prisma.usuario.findUniqueOrThrow({ where: { email: mail('nueva') } });
     expect(person).toMatchObject({ rol: 'VENDEDOR', rolNegocioId: cajero });

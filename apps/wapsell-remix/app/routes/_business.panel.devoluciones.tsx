@@ -54,7 +54,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     getCurrentUser(token),
   ]);
   const plazoDias = settings?.plazoDias ?? RETURN_WINDOW_DAYS;
-  const manage = canManageReturns(String(user?.rol ?? ''));
+  const manage = canManageReturns(user);
 
   let all: CustomerReturn[] = [];
   let error: string | null = null;

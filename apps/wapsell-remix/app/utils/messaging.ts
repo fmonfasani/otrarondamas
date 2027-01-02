@@ -3,6 +3,7 @@
  * Mensajes screen uses to present them. No I/O here, so it is unit-tested directly.
  */
 
+import { allows, type ViewerLike } from './viewer';
 import { plainChatText } from './chat-format';
 import type { OrderCardData } from './order-card';
 
@@ -285,7 +286,7 @@ export function quickRepliesFrom(form: FormData): { ok: true; items: QuickReply[
 }
 
 /** OR-B4-037 — who may load the customer's cart from the chat (SALES_CREATE). */
-export const canEditCustomerCart = (role: string) => ['OWNER', 'ADMIN', 'VENDEDOR', 'ASISTENTE_LOCAL'].includes(role);
+export const canEditCustomerCart = (viewer: ViewerLike) => allows(viewer, 'SALES_CREATE', ['OWNER', 'ADMIN', 'VENDEDOR', 'ASISTENTE_LOCAL']);
 
 export interface Message extends MessagePreview {
   adjuntos?: Attachment[];

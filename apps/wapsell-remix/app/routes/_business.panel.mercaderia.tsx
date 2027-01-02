@@ -126,7 +126,7 @@ export async function action({ request }: ActionFunctionArgs) {
     if (intent === 'createProduct' || intent === 'updateProduct') {
       // The role comes from the API (/auth/me), never from the form.
       const me = await getCurrentUser(token);
-      const abilities = catalogAbilities(me?.rol ?? '');
+      const abilities = catalogAbilities(me);
       const hierarchy = await apiRequest<Hierarchy>(token, '/catalogo/jerarquia');
       const productId = String(form.get('productId') ?? '');
       const current = intent === 'updateProduct' ? await apiRequest<Product>(token, `/catalogo/productos/${encodeURIComponent(productId)}`) : undefined;

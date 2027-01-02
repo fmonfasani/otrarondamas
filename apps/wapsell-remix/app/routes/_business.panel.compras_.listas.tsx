@@ -128,7 +128,7 @@ export default function SupplierPriceListRoute() {
   const { supplier, recent, list, listId, products } = useLoaderData<typeof loader>();
   const answer = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const canEdit = inventoryAbilities(layout?.user.rol ?? '').purchases;
+  const canEdit = inventoryAbilities(layout?.user).purchases;
   const busy = useNavigation().state !== 'idle';
   const back = supplier ? `/panel/compras/proveedores?p=${supplier.id}` : '/panel/compras/proveedores';
   const preview = answer && 'preview' in answer ? answer.preview : null;

@@ -130,7 +130,7 @@ export default function CurrentAccountPage() {
   const page = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const canWrite = canWritePriorDebts(layout?.user.rol ?? '');
+  const canWrite = canWritePriorDebts(layout?.user);
   const [params] = useSearchParams();
   const query = params.get('q') ?? '';
   const reason = params.get('paga') ?? '';

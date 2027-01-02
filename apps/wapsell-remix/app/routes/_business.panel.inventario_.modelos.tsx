@@ -35,7 +35,7 @@ const qty = (value: number) => value.toLocaleString('es-AR', { maximumFractionDi
 export default function StockByModelPage() {
   const { available, units, page } = useLoaderData<typeof loader>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = inventoryAbilities(layout?.user.rol ?? '');
+  const can = inventoryAbilities(layout?.user);
   const [params] = useSearchParams();
   return (
     <div className="ws-page ws-page--wide">

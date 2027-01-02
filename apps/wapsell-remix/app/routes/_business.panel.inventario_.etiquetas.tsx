@@ -74,7 +74,7 @@ export default function LabelsPage() {
   const { list, prints, q, filtro, printKey } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = inventoryAbilities(layout?.user.rol ?? '');
+  const can = inventoryAbilities(layout?.user);
   const busy = useNavigation().state !== 'idle';
   const [picked, setPicked] = useState<Record<string, number>>({});
   const pickedIds = Object.keys(picked);

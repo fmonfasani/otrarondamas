@@ -37,6 +37,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     nombre: user.nombre ?? user.email,
     empresaNombre: user.empresaNombre ?? '',
     rol: user.rol ?? '',
+    rolNegocio: user.rolNegocio ?? null,
+    // Only asked with a stored role (utils/viewer): the fixed ones go by name.
+    permisosRol: user.rolNegocio ? (user.permisosRol ?? []) : undefined,
     foto: user.foto ?? null,
     dossier: dossierStanding(user.rol ?? '', user.estadoLegajo, sessionDossierState(token)),
     suspension: user.suspension ?? null,

@@ -163,7 +163,7 @@ export default function LiveOrdersPage() {
   const { board, couriers, owed, transfers, error, ahora } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = orderAbilities(layout?.user.rol ?? '');
+  const can = orderAbilities(layout?.user);
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const connected = useBoardUpdates();

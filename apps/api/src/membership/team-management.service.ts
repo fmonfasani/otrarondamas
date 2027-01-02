@@ -310,33 +310,7 @@ export class TeamManagementService {
       });
     }
 
-    let deliveries = 0;
-    if (fromUsuario) {
-      const waiting = await tx.pedido.count({
-        where: { repartidorId: fromUsuario, estado: { in: [...HANDED_OVER] } },
-      });
-      if (waiting) {
-        const courier = toUsuario
-          ? await tx.usuario.findFirst({
-              where: { id: toUsuario, activo: true, estadoLegajo: 'APROBADO' },
-              select: { id: true, ...WITH_STORED_ROLE },
-            })
-          : null;
-        if (courier && !storedRoleAllows(courier, 'DELIVERIES_OWN')) {
-          throw new BadRequestException('El rol de esa persona no lleva pedidos');
-        }
-        if (!courier) {
-          throw new BadRequestException(
-            'Esa persona todavía no puede llevar pedidos (su legajo no está aprobado)',
-          );
-        }
-        const result = await tx.pedido.updateMany({
-          where: { repartidorId: fromUsuario, estado: { in: [...HANDED_OVER] } },
-          data: { repartidorId: courier.id },
-        });
-        deliveries = result.count;
-      }
-    }
+    const deliveries = fromUsuario ? await this.moveDeliveries(tx, fromUsuario, toUsuario) : 0;
 
     await recordAudit(tx, context.businessId, auth.id, {
       accion: 'EQUIPO_TRASPASO',
@@ -350,6 +324,31 @@ export class TeamManagementService {
       },
     });
     return { chats: conversations.length, entregas: deliveries };
+  }
+
+  /** The deliveries of moveWork: to an active, approved person whose role may carry them. */
+  private async moveDeliveries(tx: Tx, fromUsuario: string, toUsuario: string | null) {
+    const waiting = { repartidorId: fromUsuario, estado: { in: [...HANDED_OVER] } };
+    if (!(await tx.pedido.count({ where: waiting }))) return 0;
+    const courier = toUsuario
+      ? await tx.usuario.findFirst({
+          where: { id: toUsuario, activo: true, estadoLegajo: 'APROBADO' },
+          select: { id: true, ...WITH_STORED_ROLE },
+        })
+      : null;
+    if (!courier) {
+      throw new BadRequestException(
+        'Esa persona todavía no puede llevar pedidos (su legajo no está aprobado)',
+      );
+    }
+    if (!storedRoleAllows(courier, 'DELIVERIES_OWN')) {
+      throw new BadRequestException('El rol de esa persona no lleva pedidos');
+    }
+    const result = await tx.pedido.updateMany({
+      where: waiting,
+      data: { repartidorId: courier.id },
+    });
+    return result.count;
   }
 
   /**

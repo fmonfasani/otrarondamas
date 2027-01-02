@@ -72,7 +72,7 @@ export function PurchasesPage() {
   const data = useLoaderData<typeof purchasesLoader>();
   const result = useActionData<typeof purchasesAction>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = inventoryAbilities(layout?.user.rol ?? '');
+  const can = inventoryAbilities(layout?.user);
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const base = `/panel/compras`;

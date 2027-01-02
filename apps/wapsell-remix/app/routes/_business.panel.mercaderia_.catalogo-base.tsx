@@ -105,7 +105,7 @@ export default function BaseCatalogPage() {
   const { catalogs, items, chosen, q, rubro, suppliers, hierarchy } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const can = catalogAbilities(layout?.user.rol ?? '');
+  const can = catalogAbilities(layout?.user);
   const busy = useNavigation().state !== 'idle';
   const base = '/panel/mercaderia/catalogo-base';
 

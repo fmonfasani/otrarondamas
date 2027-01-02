@@ -1,4 +1,5 @@
 /** OR-B4-046 §4.4 (D4, stage C3): pure helpers of the offers screen, wired to /ofertas. */
+import { allows, type ViewerLike } from './viewer';
 import { formatMoney, parseArsNumber } from './format';
 
 export type OfferState = 'programada' | 'vigente' | 'terminada';
@@ -25,7 +26,7 @@ export const OFFER_STATES: Record<OfferState, { label: string; tone: string }> =
 };
 
 /** Who creates and ends offers (PROMOTIONS_MANAGE, §4.11): the Owner and the Admin. */
-export const canManageOffers = (role: string) => ['OWNER', 'ADMIN'].includes(role);
+export const canManageOffers = (viewer: ViewerLike) => allows(viewer, 'PROMOTIONS_MANAGE', ['OWNER', 'ADMIN']);
 
 const AR = 'America/Argentina/Buenos_Aires';
 const dayOf = (date: Date) =>

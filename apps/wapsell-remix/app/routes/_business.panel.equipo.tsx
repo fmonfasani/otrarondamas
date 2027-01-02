@@ -8,9 +8,12 @@ import { FileClock, MailPlus, UserX, Users } from 'lucide-react';
 import { KpiCards, PageHeader } from '~/components/panel/PageParts';
 import { initials } from '~/components/panel/AppShell';
 import {
-  INVITABLE_ROLES,
-  ROLE_LABELS,
+  currentChoice,
   invitationRoleLabel,
+  ROLE_LABELS,
+  memberRoleLabel,
+  roleChoice,
+  storedRoleOptions,
   STATUS_INFO,
   canChangeStatus,
   canRemove,
@@ -27,6 +30,8 @@ import {
   looksLikeEmail,
   missingSentence,
   type Invitation,
+  type RoleOption,
+  type StoredRole,
   type TeamMember,
 } from '~/utils/team';
 
@@ -55,10 +60,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   try {
     const team = await apiRequest<TeamMember[]>(token, '/memberships');
-    const invitations = await settle(apiRequest<Invitation[]>(token, '/invitaciones'));
+    const [invitations, storedRoles] = await Promise.all([
+      settle(apiRequest<Invitation[]>(token, '/invitaciones')),
+      // OR-B4-084: only what this person may give.
+      settle(apiRequest<StoredRole[]>(token, '/memberships/roles-asignables')),
+    ]);
     return data({
       team,
       invitations: invitations ?? [],
+      storedRoles: storedRoleOptions(storedRoles ?? []),
       canManage: invitations !== null,
       denied: false,
     });
@@ -67,6 +77,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       return data({
         team: [] as TeamMember[],
         invitations: [] as Invitation[],
+        storedRoles: [] as RoleOption[],
         canManage: false,
         denied: true,
       });
@@ -95,13 +106,13 @@ export async function action({ request }: ActionFunctionArgs) {
       const email = String(form.get('email') ?? '')
         .trim()
         .toLowerCase();
-      const rol = String(form.get('rol') ?? '');
+      const choice = roleChoice(String(form.get('rol') ?? ''));
       if (!looksLikeEmail(email))
         return data<ActionData>(
           { ok: false, intent, message: 'Revisá el email.' },
           { status: 400 },
         );
-      if (!INVITABLE_ROLES.some((r) => r.value === rol)) {
+      if (!choice) {
         return data<ActionData>({ ok: false, intent, message: 'Elegí un rol.' }, { status: 400 });
       }
       const result = await apiRequest<{ linkActivacion: string; emailEnviado: boolean }>(
@@ -109,7 +120,7 @@ export async function action({ request }: ActionFunctionArgs) {
         '/invitaciones',
         {
           method: 'POST',
-          body: JSON.stringify({ email, rol }),
+          body: JSON.stringify({ email, ...choice }),
         },
       );
       return data<ActionData>({
@@ -168,19 +179,18 @@ export async function action({ request }: ActionFunctionArgs) {
     }
     if (intent === 'role') {
       // OR-B4-060 — change a person's role; it applies on their next request.
-      const rol = String(form.get('rol') ?? '');
-      if (!INVITABLE_ROLES.some((r) => r.value === rol)) {
+      const choice = roleChoice(String(form.get('rol') ?? ''));
+      if (!choice) {
         return data<ActionData>({ ok: false, intent, message: 'Elegí un rol.' }, { status: 400 });
       }
       await apiRequest(token, `/memberships/${id('membershipId')}/rol`, {
         method: 'PATCH',
-        body: JSON.stringify({ rol }),
+        body: JSON.stringify(choice),
       });
-      const label = INVITABLE_ROLES.find((r) => r.value === rol)?.label ?? rol;
       return data<ActionData>({
         ok: true,
         intent,
-        message: `Listo: ahora es ${label}. Ya puede hacer lo de su nuevo rol.`,
+        message: `Listo: ahora ${'rol' in choice ? `es ${ROLE_LABELS[choice.rol]}` : 'tiene el rol que elegiste'}. Ya puede hacer lo de su nuevo rol.`,
       });
     }
     if (intent === 'handover') {
@@ -296,7 +306,7 @@ export function handOverSentence(moved: { chats: number; entregas: number }) {
 }
 
 export default function Equipo() {
-  const { team, invitations, canManage, denied } = useLoaderData<typeof loader>();
+  const { team, invitations, storedRoles, canManage, denied } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const viewer = team.find((m) => m.isViewer);
   const viewerRole = viewer?.role ?? null;
@@ -350,12 +360,13 @@ export default function Equipo() {
         </div>
       )}
       <div className="ws-team">
-        {canManage && <InviteCard roles={grantableRoles(viewerRole, viewerAssigns)} />}
+        {canManage && <InviteCard roles={[...grantableRoles(viewerRole, viewerAssigns), ...storedRoles]} />}
         <TeamTable
           team={team}
           canManage={canManage}
           viewerRole={viewerRole}
           viewerAssigns={viewerAssigns}
+          storedRoles={storedRoles}
         />
         {canManage && invitations.length > 0 && <InvitationsCard invitations={invitations} />}
       </div>
@@ -386,13 +397,13 @@ function CopyLink({ link }: Readonly<{ link: string }>) {
 
 function InviteCard({
   roles,
-}: Readonly<{ roles: ReadonlyArray<(typeof INVITABLE_ROLES)[number]> }>) {
+}: Readonly<{ roles: readonly RoleOption[] }>) {
   const navigation = useNavigation();
   const [rol, setRol] = useState<string>(
     roles.some((r) => r.value === 'VENDEDOR') ? 'VENDEDOR' : (roles[0]?.value ?? ''),
   );
   const busy = navigation.state !== 'idle' && navigation.formData?.get('intent') === 'invite';
-  const help = INVITABLE_ROLES.find((r) => r.value === rol)?.help;
+  const help = roles.find((r) => r.value === rol)?.help;
   if (roles.length === 0) {
     return (
       <section className="ws-card" aria-labelledby="invite-title">
@@ -458,11 +469,13 @@ function TeamTable({
   canManage,
   viewerRole,
   viewerAssigns,
+  storedRoles,
 }: Readonly<{
   team: TeamMember[];
   canManage: boolean;
   viewerRole: string | null;
   viewerAssigns: boolean;
+  storedRoles: readonly RoleOption[];
 }>) {
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
@@ -498,7 +511,7 @@ function TeamTable({
                       </span>
                     </span>
                   </td>
-                  <td>{ROLE_LABELS[member.role] ?? member.role}</td>
+                  <td>{memberRoleLabel(member)}</td>
                   <td>
                     <span className="ws-team__chips">
                       <span className={`ws-chip ws-chip--${status.tone}`}>{status.label}</span>
@@ -554,6 +567,7 @@ function TeamTable({
                         team={team}
                         viewerRole={viewerRole}
                         viewerAssigns={viewerAssigns}
+                        storedRoles={storedRoles}
                         busy={busy}
                       />
                     </td>
@@ -577,15 +591,18 @@ function MemberTools({
   team,
   viewerRole,
   viewerAssigns,
+  storedRoles,
   busy,
 }: Readonly<{
   member: TeamMember;
   team: TeamMember[];
   viewerRole: string | null;
   viewerAssigns: boolean;
+  storedRoles: readonly RoleOption[];
   busy: boolean;
 }>) {
-  const roles = roleOptionsFor(member, viewerRole, viewerAssigns);
+  const fixedRoles = roleOptionsFor(member, viewerRole, viewerAssigns);
+  const roles = fixedRoles.length > 0 ? [...fixedRoles, ...storedRoles] : [];
   const canDelegate = canDelegateRoles(member, viewerRole);
   const targets = handOverTargets(team, member);
   const canHandOver = !member.isViewer && canChangeStatus(member, viewerRole) && targets.length > 0;
@@ -617,7 +634,7 @@ function MemberTools({
             <input type="hidden" name="asignaRoles" value={member.asignaRoles ? 'false' : 'true'} />
             <p className="ws-meta ws-team__grow">
               {member.asignaRoles
-                ? 'Puede asignar roles (Vendedor, Gestor de stock, Repartidor) e invitar.'
+                ? 'Puede asignar roles menores al suyo e invitar.'
                 : 'No puede asignar roles ni invitar.'}
             </p>
             <button
@@ -688,7 +705,7 @@ function MemberTools({
             className="ws-team__inline"
             onSubmit={(event) => {
               const chosen = new FormData(event.currentTarget).get('rol');
-              const label = ROLE_LABELS[String(chosen)] ?? chosen;
+              const label = roles.find((r) => r.value === String(chosen))?.label ?? chosen;
               if (!window.confirm(`¿Cambiar el rol de ${member.nombre} a ${label}?`)) {
                 event.preventDefault();
               }
@@ -698,7 +715,7 @@ function MemberTools({
             <input type="hidden" name="membershipId" value={member.membershipId} />
             <label>
               <span>Rol</span>
-              <select name="rol" defaultValue={member.role}>
+              <select name="rol" defaultValue={currentChoice(member)}>
                 {roles.map((r) => (
                   <option key={r.value} value={r.value}>
                     {r.label}
@@ -739,7 +756,7 @@ function MemberTools({
                 </option>
                 {targets.map((t) => (
                   <option key={t.membershipId} value={t.membershipId}>
-                    {t.isViewer ? `${t.nombre} (vos)` : t.nombre} · {ROLE_LABELS[t.role] ?? t.role}
+                    {t.isViewer ? `${t.nombre} (vos)` : t.nombre} · {memberRoleLabel(t)}
                   </option>
                 ))}
               </select>
@@ -800,7 +817,7 @@ function MemberTools({
                   {targets.map((t) => (
                     <option key={t.membershipId} value={t.membershipId}>
                       {t.isViewer ? `${t.nombre} (vos)` : t.nombre} ·{' '}
-                      {ROLE_LABELS[t.role] ?? t.role}
+                      {memberRoleLabel(t)}
                     </option>
                   ))}
                 </select>

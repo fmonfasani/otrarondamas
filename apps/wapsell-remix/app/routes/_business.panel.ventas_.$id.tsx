@@ -111,7 +111,7 @@ export default function SalePage() {
   const [received, setReceived] = useState('');
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
   const annulled = sale.estado === 'ANULADA';
-  const canVoid = canVoidSales(layout?.user.rol ?? '') && voidableToday(sale);
+  const canVoid = canVoidSales(layout?.user) && voidableToday(sale);
   const state = COLLECTION_STATES[sale.estadoCobro] ?? { label: sale.estadoCobro, tone: 'muted' };
   const returned = sale.estadoDevolucion ? RETURN_STATES[sale.estadoDevolucion] : undefined;
   const balance = Number(sale.saldo);

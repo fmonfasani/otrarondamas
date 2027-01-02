@@ -1,3 +1,4 @@
+import { allows } from '~/utils/viewer';
 import {
   data,
   redirect,
@@ -266,7 +267,7 @@ export default function CreadoresPage() {
   const [params] = useSearchParams();
   const { pathname } = useLocation();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const canManage = ['OWNER', 'ADMIN'].includes(layout?.user.rol ?? '');
+  const canManage = allows(layout?.user, 'CREATORS_MANAGE', ['OWNER', 'ADMIN']);
   const withSelected = (alias: string | null) => {
     const next = new URLSearchParams(params);
     if (alias) next.set('c', alias);
