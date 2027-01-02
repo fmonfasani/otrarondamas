@@ -181,6 +181,10 @@ export const MODELS_WITH_BUSINESS_ID = [
   'CampaignAgreement',
   'AgreementTerms',
   'Deliverable',
+  // SSD-STL-001: what the business owes each creator.
+  'Settlement',
+  'SettlementLine',
+  'SettlementPayment',
   'Pedido',
   // ADR-DAT-020 (INIT-019 PR 4): lines that carry their business.
   'PedidoItem',

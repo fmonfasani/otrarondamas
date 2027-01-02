@@ -30,6 +30,10 @@ REVOKE UPDATE, DELETE ON "AttributionCapture" FROM wapsell_app;
 -- and the creator only add new ones.
 REVOKE UPDATE, DELETE ON "AgreementTerms" FROM wapsell_app;
 
+-- SSD-STL-001: a month's account with a creator is never deleted, nor a line or a payment of it. What
+-- was wrong is annulled or made up for with another line.
+REVOKE DELETE ON "Settlement", "SettlementLine", "SettlementPayment" FROM wapsell_app;
+
 -- Global catalogs: read-only inside a business; they change through migrations.
 REVOKE INSERT, UPDATE, DELETE ON "Permiso", "CapabilityDefinition", "RoleCapability" FROM wapsell_app;
 
