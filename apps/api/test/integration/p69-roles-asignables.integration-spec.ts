@@ -1,3 +1,4 @@
+import { ROLE_LIBRARY } from '../../src/authorization/role-library';
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -114,11 +115,15 @@ describe('P69 — roles asignables', () => {
 
   it('offers the 3 new templates to the Owner, nothing to an Admin they did not let', async () => {
     const mine = await get('/memberships/roles-asignables', owner).expect(200);
-    expect(mine.body.map((r: { codigo: string }) => r.codigo).sort()).toEqual([
+    type Offered = { codigo: string; familia: string | null };
+    const templates = (mine.body as Offered[]).filter((r) => !r.familia);
+    expect(templates.map((r) => r.codigo).sort()).toEqual([
       'CAJERO',
       'ENCARGADO_LOCAL',
       'GERENTE_COMPRAS',
     ]);
+    // The rest are the ready-made profiles that come with the plan (OR-B4-087).
+    expect(mine.body).toHaveLength(templates.length + ROLE_LIBRARY.length);
     const his = await get('/memberships/roles-asignables', admin).expect(200);
     expect(his.body).toEqual([]);
     await get('/memberships/roles-asignables', seller).expect(403);
