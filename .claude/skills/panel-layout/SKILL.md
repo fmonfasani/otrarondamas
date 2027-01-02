@@ -274,7 +274,7 @@ Hoy conviven cinco criterios de eyebrow (ver [conformidad.md](conformidad.md)): 
 | Compras | Compras · Proveedores · Sugerencia · Comparar · A pagar · Facturas y remitos |
 | Colaboradores | Equipo · Mi legajo · Roles y permisos |
 | Pasarelas de pago | Cobros · Reembolsos · Configuración · Mercado Pago y CUIT |
-| Red | Creadores · Favoritos · Atribución |
+| Red | Creadores · Favoritos · Atribución · Campañas |
 | Reportes | Reportes · Auditoría |
 | Ajustes | Ajustes · Tu marca · Tu plan · Pedidos a Wapsell |
 

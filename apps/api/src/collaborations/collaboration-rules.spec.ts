@@ -1,4 +1,5 @@
 import {
+  common,
   addDays,
   assertEvidence,
   assertTerms,
@@ -89,6 +90,11 @@ describe('collaboration rules', () => {
     expect(on('RECHAZADO', '2027-01-10')).toBeNull();
     expect(overlaps(january, { desde: '2027-01-31', hasta: '2027-02-05' })).toBe(true);
     expect(overlaps(january, { desde: '2027-02-01', hasta: '2027-02-05' })).toBe(false);
+    expect(common(january, { desde: '2027-01-20', hasta: '2027-02-05' })).toEqual({
+      desde: '2027-01-20',
+      hasta: '2027-01-31',
+    });
+    expect(common(january, { desde: '2027-02-01', hasta: '2027-02-05' })).toBeNull();
   });
 
   it('makes a code out of any alias', () => {
