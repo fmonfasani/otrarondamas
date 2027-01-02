@@ -189,7 +189,7 @@ export default function ImportGoodsPage() {
   const head = (
     <>
       <PageHeader
-        eyebrow={layout?.user.empresaNombre}
+        eyebrow="Productos"
         title="Importar mercadería"
         lead="Cargá o actualizá muchos productos con un Excel. Primero revisás cada fila; nada cambia hasta que confirmes."
         action={

@@ -11,7 +11,7 @@
 | Estado | **DRAFT**. D-ALTA-01, 02, 05, 06, 09 y 10 **APROBADAS** (Owner, 2026-12-22). D-ALTA-04, 07, 08 y 11 **APROBADAS A** y D-ALTA-03 **APROBADA C** (Owner, 2026-12-23, §37.2). Etapa 1 (sin IA) en implementación |
 | Fecha | 2026-12-22 |
 | Dominio | Catálogo (Mercadería). Extiende SSD-CAT-001 (P-CAT-01 «Crear producto») y usa SSD-INV-QR-001 (lector de códigos, identificadores, QR) |
-| Se usa en | **Panel del negocio**: Gestión de Inventario › Productos (hoy «Mercadería») |
+| Se usa en | **Panel del negocio**: Productos › Productos |
 | AS-IS verificado | `origin/main` `fedb26f4` (merge de #658), 2026-12-22 |
 | BPMN | [`SSD-CAT-ALTA-001-bpmn/`](SSD-CAT-ALTA-001-bpmn/) |
 
@@ -162,12 +162,12 @@ Verificado en `fedb26f4`:
   - el producto nace activo y sin publicar.
 - La foto se sube después, desde el detalle o en `/panel/mercaderia/fotos` (`POST /catalogo/productos/:id/fotos`, hasta 5, 5 MB).
 - El código de barras se tipea. Lectores: no hay en el alta.
-- El QR se genera en Gestión de Inventario › Etiquetas y QR (QR-V01/V02).
+- El QR se genera en Productos › Etiquetas y QR (QR-V01/V02).
 - No existe el dato **atributos** en `Producto`. El catálogo base sí tiene `contenido` («500 ml»).
 - No hay ninguna integración de IA en el repositorio (sin dependencias de proveedores LLM en `package.json`).
 
 ### 11.2 Navegación
-Grupo «Gestión de Inventario» con pestañas: **Mercadería** (`/panel/mercaderia`, es el listado de productos, CAT-V01), Stock, Etiquetas y QR, Inventarios, Categorías, Ofertas, Precios, Importar, Fotos, Actividad (`AppShell.tsx` `navGroups`).
+Grupo «Productos» (SSD-PINV-001) con pestañas: **Productos** (`/panel/mercaderia`, es el listado de productos, CAT-V01), Etiquetas y QR, Categorías, Ofertas, Combos, Precios, Fotos, Importar, Actividad (`AppShell.tsx` `navGroups`).
 
 ### 11.3 Lectura sin IA (análisis pedido por el Owner)
 
@@ -424,7 +424,7 @@ Sin outbox (D-CAT-02 A pendiente de D2). Hoy:
 
 ```mermaid
 flowchart TD
-  NAV[Gestión de Inventario] --> V01[CAT-V01 Productos<br/>card «+ Nuevo producto»]
+  NAV[Productos] --> V01[CAT-V01 Productos<br/>card «+ Nuevo producto»]
   V01 -->|card| V14[CAT-V14 Alta rápida]
   V14 -->|guardado| DET[CAT-V01 detalle del producto]
   V14 -->|Imprimir etiqueta| QRV03[QR-V03 Imprimir]

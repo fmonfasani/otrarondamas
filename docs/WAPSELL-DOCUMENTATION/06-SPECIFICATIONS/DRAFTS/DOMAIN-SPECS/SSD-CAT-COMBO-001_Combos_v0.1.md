@@ -11,7 +11,7 @@
 | Estado | **DRAFT**. D-COMBO-01..14 **PENDIENTES** de revisión del Owner. Implementación con las opciones sugeridas en el PR `feat/combos` (borrador, sin mergear): API, migración, checkout de la tienda y el chat, tab Combos y franja de la tienda. Pendiente: la página «Tu carrito» (OR-B4-063) todavía no muestra el ahorro del combo (lo muestra el carrito de la tienda y lo cobra el checkout) |
 | Fecha | 2027-01-01 |
 | Dominio | Catálogo y precios (Mercadería). Toca Tienda y carrito (SPEC-CHK-001) y Pedidos (SPEC-ORD-001) solo en el precio de las líneas |
-| Se usa en | **Panel del negocio**: Gestión de Inventario › Combos (tab nueva, al lado de Ofertas). **App Cliente**: tienda del negocio (franja «Combos») y pago del pedido. Chat (el pago desde el chat usa el mismo checkout) |
+| Se usa en | **Panel del negocio**: Productos › Combos (tab nueva, al lado de Ofertas). **App Cliente**: tienda del negocio (franja «Combos») y pago del pedido. Chat (el pago desde el chat usa el mismo checkout) |
 | AS-IS verificado | `origin/main` `6b90783` (merge de #870), 2026-12-31 |
 | BPMN | [`SSD-CAT-COMBO-001-bpmn/`](SSD-CAT-COMBO-001-bpmn/) |
 
@@ -174,7 +174,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A[Owner abre Gestión de Inventario › Combos] --> B[Armar combo]
+  A[Owner abre Productos › Combos] --> B[Armar combo]
   B --> C[Buscar productos con el buscador inteligente]
   C --> D[Agregar productos y cantidades]
   D --> E[La calculadora muestra precio por separado, costo y cuántos alcanzan]
@@ -374,7 +374,7 @@ C4Context
   Person(cliente, "Cliente", "Compra en la tienda")
   System(wapsell, "Wapsell", "Panel, tienda y API")
   System_Ext(mp, "Mercado Pago", "Cobra el checkout")
-  Rel(owner, wapsell, "Gestión de Inventario › Combos")
+  Rel(owner, wapsell, "Productos › Combos")
   Rel(cliente, wapsell, "Tienda › Combos, carrito, pago")
   Rel(wapsell, mp, "Preferencia de pago con el total ya con combos")
 ```
@@ -495,8 +495,8 @@ flowchart LR
 | Objetivo | Ver todos los combos, su estado, precio, ahorro, ganancia y si alcanzan con el stock |
 | Proceso | PR-COMBO-02 |
 | Actor | Todos los que ven Ofertas; acciones solo `PROMOTIONS_MANAGE` |
-| Entrada | Sidebar › Gestión de Inventario › tab Combos (`/panel/mercaderia/combos`) |
-| Layout | `ws-page ws-page--wide`; `PageHeader` (eyebrow «Gestión de Inventario», título «Combos», lead de una línea, acción «Armar combo»); tabs; `KpiCards` (4); `ws-workspace` 7+5 |
+| Entrada | Sidebar › Productos › tab Combos (`/panel/mercaderia/combos`) |
+| Layout | `ws-page ws-page--wide`; `PageHeader` (eyebrow «Productos», título «Combos», lead de una línea, acción «Armar combo»); tabs; `KpiCards` (4); `ws-workspace` 7+5 |
 | KPIs | Combos activos (`blue`), Sin stock para armar (`red`), A revisar (`yellow`), Pausados (`neutral`). Cada tarjeta filtra la lista |
 | Filtros | `FilterBar`: búsqueda por nombre o producto; select Estado (Activos, Pausados, Terminados, Todos) |
 | Tabla | Combo (nombre + productos), Precio (`is-num`), Ahorro (`is-num`, % y $), Ganancia (solo `PURCHASES_VIEW`), Alcanzan, Estado (`StatusPill`: Rige `success`, Programado `secondary`, Pausado `muted`, Vencido `muted`, Terminado `muted`, A revisar `warning`); fila seleccionada `is-selected` |

@@ -134,7 +134,7 @@ export default function StockCountPage() {
 
   const head = (
     <PageHeader
-      eyebrow={layout?.user.empresaNombre}
+      eyebrow="Inventario"
       title="Conteo físico"
       lead="Contá lo que hay y escribilo. Wapsell te muestra la diferencia con el sistema y, al confirmar, deja el stock como lo contaste. Lo que dejes vacío no se toca, así podés contar por partes."
       action={

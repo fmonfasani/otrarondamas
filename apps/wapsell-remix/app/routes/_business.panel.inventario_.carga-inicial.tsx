@@ -69,7 +69,7 @@ export default function OpeningStockPage() {
 
   const head = (
     <PageHeader
-      eyebrow={layout?.user.empresaNombre}
+      eyebrow="Inventario"
       title="Carga inicial"
       lead="El stock con el que arrancás, sin inventar una compra. Aparecen los productos que todavía no tuvieron ventas, compras, ajustes ni conteos; después, su stock se corrige con un conteo físico."
       action={

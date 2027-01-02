@@ -27,7 +27,7 @@ export default function MercaderiaActividad() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow="MERCADERÍA"
+        eyebrow="Productos"
         title="Actividad"
         lead={
           list?.todo

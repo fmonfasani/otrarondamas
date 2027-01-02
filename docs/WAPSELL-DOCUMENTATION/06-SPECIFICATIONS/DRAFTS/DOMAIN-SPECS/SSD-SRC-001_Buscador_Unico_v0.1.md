@@ -117,7 +117,7 @@ En la pantalla se dice «Categoría» y «Subcategoría»; en el código y en la
 | Precio, desde y hasta | `precio_min`, `precio_max` | `precioMinorista` | No |
 | Fecha de alta y de modificación | `alta`, `modificado` | `createdAt`, `updatedAt` | No |
 
-### 7.2 Propios de cada solapa de Gestión de Inventario
+### 7.2 Propios de cada solapa de Productos e Inventario
 
 | Solapa | Tarjetas | Filtros propios | Acciones sobre lo elegido |
 |---|---|---|---|

@@ -252,7 +252,7 @@ Antes de usarlos, leé sus props actuales. Si falta una pieza común, verificá 
 
 Hoy conviven cinco criterios de eyebrow (ver [conformidad.md](conformidad.md)): el nombre de la sección, el nombre del negocio, la entidad, «Sección · Subsección» y textos sueltos. La regla es:
 
-- **Vista principal o tab de un módulo:** el eyebrow es la etiqueta de la sección en la sidebar (`NavGroup.label`): «Pedidos», «Caja», «Gestión de Inventario», «Pasarelas de pago».
+- **Vista principal o tab de un módulo:** el eyebrow es la etiqueta de la sección en la sidebar (`NavGroup.label`): «Pedidos», «Caja», «Productos», «Inventario», «Pasarelas de pago».
 - **Detalle de una entidad:** el eyebrow es la sección más el identificador, por ejemplo «Pedidos · Nº 1234» o «Ventas · Devolución 0007». El título es el nombre de la entidad (cliente, producto).
 - **El nombre del negocio no va en el eyebrow**, porque ya está en el header global.
 - Escribilo en minúscula normal: `PageHeader` lo pasa a mayúsculas. No escribas «REPORTES» ni «MERCADERÍA» a mano.
@@ -269,7 +269,8 @@ Hoy conviven cinco criterios de eyebrow (ver [conformidad.md](conformidad.md)): 
 | Clientes | Clientes · Cuenta corriente |
 | Ventas | Ventas · Historial · Devoluciones |
 | Caja | Caja · Movimientos · Arqueo · Cierres |
-| Gestión de Inventario | Productos · Stock · Etiquetas y QR · Inventarios · Categorías · Ofertas · Precios · Importar · Fotos · Actividad |
+| Productos | Productos · Etiquetas y QR · Categorías · Ofertas · Combos · Precios · Fotos · Importar · Actividad |
+| Inventario | Stock · Conteo · Inventarios |
 | Compras | Compras · Proveedores · Sugerencia · Comparar · A pagar · Facturas y remitos |
 | Colaboradores | Equipo · Mi legajo · Roles y permisos |
 | Pasarelas de pago | Cobros · Reembolsos · Configuración · Mercado Pago y CUIT |

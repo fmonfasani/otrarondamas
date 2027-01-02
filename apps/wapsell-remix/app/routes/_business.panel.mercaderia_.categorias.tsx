@@ -101,7 +101,7 @@ export default function CategoriesPage() {
   return (
     <div className="ws-page ws-page--wide">
       <PageHeader
-        eyebrow={layout?.user.empresaNombre}
+        eyebrow="Productos"
         title="Categorías"
         lead="Cambiá nombres, ordená con las flechas (así se ven en la tienda), desactivá lo que ya no usás y reordená tus productos. Una categoría con productos activos no se puede desactivar: primero mové sus productos a otra."
         action={

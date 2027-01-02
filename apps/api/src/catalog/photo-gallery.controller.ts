@@ -10,7 +10,7 @@ import { PhotoGalleryService } from './photo-gallery.service';
 import { ProductPhotosService } from './product-photos.service';
 
 /**
- * SSD-CAT-FOTO-001 — the Fotos screen of Gestión de Inventario: every photo of the Business's
+ * SSD-CAT-FOTO-001 — the Fotos screen of Productos: every photo of the Business's
  * products and the actions over several of them. The Business always comes from the actor's
  * membership, never from the request, as in CatalogController.
  */
