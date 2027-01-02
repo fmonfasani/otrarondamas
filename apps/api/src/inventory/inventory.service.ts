@@ -307,7 +307,7 @@ export class InventoryService {
     const branchId = requireOperatingBranchId(companyId);
 
     const batch = await db.lote.findUnique({
-      where: { id: dto.loteId, ...lotsOf({ sucursalId: branchId }) },
+      where: { ...lotsOf({ sucursalId: branchId }), id: dto.loteId },
       include: {
         Producto: {
           select: { nombre: true, costo: true, costoPromedio: true, unidadBase: true },
