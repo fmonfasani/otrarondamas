@@ -138,7 +138,8 @@ describe('P22 — rechazo automático a los 3 minutos y reembolsos', () => {
         where: { businessId: shop.id, clientMessageId: { in: keys } },
         select: { clientMessageId: true },
       });
-      expect(sent.map((m) => m.clientMessageId).sort()).toEqual([...keys].sort());
+      expect(sent).toHaveLength(keys.length);
+      expect(new Set(sent.map((m) => m.clientMessageId))).toEqual(new Set(keys));
     }
     const chats = await prisma.conversationParticipant.count({
       where: { businessId: shop.id, customerId },
