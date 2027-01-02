@@ -46,6 +46,7 @@ const ENCARGADO_LOCAL: readonly Permission[] = [
   'MESSAGING_MANAGE',
   'CAMPAIGNS_VIEW', // D-COL-04 A (Owner, 2026-12-17)
   'CAMPAIGNS_APPROVE_DELIVERABLES',
+  'SETTLEMENTS_VIEW', // D-STL-08 A (Owner, 2026-12-28)
 ];
 
 const GERENTE_COMPRAS: readonly Permission[] = [

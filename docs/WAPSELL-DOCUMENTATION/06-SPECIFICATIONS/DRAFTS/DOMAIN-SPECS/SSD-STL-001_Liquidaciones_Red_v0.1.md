@@ -257,9 +257,9 @@ erDiagram
 
 | Campo | Significado |
 |---|---|
-| `tipo` (línea) | FIJO, PORCENTAJE, REVERSION, AJUSTE, PREMIO |
-| `origenClave` | Único por negocio: `AGREEMENT:<id>`, `ATTR:<attributionId>`, `REV:<event_id>`, `PRIZE:<id>`, `ADJ:<uuid>` |
-| `estado` | ABIERTA, A_PAGAR, PAGADA_INFORMADA, PAGADA_CONFIRMADA, EN_DISPUTA |
+| `tipo` (línea) | FIJO, PORCENTAJE, REVERSION, AJUSTE, SALDO, PREMIO |
+| `origenClave` | Único por negocio: `AGREEMENT:<id>`, `ATTR:<attributionId>`, `REV:<event_id>`, `PRIZE:<id>`, `ADJ:<uuid>`, `SALDO:<settlementId>` |
+| `estado` | ABIERTA, A_PAGAR, SIN_PAGO, PAGADA_INFORMADA, PAGADA_CONFIRMADA, EN_DISPUTA |
 | `comprobanteCreador` | Opcional en `SettlementPayment`, número de factura que el creador emitió (D-STL-05) |
 
 ## 21. Estados y transiciones
@@ -270,12 +270,14 @@ erDiagram
 stateDiagram-v2
   [*] --> ABIERTA : primera línea del mes
   ABIERTA --> A_PAGAR : cierre del mes
+  ABIERTA --> SIN_PAGO : cierre en cero o en contra, el saldo pasa al mes siguiente
   A_PAGAR --> PAGADA_INFORMADA : el comercio marca pagado
   PAGADA_INFORMADA --> PAGADA_CONFIRMADA : el creador confirma
   PAGADA_INFORMADA --> EN_DISPUTA : el creador informa no recibido
   EN_DISPUTA --> PAGADA_INFORMADA : el comercio corrige el pago
   EN_DISPUTA --> PAGADA_CONFIRMADA : el creador confirma
   PAGADA_CONFIRMADA --> [*]
+  SIN_PAGO --> [*]
 ```
 
 ### 21.2 Línea (PROPUESTO)
@@ -351,7 +353,10 @@ apps/api/src/network-settlements/       (PROPUESTO)
 | `GET /red/liquidaciones?anio&mes&estado` | `SETTLEMENTS_VIEW` | Por creador |
 | `GET /red/liquidaciones/:id` | `SETTLEMENTS_VIEW` | Líneas y pagos |
 | `POST /red/liquidaciones/:id/ajustes` | `SETTLEMENTS_MANAGE` | `{ monto, motivo }` |
-| `POST /red/liquidaciones/:id/pagos` | `SETTLEMENTS_MANAGE` | `{ fecha, monto, referencia? }` |
+| `POST /red/liquidaciones/:id/lineas/:lineId/anular` | `SETTLEMENTS_MANAGE` | Un ajuste propio, con el mes abierto |
+| `POST /red/liquidaciones/:id/lineas/:lineId/monto` | `SETTLEMENTS_MANAGE` | `{ monto }` de un honorario a convenir |
+| `POST /red/liquidaciones/:id/pagos` | `SETTLEMENTS_MANAGE` | `{ fecha, monto, referencia?, comprobanteCreador? }` |
+| `GET /red/creador/cobros/:businessId/:id` | Persona dueña | Las mismas líneas y pagos |
 | `GET /red/creador/cobros?anio` | Persona con CREADOR | Las propias, por comercio |
 | `POST /red/creador/cobros/:businessId/:id/{confirmar,no-recibido}` | Persona dueña | Verifica pertenencia (R-RED-008); `no-recibido` exige motivo |
 
@@ -553,7 +558,7 @@ Sin datos bancarios ni de compradores en tablas ni eventos.
 - Orden: después de COL y ATR.
 - Rollback: apagar el suscriptor y borrar tablas.
 
-**Estado (2027-01-02): tablas implementadas** (`20270126010000_liquidaciones`), sin API ni pantallas todavía. Precisiones al programarlo, a confirmar por el Owner al revisar el PR:
+**Estado (2027-01-02): tablas** (`20270126010000_liquidaciones`) **y API** (`apps/api/src/network-settlements/`, migración `20270127010000_liquidaciones_saldo_y_permisos`) implementadas, sin pantallas todavía. Precisiones al programarlo, a confirmar por el Owner al revisar el PR:
 
 - La columna se llama `creadorUserId`, como en Atribución y Colaboraciones. La clave de cada tabla es `id`, con único `(businessId, id)` para las FKs compuestas.
 - **El creador solo lee** sus liquidaciones, líneas y pagos. Su «me llegó» o «no me llegó» lo escribe el servicio dentro del negocio, después de verificar que es suya: así nadie puede cambiar un monto desde el lado del creador.
@@ -562,9 +567,23 @@ Sin datos bancarios ni de compradores en tablas ni eventos.
 - El monto solo puede faltar en un honorario fijo «a convenir», hasta que el comercio lo complete.
 - El pago guarda también cuándo informó el creador que no le llegó (`noRecibidoAt`), siempre con motivo.
 - Que un mes cerrado no cambie (BR-STL-005) y que la referencia no lleve datos bancarios (BR-STL-009) se validan en el servicio, no en la base.
-- Los permisos `SETTLEMENTS_*` se agregan con la API.
 
-**Orden de lo que sigue:** (B) armado de líneas, cierre del mes y API de los dos lados, con los permisos; (C) pantallas del panel y «Mis cobros» en la App Cliente; (D) avisos y Process Intelligence.
+**Saldo de un mes a otro (Owner, 2027-01-02: «si, pasá el saldo al mes siguiente»).** Si un mes cierra en cero o en contra del creador, queda en `SIN_PAGO` y el saldo en contra entra al mes siguiente como una línea `SALDO` («Saldo de abril de 2026»), que ven los dos. Así sigue hasta compensarse.
+
+Precisiones de la API, a confirmar por el Owner al revisar el PR:
+
+- **Lo pagado de más o de menos** pasa al mes abierto con la misma línea `SALDO`, cuando el creador confirma (CU-STL-03).
+- **Un pago puede informarse en partes** mientras no cubra el total. Un pago que no llegó no cuenta: el comercio informa otro, o el creador confirma si al final le llegó.
+- **Un honorario «a convenir»** se completa una sola vez con `POST /red/liquidaciones/:id/lineas/:lineId/monto`, también si el mes ya cerró. Hasta entonces no se puede informar el pago (`FALTA_MONTO`). Después se corrige con un ajuste.
+- **Un ajuste sobre un mes cerrado** entra en el mes abierto, y la API responde esa cuenta. Se puede anular mientras el mes esté abierto (`.../lineas/:lineId/anular`); queda a la vista como anulado.
+- **El mes cierra una hora después de terminar** (hora argentina), para que entren sus últimas ventas. Lo que aparezca después va al mes abierto (BR-STL-005).
+- **El porcentaje** usa los mismos días que mide la campaña: los del acuerdo, o hasta el día en que se canceló o se marcó incumplido. Cada venta se redondea al centavo, y devolverla entera resta exactamente lo que había sumado.
+- **Las ventas y las devoluciones van sumadas por día** en las dos superficies, con la cantidad y sin identificar ninguna (D-STL-07 A, HU-STL-02).
+- **Sin outbox** (D-RED-17 A): el armado corre cada minuto y busca lo que todavía no tiene línea, así que repetirlo no cambia nada.
+- **Datos bancarios:** se rechaza cualquier texto con 13 dígitos seguidos o más, aunque tenga espacios o guiones.
+- **Auditoría:** las acciones del creador van a `AuditLog` del comercio sin usuario, como en Colaboraciones (`PersonAuditLog` no existe).
+
+**Orden de lo que sigue:** (C) pantallas del panel y «Mis cobros» en la App Cliente; (D) avisos y Process Intelligence.
 
 ## 37. Riesgos y decisiones pendientes
 

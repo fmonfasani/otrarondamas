@@ -37,12 +37,12 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | M16 | [N8 Trabajo](#m16) | P1 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 6 | 11 | 0 | 0 |
 | M17 | [Compras y proveedores](#m17) | P2 | 🟩 | IN_PROGRESS | `purchases` | 13 | 9 | 15 | 47 | 20 | 0 |
 | M18 | [Mensajería](#m18) | P2 | 🟩 | IMPLEMENTED | `messaging` | 14 | 15 | 10 | 19 | 14 | 0 |
-| M19 | [Clientes](#m19) | P2 | 🟩 | IN_PROGRESS | `customers` | 2 | 8 | 6 | 12 | 6 | 0 |
+| M19 | [Clientes](#m19) | P2 | 🟩 | IN_PROGRESS | `customers` | 3 | 8 | 6 | 12 | 6 | 0 |
 | M20 | [Carrito y checkout](#m20) | P2 | 🟩 | IMPLEMENTED | `cart` | 0 | 11 | 10 | 23 | 11 | 0 |
 | M21 | [Entregas](#m21) | P2 | 🟩 | IN_PROGRESS | `orders` | 8 | 8 | 7 | 20 | 13 | 0 |
 | M22 | [Process Intelligence](#m22) | P2 | 🟩 | IN_PROGRESS | `process-intelligence` | 7 | 9 | 4 | 8 | 0 | 0 |
 | M23 | [Organización (equipo y legajo)](#m23) | P2 | 🟩 | IN_PROGRESS | `dossier`, `membership` | 7 | 9 | 6 | 12 | 8 | 0 |
-| M24 | [N5 Liquidaciones de la Red](#m24) | P2 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 5 | 10 | 0 | 0 |
+| M24 | [N5 Liquidaciones de la Red](#m24) | P2 | 🟩 | IN_PROGRESS | — (sin código) | — | 2 | 5 | 10 | 0 | 0 |
 | M25 | [N6 Social](#m25) | P2 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 6 | 12 | 0 | 0 |
 | M26 | [Descubrimiento en Explorer](#m26) | P2 | 🟩 | NOT_STARTED | `explorer` | 5 | 2 | 4 | 8 | 0 | 0 |
 | M27 | [Reportes](#m27) | P3 | 🟩 | IMPLEMENTED | `reports`, `analytics`, `audit`, `auditoria` | 8 | 9 | 5 | 11 | 0 | 0 |
@@ -51,7 +51,7 @@ Este documento no aprueba nada: refleja lo que dicen los SPEC y dónde está el 
 | M30 | [Negocios (tenancy)](#m30) | P3 | 🟩 | IMPLEMENTED | `negocio`, `business-context` | 9 | 10 | 5 | 11 | 0 | 0 |
 | M31 | [Integraciones](#m31) | P3 | 🟩 | IN_PROGRESS | `payments`, `arca` | 12 | 8 | 4 | 10 | 0 | 0 |
 | M32 | [Workflow / BPM](#m32) | P3 | 🟩 | NOT_STARTED | — (sin código) | — | 3 | 6 | 6 | 0 | 0 |
-| M33 | [Contabilidad](#m33) | P3 | 🟩 | IN_PROGRESS | `customers`, `cuenta-corriente` | 2 | 9 | 8 | 31 | 0 | 0 |
+| M33 | [Contabilidad](#m33) | P3 | 🟩 | IN_PROGRESS | `customers`, `cuenta-corriente` | 3 | 9 | 8 | 31 | 0 | 0 |
 | M34 | [N7 Reputación](#m34) | P3 | 🟩 | IN_PROGRESS | `orders` | 8 | 2 | 5 | 9 | 0 | 0 |
 | M35 | [N10 Impulsa](#m35) | P3 | 🟩 | NOT_STARTED | — (sin código) | — | 2 | 6 | 9 | 0 | 0 |
 | M36 | [Event logs de la Red](#m36) | P3 | ↪ | IN_PROGRESS | `process-intelligence` | 7 | 1 | 1 | 3 | 0 | 0 |
@@ -97,7 +97,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M01
 
-**Pedidos** · Ambos · P0 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-ORD-001_Orders_v0.1.md`
+**Pedidos** · Ambos · P0 · Fuente: `SPEC-ORD-001_Orders_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -117,22 +117,22 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 | UC-ORD-01.V2 |  |  | error | producto sin precio o no disponible → 400 | — |
 | UC-ORD-01.V3 |  |  | alternativa | pago después de los 30 minutos → igual se crea (el cliente pagó) | — |
 | UC-ORD-01.V4 |  |  | idempotencia | webhook repetido → el mismo pedido (`created: false`) | — |
-| UC-ORD-02.V0 | Aceptar |  | principal | El equipo acepta con 20 minutos de preparación y se reserva el stock | `apps\api\src\orders\orders.procesos.spec.ts` |
-| UC-ORD-02.V1 |  |  | error | Sin stock libre → 400 «Stock insuficiente…» | `apps\api\src\orders\orders.procesos.spec.ts` |
-| UC-ORD-02.V2 |  |  | error | otro usuario lo movió antes → 400 «ya fue gestionado…» | `apps\api\src\orders\orders.procesos.spec.ts` |
-| UC-ORD-02.V3 |  |  | error | minutos de preparación en otro paso → 400 | `apps\api\src\orders\orders.procesos.spec.ts` |
-| UC-ORD-02.X* | | | transversal | X04, X06 | `apps\api\src\orders\orders.procesos.spec.ts` |
-| UC-ORD-03.V0 | Rechazar |  | principal | El equipo rechaza con motivo y se encola el reembolso | `apps\api\src\orders\orders.procesos.spec.ts` |
-| UC-ORD-03.V1 |  |  | error | Ya no está en RECIBIDO → 409 | `apps\api\src\orders\orders.procesos.spec.ts` |
-| UC-ORD-04.V0 | Pedir un cambio |  | principal | El equipo explica qué falta; el cliente tiene 24 horas | `apps\api\src\orders\orders.procesos.spec.ts` |
-| UC-ORD-04.V1 |  |  | error | Ya aceptado → 409 «Solo se puede pedir un cambio o rechazar…» | `apps\api\src\orders\orders.procesos.spec.ts` |
-| UC-ORD-04.X* | | | transversal | X06 | `apps\api\src\orders\orders.procesos.spec.ts` |
+| UC-ORD-02.V0 | Aceptar |  | principal | El equipo acepta con 20 minutos de preparación y se reserva el stock | `orders.procesos.spec.ts` |
+| UC-ORD-02.V1 |  |  | error | Sin stock libre → 400 «Stock insuficiente…» | `orders.procesos.spec.ts` |
+| UC-ORD-02.V2 |  |  | error | otro usuario lo movió antes → 400 «ya fue gestionado…» | `orders.procesos.spec.ts` |
+| UC-ORD-02.V3 |  |  | error | minutos de preparación en otro paso → 400 | `orders.procesos.spec.ts` |
+| UC-ORD-02.X* | | | transversal | X04, X06 | `orders.procesos.spec.ts` |
+| UC-ORD-03.V0 | Rechazar |  | principal | El equipo rechaza con motivo y se encola el reembolso | `orders.procesos.spec.ts` |
+| UC-ORD-03.V1 |  |  | error | Ya no está en RECIBIDO → 409 | `orders.procesos.spec.ts` |
+| UC-ORD-04.V0 | Pedir un cambio |  | principal | El equipo explica qué falta; el cliente tiene 24 horas | `orders.procesos.spec.ts` |
+| UC-ORD-04.V1 |  |  | error | Ya aceptado → 409 «Solo se puede pedir un cambio o rechazar…» | `orders.procesos.spec.ts` |
+| UC-ORD-04.X* | | | transversal | X06 | `orders.procesos.spec.ts` |
 | UC-ORD-05.V0 | Vencer |  | principal | Pasaron 3 minutos sin respuesta → RECHAZADO y reembolso | — |
 | UC-ORD-05.V1 |  |  | alternativa | Cambio sin respuesta en 24 h → CANCELADO y reembolso | — |
-| UC-ORD-06.V0 | Preparar y entregar en el local |  | principal | CONFIRMADO → LISTO → ENTREGADO; sale el stock y nace la venta | `apps\api\src\orders\orders.procesos.spec.ts` |
-| UC-ORD-06.V1 |  |  | error | Paso inválido → 400 con el estado actual | `apps\api\src\orders\orders.procesos.spec.ts` |
+| UC-ORD-06.V0 | Preparar y entregar en el local |  | principal | CONFIRMADO → LISTO → ENTREGADO; sale el stock y nace la venta | `orders.procesos.spec.ts` |
+| UC-ORD-06.V1 |  |  | error | Paso inválido → 400 con el estado actual | `orders.procesos.spec.ts` |
 | UC-ORD-07.V0 | Envío |  | principal | LISTO → ASIGNADO (FUL) → EN_CAMINO → ENTREGADO por el repartidor | — |
-| UC-ORD-07.V1 |  |  | error | El equipo intenta EN_CAMINO en un envío → 400 «asignale un repartidor…» | `apps\api\src\orders\orders.procesos.spec.ts` |
+| UC-ORD-07.V1 |  |  | error | El equipo intenta EN_CAMINO en un envío → 400 «asignale un repartidor…» | `orders.procesos.spec.ts` |
 | UC-ORD-08.V0 | Entrega fallida |  | principal | EN_CAMINO → ENTREGA_FALLIDA; el stock vuelve reservado | — |
 | UC-ORD-08.V1 |  |  | alternativa | Se reasigna, se retira o se cancela | — |
 | UC-ORD-09.V0 | Cancelar (negocio) |  | principal | Libera la reserva, devuelve lo que salió, encola el reembolso | — |
@@ -140,8 +140,8 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 | UC-ORD-09.V2 |  |  | idempotencia | cancelar dos veces → 200 sin mover stock | — |
 | UC-ORD-10.V0 | Cancelar (cliente) |  | principal | Antes de la aceptación | — |
 | UC-ORD-10.V1 |  |  | error | Después → 409 | — |
-| UC-ORD-11.V0 | Aceptar el cambio |  | principal | Vuelve a RECIBIDO con 3 minutos nuevos | `apps\api\src\orders\orders.procesos.spec.ts` |
-| UC-ORD-11.V1 |  |  | error | Ya no espera respuesta → 409 | `apps\api\src\orders\orders.procesos.spec.ts` |
+| UC-ORD-11.V0 | Aceptar el cambio |  | principal | Vuelve a RECIBIDO con 3 minutos nuevos | `orders.procesos.spec.ts` |
+| UC-ORD-11.V1 |  |  | error | Ya no espera respuesta → 409 | `orders.procesos.spec.ts` |
 | UC-ORD-12.V0 | Pausar |  | principal | 30 minutos sin pedidos nuevos | — |
 | UC-ORD-12.V1 |  |  | alternativa | 0 minutos la levanta | — |
 | UC-ORD-13.V0 | Valorar |  | principal | Pedido ENTREGADO → una valoración | — |
@@ -174,7 +174,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M02
 
-**Identidad y acceso** · Ambos · P0 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-IAM-001_Identity_Access_v0.1.md`
+**Identidad y acceso** · Ambos · P0 · Fuente: `SPEC-IAM-001_Identity_Access_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -255,7 +255,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M03
 
-**Arquitectura y contrato de eventos** · Transversal · P0 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-RED-000_Arquitectura_Red_v0.1.md`
+**Arquitectura y contrato de eventos** · Transversal · P0 · Fuente: `SSD-RED-000_Arquitectura_Red_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -279,7 +279,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M04
 
-**Identidad única** · Ambos · P0 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-IAM-002_Identidad_Unica_v0.1.md`
+**Identidad única** · Ambos · P0 · Fuente: `SSD-IAM-002_Identidad_Unica_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -309,7 +309,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M05
 
-**N1 Perfiles de la Red** · App Cliente · P0 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-PRF-001_Perfiles_Red_v0.1.md`
+**N1 Perfiles de la Red** · App Cliente · P0 · Fuente: `SSD-PRF-001_Perfiles_Red_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -363,7 +363,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M06
 
-**N3 Colaboraciones** · Ambos · P0 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-COL-001_Colaboraciones_v0.1.md`
+**N3 Colaboraciones** · Ambos · P0 · Fuente: `SSD-COL-001_Colaboraciones_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -413,7 +413,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M07
 
-**Caja** · Panel · P1 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-CASH-001_Cash_Management_v0.1.md`
+**Caja** · Panel · P1 · Fuente: `SPEC-CASH-001_Cash_Management_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -432,33 +432,33 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 | Variante | Caso | Proceso | Tipo | Escenario | Test |
 |---|---|---|---|---|---|
-| UC-CASH-01.V0 | Abrir la caja | CASH-P01 | principal | Monto inicial > 0 → sesión abierta | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
-| UC-CASH-01.V1 |  |  | error | Ya abierta → 409 | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
-| UC-CASH-01.V2 |  |  | error | caja no configurada → 404 | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
+| UC-CASH-01.V0 | Abrir la caja | CASH-P01 | principal | Monto inicial > 0 → sesión abierta | `cash-register.procesos.spec.ts` |
+| UC-CASH-01.V1 |  |  | error | Ya abierta → 409 | `cash-register.procesos.spec.ts` |
+| UC-CASH-01.V2 |  |  | error | caja no configurada → 404 | `cash-register.procesos.spec.ts` |
 | UC-CASH-01.V3 |  |  | permiso | sin permiso → 403 | — |
-| UC-CASH-01 | | | fuera del SPEC | Reglas del caso que §14 no lista (ver el título de cada test) | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
-| UC-CASH-02.V0 | Registrar gasto, egreso o ingreso | CASH-P02 | principal | Tipo, monto, descripción → movimiento | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
-| UC-CASH-02.V1 |  |  | error | Sin sesión → 400 | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
-| UC-CASH-02.V2 |  |  | error | en arqueo → 400 | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
+| UC-CASH-01 | | | fuera del SPEC | Reglas del caso que §14 no lista (ver el título de cada test) | `cash-register.procesos.spec.ts` |
+| UC-CASH-02.V0 | Registrar gasto, egreso o ingreso | CASH-P02 | principal | Tipo, monto, descripción → movimiento | `cash-register.procesos.spec.ts` |
+| UC-CASH-02.V1 |  |  | error | Sin sesión → 400 | `cash-register.procesos.spec.ts` |
+| UC-CASH-02.V2 |  |  | error | en arqueo → 400 | `cash-register.procesos.spec.ts` |
 | UC-CASH-02.V3 |  |  | error | monto ≤ 0 → 400 | — |
-| UC-CASH-02 | | | fuera del SPEC | Reglas del caso que §14 no lista (ver el título de cada test) | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
-| UC-CASH-02.X* | | | transversal | X05 | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
+| UC-CASH-02 | | | fuera del SPEC | Reglas del caso que §14 no lista (ver el título de cada test) | `cash-register.procesos.spec.ts` |
+| UC-CASH-02.X* | | | transversal | X05 | `cash-register.procesos.spec.ts` |
 | UC-CASH-03.V0 | Registrar retiro | CASH-P02 | principal | Igual con `CASH_WITHDRAW` | — |
 | UC-CASH-03.V1 |  |  | permiso | Sin permiso → 403 | — |
 | UC-CASH-04.V0 | Ver la sesión en curso | CASH-P09 | principal | Estado, KPIs y movimientos | — |
 | UC-CASH-04.V1 |  |  | alternativa | Caja cerrada → invitación a abrir | — |
 | UC-CASH-05.V0 | Hacer el arqueo | CASH-P05 | principal | Entrante + contado → diferencia | — |
-| UC-CASH-05.V1 |  |  | error | Entrante = saliente → 400 | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
-| UC-CASH-05.V2 |  |  | aislamiento | entrante de otro negocio → 404 | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
-| UC-CASH-05 | | | fuera del SPEC | Reglas del caso que §14 no lista (ver el título de cada test) | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
+| UC-CASH-05.V1 |  |  | error | Entrante = saliente → 400 | `cash-register.procesos.spec.ts` |
+| UC-CASH-05.V2 |  |  | aislamiento | entrante de otro negocio → 404 | `cash-register.procesos.spec.ts` |
+| UC-CASH-05 | | | fuera del SPEC | Reglas del caso que §14 no lista (ver el título de cada test) | `cash-register.procesos.spec.ts` |
 | UC-CASH-06.V0 | Autorizar diferencia | CASH-P06 | principal | Credenciales del autorizador → arqueo autorizado | — |
 | UC-CASH-06.V1 |  |  | permiso | Credenciales inválidas, auto-autorización o sin permiso → rechazo | — |
 | UC-CASH-06.V2 |  |  | error | ya autorizado → 400 | — |
 | UC-CASH-07.V0 | Rechazar diferencia y pedir nuevo conteo | CASH-P06 | principal | Motivo → sesión vuelve a OPEN | — |
-| UC-CASH-08.V0 | Cerrar la caja | CASH-P07 | principal | Con arqueo válido → cerrada | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
-| UC-CASH-08.V1 |  |  | error | Sin arqueo → 400 | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
-| UC-CASH-08.V2 |  |  | error | diferencia sin autorizar → 400 | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
-| UC-CASH-08 | | | fuera del SPEC | Reglas del caso que §14 no lista (ver el título de cada test) | `apps\api\src\cash-register\cash-register.procesos.spec.ts` |
+| UC-CASH-08.V0 | Cerrar la caja | CASH-P07 | principal | Con arqueo válido → cerrada | `cash-register.procesos.spec.ts` |
+| UC-CASH-08.V1 |  |  | error | Sin arqueo → 400 | `cash-register.procesos.spec.ts` |
+| UC-CASH-08.V2 |  |  | error | diferencia sin autorizar → 400 | `cash-register.procesos.spec.ts` |
+| UC-CASH-08 | | | fuera del SPEC | Reglas del caso que §14 no lista (ver el título de cada test) | `cash-register.procesos.spec.ts` |
 | UC-CASH-09.V0 | Consultar sesiones anteriores | CASH-P09 | principal | Filtro por fecha → lista → detalle | — |
 | UC-CASH-09.V1 |  |  | alternativa | Sin resultados → vacío | — |
 | UC-CASH-10.V0 | Ver detalle de un movimiento | CASH-P09 | principal | Origen, actor, referencia | — |
@@ -510,7 +510,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M08
 
-**Ventas** · Panel · P1 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-SAL-001_Sales_v0.1.md`
+**Ventas** · Panel · P1 · Fuente: `SPEC-SAL-001_Sales_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -573,7 +573,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M09
 
-**Pagos** · Ambos · P1 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-PAY-001_Payments_v0.1.md`
+**Pagos** · Ambos · P1 · Fuente: `SPEC-PAY-001_Payments_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -644,7 +644,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M10
 
-**Inventario** · Panel · P1 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-INV-001_Inventory_v0.1.md` + `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-INV-QR-001_Identificacion_QR_Inventario_v0.1.md` + `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-PINV-001_Separacion_Productos_Inventario_v0.1.md`
+**Inventario** · Panel · P1 · Fuente: `SPEC-INV-001_Inventory_v0.1.md` + `SSD-INV-QR-001_Identificacion_QR_Inventario_v0.1.md` + `SSD-PINV-001_Separacion_Productos_Inventario_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -782,7 +782,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M11
 
-**Catálogo** · Ambos · P1 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-CAT-001_Catalog_v0.1.md` + `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-CAT-FOTO-001_Fotos_de_Productos_v0.1.md`
+**Catálogo** · Ambos · P1 · Fuente: `SPEC-CAT-001_Catalog_v0.1.md` + `SSD-CAT-FOTO-001_Fotos_de_Productos_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -896,7 +896,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M12
 
-**N4 Atribución** · Ambos · P1 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-ATR-001_Atribucion_v0.1.md`
+**N4 Atribución** · Ambos · P1 · Fuente: `SSD-ATR-001_Atribucion_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -935,7 +935,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M14
 
-**N2 Creadores** · Ambos · P1 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-CRE-001_Creadores_v0.1.md`
+**N2 Creadores** · Ambos · P1 · Fuente: `SSD-CRE-001_Creadores_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1011,7 +1011,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M15
 
-**N9 Comisiones de vendedores (ERP)** · Panel · P1 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-SCM-001_Comisiones_Vendedores_v0.1.md`
+**N9 Comisiones de vendedores (ERP)** · Panel · P1 · Fuente: `SSD-SCM-001_Comisiones_Vendedores_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1035,7 +1035,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M16
 
-**N8 Trabajo** · Ambos · P1 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-JOB-001_Trabajo_v0.1.md`
+**N8 Trabajo** · Ambos · P1 · Fuente: `SSD-JOB-001_Trabajo_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1058,7 +1058,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M17
 
-**Compras y proveedores** · Panel · P2 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-PROC-001_Procurement_v0.1.md`
+**Compras y proveedores** · Panel · P2 · Fuente: `SPEC-PROC-001_Procurement_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1151,7 +1151,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M18
 
-**Mensajería** · Ambos · P2 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-MSG-001_Messaging_v0.1.md`
+**Mensajería** · Ambos · P2 · Fuente: `SPEC-MSG-001_Messaging_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1216,7 +1216,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M19
 
-**Clientes** · Panel · P2 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-CUS-001_Customers_v0.1.md`
+**Clientes** · Panel · P2 · Fuente: `SPEC-CUS-001_Customers_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1259,7 +1259,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M20
 
-**Carrito y checkout** · App Cliente · P2 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-CHK-001_Cart_Checkout_v0.1.md`
+**Carrito y checkout** · App Cliente · P2 · Fuente: `SPEC-CHK-001_Cart_Checkout_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1321,7 +1321,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M21
 
-**Entregas** · Ambos · P2 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-FUL-001_Fulfillment_v0.1.md`
+**Entregas** · Ambos · P2 · Fuente: `SPEC-FUL-001_Fulfillment_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1379,7 +1379,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M22
 
-**Process Intelligence** · Panel · P2 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-PI-001_Process_Intelligence_v0.1.md`
+**Process Intelligence** · Panel · P2 · Fuente: `SPEC-PI-001_Process_Intelligence_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1406,7 +1406,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M23
 
-**Organización (equipo y legajo)** · Panel · P2 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-ORG-001_Organization_v0.1.md`
+**Organización (equipo y legajo)** · Panel · P2 · Fuente: `SPEC-ORG-001_Organization_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1452,7 +1452,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M24
 
-**N5 Liquidaciones de la Red** · Ambos · P2 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-STL-001_Liquidaciones_Red_v0.1.md`
+**N5 Liquidaciones de la Red** · Ambos · P2 · Fuente: `SSD-STL-001_Liquidaciones_Red_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1474,7 +1474,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M25
 
-**N6 Social** · App Cliente · P2 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-SOC-001_Social_v0.1.md`
+**N6 Social** · App Cliente · P2 · Fuente: `SSD-SOC-001_Social_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1498,7 +1498,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M26
 
-**Descubrimiento en Explorer** · App Cliente · P2 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-EXP-RED-001_Descubrimiento_Red_v0.1.md`
+**Descubrimiento en Explorer** · App Cliente · P2 · Fuente: `SSD-EXP-RED-001_Descubrimiento_Red_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1518,7 +1518,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M27
 
-**Reportes** · Panel · P3 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-RPT-001_Reporting_Analytics_v0.1.md`
+**Reportes** · Panel · P3 · Fuente: `SPEC-RPT-001_Reporting_Analytics_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1548,7 +1548,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M28
 
-**Facturación y fiscal** · Panel · P3 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-BIL-001_Billing_Fiscal_Documents_v0.1.md`
+**Facturación y fiscal** · Panel · P3 · Fuente: `SPEC-BIL-001_Billing_Fiscal_Documents_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1579,7 +1579,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M29
 
-**Plataforma (admin)** · Plataforma · P3 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-PLT-001_Platform_Administration_v0.1.md`
+**Plataforma (admin)** · Plataforma · P3 · Fuente: `SPEC-PLT-001_Platform_Administration_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1606,7 +1606,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M30
 
-**Negocios (tenancy)** · Plataforma · P3 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-TEN-001_Business_Tenancy_v0.1.md`
+**Negocios (tenancy)** · Plataforma · P3 · Fuente: `SPEC-TEN-001_Business_Tenancy_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1637,7 +1637,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M31
 
-**Integraciones** · Panel · P3 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-INT-001_Integrations_v0.1.md`
+**Integraciones** · Panel · P3 · Fuente: `SPEC-INT-001_Integrations_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1665,7 +1665,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M32
 
-**Workflow / BPM** · Panel · P3 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-BPM-001_Workflow_BPM_v0.1.md`
+**Workflow / BPM** · Panel · P3 · Fuente: `SPEC-BPM-001_Workflow_BPM_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1684,7 +1684,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M33
 
-**Contabilidad** · Panel · P3 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SPEC-ACC-001_Accounting_v0.1.md` + SSD-CTA-001 §7, §8, §10 y §11 (cuenta corriente: reglas para fiar, OR-B4-082; sin catálogo §13)
+**Contabilidad** · Panel · P3 · Fuente: `SPEC-ACC-001_Accounting_v0.1.md` + SSD-CTA-001 §7, §8, §10 y §11 (cuenta corriente: reglas para fiar, OR-B4-082; sin catálogo §13)
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1734,7 +1734,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M34
 
-**N7 Reputación** · Ambos · P3 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-REP-001_Reputacion_v0.1.md`
+**N7 Reputación** · Ambos · P3 · Fuente: `SSD-REP-001_Reputacion_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1755,7 +1755,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M35
 
-**N10 Impulsa** · Ambos · P3 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-BST-001_Impulsa_v0.1.md`
+**N10 Impulsa** · Ambos · P3 · Fuente: `SSD-BST-001_Impulsa_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1790,7 +1790,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M37
 
-**Cupones de creador y premios** · Ambos · P3 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-OFF-LOY-RED-001_Cupones_y_Premios_v0.1.md`
+**Cupones de creador y premios** · Ambos · P3 · Fuente: `SSD-OFF-LOY-RED-001_Cupones_y_Premios_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1828,7 +1828,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M39
 
-**Alta rápida de productos (foto, sugerencia, código y QR)** · Panel · P1 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-CAT-ALTA-001_Alta_Rapida_Productos_v0.1.md`
+**Alta rápida de productos (foto, sugerencia, código y QR)** · Panel · P1 · Fuente: `SSD-CAT-ALTA-001_Alta_Rapida_Productos_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1867,7 +1867,7 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 ### M40
 
-**Carga desde documentos del proveedor (foto de la factura → compra, control y stock)** · Panel · P1 · Fuente: `docs\WAPSELL-DOCUMENTATION\06-SPECIFICATIONS\DRAFTS\DOMAIN-SPECS\SSD-PROC-DOC-001_Carga_Desde_Documentos_v0.1.md`
+**Carga desde documentos del proveedor (foto de la factura → compra, control y stock)** · Panel · P1 · Fuente: `SSD-PROC-DOC-001_Carga_Desde_Documentos_v0.1.md`
 
 | Proceso | Nombre | Detalle | Actor | Estado (SPEC) | BPMN |
 |---|---|---|---|---|---|
@@ -1942,20 +1942,20 @@ Se lee el código como fuente del AS-IS (CLAUDE.md). Ninguna se corrige en este 
 
 | Variante | Caso | Proceso | Tipo | Escenario | Test |
 |---|---|---|---|---|---|
-| UC-OFF-01.V0 | Crear una oferta | P-OFF-01 | principal | Oferta por productos con porcentaje o precio, o por categoría con porcentaje; queda auditada (OFERTA_CREADA) | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
-| UC-OFF-01.V1 |  |  | error | Productos y categoría a la vez, o ninguno → 400 «Elegí los productos o una categoría.» | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
-| UC-OFF-01.V2 |  |  | error | Porcentaje sin descuento → 400 «Indicá el porcentaje de descuento.» | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
-| UC-OFF-01.V3 |  |  | error | Precio sin precio de oferta → 400 «Indicá el precio de oferta.» | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
-| UC-OFF-01.V4 |  |  | error | Categoría con precio → 400 «Una oferta por categoría va con porcentaje, no con un precio.» | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
-| UC-OFF-01.V5 |  |  | error | Termina antes de empezar → 400 «La oferta termina antes de empezar.» | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
-| UC-OFF-01.V6 |  |  | error | Días que ya pasaron → 400 «Esa oferta ya habría terminado…» | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
-| UC-OFF-01.V7 |  |  | aislamiento | Categoría de otro negocio o inexistente → 404 «Categoría no encontrada» | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
-| UC-OFF-01.V8 |  |  | aislamiento | Producto inexistente, inactivo o de otro negocio → 404 «Algún producto no existe o está inactivo.» | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
-| UC-OFF-01.V9 |  |  | error | Precio de oferta mayor o igual al de lista → 400 «El precio de oferta tiene que ser menor…» | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
-| UC-OFF-01 | | | fuera del SPEC | Reglas del caso que §14 no lista (ver el título de cada test) | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
-| UC-OFF-02.V0 | Terminar una oferta | P-OFF-02 | principal | La oferta queda terminada ahora y auditada (OFERTA_TERMINADA) | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
-| UC-OFF-02.V1 |  |  | aislamiento | Oferta de otro negocio o inexistente → 404 «Oferta no encontrada» | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
-| UC-OFF-02.V2 |  |  | error | Ya terminada → 409 «Esa oferta ya terminó.» | `apps\api\src\offers\offers.controller.procesos.spec.ts` |
+| UC-OFF-01.V0 | Crear una oferta | P-OFF-01 | principal | Oferta por productos con porcentaje o precio, o por categoría con porcentaje; queda auditada (OFERTA_CREADA) | `offers.controller.procesos.spec.ts` |
+| UC-OFF-01.V1 |  |  | error | Productos y categoría a la vez, o ninguno → 400 «Elegí los productos o una categoría.» | `offers.controller.procesos.spec.ts` |
+| UC-OFF-01.V2 |  |  | error | Porcentaje sin descuento → 400 «Indicá el porcentaje de descuento.» | `offers.controller.procesos.spec.ts` |
+| UC-OFF-01.V3 |  |  | error | Precio sin precio de oferta → 400 «Indicá el precio de oferta.» | `offers.controller.procesos.spec.ts` |
+| UC-OFF-01.V4 |  |  | error | Categoría con precio → 400 «Una oferta por categoría va con porcentaje, no con un precio.» | `offers.controller.procesos.spec.ts` |
+| UC-OFF-01.V5 |  |  | error | Termina antes de empezar → 400 «La oferta termina antes de empezar.» | `offers.controller.procesos.spec.ts` |
+| UC-OFF-01.V6 |  |  | error | Días que ya pasaron → 400 «Esa oferta ya habría terminado…» | `offers.controller.procesos.spec.ts` |
+| UC-OFF-01.V7 |  |  | aislamiento | Categoría de otro negocio o inexistente → 404 «Categoría no encontrada» | `offers.controller.procesos.spec.ts` |
+| UC-OFF-01.V8 |  |  | aislamiento | Producto inexistente, inactivo o de otro negocio → 404 «Algún producto no existe o está inactivo.» | `offers.controller.procesos.spec.ts` |
+| UC-OFF-01.V9 |  |  | error | Precio de oferta mayor o igual al de lista → 400 «El precio de oferta tiene que ser menor…» | `offers.controller.procesos.spec.ts` |
+| UC-OFF-01 | | | fuera del SPEC | Reglas del caso que §14 no lista (ver el título de cada test) | `offers.controller.procesos.spec.ts` |
+| UC-OFF-02.V0 | Terminar una oferta | P-OFF-02 | principal | La oferta queda terminada ahora y auditada (OFERTA_TERMINADA) | `offers.controller.procesos.spec.ts` |
+| UC-OFF-02.V1 |  |  | aislamiento | Oferta de otro negocio o inexistente → 404 «Oferta no encontrada» | `offers.controller.procesos.spec.ts` |
+| UC-OFF-02.V2 |  |  | error | Ya terminada → 409 «Esa oferta ya terminó.» | `offers.controller.procesos.spec.ts` |
 | UC-LOY-01.V0 | Crear o editar una regla de fidelización | P-LOY-01 | principal | Regla guardada | — |
 | UC-LOY-01.V1 |  |  | error | Regla inexistente → 404 | — |
 | UC-LOY-01.V2 |  |  | error | Familia, subfamilia, tipo o subtipo inexistente → 404 | — |
