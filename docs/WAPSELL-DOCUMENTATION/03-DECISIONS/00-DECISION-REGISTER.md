@@ -2057,7 +2057,11 @@ option, and answered: «sí, apruebo las cinco, empezá con los perfiles nuevos�
 - **D-PRO-05 A:** no new permissions for now.
 - **D-PRO-06 A:** limiting a profile to a branch comes with branches (SSD-SUC-001).
 
-How the first one is built, 15 profiles that only use today's permissions:
+The same day the Owner asked «No hay más perfiles o roles que se podrían hacer ?», was shown six more that today's permissions allow,
+and answered: «sí, sumá los seis perfiles al mismo borrador». They are Responsable de cobranzas, Encargado de devoluciones,
+Coordinador de entregas, Responsable de inventario, Responsable de creadores and Contador externo.
+
+How the first one is built, 21 profiles that only use today's permissions:
 
 - **Franquicia and Holding** offer them, since Franquicia already promises «Roles a medida». Negocio and Cadena keep the 8
   templates. This mapping is the implementer's reading of D-PRO-02 C and the Owner can change it.

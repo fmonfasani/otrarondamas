@@ -6,10 +6,10 @@ import { ROLE_TEMPLATES } from './role-templates';
 describe('ready-made profiles (OR-B4-087)', () => {
   const of = (codigo: string) => new Set<string>(profileOf(codigo)?.permisos);
 
-  it('are the 15 that today’s permissions allow, apart from the 8 templates', () => {
-    expect(ROLE_LIBRARY).toHaveLength(15);
+  it('are the 21 that today’s permissions allow, apart from the 8 templates', () => {
+    expect(ROLE_LIBRARY).toHaveLength(21);
     const codes = [...ROLE_TEMPLATES, ...ROLE_LIBRARY].map((p) => p.codigo);
-    expect(new Set(codes).size).toBe(23);
+    expect(new Set(codes).size).toBe(29);
     for (const family of FAMILIES)
       expect(ROLE_LIBRARY.some((p) => p.familia === family)).toBe(true);
   });
@@ -33,6 +33,7 @@ describe('ready-made profiles (OR-B4-087)', () => {
       'ANALISTA_DE_NEGOCIO',
       'ANALISTA_DE_INVENTARIO',
       'ADMINISTRADOR_DE_REPORTES',
+      'CONTADOR_EXTERNO',
     ]) {
       for (const p of of(codigo)) expect(p).toMatch(/_VIEW(_OWN|_ALL)?$/);
     }
@@ -49,6 +50,11 @@ describe('ready-made profiles (OR-B4-087)', () => {
     expect(sensitive('ATENCION_AL_CLIENTE')).toEqual([]);
     expect(sensitive('GESTOR_DE_PRECIOS')).toEqual(['PRICING_CHANGE']);
     expect(of('ADMINISTRADOR_DE_CAJA').has('SALES_CREATE')).toBe(false);
+    expect(sensitive('CONTADOR_EXTERNO')).toEqual([]);
+    // Giving money back and adding to a debt stay in different hands.
+    expect(of('ENCARGADO_DE_DEVOLUCIONES').has('RECEIVABLES_MANAGE')).toBe(false);
+    expect(of('RESPONSABLE_DE_COBRANZAS').has('PAYMENTS_REFUND')).toBe(false);
+    expect(of('RESPONSABLE_DE_INVENTARIO').has('CATALOG_MANAGE')).toBe(false);
   });
 
   it('come with Franquicia and Holding; the templates and designed roles with any plan', () => {

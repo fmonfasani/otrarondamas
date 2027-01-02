@@ -24,7 +24,7 @@ export interface RoleCatalog {
 
 /**
  * OR-B4-084: the catalogue with the Business's stored roles as more columns. The ready-made
- * profiles are not columns, they would be 15 more: they are listed apart (profilesByFamily).
+ * profiles are not columns, they would be 21 more: they are listed apart (profilesByFamily).
  */
 export function withStoredRoles(
   catalog: RoleCatalog,

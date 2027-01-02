@@ -71,6 +71,19 @@ Todos suman `AUDIT_VIEW_OWN`.
 - El Gestor de Catálogo corrige productos y no los da de alta, porque el alta fija un precio y pide `PRICING_CHANGE`.
 - La familia «Inteligencia» se muestra como «Análisis».
 
+**Seis más, pedidos por el Owner el 2027-01-02 (OR-B4-087).** Con ellos son 21:
+
+| Familia | Perfil | Permisos |
+|---|---|---|
+| Operaciones | Responsable de Cobranzas | `CUSTOMERS_VIEW`, `SALES_VIEW`, `RECEIVABLES_VIEW`, `RECEIVABLES_MANAGE`, `PAYMENTS_VIEW`, `PAYMENTS_REGISTER` |
+| Operaciones | Encargado de Devoluciones | `SALES_VIEW`, `CUSTOMERS_VIEW`, `CATALOG_VIEW`, `RETURNS_VIEW`, `RETURNS_RECEIVE`, `REFUNDS_MANAGE`, `PAYMENTS_VIEW`, `PAYMENTS_REFUND` |
+| Operaciones | Coordinador de Entregas | `ORDERS_VIEW`, `ORDERS_MANAGE`, `CUSTOMERS_VIEW`, `COURIER_PAYOUTS`, `MESSAGING_USE` |
+| Operaciones | Responsable de Inventario | `CATALOG_VIEW`, `INVENTORY_VIEW`, `INVENTORY_ADJUST` |
+| Comercial | Responsable de Creadores | `CATALOG_VIEW`, `CREATORS_VIEW`, `CREATORS_MANAGE`, `ATTRIBUTION_VIEW`, `ATTRIBUTION_MANAGE` |
+| Análisis | Contador Externo | `SALES_VIEW`, `RETURNS_VIEW`, `PURCHASES_VIEW`, `PAYMENTS_VIEW`, `CASH_VIEW`, `RECEIVABLES_VIEW`, `REPORTS_VIEW` |
+
+El Encargado de Devoluciones no las inicia: eso pide `SALES_CREATE` y lo hace quien vende.
+
 ## 4. Combinar perfiles
 
 - Una persona puede tener más de un perfil y recibe **la suma** de sus permisos. No hay perfiles que resten: «no poder» siempre gana por no estar en ninguno.
