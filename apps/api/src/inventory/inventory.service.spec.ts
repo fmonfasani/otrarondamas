@@ -157,3 +157,86 @@ describe('InventoryService.returnToLots (D-INV-01)', () => {
     expect(tx.movimientoStock.create).not.toHaveBeenCalled();
   });
 });
+
+describe('InventoryService: purchase commands (D-INV-01, D-PROC-19)', () => {
+  const service = new InventoryService({} as never);
+  const movement = {
+    cause: 'COMPRA' as const,
+    reason: 'Compra',
+    referenceId: 'purchase-a',
+    userId: 'user-a',
+  };
+
+  it('receiveIntoNewLot creates the lot and its ENTRADA movement tied to the reception', async () => {
+    const tx = {
+      lote: { create: jest.fn().mockResolvedValue({ id: 'lot-new' }), updateMany: jest.fn() },
+      movimientoStock: { create: jest.fn().mockResolvedValue({ id: 'm' }) },
+    };
+    const lot = await service.receiveIntoNewLot(
+      tx,
+      'company-a',
+      {
+        productId: 'product-a',
+        lotNumber: 'R-12',
+        expiry: null,
+        quantity: 6,
+        unitCost: 100,
+        receptionId: 'reception-a',
+      },
+      movement,
+    );
+    expect(lot).toEqual({ id: 'lot-new' });
+    expect(tx.lote.create).toHaveBeenCalledWith({
+      data: {
+        businessId: 'company-a',
+        productoId: 'product-a',
+        numeroLote: 'R-12',
+        vencimiento: null,
+        cantidad: 6,
+      },
+    });
+    expect(tx.movimientoStock.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        loteId: 'lot-new',
+        tipoMovimiento: 'ENTRADA',
+        causa: 'COMPRA',
+        recepcionCompraId: 'reception-a',
+        costoUnitario: 100,
+      }),
+    });
+  });
+
+  it('takeFromLots claims the chosen lot and refuses a short or foreign one', async () => {
+    const ok = {
+      lote: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      movimientoStock: { create: jest.fn().mockResolvedValue({ id: 'm' }) },
+    };
+    const entry = { productId: 'product-a', lotId: 'lot-1', quantity: 2, unitCost: 100 };
+    const back = { ...movement, cause: 'DEVOLUCION' as const, reason: 'Devolucion' };
+    await service.takeFromLots(ok, 'company-a', [entry], back);
+    expect(ok.lote.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'lot-1',
+        businessId: 'company-a',
+        productoId: 'product-a',
+        cantidad: { gte: 2 },
+      },
+      data: { cantidad: { decrement: 2 } },
+    });
+    expect(ok.movimientoStock.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tipoMovimiento: 'SALIDA',
+        causa: 'DEVOLUCION',
+        loteId: 'lot-1',
+      }),
+    });
+    const short = {
+      lote: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      movimientoStock: { create: jest.fn() },
+    };
+    await expect(service.takeFromLots(short, 'company-a', [entry], back)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(short.movimientoStock.create).not.toHaveBeenCalled();
+  });
+});

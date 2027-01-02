@@ -506,12 +506,7 @@ export class InventoryService {
     tx: LotWriter,
     companyId: string,
     entries: ReadonlyArray<LotReturn>,
-    movement: {
-      cause: CausaMovimiento;
-      reason: string;
-      referenceId: string;
-      userId: string | null;
-    },
+    movement: MovementNote,
   ): Promise<void> {
     for (const entry of entries) {
       if (!(entry.quantity > 0)) continue;
@@ -540,6 +535,98 @@ export class InventoryService {
       });
     }
   }
+
+  /**
+   * D-INV-01 A / D-PROC-19 A: a purchase reception creates its lot and its ENTRADA movement here,
+   * in the caller's transaction. Returns the new lot.
+   */
+  async receiveIntoNewLot(
+    tx: LotCreator,
+    companyId: string,
+    entry: {
+      productId: string;
+      lotNumber: string;
+      expiry: Date | null;
+      quantity: Prisma.Decimal | number | string;
+      unitCost: Prisma.Decimal | number | string | null;
+      receptionId: string | null;
+    },
+    movement: MovementNote,
+  ): Promise<{ id: string }> {
+    const lot = await tx.lote.create({
+      data: {
+        businessId: companyId,
+        productoId: entry.productId,
+        numeroLote: entry.lotNumber,
+        vencimiento: entry.expiry,
+        cantidad: entry.quantity,
+      },
+    });
+    await tx.movimientoStock.create({
+      data: {
+        businessId: companyId,
+        productoId: entry.productId,
+        loteId: lot.id,
+        tipoMovimiento: 'ENTRADA',
+        causa: movement.cause,
+        cantidad: entry.quantity,
+        motivo: movement.reason,
+        referenciaId: movement.referenceId,
+        usuarioId: movement.userId,
+        recepcionCompraId: entry.receptionId,
+        costoUnitario: entry.unitCost,
+      },
+    });
+    return lot;
+  }
+
+  /**
+   * D-INV-01 A / D-PROC-19 A: takes quantities out of lots a person chose (a return to the
+   * supplier), with the same conditional claim as deductStock, and writes each SALIDA movement.
+   * A lot without enough units, or of another product or business, aborts the whole operation.
+   */
+  async takeFromLots(
+    tx: LotWriter,
+    companyId: string,
+    entries: ReadonlyArray<{
+      productId: string;
+      lotId: string;
+      quantity: Prisma.Decimal | number | string;
+      unitCost: Prisma.Decimal | number | string | null;
+    }>,
+    movement: MovementNote,
+  ): Promise<void> {
+    for (const entry of entries) {
+      const deduction = await tx.lote.updateMany({
+        where: {
+          id: entry.lotId,
+          businessId: companyId,
+          productoId: entry.productId,
+          cantidad: { gte: entry.quantity },
+        },
+        data: { cantidad: { decrement: entry.quantity } },
+      });
+      if (deduction.count !== 1) {
+        throw new BadRequestException(
+          `Stock insuficiente o lote inválido para el producto ${entry.productId}; corregí manualmente el lote o la cantidad.`,
+        );
+      }
+      await tx.movimientoStock.create({
+        data: {
+          businessId: companyId,
+          productoId: entry.productId,
+          loteId: entry.lotId,
+          tipoMovimiento: 'SALIDA',
+          causa: movement.cause,
+          cantidad: entry.quantity,
+          motivo: movement.reason,
+          referenciaId: movement.referenceId,
+          usuarioId: movement.userId,
+          costoUnitario: entry.unitCost,
+        },
+      });
+    }
+  }
 }
 
 /** One quantity going back into one lot, valued at `unitCost` (ADR-DAT-009). */
@@ -557,4 +644,17 @@ export type LotReturn = {
 export type LotWriter = {
   lote: { updateMany(args: Prisma.LoteUpdateManyArgs): Promise<{ count: number }> };
   movimientoStock: { create(args: Prisma.MovimientoStockCreateArgs): Promise<unknown> };
+};
+
+/** What every stock movement written by a command records besides the quantities. */
+export type MovementNote = {
+  cause: CausaMovimiento;
+  reason: string;
+  referenceId: string;
+  userId: string | null;
+};
+
+/** LotWriter plus creating lots (a purchase reception). */
+export type LotCreator = LotWriter & {
+  lote: { create(args: Prisma.LoteCreateArgs): Promise<{ id: string }> };
 };
