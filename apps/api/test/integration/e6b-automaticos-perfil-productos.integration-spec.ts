@@ -30,9 +30,11 @@ describe('E6b — mensajes automáticos, perfil y productos del cliente', () => 
   let hidden: { id: string };
   let sent = 0;
 
-  // Open one minute a day: closed for the whole test.
+  // Open one minute a day, twelve hours from now (Argentina is UTC-3): closed for the whole test,
+  // whatever time it runs at.
+  const farHour = String((new Date().getUTCHours() - 3 + 12) % 24).padStart(2, '0');
   const closedAllDay = Object.fromEntries(
-    ['0', '1', '2', '3', '4', '5', '6'].map((d) => [d, [['00:00', '00:01']]]),
+    ['0', '1', '2', '3', '4', '5', '6'].map((d) => [d, [[`${farHour}:00`, `${farHour}:01`]]]),
   );
   const customerAuth = () => `Bearer ${signCustomerToken(customer.id, company.id)}`;
   const customerSays = (content: string) =>
