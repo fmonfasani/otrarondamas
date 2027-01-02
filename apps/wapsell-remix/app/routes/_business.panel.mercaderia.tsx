@@ -30,6 +30,7 @@ import type { PriceHistoryLine } from '~/utils/price-history';
 import type { Presentation } from '~/utils/catalog';
 import {
   DESCRIPTION_MAX,
+  IVA_RATES,
   UNITS,
   catalogAbilities,
   categoryLabel,
@@ -715,6 +716,17 @@ function ProductForm({
           <select name="unidadBase" defaultValue={product?.unidadBase ?? 'UNIDAD'}>
             {UNITS.map((unit) => (
               <option key={unit.value} value={unit.value}>{unit.label}</option>
+            ))}
+          </select>
+        </Field>
+        {/* D-CAT-01 A: the IVA rate; saving the form confirms one nobody reviewed yet. */}
+        <Field
+          label="IVA"
+          hint={product && !product.alicuotaIvaRevisada ? 'Sin revisar: confirmala antes de facturar. Al guardar queda revisada.' : 'La alícuota con la que se factura este producto.'}
+        >
+          <select name="alicuotaIva" defaultValue={product?.alicuotaIva ?? 'IVA_21'}>
+            {IVA_RATES.map((rate) => (
+              <option key={rate.value} value={rate.value}>{rate.label}</option>
             ))}
           </select>
         </Field>

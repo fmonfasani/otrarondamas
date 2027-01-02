@@ -39,9 +39,26 @@ export interface Product {
   descripcion: string | null;
   /** OR-B4-046 rule 9: its lots carry an expiry date (FEFO); otherwise they leave in arrival order. */
   controlaVencimiento: boolean;
+  /** D-CAT-01 A: the IVA rate it is invoiced with; 21 % until the business reviews it. */
+  alicuotaIva?: AlicuotaIva;
+  /** Whether a person chose or confirmed the rate. */
+  alicuotaIvaRevisada?: boolean;
   /** Owner 2026-12-25: how many photos it has (the list says «Falta foto» when published without one). */
   _count?: { ProductoFoto: number };
 }
+
+/** D-CAT-01 A: the IVA rates of ARCA's invoices, plus the operations outside IVA. */
+export const IVA_RATES = [
+  { value: 'IVA_21', label: '21 %' },
+  { value: 'IVA_10_5', label: '10,5 %' },
+  { value: 'IVA_27', label: '27 %' },
+  { value: 'IVA_5', label: '5 %' },
+  { value: 'IVA_2_5', label: '2,5 %' },
+  { value: 'IVA_0', label: '0 %' },
+  { value: 'EXENTO', label: 'Exento' },
+  { value: 'NO_GRAVADO', label: 'No gravado' },
+] as const;
+export type AlicuotaIva = (typeof IVA_RATES)[number]['value'];
 
 /** Longest store description the API takes. */
 export const DESCRIPTION_MAX = 2000;
@@ -219,6 +236,13 @@ export function productPayload(
     body.controlaVencimiento = controlaVencimiento;
   }
   if (destacado !== undefined && destacado !== Boolean(options.current?.destacado)) body.destacado = destacado;
+  // D-CAT-01 A: the rate travels when it changes, or to confirm one nobody reviewed yet.
+  const alicuotaIva = text('alicuotaIva');
+  if (alicuotaIva) {
+    if (!IVA_RATES.some((rate) => rate.value === alicuotaIva)) return { ok: false, message: 'Elige la alícuota de IVA.' };
+    const current = options.current;
+    if (!current || alicuotaIva !== current.alicuotaIva || !current.alicuotaIvaRevisada) body.alicuotaIva = alicuotaIva;
+  }
   if (fields.descripcion !== undefined && fields.descripcion !== null) {
     const descripcion = text('descripcion');
     if (descripcion.length > DESCRIPTION_MAX) return { ok: false, message: `La descripción puede tener hasta ${DESCRIPTION_MAX} caracteres.` };

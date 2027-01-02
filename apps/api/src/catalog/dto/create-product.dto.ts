@@ -1,4 +1,4 @@
-import { UnidadBase } from '@prisma/client';
+import { AlicuotaIva, UnidadBase } from '@prisma/client';
 import {
   ArrayMaxSize,
   IsArray,
@@ -117,6 +117,11 @@ export class CreateProductDto {
   @IsOptional()
   @IsBoolean()
   controlaVencimiento?: boolean;
+
+  // D-CAT-01 A: the IVA rate it is invoiced with. Sending it marks it as reviewed by the business.
+  @IsOptional()
+  @IsEnum(AlicuotaIva)
+  alicuotaIva?: AlicuotaIva;
 
   // Rule 12: what the customer reads on the product page.
   @IsOptional()
