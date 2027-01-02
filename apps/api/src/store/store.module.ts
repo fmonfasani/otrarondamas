@@ -6,6 +6,7 @@ import { StoreTransferService } from './store-transfer.service';
 import { StoreCatalogService } from './store-catalog.service';
 import { ProductPhotosService } from '../catalog/product-photos.service';
 import { ProductIdentificationService } from '../catalog/product-identification.service';
+import { ProductSearchModule } from '../catalog/product-search.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { LoyaltyModule } from '../loyalty/loyalty.module';
@@ -29,6 +30,8 @@ import { CustomerNoticesModule } from '../customer-notices/customer-notices.modu
     MercadoPagoModule,
     DevolucionesCoreModule,
     CustomerNoticesModule,
+    // ProductIdentificationService lists products with the one search (SSD-SRC-001).
+    ProductSearchModule,
   ],
   controllers: [PublicStoreController],
   providers: [

@@ -26,6 +26,24 @@ describe('customer helpers', () => {
     expect(customerBody(formOf([['nombre', '']]), false)).toMatchObject({ ok: false });
     expect(customerBody(formOf([['nombre', 'Ana'], ['email', 'no-es-email']]), false)).toMatchObject({ ok: false });
   });
+
+  it('sends the data to invoice (D-CUS-03): clean number, empty clears on edit', () => {
+    const fiscal = (pairs: Array<[string, string]>) =>
+      formOf(Object.entries({ nombre: 'Ana', tipoDocumento: '', numeroDocumento: '', condicionIvaReceptor: '', razonSocial: '', ...Object.fromEntries(pairs) }));
+    expect(customerBody(fiscal([['tipoDocumento', 'CUIT'], ['numeroDocumento', '20-12345678-6'], ['condicionIvaReceptor', 'MONOTRIBUTO']]), false)).toEqual({
+      ok: true,
+      body: { nombre: 'Ana', tipoDocumento: 'CUIT', numeroDocumento: '20123456786', condicionIvaReceptor: 'MONOTRIBUTO' },
+    });
+    expect(customerBody(fiscal([['tipoDocumento', 'CUIT']]), true)).toMatchObject({
+      ok: true,
+      body: { tipoDocumento: null, numeroDocumento: null, condicionIvaReceptor: null, razonSocial: null },
+    });
+    expect(customerBody(fiscal([['numeroDocumento', '20123456786']]), false)).toMatchObject({ ok: false, message: 'Elegí el tipo de documento.' });
+    expect(customerBody(fiscal([['tipoDocumento', 'DNI'], ['numeroDocumento', '12a45']]), false)).toMatchObject({ ok: false });
+    // A form without the block (another screen) sends none of it.
+    const without = customerBody(formOf([['nombre', 'Ana']]), true);
+    expect(without.ok && Object.keys(without.body)).toEqual(['nombre', 'telefono', 'direccion']);
+  });
 });
 
 describe('customers route', () => {

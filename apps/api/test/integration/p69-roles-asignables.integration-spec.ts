@@ -1,3 +1,4 @@
+import { ROLE_LIBRARY } from '../../src/authorization/role-library';
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -114,11 +115,15 @@ describe('P69 — roles asignables', () => {
 
   it('offers the 3 new templates to the Owner, nothing to an Admin they did not let', async () => {
     const mine = await get('/memberships/roles-asignables', owner).expect(200);
-    expect(mine.body.map((r: { codigo: string }) => r.codigo).sort()).toEqual([
+    type Offered = { codigo: string; familia: string | null };
+    const templates = (mine.body as Offered[]).filter((r) => !r.familia);
+    expect(templates.map((r) => r.codigo).sort((a, b) => a.localeCompare(b))).toEqual([
       'CAJERO',
       'ENCARGADO_LOCAL',
       'GERENTE_COMPRAS',
     ]);
+    // The rest are the ready-made profiles that come with the plan (OR-B4-087).
+    expect(mine.body).toHaveLength(templates.length + ROLE_LIBRARY.length);
     const his = await get('/memberships/roles-asignables', admin).expect(200);
     expect(his.body).toEqual([]);
     await get('/memberships/roles-asignables', seller).expect(403);
@@ -214,9 +219,10 @@ describe('P69 — roles asignables', () => {
         (r: { codigo: string }) => r.codigo,
       );
     const perfil = 'ANALISTA_DE_NEGOCIO';
+    await prisma.empresa.update({ where: { id: shop }, data: { plan: 'NEGOCIO' } });
     expect(await codes()).not.toContain(perfil);
     await give(owner, sellerMembership, { perfil }).expect(403);
-    await prisma.empresa.update({ where: { id: shop }, data: { plan: 'FRANQUICIA' } });
+    await prisma.empresa.update({ where: { id: shop }, data: { plan: 'CADENA' } });
     expect(await codes()).toContain(perfil);
     expect(await prisma.rolNegocio.count({ where: { businessId: shop, codigo: perfil } })).toBe(0);
 

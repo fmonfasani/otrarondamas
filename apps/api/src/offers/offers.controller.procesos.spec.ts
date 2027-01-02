@@ -64,7 +64,11 @@ function setup(
     resolveForAuthenticatedUser: jest.fn(async () => ({ businessId: BUSINESS })),
     resolveCompanyId: jest.fn(async (id: string) => id),
   };
-  const controller = new OffersController({ forCompany: () => db } as never, context as never);
+  const controller = new OffersController(
+    { forCompany: () => db } as never,
+    context as never,
+    {} as never,
+  );
   return { controller, db, tx };
 }
 

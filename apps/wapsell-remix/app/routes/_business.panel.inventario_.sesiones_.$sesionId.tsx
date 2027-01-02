@@ -34,9 +34,9 @@ const MAX_CANDIDATES = 8;
 
 async function candidatesFor(token: string, buscar: string): Promise<Candidate[] | null> {
   if (buscar.length < 2) return [];
-  const params = new URLSearchParams({ search: buscar, pagina: '1' });
+  const params = new URLSearchParams({ q: buscar });
   return apiRequest<IdentificationList>(token, `/catalogo/identificacion?${params}`)
-    .then((list) => list.productos.slice(0, MAX_CANDIDATES).map(({ id, nombre, codigoInterno }) => ({ id, nombre, codigoInterno })))
+    .then((list) => list.filas.slice(0, MAX_CANDIDATES).map(({ id, nombre, codigoInterno }) => ({ id, nombre, codigoInterno })))
     .catch(() => null);
 }
 

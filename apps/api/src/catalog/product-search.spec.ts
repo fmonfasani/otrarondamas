@@ -101,7 +101,7 @@ const salt = row({ nombre: 'Sal fina', precio: 700, fotos: 0, publicado: true })
 const off = row({ nombre: 'Vino viejo', marca: 'Quilmes', activo: false });
 const all = [salt, beer, zero, coca, off];
 const run = (query: Record<string, unknown>, rows = all) =>
-  searchProducts(rows, names, productSearchParams(query), 100 * 86_400_000);
+  searchProducts(rows, names, productSearchParams(query), { now: 100 * 86_400_000 });
 const found = (query: Record<string, unknown>, rows = all) => run(query, rows).ids;
 
 describe('SSD-SRC-001 — the search of products', () => {

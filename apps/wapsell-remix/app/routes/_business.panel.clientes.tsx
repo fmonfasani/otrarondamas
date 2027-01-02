@@ -38,6 +38,11 @@ export interface Customer {
   activo: boolean;
   /** OR-B4-046 D6: pays the wholesale price (stage C4). */
   esMayorista?: boolean;
+  /** D-CUS-03 A: who receives the invoice. */
+  tipoDocumento?: string | null;
+  numeroDocumento?: string | null;
+  condicionIvaReceptor?: string | null;
+  razonSocial?: string | null;
   nivel?: 'NUEVO' | 'FRECUENTE' | 'VIP';
   createdAt: string;
 }
@@ -57,6 +62,29 @@ interface Order {
 }
 
 const INPUT_TYPES: Record<string, string> = { email: 'email', telefono: 'tel' };
+
+/** D-CUS-03 A: the document types ARCA accepts for the receiver (80, 86, 87, 96). */
+export const DOCUMENT_TYPES = [
+  { value: 'CUIT', label: 'CUIT' },
+  { value: 'CUIL', label: 'CUIL' },
+  { value: 'CDI', label: 'CDI' },
+  { value: 'DNI', label: 'DNI' },
+];
+
+/** D-CUS-03 A: ARCA's closed list of the receiver's IVA condition. */
+export const IVA_CONDITIONS = [
+  { value: 'CONSUMIDOR_FINAL', label: 'Consumidor final' },
+  { value: 'RESPONSABLE_INSCRIPTO', label: 'Responsable inscripto' },
+  { value: 'MONOTRIBUTO', label: 'Monotributo' },
+  { value: 'EXENTO', label: 'Exento' },
+  { value: 'NO_ALCANZADO', label: 'No alcanzado' },
+  { value: 'NO_CATEGORIZADO', label: 'Sujeto no categorizado' },
+  { value: 'MONOTRIBUTO_SOCIAL', label: 'Monotributista social' },
+  { value: 'MONOTRIBUTO_PROMOVIDO', label: 'Monotributo trabajador independiente promovido' },
+  { value: 'IVA_LIBERADO', label: 'IVA liberado (Ley 19.640)' },
+  { value: 'PROVEEDOR_EXTERIOR', label: 'Proveedor del exterior' },
+  { value: 'CLIENTE_EXTERIOR', label: 'Cliente del exterior' },
+];
 
 /** Result of the last action, or the "saved" flag left by a redirect. */
 function Notice({ result, saved }: { result?: { ok: boolean; message: string }; saved: boolean }) {
@@ -99,7 +127,7 @@ export function looksLikeEmail(value: string): boolean {
 export function customerBody(
   form: FormData,
   editing: boolean,
-): { ok: true; body: Record<string, string | boolean> } | { ok: false; message: string } {
+): { ok: true; body: Record<string, string | boolean | null> } | { ok: false; message: string } {
   const text = (key: string) => {
     const raw = form.get(key);
     return typeof raw === 'string' ? raw.trim() : '';
@@ -107,7 +135,7 @@ export function customerBody(
   if (!text('nombre')) return { ok: false, message: 'El nombre es obligatorio.' };
   const email = text('email');
   if (email && !looksLikeEmail(email)) return { ok: false, message: 'El email no es válido.' };
-  const body: Record<string, string | boolean> = { nombre: text('nombre') };
+  const body: Record<string, string | boolean | null> = { nombre: text('nombre') };
   for (const key of ['email', 'telefono', 'direccion']) {
     // The API validates `email` as an email, so an empty one is never sent.
     if (text(key)) body[key] = text(key);
@@ -115,6 +143,22 @@ export function customerBody(
   }
   // Only sent when the form shows it (who may change prices): a hidden "false" and the checkbox.
   if (form.has('esMayorista')) body.esMayorista = form.getAll('esMayorista').includes('true');
+  // D-CUS-03: the data to invoice. Only sent when the form shows it; empty clears it on edit.
+  if (form.has('numeroDocumento')) {
+    const number = text('numeroDocumento').replace(/[\s.-]/g, '');
+    const type = text('tipoDocumento');
+    if (number && !type) return { ok: false, message: 'Elegí el tipo de documento.' };
+    if (number && !/^\d+$/.test(number)) return { ok: false, message: 'El documento lleva solo números.' };
+    for (const [key, value] of [
+      ['tipoDocumento', number ? type : ''],
+      ['numeroDocumento', number],
+      ['condicionIvaReceptor', text('condicionIvaReceptor')],
+      ['razonSocial', text('razonSocial')],
+    ] as const) {
+      if (value) body[key] = value;
+      else if (editing) body[key] = null;
+    }
+  }
   return { ok: true, body };
 }
 
@@ -413,6 +457,43 @@ export default function CustomersPage() {
                     </span>
                   </label>
                 ))}
+                <fieldset className="ws-form">
+                  <legend className="ws-field__label">Datos para facturar (opcional)</legend>
+                  <label className="ws-field">
+                    <span className="ws-field__label">Tipo de documento</span>
+                    <span className="ws-field__control">
+                      <select name="tipoDocumento" defaultValue={creating ? '' : (data.selected?.tipoDocumento ?? '')}>
+                        <option value="">Sin documento</option>
+                        {DOCUMENT_TYPES.map((type) => (
+                          <option key={type.value} value={type.value}>{type.label}</option>
+                        ))}
+                      </select>
+                    </span>
+                  </label>
+                  <label className="ws-field">
+                    <span className="ws-field__label">Número</span>
+                    <span className="ws-field__control">
+                      <input name="numeroDocumento" inputMode="numeric" defaultValue={creating ? '' : (data.selected?.numeroDocumento ?? '')} />
+                    </span>
+                  </label>
+                  <label className="ws-field">
+                    <span className="ws-field__label">Condición frente al IVA</span>
+                    <span className="ws-field__control">
+                      <select name="condicionIvaReceptor" defaultValue={creating ? '' : (data.selected?.condicionIvaReceptor ?? '')}>
+                        <option value="">Sin indicar</option>
+                        {IVA_CONDITIONS.map((condition) => (
+                          <option key={condition.value} value={condition.value}>{condition.label}</option>
+                        ))}
+                      </select>
+                    </span>
+                  </label>
+                  <label className="ws-field">
+                    <span className="ws-field__label">Razón social</span>
+                    <span className="ws-field__control">
+                      <input name="razonSocial" defaultValue={creating ? '' : (data.selected?.razonSocial ?? '')} />
+                    </span>
+                  </label>
+                </fieldset>
                 {can.wholesale && (
                   <>
                     <input type="hidden" name="esMayorista" value="false" />

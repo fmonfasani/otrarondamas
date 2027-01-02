@@ -14,7 +14,7 @@ import {
   useRouteLoaderData,
   useSearchParams,
 } from 'react-router';
-import { Download, EyeOff, FileSpreadsheet, ImageOff, Library, Package, Percent, Plus, Star, Store, Tag, X } from 'lucide-react';
+import { Download, EyeOff, ImageOff, Library, Package, Plus, Star, Store, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -24,8 +24,8 @@ import { ProductPresentations } from '~/components/panel/ProductPresentations';
 import { PriceHistory } from '~/components/panel/PriceHistory';
 import { MissingPhotosNotice } from '~/components/panel/MissingPhotosNotice';
 import { ListSearch, useListParams } from '~/components/panel/ListSearch';
-import { cleared, hrefOf, isOn, isUseful, only, searchQuery, toggled } from '~/utils/list-search';
-import { PRODUCT_SEARCH, currentAddress, stockText, type FoundProduct, type ProductResults } from '~/utils/product-search';
+import { cardLink, cleared, hrefOf, isFiltered, isOn, only, pageOf, searchQuery, toggled } from '~/utils/list-search';
+import { PRODUCT_SEARCH, currentAddress, forRole, stockText, type FoundProduct, type ProductResults } from '~/utils/product-search';
 import type { PriceHistoryLine } from '~/utils/price-history';
 import type { Presentation } from '~/utils/catalog';
 import {
@@ -266,13 +266,7 @@ export default function MercaderiaPage() {
     setEverything(false);
     setPicked((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
   };
-  // A card shows exactly what it counts, and a second tap goes back to everything.
-  const card = (key: string, value: string) => {
-    const active = searchQuery(params, PRODUCT_SEARCH) === searchQuery(only(params, PRODUCT_SEARCH, key, value), PRODUCT_SEARCH);
-    return { active, to: hrefOf(active ? cleared(params, PRODUCT_SEARCH) : only(params, PRODUCT_SEARCH, key, value)) };
-  };
-  // The API gives suppliers only to who may see purchases.
-  const seesSuppliers = isUseful('proveedor', results.opciones, params);
+  const card = (key: string, value: string) => cardLink(params, PRODUCT_SEARCH, key, value);
   const reviewingPhotos = isOn(params, 'tienda', 'falta-foto');
   const reviewingPrices = isOn(params, 'precio', 'revisar');
 
@@ -288,16 +282,6 @@ export default function MercaderiaPage() {
         }
         action={
           <>
-            {hasCategories && tarjetas.activos > 0 && (
-              <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/ofertas">
-                <Tag size={16} aria-hidden="true" /> Ofertas
-              </Link>
-            )}
-            {can.changePrices && hasCategories && tarjetas.activos > 0 && (
-              <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/precios">
-                <Percent size={16} aria-hidden="true" /> Actualizar precios
-              </Link>
-            )}
             {can.createProducts && tarjetas.activos > 0 && (
               <a className="ws-button ws-button--outline ws-button--auto" href="/panel/mercaderia/exportar" download>
                 <Download size={16} aria-hidden="true" /> Exportar Excel
@@ -306,11 +290,6 @@ export default function MercaderiaPage() {
             {can.createProducts && can.changePrices && (
               <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/catalogo-base">
                 <Library size={16} aria-hidden="true" /> Catálogos base
-              </Link>
-            )}
-            {can.createProducts && hasCategories && (
-              <Link className="ws-button ws-button--outline ws-button--auto" to="/panel/mercaderia/importar">
-                <FileSpreadsheet size={16} aria-hidden="true" /> Importar Excel
               </Link>
             )}
             {can.createProducts && hasCategories && (
@@ -398,7 +377,7 @@ export default function MercaderiaPage() {
         <div className={`ws-catalog ws-catalog--two${creating || editing ? ' has-editor' : ''}`}>
           <section className="ws-card ws-catalog__list" aria-label="Productos">
             <ListSearch
-              definition={seesSuppliers ? PRODUCT_SEARCH : { ...PRODUCT_SEARCH, placeholder: 'Nombre, código, marca…' }}
+              definition={forRole(PRODUCT_SEARCH, results.opciones, params)}
               options={results.opciones}
               suggestions={results.sugerencias}
               total={results.total}
@@ -431,7 +410,7 @@ export default function MercaderiaPage() {
               }
             />
             {results.filas.length === 0 ? (
-              <NoProducts filtered={params.has('q') || cleared(params, PRODUCT_SEARCH).toString() !== params.toString()} canCreate={can.createProducts} clear={hrefOf(cleared(params, PRODUCT_SEARCH))} />
+              <NoProducts filtered={isFiltered(params, PRODUCT_SEARCH)} canCreate={can.createProducts} clear={hrefOf(cleared(params, PRODUCT_SEARCH))} />
             ) : (
               <ul className="ws-hit">
                 {results.filas.map((product) => (
@@ -459,14 +438,7 @@ export default function MercaderiaPage() {
             )}
             <Pagination
               noun={results.total === 1 ? 'producto' : 'productos'}
-              page={{
-                rows: results.filas,
-                page: results.pagina,
-                pages: results.paginas,
-                total: results.total,
-                from: (results.pagina - 1) * results.porPagina + 1,
-                to: (results.pagina - 1) * results.porPagina + results.filas.length,
-              }}
+              page={pageOf(results)}
             />
             {pickedCount > 0 && (
               <Form method="post" className="ws-picked" aria-label="Productos elegidos">

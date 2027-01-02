@@ -5,6 +5,7 @@
  * The filters live in the address (BR-SRC-007), so going back, reloading or sharing the link
  * gives the same list. Changing any of them goes back to page 1 (BR-SRC-009).
  */
+import type { Page } from './panel-list';
 
 /** An option of a filter, with how many results it would leave (BR-SRC-003). */
 export interface SearchOption {
@@ -14,6 +15,19 @@ export interface SearchOption {
 }
 export type SearchOptions = Record<string, SearchOption[] | undefined>;
 export type SearchSuggestion = SearchOption & { filtro: string };
+
+/** What the API answers to a search, whatever the list. */
+export interface ListResults<Row, Cards extends string = string> {
+  filas: Row[];
+  total: number;
+  pagina: number;
+  paginas: number;
+  porPagina: number;
+  /** The number cards: of the whole Business, whatever the filters. */
+  tarjetas: Record<Cards, number>;
+  opciones: SearchOptions;
+  sugerencias: SearchSuggestion[];
+}
 
 /** A filter that takes several values; its options come with the results. */
 export interface ListFilter {
@@ -63,7 +77,7 @@ export interface ListSearchDefinition {
 export const WITHOUT = 'sin-dato';
 
 /** What only says how the last action went, never part of a search. */
-const PASSING = ['pagina', 'guardado', 'fotos'];
+const PASSING = ['pagina', 'guardado', 'fotos', 'listo', 'regla'];
 
 const copyOf = (params: URLSearchParams) => {
   const next = new URLSearchParams(params);
@@ -119,6 +133,60 @@ export function only(params: URLSearchParams, def: ListSearchDefinition, key: st
   const next = cleared(params, def);
   next.set(key, value);
   return next;
+}
+
+/** Only what filters, without the order or the page: which products an action is about. */
+export function filterQuery(params: URLSearchParams, def: ListSearchDefinition): string {
+  const query = new URLSearchParams(searchQuery(params, def));
+  query.delete('orden');
+  query.delete('pagina');
+  return query.toString();
+}
+
+/** Whether the text or a filter is leaving something out. */
+export const isFiltered = (params: URLSearchParams, def: ListSearchDefinition) =>
+  ['q', ...filterKeys(def)].some((key) => params.getAll(key).some((value) => value.trim() !== ''));
+
+/** A number card: shows exactly what it counts, and a second tap goes back to everything. */
+export function cardLink(params: URLSearchParams, def: ListSearchDefinition, key: string, value: string) {
+  const alone = only(params, def, key, value);
+  const active = searchQuery(copyOf(params), def) === searchQuery(alone, def);
+  return { active, to: hrefOf(active ? cleared(params, def) : alone) };
+}
+
+/** The page in sight, as <Pagination> takes it. */
+export function pageOf<Row>(results: Pick<ListResults<Row>, 'filas' | 'total' | 'pagina' | 'paginas' | 'porPagina'>): Page<Row> {
+  const before = (results.pagina - 1) * results.porPagina;
+  return {
+    rows: results.filas,
+    page: results.pagina,
+    pages: results.paginas,
+    total: results.total,
+    from: results.total === 0 ? 0 : before + 1,
+    to: before + results.filas.length,
+  };
+}
+
+/** An old name in the address, and what it is now; `values` when the values changed too. */
+export interface OldName {
+  from: string;
+  to: string;
+  values?: Readonly<Record<string, readonly [string, string]>>;
+}
+
+/** BR-SRC-015: an address with old names, with today's ones. Null when there is nothing to change. */
+export function renamedAddress(url: URL, names: readonly OldName[]): string | null {
+  const next = new URLSearchParams(url.searchParams);
+  for (const { from, to, values } of names) {
+    const old = next.get(from);
+    if (old === null) continue;
+    next.delete(from);
+    const [key, value] = values ? (values[old] ?? [to, '']) : [to, old];
+    if (value && !next.has(key)) next.set(key, value);
+  }
+  const query = next.toString();
+  if (query === new URLSearchParams(url.searchParams).toString()) return null;
+  return query ? `${url.pathname}?${query}` : url.pathname;
 }
 
 /** What goes to the API: the text, the filters, the order and the page. Nothing else of the address. */

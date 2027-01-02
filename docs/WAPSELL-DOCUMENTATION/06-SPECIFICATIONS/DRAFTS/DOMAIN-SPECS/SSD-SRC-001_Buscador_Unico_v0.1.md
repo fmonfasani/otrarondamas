@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-SRC-001 |
-| Versión | 0.1, 2026-12-30 |
-| Estado | **DRAFT**. D-SRC-01..07 aprobadas por el Owner el 2026-12-30 (§13). Etapa 1 escrita y probada en la rama `feat/buscador-unico-productos`, sin publicar |
+| Versión | 0.2, 2027-01-02. El nombre del archivo no cambia, para no romper los enlaces |
+| Estado | **DRAFT**. D-SRC-01..07 aprobadas por el Owner el 2026-12-30 (§13). Etapa 1 publicada el 2026-12-30 (#850). Etapa 2 escrita y probada en la rama `feat/buscador-unico-inventario`, sin publicar |
 | Alcance | Transversal: panel del negocio, administración de Wapsell y app del cliente. No crea un dominio nuevo |
 | Se apoya en | SPEC-CAT-001 (catálogo), SPEC-INV-001 (stock), SSD-INV-QR-001 (QR e inventarios), SPEC-PROC-001 (compras), SPEC-IAM-001 (permisos), DSM-WAPSELL-001 (piezas visuales), skill `panel-layout` |
 | Código verificado | `origin/main` `9809fe04`, 2026-12-30 |
@@ -185,7 +185,7 @@ Los campos exactos de cada módulo se confirman contra el código al empezar su 
 | BR-SRC-014 | Una vista compartida nunca muestra datos que quien la abre no puede ver |
 | BR-SRC-015 | Los enlaces con nombres viejos siguen funcionando y pasan a los nuevos |
 
-## 9. Diseño técnico (etapa 1 escrita; el resto PROPUESTO)
+## 9. Diseño técnico (etapas 1 y 2 escritas; el resto PROPUESTO)
 
 ### 9.1 Interfaz
 
@@ -206,6 +206,21 @@ Los campos exactos de cada módulo se confirman contra el código al empezar su 
 | 5.082 productos (la misma copia, repetida) | 238 a 301 ms | 353 ms |
 
   Con 5.000 productos queda 53 ms por encima de O-SRC-04. No se proponen índices: el tiempo se va en leer y comparar todo el catálogo, no en encontrar filas. Se vuelve a medir en el servidor antes de extenderlo (D-SRC-06).
+
+- **Medición de la etapa 2** (misma computadora, 5.082 productos, 4 búsquedas de 8 pedidos por pantalla, 2027-01-02):
+
+| Pantalla | Mediana | 95 % de los pedidos |
+|---|---|---|
+| Productos | 225 ms | 290 ms |
+| Stock | 197 ms | 229 ms |
+| Etiquetas y QR | 197 ms | 241 ms |
+| Ofertas | 205 ms | 237 ms |
+| Precios | 215 ms | 250 ms |
+| Fotos (sin fotos cargadas) | 226 ms | 310 ms |
+| Actividad (678 cambios) | 77 ms | 100 ms |
+| Categorías (9) | 41 ms | 51 ms |
+
+  Fotos queda 10 ms por encima de la meta y falta medirla con fotos cargadas. Inventarios no tenía datos para medir. Falta medir en el servidor de producción.
 
 ### 9.3 Contrato
 
@@ -229,6 +244,21 @@ Los campos exactos de cada módulo se confirman contra el código al empezar su 
 ```
 
 Los demás listados devuelven la misma forma. Un filtro desconocido o un valor inválido se ignora, para que un enlace viejo nunca deje la pantalla en error. `sin-dato` pide los que no tienen ese valor («Sin marca»).
+
+**Etapa 2.** Cada pantalla pide la suya y todas responden con esa misma forma:
+
+| Pantalla | Dirección | Quién filtra |
+|---|---|---|
+| Stock | `GET /inventario/stock/buscar` | `ProductSearchService.view` |
+| Etiquetas y QR | `GET /catalogo/identificacion` | `ProductSearchService.view` |
+| Ofertas | `GET /ofertas/productos` | `ProductSearchService.view` |
+| Precios | `GET /catalogo/precios/productos` | `ProductSearchService.view`; solo quien puede cambiar precios |
+| Fotos | `GET /catalogo/fotos` | `PhotoGalleryService`, con las reglas de productos |
+| Inventarios | `GET /inventario/sesiones` | `SessionSearchService` |
+| Categorías | `GET /catalogo/jerarquia/buscar` | `CategorySearchService` |
+| Actividad | `GET /auditoria/mercaderia` | `ActivitySearchService`; filtra y cuenta en la base, porque el historial solo crece |
+
+Los filtros propios de cada pantalla de productos son un renglón en `product-views.ts`; los comunes no se repiten.
 
 `GET /catalogo/productos/buscar/ids` recibe los mismos filtros y devuelve los identificadores de todos los resultados, hasta 500, para las acciones masivas (BR-SRC-010 y 011).
 
@@ -295,7 +325,27 @@ Cada etapa va en su propio pedido de cambios y se publica con autorización del 
 - **Lector con la cámara** en la caja de búsqueda: hoy funciona el lector que escribe como un teclado; D-INVQR-08 limitó la cámara al conteo.
 - **Activar o cambiar de categoría en grupo:** sigue solo publicar y sacar de la tienda.
 - **Proveedor habitual:** se filtra por cualquier proveedor del producto, sin distinguir el habitual.
-- **Conservar los filtros al cambiar de solapa** (BR-SRC-008) empieza en la etapa 2, cuando haya otra solapa que los entienda.
+- **Conservar los filtros al cambiar de solapa** (BR-SRC-008) empieza en la etapa 2, cuando haya otra solapa que los entienda. Hecho en la etapa 2.
+
+### 12.2 Etapa 2: qué cambió y qué quedó para después
+
+**Cambió**
+
+- Las ocho pantallas usan `ListSearch`, con tarjetas que filtran y cantidades que coinciden con la lista. A6 y A10 están corregidos.
+- **Precios:** la regla se aplica a lo que muestra la búsqueda, en todas sus páginas. El servidor vuelve a buscar y controla que cada precio siga siendo el que se vio (BR-SRC-011).
+- **Stock:** la lista aparte «Lotes por vencer» pasó a ser una tarjeta y un filtro.
+- **Productos:** salieron del encabezado los botones Ofertas, Actualizar precios e Importar Excel, que repetían solapas.
+- En el celular, la solapa en uso queda siempre a la vista.
+- **Aislamiento:** Actividad agrupa datos con el acceso limitado al negocio. Para eso `companyScopeExtension` ahora admite `groupBy`, con el mismo filtro obligatorio que `count`.
+
+**Efecto de separar el menú (SSD-PINV-001, #887):** Stock e Inventarios están en «Inventario» y el resto en «Productos». Los filtros se conservan entre las solapas de un mismo grupo; al pasar de grupo por el menú, se empieza de cero.
+
+**Quedó para después**
+
+- **Stock:** «armar conteo» y «sugerir compra» con lo elegido. Hoy Stock no permite elegir filas.
+- **Categorías:** activar varias a la vez.
+- **Ofertas:** filtrar por descuento y terminar varias ofertas a la vez.
+- **Combos y Stock por modelo:** nacieron después de esta especificación y siguen con `FilterBar`.
 
 ## 13. Decisiones y riesgos
 

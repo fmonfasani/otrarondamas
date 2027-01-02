@@ -567,13 +567,13 @@
           "id": "P-SRC-01",
           "name": "Buscar y filtrar una lista de productos",
           "detail": "Texto o escaneo, filtros comunes y propios de cada solapa, total y cantidades",
-          "status": "Etapa 1 (base y Productos) IN_PROGRESS"
+          "status": "Etapa 1 (Productos) publicada; etapa 2 (Inventario y precios) IN_PROGRESS"
         },
         {
           "id": "P-SRC-02",
           "name": "Actuar sobre varios resultados",
           "detail": "«Elegir todos» y acciones masivas recalculadas en el servidor",
-          "status": "Etapa 1 IN_PROGRESS"
+          "status": "Etapa 1 publicada; etapa 2 IN_PROGRESS"
         },
         {
           "id": "P-SRC-03",

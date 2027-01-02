@@ -553,6 +553,19 @@ Sin datos bancarios ni de compradores en tablas ni eventos.
 - Orden: después de COL y ATR.
 - Rollback: apagar el suscriptor y borrar tablas.
 
+**Estado (2027-01-02): tablas implementadas** (`20270126010000_liquidaciones`), sin API ni pantallas todavía. Precisiones al programarlo, a confirmar por el Owner al revisar el PR:
+
+- La columna se llama `creadorUserId`, como en Atribución y Colaboraciones. La clave de cada tabla es `id`, con único `(businessId, id)` para las FKs compuestas.
+- **El creador solo lee** sus liquidaciones, líneas y pagos. Su «me llegó» o «no me llegó» lo escribe el servicio dentro del negocio, después de verificar que es suya: así nadie puede cambiar un monto desde el lado del creador.
+- **Nadie borra** liquidaciones, líneas ni pagos desde la aplicación (`grants.sql`). Lo que estuvo mal se anula o se compensa con otra línea.
+- Cada línea lleva `fecha`, para mostrarle al creador las ventas por día (D-STL-07 A), y `estado` (§21.2).
+- El monto solo puede faltar en un honorario fijo «a convenir», hasta que el comercio lo complete.
+- El pago guarda también cuándo informó el creador que no le llegó (`noRecibidoAt`), siempre con motivo.
+- Que un mes cerrado no cambie (BR-STL-005) y que la referencia no lleve datos bancarios (BR-STL-009) se validan en el servicio, no en la base.
+- Los permisos `SETTLEMENTS_*` se agregan con la API.
+
+**Orden de lo que sigue:** (B) armado de líneas, cierre del mes y API de los dos lados, con los permisos; (C) pantallas del panel y «Mis cobros» en la App Cliente; (D) avisos y Process Intelligence.
+
 ## 37. Riesgos y decisiones pendientes
 
 ### 37.1 Riesgos

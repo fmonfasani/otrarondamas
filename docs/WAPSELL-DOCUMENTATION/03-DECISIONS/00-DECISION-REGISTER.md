@@ -2009,6 +2009,15 @@ What was approved (D-SUC-01..14, option A in all):
 - Sharing out central expenses is optional and always shown before and after. `BRANCHES_MANAGE` is a new, Owner-only permission.
 - Migrations that only add, in a draft PR. Applying them in production needs its own authorization.
 
+**One document (2027-01-02):** two specifications carried the code SSD-SUC-001 and the numbers D-SUC-01..14 with different
+questions, and the Owner had approved both. Told so, the Owner asked to leave only one. `SSD-SUC-001_Multisucursal_v0.1.md`
+stays; the other is retired, and every decision above is kept there. The D-SUC numbers of this entry are the retired ones: §37.3
+of the document maps them.
+
+**Who prepares a delivery (D-SUC-10 A, 2027-01-02).** The two approvals contradicted each other. Asked which one stays, the Owner
+answered: «sí, dejá la sucursal que elijo yo y anotalo en el #910». The branch the Owner picks prepares the store's deliveries, and
+an order can be reassigned by hand (stage E4). This replaces «the nearest branch that has everything» above.
+
 **Roles first (D-PRO-01 A):** the roles stored per business decide for whoever is given one, starting with Encargado de local,
 Cajero and Gerente de compras. The five roles of today keep being decided by the fixed matrix until the shadow comparison
 shows no differences for 14 days. D-PRO-02..06 stay open.
@@ -2063,8 +2072,9 @@ Coordinador de entregas, Responsable de inventario, Responsable de creadores and
 
 How the first one is built, 21 profiles that only use today's permissions:
 
-- **Franquicia and Holding** offer them, since Franquicia already promises «Roles a medida». Negocio and Cadena keep the 8
-  templates. This mapping is the implementer's reading of D-PRO-02 C and the Owner can change it.
+- **Cadena, Franquicia and Holding** offer them; Negocio keeps the 8 templates. They were first published for Franquicia and
+  Holding only, and no business had those plans. The Owner then ruled: «sí, abrí los 21 perfiles también al plan Cadena».
+  «Roles a medida», designed by Wapsell for one business, stays as the promise of Franquicia.
 - If the plan is lowered, whoever has one keeps it; it is not given again.
 - They live in code (`role-library.ts`). The business gets the row the first time it gives one, so there is no migration.
 - Who may give them follows the rules of any stored role: never one with permissions the giver lacks.

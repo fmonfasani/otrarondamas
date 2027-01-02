@@ -7,7 +7,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-CUS-001. El archivo conserva el nombre `SPEC-CUS-001_Customers_v0.1.md` (renombre: D-ORD-07 en SSD-ORD-001) |
-| Versión | 0.3 (decisiones aprobadas) — sucede a 0.2 |
+| Versión | 0.4 (D-CUS-03 implementado) — sucede a 0.3 |
 | Estado | **DRAFT**. Decisiones nuevas D-CUS-01..09 **APROBADAS** por el Owner el 2026-12-28 con la opción sugerida (§37.2); ninguna implementada todavía. Heredadas como aprobadas: ADR-011, ADR-013, ADR-015, OR-B4-021, OR-B4-022, OR-B4-027, OR-B4-051, las fases 1 a 5 de fidelización confirmadas con el Owner y la cuenta del cliente por tienda (7A, Owner 2026-12-11) |
 | Fecha | 2026-12-19 |
 | Dominio | Customers |
@@ -23,6 +23,7 @@
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (ficha, nivel calculado, mayoristas con invitación y legajo, reglas de fidelización, etiquetas, cuenta por tienda, vínculo con el comprador), 3 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-CUS-01..09` |
 | 0.3 | 2026-12-28 | El Owner aprueba D-CUS con la opción sugerida («Apruebo todas», 2026-12-28 12:07 UTC): 01 A, 02 A, 03 A, 04 C, 05 C, 06 A, 07 A, 08 A, 09 A. §37.2 pasa a APROBADA y lo que esperaba esas decisiones pasa de PENDIENTE a PROPUESTO (o FUERA DEL MVP, DESCARTADO o EXISTENTE donde la opción lo dice) |
+| 0.4 | 2027-01-02 | D-CUS-03 implementado (PR aparte): la ficha guarda tipo de documento (`CUIT`, `CUIL`, `CDI`, `DNI` = 80, 86, 87, 96), número y condición frente al IVA de la lista cerrada de ARCA (`CondicionIvaReceptor`), más la razón social, para todos los clientes. El número se valida (dígito verificador en CUIT, CUIL y CDI; 7 u 8 números en DNI). Migración aditiva: `cuit` y `condicionIva` en texto quedan; las columnas nuevas se completan donde el dato viejo se lee sin dudas, y el legajo aprobado completa lo que falta en la ficha |
 
 ## 2. Resumen ejecutivo
 
@@ -123,7 +124,7 @@ flowchart LR
 | SAL, ORD → CUS | Cuentan para el nivel | EXISTENTE |
 | IAM ↔ CUS | Cuenta por tienda en `Cliente`; `Comprador` unido por `compradorId` | EXISTENTE (D-IAM-03) |
 | ORG ↔ CUS | `Legajo.clienteId`: el legajo mayorista usa la tabla del legajo del personal | EXISTENTE (D-CUS-08) |
-| CUS → BIL | Datos del receptor | PROPUESTO (D-CUS-03 A, aprobada 2026-12-28) |
+| CUS → BIL | Datos del receptor | EXISTENTE en la ficha (D-CUS-03 A); falta que Facturación lo lea |
 
 ## 9. Dependencias con otros dominios
 
@@ -175,7 +176,7 @@ flowchart LR
 |---|---|---|
 | P-CUS-02 | Desactivar un cliente | PROPUESTO (D-CUS-01 A, aprobada 2026-12-28) |
 | P-CUS-06 | Quién aprueba un legajo mayorista | PROPUESTO (D-CUS-02 A, aprobada 2026-12-28) |
-| P-CUS-02, 06 | Datos del receptor para facturar | PROPUESTO (D-CUS-03 A, aprobada 2026-12-28) |
+| P-CUS-02, 06 | Datos del receptor para facturar | EXISTENTE en la ficha (D-CUS-03 A); falta que Facturación lo lea |
 | Ficha | Unir duplicados | PROPUESTO (D-CUS-04 C, aprobada 2026-12-28) |
 | Ficha | Consentimientos | PROPUESTO (D-CUS-05 C, aprobada 2026-12-28) |
 | P-CUS-07 | Etiquetas en Clientes | PROPUESTO (D-CUS-06 A, aprobada 2026-12-28) |
@@ -236,7 +237,7 @@ flowchart LR
 | BR-CUS-013 | El descuento de fidelización compite con los demás y gana el menor precio | `best-price.ts` (OR-B4-051) | EXISTENTE |
 | BR-CUS-014 | Un mayorista invitado nace con legajo PENDIENTE y lo aprueba el negocio | `activate-wholesale-invitation.dto.ts`, `dossier.customer.controller.ts` | EXISTENTE |
 | BR-CUS-015 | El legajo del mayorista exige CUIT, razón social y condición frente al IVA | `dossier.service.ts:413` | EXISTENTE |
-| BR-CUS-016 | Los datos del receptor siguen la lista de ARCA (documentos 80, 86, 87, 96 y condición cerrada) (v0.1) | Hoy texto libre | PROPUESTO (D-CUS-03 A, aprobada 2026-12-28) |
+| BR-CUS-016 | Los datos del receptor siguen la lista de ARCA (documentos 80, 86, 87, 96 y condición cerrada) (v0.1) | Lista cerrada en la ficha | EXISTENTE (D-CUS-03 A) |
 
 ## 17. Validaciones y excepciones
 
@@ -265,6 +266,9 @@ classDiagram
     +cuit
     +razonSocial
     +condicionIva
+    +tipoDocumento
+    +numeroDocumento
+    +condicionIvaReceptor
     +compradorId
     +lastSeenAt
     +nivel() calculado
@@ -336,7 +340,10 @@ erDiagram
     string estadoLegajo
     string cuit
     string razonSocial
-    string condicionIva "texto"
+    string condicionIva "texto (viejo)"
+    string tipoDocumento "CUIT, CUIL, CDI o DNI"
+    string numeroDocumento
+    string condicionIvaReceptor "lista cerrada de ARCA"
     string compradorId "único por negocio"
     datetime lastSeenAt
   }
@@ -356,7 +363,9 @@ erDiagram
 | `esMayorista` | Cliente | Cambia con `PRICING_CHANGE` y se audita | EXISTENTE |
 | `activo` | Cliente | No se edita desde el panel | EXISTENTE (D-CUS-01) |
 | `limiteCredito` | Cliente | Ningún código lo lee ni lo escribe | DEPRECADO propuesto (D-CUS-08) |
-| `condicionIva` | Cliente | Texto libre | EXISTENTE (D-CUS-03) |
+| `condicionIva`, `cuit` | Cliente | Texto libre viejo; ningún código los escribe | EXISTENTE (reemplazados por D-CUS-03) |
+| `tipoDocumento` + `numeroDocumento` | Cliente | Van juntos; CUIT, CUIL y CDI con dígito verificador, DNI de 7 u 8 números | EXISTENTE (D-CUS-03) |
+| `condicionIvaReceptor` | Cliente | Lista cerrada de ARCA | EXISTENTE (D-CUS-03) |
 | `passwordHash`, `googleId`, `emailTokenHash` | Cliente | Nunca en la vista del equipo | EXISTENTE |
 | `nivelRequerido` | ReglaFidelizacion | Mínimo | EXISTENTE |
 
@@ -705,7 +714,7 @@ UAT-CUS-001..010 de v0.1 se conservan. Nuevos:
 | Incremento | Migración | Nota |
 |---|---|---|
 | Desactivar (D-CUS-01) | No | DTO |
-| Receptor de lista cerrada (D-CUS-03) | Sí | Convertir los textos de `condicionIva`; medir valores distintos antes, solo lectura |
+| Receptor de lista cerrada (D-CUS-03) | Sí, aditiva | Columnas nuevas; se completan solo con datos que se leen sin dudas; los textos viejos quedan |
 | Unir duplicados (D-CUS-04 A) | No (lógica) | Reasigna ventas, pedidos y chats |
 | Consentimientos (D-CUS-05 A) | Sí | Con legales |
 | Etiquetas a CUS (D-CUS-06) | No | Cambio de módulo |
