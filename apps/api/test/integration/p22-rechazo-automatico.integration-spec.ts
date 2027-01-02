@@ -1,5 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import request from 'supertest';
+import { CustomerNoticeService } from '../../src/customer-notices/customer-notice.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { spawnApi } from './helpers/api-server.fixture';
 import { signCustomerToken } from './helpers/customer-token.fixture';
@@ -118,6 +119,31 @@ describe('P22 — rechazo automático a los 3 minutos y reembolsos', () => {
     const order = await paidOrder('ana');
     const left = order.aceptarAntes!.getTime() - order.createdAt.getTime();
     expect(Math.abs(left - 3 * 60_000)).toBeLessThan(5000);
+  });
+
+  it('notices of an order written at the same time all arrive, in one conversation', async () => {
+    // As when an order is rejected and refunded at once: both write in the customer's chat.
+    const notices = new CustomerNoticeService(prisma);
+    const { id: customerId } = await prisma.cliente.create({
+      data: { businessId: shop.id, nombre: 'caro', email: `p22-caro-${suffix}@example.test` },
+      select: { id: true },
+    });
+    for (let round = 0; round < 5; round += 1) {
+      const keys = ['rechazado', 'reembolso', 'pago'].map((what) => `p22-${round}-${what}`);
+      // NOSONAR: one round after another
+      await Promise.all(keys.map((key) => notices.notify(shop.id, customerId, key, key)));
+      // Told again, nothing is repeated.
+      await notices.notify(shop.id, customerId, keys[0], keys[0]);
+      const sent = await prisma.message.findMany({
+        where: { businessId: shop.id, clientMessageId: { in: keys } },
+        select: { clientMessageId: true },
+      });
+      expect(sent.map((m) => m.clientMessageId).sort()).toEqual([...keys].sort());
+    }
+    const chats = await prisma.conversationParticipant.count({
+      where: { businessId: shop.id, customerId },
+    });
+    expect(chats).toBe(1);
   });
 
   it('not accepted in time: rejected by itself, refunded, and both told to the customer', async () => {

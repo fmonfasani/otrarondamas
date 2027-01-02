@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   MembershipStatus,
@@ -11,6 +13,11 @@ import { blockersIn } from '../store-blocks/blocks';
 
 /** OR-B4-053 — the order a notice shows as a card in the chat (the card reads it live). */
 export type NoticeCard = { pedidoId: string; numero: number | null };
+
+const ATTEMPTS = 6;
+/** Another notice was written in the same conversation at once: PostgreSQL kept only one of them. */
+const lostTheRace = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError && ['P2034', 'P2002'].includes(error.code);
 
 /**
  * A notice from the Business in the customer's conversation (the one the store chat shows):
@@ -47,10 +54,25 @@ export class CustomerNoticeService {
     { unlessBlocked = false }: { unlessBlocked?: boolean } = {},
   ) {
     try {
-      const notice = await this.post(companyId, customerId, key, text, card, unlessBlocked);
+      const notice = await this.untilWritten(() =>
+        this.post(companyId, customerId, key, text, card, unlessBlocked),
+      );
       if (notice) this.posted?.(notice);
     } catch (error) {
       this.logger.warn(`No se pudo avisar al cliente (${key}): ${(error as Error).message}`);
+    }
+  }
+
+  /** Tried again when another notice won: rejecting an order and refunding it tell both at once. */
+  private async untilWritten<T>(write: () => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await write();
+      } catch (error) {
+        if (attempt === ATTEMPTS || !lostTheRace(error)) throw error;
+        // Apart from each other, so they do not meet again.
+        await sleep(randomInt(10, 50) * attempt);
+      }
     }
   }
 
