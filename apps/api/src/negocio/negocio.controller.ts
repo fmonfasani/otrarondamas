@@ -90,7 +90,7 @@ export class NegocioController {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
     if (!context.role) throw new ForbiddenException('Solo el equipo del negocio');
     return {
-      role: context.role,
+      holder: context,
       companyId: await this.businessContext.resolveCompanyId(context.businessId),
     };
   }
@@ -99,7 +99,7 @@ export class NegocioController {
   @Get()
   @ApiOperation({ summary: 'The Business name and contact details' })
   async get(@CurrentUser() user: AuthenticatedUser) {
-    const { companyId, role } = await this.context(user);
+    const { companyId, holder } = await this.context(user);
     const [negocio, plan] = await Promise.all([
       this.negocio.get(companyId),
       this.negocio.plan(companyId),
@@ -107,8 +107,8 @@ export class NegocioController {
     return {
       ...negocio,
       plan,
-      puedeEditar: hasCanonicalPermission(role, 'BRAND_MANAGE'),
-      puedeEditarPrecios: hasCanonicalPermission(role, 'PRICING_CHANGE'),
+      puedeEditar: hasCanonicalPermission(holder, 'BRAND_MANAGE'),
+      puedeEditarPrecios: hasCanonicalPermission(holder, 'PRICING_CHANGE'),
     };
   }
 
@@ -116,8 +116,8 @@ export class NegocioController {
   @Patch()
   @ApiOperation({ summary: 'Change the Business name and contact details (Owner)' })
   async update(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateNegocioDto) {
-    const { companyId, role } = await this.context(user);
-    if (!hasCanonicalPermission(role, 'BRAND_MANAGE')) {
+    const { companyId, holder } = await this.context(user);
+    if (!hasCanonicalPermission(holder, 'BRAND_MANAGE')) {
       throw new ForbiddenException('Solo el Owner cambia los datos del negocio');
     }
     return {
@@ -135,8 +135,8 @@ export class NegocioController {
   @Patch('precios')
   @ApiOperation({ summary: 'Change the payment-method discounts (Owner, Admin)' })
   async updatePricing(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdatePricingDto) {
-    const { companyId, role } = await this.context(user);
-    if (!hasCanonicalPermission(role, 'PRICING_CHANGE')) {
+    const { companyId, holder } = await this.context(user);
+    if (!hasCanonicalPermission(holder, 'PRICING_CHANGE')) {
       throw new ForbiddenException('Solo el Owner o un Administrador cambian los precios');
     }
     return this.negocio.updatePricing(companyId, user.id, dto);

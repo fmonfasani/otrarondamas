@@ -8,7 +8,11 @@ import {
 } from '@nestjs/common';
 import { MembershipStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { hasCanonicalPermission } from '../../authorization/canonical-permissions';
+import {
+  WITH_STORED_ROLE,
+  hasCanonicalPermission,
+  holderOf,
+} from '../../authorization/canonical-permissions';
 import { recordAudit } from '../../auditoria/audit-catalog';
 import {
   decryptSecret,
@@ -138,9 +142,9 @@ export class MercadoPagoAccountService {
         businessId: state.businessId,
         status: MembershipStatus.ACTIVE,
       },
-      select: { role: true },
+      select: { role: true, ...WITH_STORED_ROLE },
     });
-    if (!membership || !hasCanonicalPermission(membership.role, 'PAYMENTS_CONFIGURE')) {
+    if (!membership || !hasCanonicalPermission(holderOf(membership), 'PAYMENTS_CONFIGURE')) {
       throw new ForbiddenException('Solo el Owner del negocio puede conectar Mercado Pago');
     }
 

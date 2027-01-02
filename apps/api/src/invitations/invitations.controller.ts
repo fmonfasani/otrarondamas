@@ -60,6 +60,8 @@ export class InvitationsController {
         id: true,
         email: true,
         rol: true,
+        // OR-B4-084: the stored role it gives, if any.
+        RolNegocio: { select: { id: true, nombre: true } },
         mayorista: true,
         expiraEn: true,
         usadaEn: true,

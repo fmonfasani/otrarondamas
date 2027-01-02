@@ -9,6 +9,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthenticatedUser } from '../auth.types';
 import { evaluate } from '../../authorization/authorization-engine';
+import { WITH_STORED_ROLE, storedPermissionsOf } from '../../authorization/canonical-permissions';
 import { BusinessRolesShadow } from '../../authorization/business-roles';
 import {
   isPolicyMarker,
@@ -33,7 +34,7 @@ import {
 export class PermissionsGuard implements CanActivate {
   constructor(
     private readonly prisma: PrismaService,
-    // OR-B4-060 C1: compares with the Business's own role rows; never decides.
+    // OR-B4-060 C1: for whoever has no stored role, compares with the Business's own role rows; never decides.
     @Optional() private readonly businessRoles?: BusinessRolesShadow,
   ) {}
 
@@ -60,23 +61,28 @@ export class PermissionsGuard implements CanActivate {
 
     const currentUser = await this.prisma.usuario.findUnique({
       where: { id: user.id },
-      select: { activo: true, rol: true },
+      select: { activo: true, rol: true, ...WITH_STORED_ROLE },
     });
     if (!currentUser || !currentUser.activo) {
       throw new UnauthorizedException('La cuenta ya no está activa');
     }
+    // OR-B4-084: a stored role decides for whoever holds one; the matrix for the rest.
+    const storedPermissions = storedPermissionsOf(currentUser);
     const evaluation = evaluate({
       legacyRole: currentUser.rol,
+      storedPermissions,
       active: true,
       declared,
       request,
     });
-    this.businessRoles?.observe({
-      businessId: user.businessId,
-      legacyRole: currentUser.rol,
-      principalId: user.id,
-      evaluation,
-    });
+    if (!storedPermissions) {
+      this.businessRoles?.observe({
+        businessId: user.businessId,
+        legacyRole: currentUser.rol,
+        principalId: user.id,
+        evaluation,
+      });
+    }
     if (evaluation.decision !== 'ALLOW') {
       const required = evaluation.required.length
         ? evaluation.required.join(', ')

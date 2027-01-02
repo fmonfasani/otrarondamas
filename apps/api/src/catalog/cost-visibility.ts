@@ -1,4 +1,4 @@
-import { hasCanonicalPermission } from '../authorization/canonical-permissions';
+import { hasCanonicalPermission, type RoleHolder } from '../authorization/canonical-permissions';
 
 /**
  * SSD-SRC-001 D-SRC-05 A (Owner, 2026-12-30): what a product costs is for whoever sees the
@@ -8,7 +8,8 @@ import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 export const COST_FIELDS = ['costo', 'costoPromedio', 'precioSugerido', 'costoUnitario'] as const;
 export type CostField = (typeof COST_FIELDS)[number];
 
-export const canSeeCost = (role: string): boolean => hasCanonicalPermission(role, 'PURCHASES_VIEW');
+export const canSeeCost = (holder: RoleHolder): boolean =>
+  hasCanonicalPermission(holder, 'PURCHASES_VIEW');
 
 /** The same row without its cost fields, unless the role may see them. */
 export function hideCost<T extends object>(row: T, visible: boolean): T | Omit<T, CostField> {

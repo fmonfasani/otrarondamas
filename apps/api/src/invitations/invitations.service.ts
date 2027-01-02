@@ -1,16 +1,13 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { MembershipStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { recordAudit } from '../auditoria/audit-catalog';
 import { assertWithinPlan } from '../negocio/plan-limits';
-import { grantRefusal } from '../membership/role-grants';
+import { ROLE_FOR_GRANT, resolveGrant } from '../membership/role-assignment';
+import { isAssignable } from '../membership/role-grants';
+import { WITH_STORED_ROLE, storedPermissionsOf } from '../authorization/canonical-permissions';
 import { EmailService } from '../email/email.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthCustomerService } from '../auth/auth.customer.service';
@@ -67,13 +64,21 @@ export class InvitationsService {
     // OR-B4-060 C2: inviting with a role is giving that role — same rule as changing one.
     const inviter = await this.prisma.membership.findFirst({
       where: { businessId: companyId, User: { usuarioId: invitedById } },
-      select: { role: true, asignaRoles: true },
+      select: { role: true, asignaRoles: true, ...WITH_STORED_ROLE },
     });
-    const refusal = grantRefusal(
-      { role: inviter?.role ?? '', asignaRoles: inviter?.asignaRoles ?? false },
-      dto.rol,
+    const granted = await resolveGrant(
+      {
+        role: inviter?.role ?? '',
+        storedPermissions: inviter ? storedPermissionsOf(inviter) : null,
+        asignaRoles: inviter?.asignaRoles ?? false,
+      },
+      dto,
+      (id) =>
+        this.prisma.rolNegocio.findFirst({
+          where: { id, businessId: companyId },
+          select: ROLE_FOR_GRANT,
+        }),
     );
-    if (refusal) throw new ForbiddenException(refusal);
     const alreadyExists = await this.prisma.usuario.findUnique({ where: { email: dto.email } });
     if (alreadyExists) {
       throw new BadRequestException(`Ya existe una cuenta con el email ${dto.email}`);
@@ -92,7 +97,8 @@ export class InvitationsService {
       data: {
         businessId: companyId,
         email: dto.email,
-        rol: dto.rol,
+        rol: granted.role,
+        rolNegocioId: granted.rolNegocioId,
         token: crypto.randomBytes(32).toString('hex'),
         invitadoPorId: invitedById,
         expiraEn: expiresIn,
@@ -103,13 +109,13 @@ export class InvitationsService {
       accion: 'EQUIPO_INVITACION',
       entidad: 'Invitacion',
       entidadId: invitation.id,
-      despues: { email: invitation.email, rol: invitation.rol },
+      despues: { email: invitation.email, rol: granted.nombre ?? invitation.rol },
     });
 
     const { link, sent } = await this.sendInvitation(
       companyId,
       invitation.email,
-      invitation.rol,
+      granted.nombre ?? this.roleName(invitation.rol),
       invitation.token,
     );
 
@@ -125,7 +131,7 @@ export class InvitationsService {
    * limit, etc.) without that undoing the invitation: the link is returned so the owner can
    * copy it and send it by hand (see EmailService).
    */
-  private async sendInvitation(companyId: string, email: string, role: string, token: string) {
+  private async sendInvitation(companyId: string, email: string, roleName: string, token: string) {
     // The panel's activation page. Same base URL as the password-reset link.
     // SSD-IAM-003: someone joining a team activates on Wapsell Negocios' site.
     const activationLink = new URL('/es/auth/activar', businessWebUrl(webAppUrl()));
@@ -138,7 +144,7 @@ export class InvitationsService {
     const sent = await this.emailService.send(
       email,
       `Te invitaron a ${businessName}`,
-      `<p>Te invitaron a sumarte a ${businessName} con el rol ${this.roleName(role as CreateInvitationDto['rol'])}.</p>
+      `<p>Te invitaron a sumarte a ${businessName} con el rol ${roleName}.</p>
        <p><a href="${activationLink.toString()}">Activar mi cuenta</a></p>
        <p>Este link vence en ${INVITATION_EXPIRATION_DAYS} días.</p>`,
     );
@@ -149,6 +155,7 @@ export class InvitationsService {
   private async openInvitation(companyId: string, invitationId: string) {
     const invitation = await this.prisma.invitacion.findFirst({
       where: { id: invitationId, businessId: companyId, mayorista: false },
+      include: { RolNegocio: { select: { nombre: true } } },
     });
     if (!invitation) throw new NotFoundException('Invitación no encontrada');
     if (invitation.usadaEn) {
@@ -203,7 +210,7 @@ export class InvitationsService {
       accion: 'EQUIPO_INVITACION_ANULADA',
       entidad: 'Invitacion',
       entidadId: invitation.id,
-      antes: { email: invitation.email, rol: invitation.rol },
+      antes: { email: invitation.email, rol: invitation.RolNegocio?.nombre ?? invitation.rol },
     });
     return { id: invitation.id, anulada: true };
   }
@@ -238,12 +245,12 @@ export class InvitationsService {
       accion: 'EQUIPO_INVITACION_REENVIADA',
       entidad: 'Invitacion',
       entidadId: invitation.id,
-      despues: { email: invitation.email, rol: invitation.rol },
+      despues: { email: invitation.email, rol: invitation.RolNegocio?.nombre ?? invitation.rol },
     });
     const { link, sent } = await this.sendInvitation(
       companyId,
       invitation.email,
-      invitation.rol,
+      invitation.RolNegocio?.nombre ?? this.roleName(invitation.rol),
       token,
     );
     return { id: invitation.id, expiraEn: expiresIn, linkActivacion: link, emailEnviado: sent };
@@ -294,6 +301,21 @@ export class InvitationsService {
         'equipo',
         await this.teamPlaces(tx, invitation.businessId, false),
       );
+      // OR-B4-084: the role may have been removed since the invitation; it never turns into its base.
+      const storedRole = invitation.rolNegocioId
+        ? await tx.rolNegocio.findFirst({
+            where: { id: invitation.rolNegocioId, businessId: invitation.businessId },
+            select: { id: true, nombre: true, codigo: true, base: true, fijo: true, activo: true },
+          })
+        : null;
+      if (
+        invitation.rolNegocioId &&
+        (!storedRole || storedRole.base !== role || !isAssignable({ ...storedRole, permisos: [] }))
+      ) {
+        throw new BadRequestException(
+          'El rol de esta invitación ya no existe — pedile al dueño que te invite de nuevo',
+        );
+      }
       const usuario = await tx.usuario.create({
         data: {
           businessId: invitation.businessId,
@@ -302,6 +324,7 @@ export class InvitationsService {
           passwordHash,
           // OR-B4-027: a pending invitation created before the change activates as VENDEDOR.
           rol: role,
+          rolNegocioId: storedRole?.id ?? null,
           activo: true,
           // Explicit, NOT the schema default (APROBADO — correct for OWNER and for
           // migrating accounts that already existed before this increment, but an
@@ -322,6 +345,7 @@ export class InvitationsService {
           userId: canonicalUser.id,
           businessId: invitation.businessId,
           role,
+          rolNegocioId: storedRole?.id ?? null,
           status: MembershipStatus.ACTIVE,
         },
       });
@@ -345,7 +369,7 @@ export class InvitationsService {
         accion: 'EQUIPO_ALTA',
         entidad: 'Usuario',
         entidadId: usuario.id,
-        despues: { nombre: usuario.nombre, email: usuario.email, rol: role },
+        despues: { nombre: usuario.nombre, email: usuario.email, rol: storedRole?.nombre ?? role },
       });
       return usuario;
     });
@@ -449,13 +473,13 @@ export class InvitationsService {
     return this.authCustomerService.issueCustomerSession(customer);
   }
 
-  private roleName(role: CreateInvitationDto['rol']): string {
+  private roleName(role: string | null): string {
     const names: Record<string, string> = {
       ADMIN: 'Administrador',
       VENDEDOR: 'Vendedor',
       GESTOR_DE_STOCK: 'Gestor de stock',
       REPARTIDOR: 'Repartidor',
     };
-    return names[role] ?? role;
+    return names[role ?? ''] ?? role ?? '';
   }
 }

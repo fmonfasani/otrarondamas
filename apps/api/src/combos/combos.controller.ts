@@ -23,6 +23,7 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
 import { recordAudit, type AuditAction } from '../auditoria/audit-catalog';
 import { canSeeCost } from '../catalog/cost-visibility';
+import type { RoleHolder } from '../authorization/canonical-permissions';
 import { ComboDto } from './dto/combo.dto';
 import { comboWindow } from './combo-price';
 import { COMBO_INCLUDE, availableUnits, comboRow, type ComboWithParts } from './combo-reader';
@@ -51,18 +52,18 @@ export class CombosController {
   private async contextOf(user: AuthenticatedUser) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
     const companyId = await this.businessContext.resolveCompanyId(context.businessId);
-    return { companyId, role: context.role, db: this.prismaFactory.forCompany(companyId) };
+    return { companyId, holder: context, db: this.prismaFactory.forCompany(companyId) };
   }
 
   private async rows(
     db: Parameters<typeof availableUnits>[0],
     combos: ComboWithParts[],
-    role: string | null,
+    holder: RoleHolder,
   ) {
     const ids = [...new Set(combos.flatMap((c) => c.ComboComponente.map((p) => p.productoId)))];
     const available = await availableUnits(db, ids);
     const now = new Date();
-    return combos.map((c) => comboRow(c, available, now, canSeeCost(role ?? '')));
+    return combos.map((c) => comboRow(c, available, now, canSeeCost(holder)));
   }
 
   @CanonicalPermission('CATALOG_VIEW')
@@ -72,7 +73,7 @@ export class CombosController {
     @Query('estado') estado?: string,
     @Query('q') q?: string,
   ) {
-    const { db, role } = await this.contextOf(user);
+    const { db, holder } = await this.contextOf(user);
     const state = STATES[(estado ?? '') as keyof typeof STATES];
     const text = q?.trim().slice(0, 80);
     const combos = await db.combo.findMany({
@@ -95,13 +96,13 @@ export class CombosController {
       orderBy: [{ updatedAt: 'desc' }],
       take: 200,
     });
-    return this.rows(db, combos, role);
+    return this.rows(db, combos, holder);
   }
 
   @CanonicalPermission('PROMOTIONS_MANAGE')
   @Post()
   async create(@Body() dto: ComboDto, @CurrentUser() user: AuthenticatedUser) {
-    const { companyId, db, role } = await this.contextOf(user);
+    const { companyId, db, holder } = await this.contextOf(user);
     const checked = await this.check(db, dto);
     const saved = await db.$transaction(async (tx: CompanyScopedTx) => {
       const combo = await tx.combo.create({
@@ -113,7 +114,7 @@ export class CombosController {
       await this.audit(tx, companyId, user.id, 'COMBO_CREADO', combo.id, null, checked.summary);
       return tx.combo.findUniqueOrThrow({ where: { id: combo.id }, include: COMBO_INCLUDE });
     });
-    return (await this.rows(db, [saved], role))[0];
+    return (await this.rows(db, [saved], holder))[0];
   }
 
   @CanonicalPermission('PROMOTIONS_MANAGE')
@@ -123,7 +124,7 @@ export class CombosController {
     @Body() dto: ComboDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const { companyId, db, role } = await this.contextOf(user);
+    const { companyId, db, holder } = await this.contextOf(user);
     const checked = await this.check(db, dto);
     const saved = await db.$transaction(async (tx: CompanyScopedTx) => {
       const before = await tx.combo.findFirst({ where: { id }, include: COMBO_INCLUDE });
@@ -144,7 +145,7 @@ export class CombosController {
       await this.audit(tx, companyId, user.id, 'COMBO_EDITADO', id, previous, checked.summary);
       return tx.combo.findUniqueOrThrow({ where: { id }, include: COMBO_INCLUDE });
     });
-    return (await this.rows(db, [saved], role))[0];
+    return (await this.rows(db, [saved], holder))[0];
   }
 
   @CanonicalPermission('PROMOTIONS_MANAGE')
@@ -184,7 +185,7 @@ export class CombosController {
 
   /** BR-COMBO-018: puts the combo in the store or takes it out, with its audit row. */
   private async publishing(user: AuthenticatedUser, id: string, publicado: boolean) {
-    const { companyId, db, role } = await this.contextOf(user);
+    const { companyId, db, holder } = await this.contextOf(user);
     const saved = await db.$transaction(async (tx: CompanyScopedTx) => {
       const combo = await tx.combo.findFirst({ where: { id }, include: COMBO_INCLUDE });
       if (!combo) throw new NotFoundException('Combo no encontrado');
@@ -203,7 +204,7 @@ export class CombosController {
       }
       return tx.combo.findUniqueOrThrow({ where: { id }, include: COMBO_INCLUDE });
     });
-    return (await this.rows(db, [saved], role))[0];
+    return (await this.rows(db, [saved], holder))[0];
   }
 
   /** §21: a change of state, with its audit row, in one transaction. */
@@ -214,7 +215,7 @@ export class CombosController {
     to: 'ACTIVO' | 'PAUSADO' | 'TERMINADO',
     accion: AuditAction,
   ) {
-    const { companyId, db, role } = await this.contextOf(user);
+    const { companyId, db, holder } = await this.contextOf(user);
     const saved = await db.$transaction(async (tx: CompanyScopedTx) => {
       const combo = await tx.combo.findFirst({ where: { id }, include: COMBO_INCLUDE });
       if (!combo) throw new NotFoundException('Combo no encontrado');
@@ -243,7 +244,7 @@ export class CombosController {
       );
       return tx.combo.findUniqueOrThrow({ where: { id }, include: COMBO_INCLUDE });
     });
-    return (await this.rows(db, [saved], role))[0];
+    return (await this.rows(db, [saved], holder))[0];
   }
 
   /**

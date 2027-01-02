@@ -31,7 +31,7 @@ export class BusinessCuitController {
   /** PAYMENTS_CONFIGURE checked here too, so it holds in shadow mode (OR-B4-027 pattern). */
   private async ownerBusiness(user: AuthenticatedUser) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    if (!hasCanonicalPermission(context.role, 'PAYMENTS_CONFIGURE')) {
+    if (!hasCanonicalPermission(context, 'PAYMENTS_CONFIGURE')) {
       throw new ForbiddenException('Solo el Owner del negocio puede ver y cargar el CUIT');
     }
     return context;

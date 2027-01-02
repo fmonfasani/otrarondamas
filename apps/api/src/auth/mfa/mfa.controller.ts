@@ -181,7 +181,7 @@ export class MfaController {
   ) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
     // Only the Owner, and never on another Owner (an Owner who lost everything is helped by Wapsell).
-    if (context.role !== 'OWNER' || !hasCanonicalPermission(context.role, 'USERS_MANAGE')) {
+    if (context.role !== 'OWNER' || !hasCanonicalPermission(context, 'USERS_MANAGE')) {
       throw new ForbiddenException('Solo el Owner puede resetear la verificación de su equipo.');
     }
     const target = await this.prisma.membership.findFirst({

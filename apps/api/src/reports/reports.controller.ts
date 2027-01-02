@@ -30,7 +30,7 @@ export class ReportsController {
     @Query('hasta') hasta: string,
   ) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    if (!hasCanonicalPermission(context.role, 'REPORTS_VIEW')) {
+    if (!hasCanonicalPermission(context, 'REPORTS_VIEW')) {
       throw new ForbiddenException('Requiere el permiso REPORTS_VIEW');
     }
     const companyId = await this.businessContext.resolveCompanyId(context.businessId);

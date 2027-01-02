@@ -1,3 +1,4 @@
+import { WITH_STORED_ROLE } from '../authorization/canonical-permissions';
 import { Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
@@ -138,6 +139,8 @@ export class AuthService {
         UsuarioPermiso: { include: { Permiso: true } },
         Empresa: true,
         UserEmpresa: { include: { Empresa: true } },
+        // OR-B4-084: an authorization with the person's password asks for their permissions.
+        RolNegocio: WITH_STORED_ROLE.RolNegocio,
       },
     });
 

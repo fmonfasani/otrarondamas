@@ -9,7 +9,12 @@ import { MembershipStatus, Prisma } from '@prisma/client';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { BusinessContextService } from '../business-context/business-context.service';
 import type { BusinessContext } from '../business-context/business-context.types';
-import { hasCanonicalPermission } from '../authorization/canonical-permissions';
+import {
+  WITH_STORED_ROLE,
+  hasCanonicalPermission,
+  holderOf,
+  storedRoleAllows,
+} from '../authorization/canonical-permissions';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { LABEL_COLORS, type LabelColor } from './labels';
 
@@ -56,7 +61,7 @@ export class MessagingInboxService {
   /** Owner/Admin only (MESSAGING_MANAGE), checked here too whatever the route guard does. */
   private async managerContext(auth: AuthenticatedUser) {
     const context = await this.staffContext(auth);
-    if (!hasCanonicalPermission(context.role, 'MESSAGING_MANAGE')) {
+    if (!hasCanonicalPermission(context, 'MESSAGING_MANAGE')) {
       throw new ForbiddenException('Solo el dueño o un administrador');
     }
     return context;
@@ -74,7 +79,7 @@ export class MessagingInboxService {
           id: conversationId,
           businessId: context.businessId,
           deletedAt: null,
-          ...(hasCanonicalPermission(context.role, 'MESSAGING_MANAGE')
+          ...(hasCanonicalPermission(context, 'MESSAGING_MANAGE')
             ? {}
             : {
                 ConversationParticipant: {
@@ -185,11 +190,15 @@ export class MessagingInboxService {
     if (withCustomer === 0) throw new BadRequestException('Solo se asignan los chats con clientes');
     let assignee: { userId: string; role: string } | null = null;
     if (userId) {
-      assignee = await this.prismaFactory.forCompany(context.businessId).membership.findFirst({
+      const person = await this.prismaFactory.forCompany(context.businessId).membership.findFirst({
         where: { businessId: context.businessId, userId, status: MembershipStatus.ACTIVE },
-        select: { userId: true, role: true },
+        select: { userId: true, role: true, ...WITH_STORED_ROLE },
       });
-      if (!assignee) throw new BadRequestException('Esa persona no es parte del equipo');
+      if (!person) throw new BadRequestException('Esa persona no es parte del equipo');
+      if (!storedRoleAllows(person, 'MESSAGING_USE')) {
+        throw new BadRequestException('El rol de esa persona no atiende chats');
+      }
+      assignee = person;
     }
     const previous = conversation.assignedUserId;
     await this.prismaFactory.forCompany(context.businessId).$transaction(async (tx) => {
@@ -219,9 +228,9 @@ export class MessagingInboxService {
       if (previous && previous !== assignee?.userId) {
         const before = await tx.membership.findFirst({
           where: { businessId: context.businessId, userId: previous },
-          select: { role: true },
+          select: { role: true, ...WITH_STORED_ROLE },
         });
-        if (!before || !hasCanonicalPermission(before.role, 'MESSAGING_MANAGE')) {
+        if (!before || !hasCanonicalPermission(holderOf(before), 'MESSAGING_MANAGE')) {
           await tx.conversationParticipant.updateMany({
             where: {
               conversationId,

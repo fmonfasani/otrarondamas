@@ -1,3 +1,4 @@
+import { WITH_STORED_ROLE } from '../../authorization/canonical-permissions';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import type { ExecutionContext } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth.types';
@@ -63,7 +64,7 @@ describe('PermissionsGuard (single canonical engine)', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(findUnique).toHaveBeenCalledWith({
       where: { id: 'usuario-1' },
-      select: { activo: true, rol: true },
+      select: { activo: true, rol: true, ...WITH_STORED_ROLE },
     });
 
     // JWT says Vendedor with no claims; the database says OWNER.

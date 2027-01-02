@@ -72,6 +72,10 @@ export interface AuthenticatedUser {
  */
 export interface UserProfile extends AuthenticatedUser {
   empresaNombre: string;
+  /** OR-B4-084: the stored role that decides for them; null with one of the fixed roles. */
+  rolNegocio?: { id: string; nombre: string | null } | null;
+  /** OR-B4-084: every canonical permission they hold, whatever gives it. Display only. */
+  permisosRol?: readonly string[];
   /** ADR-IDN-014: the account lives in the internal Wapsell business (platform administration). */
   empresaInterna?: boolean;
   fotoUrl: string | null;

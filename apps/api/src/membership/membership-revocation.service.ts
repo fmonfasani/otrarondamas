@@ -8,7 +8,7 @@ import { Subject } from 'rxjs';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { hasCanonicalPermission } from '../authorization/canonical-permissions';
+import { WITH_STORED_ROLE, hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { recordAudit } from '../auditoria/audit-catalog';
 
 export type MembershipStatusChangedEvent = {
@@ -36,7 +36,7 @@ export class MembershipRevocationService {
    */
   async listTeam(auth: AuthenticatedUser) {
     const context = await this.businessContext.resolveForAuthenticatedUser(auth);
-    if (!hasCanonicalPermission(context.role, 'USERS_VIEW')) {
+    if (!hasCanonicalPermission(context, 'USERS_VIEW')) {
       throw new ForbiddenException('Requiere el permiso USERS_VIEW para ver el equipo');
     }
     const memberships = await this.prisma.membership.findMany({
@@ -45,6 +45,7 @@ export class MembershipRevocationService {
       select: {
         id: true,
         role: true,
+        ...WITH_STORED_ROLE,
         status: true,
         createdAt: true,
         bajaAt: true,
@@ -72,7 +73,7 @@ export class MembershipRevocationService {
     >();
     // OR-B4-060: why a dossier was sent back, also only for whoever approves dossiers.
     const rejectionOf = new Map<string, string | null>();
-    if (hasCanonicalPermission(context.role, 'USERS_MANAGE')) {
+    if (hasCanonicalPermission(context, 'USERS_MANAGE')) {
       const dossiers = await this.prisma.legajo.findMany({
         where: { usuarioId: { in: legacyIds }, businessId: context.businessId },
         select: {
@@ -102,9 +103,13 @@ export class MembershipRevocationService {
       nombre: m.User.nombre,
       email: m.User.email,
       role: m.role,
+      // OR-B4-084: the stored role that decides for them, if they were given one.
+      rolNegocio: m.rolNegocioId
+        ? { id: m.rolNegocioId, nombre: m.RolNegocio?.nombre ?? null }
+        : null,
       status: m.status,
       estadoLegajo: m.User.usuarioId ? (dossierOf.get(m.User.usuarioId) ?? null) : null,
-      ...(hasCanonicalPermission(context.role, 'USERS_MANAGE')
+      ...(hasCanonicalPermission(context, 'USERS_MANAGE')
         ? {
             identidad: (m.User.usuarioId && identityOf.get(m.User.usuarioId)) || null,
             rechazoMotivo: (m.User.usuarioId && rejectionOf.get(m.User.usuarioId)) || null,
@@ -140,7 +145,7 @@ export class MembershipRevocationService {
     const context = await this.businessContext.resolveForAuthenticatedUser(auth);
 
     // OR-B4-027: USERS_MANAGE (Owner and Admin); only the Owner acts on an Owner Membership.
-    if (!hasCanonicalPermission(context.role, 'USERS_MANAGE')) {
+    if (!hasCanonicalPermission(context, 'USERS_MANAGE')) {
       throw new ForbiddenException('Requiere el permiso USERS_MANAGE para gestionar Memberships');
     }
 

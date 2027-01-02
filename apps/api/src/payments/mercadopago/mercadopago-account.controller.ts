@@ -51,7 +51,7 @@ export class MercadoPagoAccountController {
    */
   private async ownerBusiness(user: AuthenticatedUser) {
     const context = await this.businessContext.resolveForAuthenticatedUser(user);
-    if (!hasCanonicalPermission(context.role, 'PAYMENTS_CONFIGURE')) {
+    if (!hasCanonicalPermission(context, 'PAYMENTS_CONFIGURE')) {
       throw new ForbiddenException('Solo el Owner del negocio puede configurar los cobros');
     }
     return context;

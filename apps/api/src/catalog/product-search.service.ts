@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { hasCanonicalPermission } from '../authorization/canonical-permissions';
+import { hasCanonicalPermission, type RoleHolder } from '../authorization/canonical-permissions';
 import { reservedByProduct } from '../inventory/reservations';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { canSeeCost, hideCost } from './cost-visibility';
@@ -34,9 +34,9 @@ const namesById = (list: Named[]) =>
 export class ProductSearchService {
   constructor(private readonly prismaFactory: CompanyScopedPrismaService) {}
 
-  private async load(companyId: string, role: string) {
+  private async load(companyId: string, holder: RoleHolder) {
     const db = this.prismaFactory.forCompany(companyId);
-    const purchases = hasCanonicalPermission(role, 'PURCHASES_VIEW');
+    const purchases = hasCanonicalPermission(holder, 'PURCHASES_VIEW');
     const named = { id: true, nombre: true, prefijo: true } as const;
     const [products, reserved, suppliers, ...levels] = await Promise.all([
       this.lightRows(db, companyId, purchases),
@@ -116,8 +116,8 @@ export class ProductSearchService {
   }
 
   /** One page of what matches, with the cards and the options of every filter. */
-  async search(companyId: string, role: string, query: Record<string, unknown>) {
-    const { db, rows, names } = await this.load(companyId, role);
+  async search(companyId: string, holder: RoleHolder, query: Record<string, unknown>) {
+    const { db, rows, names } = await this.load(companyId, holder);
     const found = searchProducts(rows, names, productSearchParams(query));
     const { pageIds } = found;
     const page = await db.producto.findMany({
@@ -126,7 +126,7 @@ export class ProductSearchService {
     });
     const byId = new Map(page.map((p) => [p.id, p]));
     const rowById = new Map(rows.map((r) => [r.id, r]));
-    const costs = canSeeCost(role);
+    const costs = canSeeCost(holder);
     return {
       total: found.total,
       pagina: found.pagina,
@@ -155,8 +155,8 @@ export class ProductSearchService {
    * SSD-CAT-FOTO-001 PR-FOTO-01: every product that matches the same filters as Productos, in
    * their order, with the options of every filter and what the photo cards show of each product.
    */
-  async matching(companyId: string, role: string, query: Record<string, unknown>) {
-    const { db, rows, names } = await this.load(companyId, role);
+  async matching(companyId: string, holder: RoleHolder, query: Record<string, unknown>) {
+    const { db, rows, names } = await this.load(companyId, holder);
     const found = searchProducts(rows, names, productSearchParams(query));
     const products = new Map(
       rows.map((r) => [
@@ -177,8 +177,8 @@ export class ProductSearchService {
    * BR-SRC-010/011: every product that matches, for an action over all the results. The filters
    * are applied again here, never trusted from the screen; up to MAX_IDS.
    */
-  async ids(companyId: string, role: string, query: Record<string, unknown>) {
-    const { rows, names } = await this.load(companyId, role);
+  async ids(companyId: string, holder: RoleHolder, query: Record<string, unknown>) {
+    const { rows, names } = await this.load(companyId, holder);
     const { ids, total } = searchProducts(rows, names, productSearchParams(query));
     return { ids: ids.slice(0, MAX_IDS), total, maximo: MAX_IDS };
   }

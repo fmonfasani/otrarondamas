@@ -1,3 +1,4 @@
+import { WITH_STORED_ROLE } from '../authorization/canonical-permissions';
 import type { AuthenticatedUser } from './auth.types';
 import type { AuthService } from './auth.service';
 import type { AuthGoogleService } from './auth.google.service';
@@ -283,8 +284,12 @@ describe('AuthController GET /auth/me', () => {
         UsuarioPermiso: {
           include: { Permiso: { select: { nombre: true } } },
         },
+        RolNegocio: WITH_STORED_ROLE.RolNegocio,
       },
     });
+    // OR-B4-084: no stored role, so what they can do comes from the fixed matrix.
+    expect(profile.rolNegocio).toBeNull();
+    expect(profile.permisosRol).toContain('USERS_MANAGE');
   });
 
   it('returns an empty permission list when the database has no current assignments', async () => {

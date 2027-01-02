@@ -11,7 +11,7 @@ export async function teamContext(
   const context = await businessContext.resolveForAuthenticatedUser(user);
   if (!context.role) throw new ForbiddenException('Solo el equipo del negocio');
   return {
-    role: context.role,
+    holder: context,
     companyId: await businessContext.resolveCompanyId(context.businessId),
   };
 }
@@ -26,6 +26,7 @@ export async function ownerContext(
   refusal: string,
 ) {
   const context = await teamContext(businessContext, user);
-  if (!hasCanonicalPermission(context.role, 'BRAND_MANAGE')) throw new ForbiddenException(refusal);
+  if (!hasCanonicalPermission(context.holder, 'BRAND_MANAGE'))
+    throw new ForbiddenException(refusal);
   return context;
 }

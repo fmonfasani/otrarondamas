@@ -117,8 +117,8 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   REPARTIDOR: 'Repartidor',
 };
 
-/** OR-B4-060 templates that are not roles yet; they arrive with stage C. */
-export const UPCOMING_TEMPLATES = ['Encargado de local', 'Cajero', 'Gerente de compras'] as const;
+/** Templates that cannot be given yet: none since OR-B4-084. The field stays in the response. */
+export const UPCOMING_TEMPLATES: readonly string[] = [];
 
 export function roleCatalog() {
   const high = new Set<Permission>(HIGH_SENSITIVITY);

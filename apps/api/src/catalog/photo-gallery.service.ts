@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { galleryPage, galleryParams } from './photo-gallery';
 import { GALLERY_SELECT } from './product-photos.service';
 import { ProductSearchService } from './product-search.service';
+import type { RoleHolder } from '../authorization/canonical-permissions';
 import { StyledPhotoService } from './styled-photo.service';
 
 /**
@@ -16,10 +17,10 @@ export class PhotoGalleryService {
     private readonly styled: StyledPhotoService,
   ) {}
 
-  async list(companyId: string, role: string, query: Record<string, unknown>) {
+  async list(companyId: string, holder: RoleHolder, query: Record<string, unknown>) {
     const { db, ids, opciones, sugerencias, products } = await this.productSearch.matching(
       companyId,
-      role,
+      holder,
       query,
     );
     const photos = ids.length
