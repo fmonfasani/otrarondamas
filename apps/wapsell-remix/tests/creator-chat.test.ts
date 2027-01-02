@@ -3,6 +3,7 @@ import {
   attachmentView,
   creatorPreview,
   creatorTabOf,
+  creatorChatName,
   filterCreatorChats,
   mutedLabel,
   muteUntil,
@@ -39,6 +40,12 @@ describe('SSD-CRE-001 PR 4 — chats del creador en la App', () => {
     expect(filterCreatorChats(rows, 'archivados', '').map((r) => r.id)).toEqual(['b']);
     expect(filterCreatorChats(rows, 'no-leidos', '').map((r) => r.id)).toEqual(['c']);
     expect(filterCreatorChats(rows, 'todos', '  CAFÉ ').map((r) => r.id)).toEqual(['a']);
+  });
+
+  it('an agreement’s chat carries its campaign, and is found by it', () => {
+    const rows = [row({ id: 'general' }), row({ id: 'acuerdo', campana: 'Verano' })];
+    expect(rows.map(creatorChatName)).toEqual(['Café Central', 'Café Central · Verano']);
+    expect(filterCreatorChats(rows, 'todos', 'verano').map((r) => r.id)).toEqual(['acuerdo']);
   });
 
   it('previews the last message by its kind', () => {

@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 import { argentinaToday } from '../payments/payments-query.service';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { AgreementsService } from './agreements.service';
+import { CollaborationNoticeService } from './collaboration-notice.service';
 import { toDate, toDay } from './collaboration-rules';
 import { CollaborationReader, type Due } from './collaboration.reader';
 import { audit, lockCampaign, serializable, settleCampaign } from './collaboration-tx';
@@ -23,6 +24,7 @@ export class CollaborationsUpkeepService implements OnModuleInit, OnModuleDestro
     private readonly prismaFactory: CompanyScopedPrismaService,
     private readonly reader: CollaborationReader,
     private readonly agreements: AgreementsService,
+    private readonly notices: CollaborationNoticeService,
   ) {}
 
   onModuleInit() {
@@ -65,8 +67,11 @@ export class CollaborationsUpkeepService implements OnModuleInit, OnModuleDestro
     });
   }
 
-  private expire({ businessId, id }: Due, today: string) {
-    return this.agreements.act(businessId, id, async (tx, a) => {
+  /** Both are told once, however many expired: the creator may still send it, the business give more days. */
+  private async expire({ businessId, id }: Due, today: string) {
+    let expired = 0;
+    await this.agreements.act(businessId, id, async (tx, a) => {
+      expired = 0;
       if (a.estado !== 'EN_CURSO') return;
       for (const d of a.Deliverable) {
         const { count } = await tx.deliverable.updateMany({
@@ -74,12 +79,16 @@ export class CollaborationsUpkeepService implements OnModuleInit, OnModuleDestro
           data: { estado: 'VENCIDO' },
         });
         if (count) {
+          expired += count;
           await audit(tx, businessId, null, ['Deliverable', d.id], 'ENTREGABLE_VENCIDO', {
             orden: d.orden,
           });
         }
       }
     });
+    if (!expired) return;
+    await this.notices.tell(businessId, id, 'VENCIDO', 'CREADOR');
+    await this.notices.tell(businessId, id, 'VENCIDO', 'COMERCIO');
   }
 
   private close({ businessId, id }: Due, today: string) {

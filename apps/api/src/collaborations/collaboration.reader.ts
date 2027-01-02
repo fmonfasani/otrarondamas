@@ -1,4 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import {
+  hasCanonicalPermission,
+  holderOf,
+  type Permission,
+  WITH_STORED_ROLE,
+} from '../authorization/canonical-permissions';
 import { PrismaService } from '../prisma/prisma.service';
 
 export type Due = { businessId: string; id: string };
@@ -12,6 +18,7 @@ export type CampaignNames = {
  * client, so it is in system-client-allowlist.json, and it never writes:
  *  - the names a creator sees of their own agreements (BR-COL-014: the business and the campaign's
  *    name and dates, never its objective or its other agreements);
+ *  - who in a business may act on something, with the address to tell them;
  *  - what the daily pass has to move, in every business (each change is then made inside its own).
  */
 @Injectable()
@@ -31,6 +38,22 @@ export class CollaborationReader {
       },
     });
     return new Map(rows.map((r) => [r.id, { comercio: r.Empresa, campana: r.Campaign }]));
+  }
+
+  /** The team members who hold a permission today, by their fixed or stored role. */
+  async teamWith(businessId: string, permission: Permission) {
+    const members = await this.prisma.membership.findMany({
+      where: { businessId, status: 'ACTIVE' },
+      select: {
+        userId: true,
+        role: true,
+        ...WITH_STORED_ROLE,
+        User: { select: { email: true, nombre: true, usuarioId: true } },
+      },
+    });
+    return members
+      .filter((m) => hasCanonicalPermission(holderOf(m), permission))
+      .map(({ userId, User }) => ({ userId, ...User }));
   }
 
   /** Agreements accepted whose first day came. `today` is the day in Argentina. */

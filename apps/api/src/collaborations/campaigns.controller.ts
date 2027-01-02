@@ -37,7 +37,7 @@ import { DeliverablesService } from './deliverables.service';
  *   GET   /red/campanas?estado&q&page · /red/campanas/:id · /red/acuerdos/:id    CAMPAIGNS_VIEW
  *   POST  /red/campanas · PATCH /red/campanas/:id                                CAMPAIGNS_MANAGE
  *   POST  /red/campanas/:id/{abrir,cerrar,cancelar,acuerdos}                     CAMPAIGNS_MANAGE
- *   POST  /red/acuerdos/:id/{contrapropuesta,aceptar,retirar,cancelar,incumplido} CAMPAIGNS_MANAGE
+ *   POST  /red/acuerdos/:id/{contrapropuesta,aceptar,retirar,cancelar,incumplido,chat} CAMPAIGNS_MANAGE
  *   POST  /red/entregables/:id/{aprobar,pedir-cambios,extender}   CAMPAIGNS_APPROVE_DELIVERABLES
  */
 @ApiTags('red-campanas-panel')
@@ -148,6 +148,15 @@ export class CampaignsController {
   ) {
     const by = { party: 'COMERCIO', usuarioId: user.id } as const;
     return this.agreements.accept(await this.businessOf(user), id, by, dto.expectedVersion);
+  }
+
+  /** BR-COL-015: the agreement's own chat → { conversationId }. */
+  @CanonicalPermission('CAMPAIGNS_MANAGE')
+  @Post('acuerdos/:id/chat')
+  @HttpCode(HttpStatus.OK)
+  async chat(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    const by = { party: 'COMERCIO', usuarioId: user.id } as const;
+    return this.agreements.chat(await this.businessOf(user), id, by);
   }
 
   @CanonicalPermission('CAMPAIGNS_MANAGE')

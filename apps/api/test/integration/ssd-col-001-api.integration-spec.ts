@@ -5,6 +5,7 @@ import { AttributionPersonReader } from '../../src/attribution/attribution-perso
 import { ensureRoleTemplates } from '../../src/authorization/business-roles';
 import { AgreementsService } from '../../src/collaborations/agreements.service';
 import { addDays, toDate } from '../../src/collaborations/collaboration-rules';
+import { CollaborationNoticeService } from '../../src/collaborations/collaboration-notice.service';
 import { CollaborationReader } from '../../src/collaborations/collaboration.reader';
 import { CollaborationsUpkeepService } from '../../src/collaborations/collaborations-upkeep.service';
 import { argentinaToday } from '../../src/payments/payments-query.service';
@@ -28,6 +29,10 @@ describe('SSD-COL-001 — campañas, acuerdos y entregables', () => {
   let prisma: PrismaService;
   let app: TenantPrismaService;
   let upkeep: CollaborationsUpkeepService;
+  let notices: CollaborationNoticeService;
+  /** What would have gone out: who by mail, and whose browsers. */
+  const mails: string[] = [];
+  const pushes: { to: string[]; title: string; url: string }[] = [];
   let server: ChildProcess;
   let suffix: string;
   let bar: string;
@@ -149,10 +154,24 @@ describe('SSD-COL-001 — campañas, acuerdos y entregables', () => {
     const reader = new CollaborationReader(prisma);
     const people = new AttributionPersonReader(prisma);
     const none = undefined as never;
+    type Push = { title: string; url: string };
+    const pushed = (to: string[], { title, url }: Push) =>
+      Promise.resolve(pushes.push({ to, title, url }));
+    notices = new CollaborationNoticeService(
+      scoped,
+      people,
+      reader,
+      { send: (to: string) => Promise.resolve(mails.push(to) > 0) } as never,
+      {
+        pushToBuyer: (id: string, notice: Push) => pushed([id], notice),
+        pushToTeam: (_: string, ids: string[], notice: Push) => pushed(ids, notice),
+      } as never,
+    );
     upkeep = new CollaborationsUpkeepService(
       scoped,
       reader,
-      new AgreementsService(scoped, none, none, people, reader, none),
+      new AgreementsService(scoped, none, none, people, reader, none, notices),
+      notices,
     );
     suffix = Date.now().toString(36);
     const business = async (tag: string) => {
@@ -175,7 +194,11 @@ describe('SSD-COL-001 — campañas, acuerdos y entregables', () => {
     await waitPort(Number(PORT));
   }, 120000);
 
-  afterEach(clear);
+  afterEach(async () => {
+    mails.length = 0;
+    pushes.length = 0;
+    await clear();
+  });
 
   afterAll(async () => {
     if (server && !server.killed) server.kill();
@@ -434,10 +457,20 @@ describe('SSD-COL-001 — campañas, acuerdos y entregables', () => {
     await as('owner', 'post', `/acuerdos/${waiting.id}/incumplido`)
       .send({ motivoCodigo: 'FALTA_DE_RESPUESTA' })
       .expect(409);
+    expect(mails).toEqual([]);
     await at(5);
     await at(5);
     expect(await now()).toEqual(['EN_CURSO', 'VENCIDO']);
     expect(await prisma.auditLog.count({ where: { entidadId: d } })).toBe(1);
+    // Both were told, once: the creator and who may act in the business (not the seller).
+    expect(mails).toEqual([
+      `cola-c-juana-${suffix}@example.test`,
+      `u-cola-owner-${suffix}@example.test`,
+    ]);
+    expect(pushes.map((p) => p.url)).toEqual([
+      `/cuenta/red/colaboraciones/${waiting.id}`,
+      `/panel/campanas/${id}?a=${waiting.id}`,
+    ]);
     await as('owner', 'post', `/entregables/${d}/extender`)
       .send({ nuevaFecha: day(31) })
       .expect(400);
@@ -457,6 +490,69 @@ describe('SSD-COL-001 — campañas, acuerdos y entregables', () => {
       .send({ motivoCodigo: 'FALTA_DE_RESPUESTA' })
       .expect(200);
     expect(await estado()).toBe('CERRADA');
+  });
+
+  it('BR-COL-015: one chat per agreement, opened with the proposal, for its two sides only', async () => {
+    const id = await campaign();
+    const { body: a } = await propose(id, offer('juana', 0, 5)).expect(201);
+    const open = async (who: string, path: string, status = 200) =>
+      (await as(who, 'post', path).expect(status)).body.conversationId as string;
+    const panel = `/acuerdos/${a.id}/chat`;
+    const own = `/creador/colaboraciones/${a.id}/chat`;
+    const link = await prisma.conversationAssociation.findFirstOrThrow({
+      where: { entityType: 'CAMPAIGN_AGREEMENT', entityId: a.id },
+    });
+    const both = await Promise.all([open('owner', panel), open('juana', own)]);
+    expect(both).toEqual([link.conversationId, link.conversationId]);
+    const people = await prisma.conversationParticipant.findMany({
+      where: { conversationId: link.conversationId },
+    });
+    expect(people).toHaveLength(2);
+    expect(people.map((p) => p.externalUserId).filter(Boolean)).toEqual([userIds.juana]);
+    await open('pedro', own, 404);
+    await open('rival', panel, 404);
+    await open('manager', panel, 403);
+
+    // The creator writes, sees which campaign it is, and the business reads it.
+    const { body: chats } = await as('juana', 'get', '/chats').expect(200);
+    const { nombre } = await prisma.campaign.findUniqueOrThrow({ where: { id } });
+    expect(chats.find((c: { id: string }) => c.id === link.conversationId).campana).toBe(nombre);
+    await as('juana', 'post', `/chats/${link.conversationId}/mensajes`)
+      .send({ clientMessageId: 'hola-1', content: 'Hola' })
+      .expect(201);
+    const seen = await request(BASE)
+      .get(`/messaging/conversations/${link.conversationId}`)
+      .set('Authorization', auth.owner)
+      .expect(200);
+    expect(seen.body.nombre).toBe(nombre);
+
+    // An agreement whose chat was deleted, or that never had one, gets a new one: only one.
+    await prisma.conversation.update({
+      where: { id: link.conversationId },
+      data: { deletedAt: new Date() },
+    });
+    const [again, same] = await Promise.all([open('juana', own), open('owner', panel)]);
+    expect(again).toBe(same);
+    expect(again).not.toBe(link.conversationId);
+  });
+
+  it('tells who may act on it, and nobody else', async () => {
+    const id = await campaign();
+    const { id: agreement } = await agreed(id, 'juana', 0, 20);
+    const usersOf = async (...keys: string[]) => {
+      const users = await prisma.user.findMany({
+        where: { email: { in: keys.map((k) => `u-cola-${k}-${suffix}@example.test`) } },
+      });
+      return new Set(users.map((u) => u.id));
+    };
+    expect(await notices.tell(bar, agreement, 'ENVIADO', 'COMERCIO')).toBe(true);
+    expect(new Set(pushes[0].to)).toEqual(await usersOf('owner', 'manager'));
+    expect(pushes[0].title).toBe(`@${aliasOf('juana')} mandó una publicación`);
+    expect(await notices.tell(bar, agreement, 'CANCELADO', 'COMERCIO')).toBe(true);
+    expect(new Set(pushes[1].to)).toEqual(await usersOf('owner'));
+    // An agreement of another business does not exist.
+    expect(await notices.tell(cafe, agreement, 'CANCELADO', 'COMERCIO')).toBe(false);
+    expect(mails).toHaveLength(2);
   });
 
   it('either party ends what was agreed, saying why; cancelling a campaign withdraws what waits', async () => {

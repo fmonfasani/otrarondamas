@@ -413,7 +413,8 @@ export function conversationTitle(conversation: Conversation): string {
   const customer = customerOf(conversation);
   if (customer) return customer.name;
   const creator = creatorOf(conversation);
-  if (creator) return creator.name;
+  // SSD-COL-001: the chat of an agreement says which campaign it is about.
+  if (creator) return conversation.nombre ? `${creator.name} · ${conversation.nombre}` : creator.name;
   const rest = others(conversation);
   if (rest.length === 0) return 'Solo vos';
   if (rest.length === 1) return rest[0].name;

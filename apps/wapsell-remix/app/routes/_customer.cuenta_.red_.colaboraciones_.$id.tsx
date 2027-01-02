@@ -41,6 +41,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
     enviar: () => ({ path: `/creador/entregables/${encodeURIComponent(text('entregable'))}/enviar`, body: { evidenciaUrl: text('evidenciaUrl') }, done: 'Listo, el negocio ya puede revisarla.' }),
   };
   const intent = text('intent');
+  if (intent === 'chat') {
+    const chat = await redApi<{ conversationId: string }>(`${mine}/chat`, { method: 'POST', jwt: buyer.jwt });
+    return chat.ok ? redirect(`/cuenta/red/chats/${chat.data.conversationId}`) : data({ ok: false, message: chat.message }, { status: 400 });
+  }
   if (!Object.hasOwn(calls, intent)) return data({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
   const { path, body, done } = calls[intent]();
   const result = await redApi(path, { method: 'POST', jwt: buyer.jwt, body });
@@ -136,6 +140,9 @@ export default function CreatorCollaboration() {
         <TermsSummary terms={a.terminos} />
         <p>Wapsell no cobra ni paga este honorario: lo arreglan entre ustedes.</p>
         <EarlierTerms versions={a.versiones} authors={AUTHORS} />
+        <Form method="post">
+          <button className="wc-button wc-button--ghost" name="intent" value="chat" disabled={busy}>Abrir chat</button>
+        </Form>
       </section>
 
       {a.estado === 'PROPUESTO' && <Answer key={a.version} a={a} busy={busy} />}
