@@ -107,25 +107,38 @@ export function paymentText(p: Payment, viewer: 'COMERCIO' | 'CREADOR'): string 
   return mine ? 'Falta que confirmes' : 'Falta que el creador confirme';
 }
 
+/** What comes next, said to each of them, while it is not settled. */
+const NEXT: Record<string, Record<'COMERCIO' | 'CREADOR', string>> = {
+  A_PAGAR: {
+    COMERCIO: 'Pagale al creador por tu medio habitual y después informalo acá.',
+    CREADOR: 'Cuando el negocio informe el pago, vas a poder confirmar si te llegó.',
+  },
+  FALTA_MONTO: {
+    COMERCIO: 'Cargá el honorario que quedó a convenir para poder informar el pago.',
+    CREADOR: 'Falta que el negocio cargue el honorario que quedó a convenir.',
+  },
+  EN_DISPUTA: {
+    COMERCIO: 'Hablalo con el creador. Si volvés a pagar, informá el pago nuevo.',
+    CREADOR: 'Si al final te llegó, confirmalo. Si no, hablalo con el negocio.',
+  },
+};
+/** What was left over when the creator confirmed. */
+function leftOver({ total, pagado }: Account): string | null {
+  const left = Number(total) - Number(pagado);
+  if (left > 0) return 'Se pagó de menos: la diferencia pasó al mes siguiente.';
+  return left < 0 ? 'Se pagó de más: la diferencia se descuenta el mes siguiente.' : null;
+}
 /** What is going on with the account and what comes next. */
-export function accountNote(a: AccountDetail, viewer: 'COMERCIO' | 'CREADOR'): string | null {
-  const mine = viewer === 'CREADOR';
-  const left = Number(a.total) - Number(a.pagado);
+export function accountNote(a: Account, viewer: 'COMERCIO' | 'CREADOR'): string | null {
   switch (a.estado) {
     case 'ABIERTA':
       return 'Se va sumando durante el mes. Cierra cuando termina.';
-    case 'A_PAGAR':
-      if (a.faltaMonto) return mine ? 'Falta que el negocio cargue el honorario que quedó a convenir.' : 'Cargá el honorario que quedó a convenir para poder informar el pago.';
-      return mine ? 'Cuando el negocio informe el pago, vas a poder confirmar si te llegó.' : 'Pagale al creador por tu medio habitual y después informalo acá.';
     case 'SIN_PAGO':
       return Number(a.total) < 0 ? 'El mes cerró en contra del creador: el saldo pasó al mes siguiente.' : 'El mes cerró en cero: no hay nada que pagar.';
     case 'PAGADA_CONFIRMADA':
-      if (left > 0) return 'Se pagó de menos: la diferencia pasó al mes siguiente.';
-      return left < 0 ? 'Se pagó de más: la diferencia se descuenta el mes siguiente.' : null;
-    case 'EN_DISPUTA':
-      return mine ? 'Si al final te llegó, confirmalo. Si no, hablalo con el negocio.' : 'Hablalo con el creador. Si volvés a pagar, informá el pago nuevo.';
+      return leftOver(a);
     default:
-      return null;
+      return NEXT[a.estado === 'A_PAGAR' && a.faltaMonto ? 'FALTA_MONTO' : a.estado]?.[viewer] ?? null;
   }
 }
 

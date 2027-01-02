@@ -10,13 +10,14 @@ export const links = () => [{ rel: 'stylesheet', href: codigosStyles }];
 export const meta: MetaFunction = () => [{ title: 'Mis cobros · Wapsell' }];
 
 type Row = Account & WithStore;
+const ofYear = (anio: string) => (anio ? `?anio=${anio}` : '');
 
 /** SSD-STL-001 STL-V03 — what each business owes the creator, month by month. */
 export async function loader({ request, url }: LoaderFunctionArgs) {
   const buyer = await getBuyer(request);
   if (!buyer) return redirect('/es/auth/login?redirectTo=%2Fcuenta%2Fred%2Fcobros');
   const anio = yearOf(url.searchParams.get('anio'));
-  const mine = await redApi<{ items: Row[] }>(`/creador/cobros${anio ? `?anio=${anio}` : ''}`, { jwt: buyer.jwt });
+  const mine = await redApi<{ items: Row[] }>(`/creador/cobros${ofYear(anio)}`, { jwt: buyer.jwt });
   if (!mine.ok && mine.code === 'IDENTIDAD_SIN_UNIR') return redirect('/cuenta/red');
   return data(
     { anio, years: yearOptions(), failed: !mine.ok, rows: mine.ok ? mine.data.items : [] },
@@ -58,7 +59,7 @@ export default function CreatorSettlements() {
       {years.length > 1 && (
         <nav className="wcc-tabs" aria-label="Año">
           {years.map((y) => (
-            <Link key={y.value} to={`/cuenta/red/cobros${y.value ? `?anio=${y.value}` : ''}`} aria-current={anio === y.value ? 'page' : undefined}>{y.label}</Link>
+            <Link key={y.value} to={`/cuenta/red/cobros${ofYear(y.value)}`} aria-current={anio === y.value ? 'page' : undefined}>{y.label}</Link>
           ))}
         </nav>
       )}

@@ -12,7 +12,7 @@ export const meta: MetaFunction = () => [{ title: 'Cobro · Wapsell' }];
 
 type Params = { businessId?: string; id?: string };
 const pathOf = (p: Params) => `${encodeURIComponent(p.businessId ?? '')}/${encodeURIComponent(p.id ?? '')}`;
-const loginFor = (p: Params) => `/es/auth/login?${new URLSearchParams({ redirectTo: `/cuenta/red/cobros/${pathOf(p)}` })}`;
+const loginFor = (p: Params) => `/es/auth/login?${new URLSearchParams({ redirectTo: '/cuenta/red/cobros/' + pathOf(p) })}`;
 
 /** SSD-STL-001 STL-V04 — one month's account: the lines the business sees, and «me llegó» or not. */
 export async function loader({ request, params }: LoaderFunctionArgs) {

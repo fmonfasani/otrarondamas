@@ -370,7 +370,8 @@ describe('SSD-STL-001 — liquidaciones', () => {
     const pay = (id: string, monto: string, over: object = {}) =>
       as('owner', 'post', `/liquidaciones/${id}/pagos`).send({ fecha: today, monto, ...over });
     /** An account of last month, closed, for a fee of $1.000 unless said otherwise. */
-    const owed = async (terms: Terms = { honorarioTipo: 'FIJO', honorarioMonto: '1000.00' }) => {
+    const owed = async (agreed?: Terms) => {
+      const terms = agreed ?? { honorarioTipo: 'FIJO', honorarioMonto: '1000.00' };
       await agreement(terms, inBefore, inBefore, { estado: 'CUMPLIDO' });
       await builder.tick();
       const where = { businessId: bar, creadorUserId: users.juana, ...before };

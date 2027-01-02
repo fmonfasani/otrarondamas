@@ -14,7 +14,7 @@ import { allows } from '~/utils/viewer';
 
 type Detail = AccountDetail & { alias: string | null };
 
-export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [{ title: `${loaderData ? `Cuenta con ${creatorName(loaderData.account.alias)}` : 'Liquidación'} · Wapsell` }];
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [{ title: loaderData ? `Cuenta con ${creatorName(loaderData.account.alias)} · Wapsell` : 'Liquidación · Wapsell' }];
 export const handle = { pageHeader: true };
 
 /** SSD-STL-001 STL-V02 — one month's account with a creator: what adds up to it, and its payments. */
@@ -129,6 +129,8 @@ function LineAction({ line, open, busy }: Readonly<{ line: Line; open: boolean; 
   return line.tipo === 'AJUSTE' && open && !line.anulada ? <Act intent="anular" id={line.id} label="Anular el ajuste" busy={busy} /> : null;
 }
 
+const lineActions = (open: boolean, busy: boolean) => (line: Line) => <LineAction line={line} open={open} busy={busy} />;
+
 export default function SettlementPage() {
   const { account: a, moved, today } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
@@ -161,7 +163,7 @@ export default function SettlementPage() {
             <Link className="ws-link" to="/panel/liquidaciones">Todas las cuentas</Link>
           </div>
           {note && <p className="ws-meta">{note}</p>}
-          <SettlementLines lines={a.lineas} total={a.total} actionOf={canManage ? (l) => <LineAction line={l} open={open} busy={busy} /> : undefined} />
+          <SettlementLines lines={a.lineas} total={a.total} actionOf={canManage ? lineActions(open, busy) : undefined} />
           {a.pagos.length > 0 && (
             <>
               <h2 className="ws-card__title">Pagos informados</h2>
