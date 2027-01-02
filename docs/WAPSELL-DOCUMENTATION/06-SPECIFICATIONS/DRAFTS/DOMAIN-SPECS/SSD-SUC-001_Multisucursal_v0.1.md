@@ -1054,6 +1054,7 @@ Al 2027-01-02: el requisito D-INV-01 está en `main` (PR #929). El stock por suc
 | Un pedido de la tienda toma siempre la sucursal que atiende la tienda, no la de quien confirma el pago | Corrige la etapa 1 (D-SUC-10 A) |
 | La transferencia no tiene BORRADOR, y RECIBIDA es final | Nadie usaría esos dos pasos |
 | Se envía y se recibe por lote (`TransferenciaStockLote`), no por producto | BR-SUC-044: el vencimiento viaja con la mercadería |
+| Las columnas se llaman `cantidadSolicitada`, `cantidadRecibida`, etc. La API conserva los nombres cortos | ADR-DAT-017: toda cantidad empieza así y lleva 4 decimales |
 | Se despacha lo aprobado | Para mandar menos, se cancela y se pide de nuevo |
 | Lo perdido no genera otro movimiento de stock: ya salió al despachar. Queda en la transferencia | E5 lo toma de ahí como pérdida |
 | La auditoría se llama `TRANSFERENCIA_STOCK_*` | `TRANSFERENCIA_*` ya es la transferencia bancaria de un cliente |
@@ -1077,7 +1078,7 @@ Cada fase es un PR, o varios en orden. Mergear a `main` publica en producción c
 Antes de la habilitación faltan, además de E2 y E3:
 
 1. El dueño elige qué sucursales siguen al bajar de plan (§36.4).
-2. Cambiar de sucursal con un formulario a medio cargar pide confirmar (§27.2).
+2. Cambiar de sucursal con un formulario a medio cargar pide confirmar (§27.2): en PR (#937).
 3. «Stock por local» pasa de Franquicia a Cadena en la lista de planes (D-SUC-01 A; `apps/api/src/negocio/planes.ts`).
 
 E4 y E5 no dependen entre sí. Ninguna fase espera una decisión del Owner; E6 espera al contador.
