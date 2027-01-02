@@ -60,7 +60,7 @@ export interface CreatorAgreement extends Agreement {
 }
 
 type State = { label: string; tone: string };
-const stateIn = (states: Record<string, State>) => (estado: string) => states[estado] ?? { label: estado, tone: 'muted' };
+export const stateIn = (states: Record<string, State>) => (estado: string) => states[estado] ?? { label: estado, tone: 'muted' };
 
 export const CAMPAIGN_STATES: Record<string, State> = {
   BORRADOR: { label: 'Borrador', tone: 'muted' },
@@ -172,7 +172,7 @@ export const extensionRange = (today = todayAR()) => ({ min: today, max: day(tod
 const clean = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value.trim() : '');
 export const textOf = (form: FormData, name: string) => clean(form.get(name));
 /** «15.000,50» as the API takes it; what is not a number goes as typed, so the API says why. */
-function amountOf(raw: string): string | undefined {
+export function amountOf(raw: string): string | undefined {
   const value = parseArsNumber(raw);
   if (value === null) return undefined;
   return Number.isNaN(value) ? raw : value.toFixed(2);

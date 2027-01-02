@@ -52,6 +52,7 @@ import {
   LifeBuoy,
   ListChecks,
   CalendarClock,
+  HandCoins,
   Heart,
   Sparkles,
   TicketPercent,
@@ -232,6 +233,7 @@ function allGroups(): NavGroup[] {
         { to: `${base}/creadores/favoritos`, permission: 'CREATORS_VIEW', label: 'Favoritos', icon: Heart, roles: SELLING },
         { to: `${base}/atribucion`, permission: 'ATTRIBUTION_VIEW', label: 'Atribución', icon: TicketPercent, roles: MANAGERS },
         { to: `${base}/campanas`, permission: 'CAMPAIGNS_VIEW', label: 'Campañas', icon: Megaphone, roles: MANAGERS },
+        { to: `${base}/liquidaciones`, permission: 'SETTLEMENTS_VIEW', label: 'Liquidaciones', icon: HandCoins, roles: MANAGERS },
       ],
     },
     {

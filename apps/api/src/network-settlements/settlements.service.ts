@@ -27,6 +27,16 @@ const notFound = () =>
     code: 'LIQUIDACION_NO_ENCONTRADA',
     message: 'No encontramos esa cuenta.',
   });
+/** Without a year: this one, and whatever is still unsettled from before. In January, December is there. */
+const inYear = (year: number | undefined, current: number): Prisma.SettlementWhereInput =>
+  year === undefined
+    ? {
+        OR: [
+          { anio: current },
+          { anio: { lt: current }, estado: { in: ['A_PAGAR', 'PAGADA_INFORMADA', 'EN_DISPUTA'] } },
+        ],
+      }
+    : { anio: year };
 const sumOf = (rows: readonly { monto: Prisma.Decimal }[]) =>
   rows.reduce((sum, r) => sum.plus(r.monto), ZERO);
 
@@ -45,11 +55,11 @@ export class SettlementsService {
     private readonly collaborations: CollaborationReader,
   ) {}
 
-  /** STL-V01. The summary is of the whole year, whatever the list is filtered by. */
+  /** STL-V01. The summary is of every account in those years, whatever the list is filtered by. */
   async list(businessId: string, dto: ListSettlementsDto) {
-    const anio = dto.anio ?? monthOf(dayOf(new Date())).anio;
+    const current = monthOf(dayOf(new Date())).anio;
     const all = await this.prismaFactory.forCompany(businessId).settlement.findMany({
-      where: { anio },
+      where: inYear(dto.anio, current),
       select: ACCOUNT,
       orderBy: [...NEWEST],
     });
@@ -63,7 +73,7 @@ export class SettlementsService {
         .reduce((total, s) => total.plus(s[of]), ZERO)
         .toFixed(2);
     return {
-      anio,
+      anio: dto.anio ?? current,
       resumen: {
         aPagar: sum('A_PAGAR', 'total'),
         sinConfirmar: sum('PAGADA_INFORMADA', 'pagadoMonto'),
@@ -89,9 +99,9 @@ export class SettlementsService {
 
   /** STL-V03: a creator's accounts of a year, in every business. */
   async mine(creadorUserId: string, year?: number) {
-    const anio = year ?? monthOf(dayOf(new Date())).anio;
+    const current = monthOf(dayOf(new Date())).anio;
     const rows = await this.persons.forPerson(creadorUserId).settlement.findMany({
-      where: { creadorUserId, anio },
+      where: { creadorUserId, ...inYear(year, current) },
       select: ACCOUNT,
       orderBy: [...NEWEST],
     });
@@ -99,7 +109,7 @@ export class SettlementsService {
       ...new Set(rows.map((r) => r.businessId)),
     ]);
     return {
-      anio,
+      anio: year ?? current,
       items: rows.map((r) => ({
         ...accountView(r),
         businessId: r.businessId,
@@ -126,7 +136,6 @@ export class SettlementsService {
     ]);
     return {
       ...accountView(row),
-      faltaMonto: row.SettlementLine.some((l) => l.monto === null),
       lineas: linesView(row.SettlementLine, names),
       pagos: paymentsView(row.SettlementPayment),
     };
