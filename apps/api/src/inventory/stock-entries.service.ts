@@ -187,7 +187,8 @@ export class StockEntriesService {
       }),
       db.movimientoStock.findMany({
         where: {
-          motivo: { startsWith: COUNT_REASON },
+          // D-INV-04 A: by cause, so a manual adjustment for a count also counts.
+          causa: 'CONTEO',
           createdAt: { gte: daysAgo(DIFFERENCE_DAYS) },
         },
         orderBy: { createdAt: 'desc' },
@@ -360,7 +361,8 @@ export class StockEntriesService {
                 businessId: companyId,
                 productoId: product.id,
                 loteId: lot.id,
-                tipoMovimiento: 'Entrada',
+                tipoMovimiento: 'ENTRADA',
+                causa: 'CARGA_INICIAL',
                 cantidad: item.cantidad,
                 motivo: OPENING_REASON,
                 referenciaId: loadId,
@@ -514,6 +516,7 @@ export class StockEntriesService {
           product.id,
           difference.abs().toNumber(),
           reason,
+          'CONTEO',
           countId,
           userId,
         );
@@ -651,7 +654,8 @@ export class StockEntriesService {
         businessId: companyId,
         productoId: product.id,
         loteId: lotId,
-        tipoMovimiento: difference.isNegative() ? 'Salida' : 'Entrada',
+        tipoMovimiento: difference.isNegative() ? 'SALIDA' : 'ENTRADA',
+        causa: 'CONTEO',
         cantidad: difference.abs(),
         motivo: reason,
         referenciaId: options.referenceId,
@@ -685,7 +689,7 @@ export class StockEntriesService {
   private async withOperations(reader: Reader, ids: string[]) {
     if (ids.length === 0) return new Set<string>();
     const moved = await reader.movimientoStock.findMany({
-      where: { productoId: { in: ids }, motivo: { not: OPENING_REASON } },
+      where: { productoId: { in: ids }, causa: { not: 'CARGA_INICIAL' } },
       select: { productoId: true },
       distinct: ['productoId'],
     });

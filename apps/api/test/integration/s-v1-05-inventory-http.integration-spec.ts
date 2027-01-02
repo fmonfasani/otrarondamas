@@ -330,7 +330,7 @@ describe('S-V1-05 — Inventario (HTTP, stack real)', () => {
     const res = await request(BASE)
       .post('/inventario/ajustes')
       .set('Authorization', `Bearer ${tokenFor(legacyUserA.id, companyB.id)}`)
-      .send({ loteId: batchA.id, cantidad: 5, motivo: 'S-V1-05 INV HTTP' })
+      .send({ loteId: batchA.id, cantidad: 5, causa: 'OTRO', motivo: 'S-V1-05 INV HTTP' })
       .expect(201);
 
     expect(res.body.businessId).toBe(companyA.id);
@@ -367,7 +367,7 @@ describe('S-V1-05 — Inventario (HTTP, stack real)', () => {
         await request(BASE)
           .post('/inventario/ajustes')
           .set('Authorization', `Bearer ${tokenFor(legacyUserA.id, companyA.id, [])}`)
-          .send({ loteId: batchA.id, cantidad: 5, motivo: 'no debería entrar' })
+          .send({ loteId: batchA.id, cantidad: 5, causa: 'OTRO', motivo: 'no debería entrar' })
           .expect(403);
 
         const after = await prisma.lote.findUniqueOrThrow({
@@ -383,7 +383,7 @@ describe('S-V1-05 — Inventario (HTTP, stack real)', () => {
     await request(BASE)
       .post('/inventario/ajustes')
       .set('Authorization', `Bearer ${tokenFor(legacyUserA.id, companyA.id)}`)
-      .send({ loteId: batchB.id, cantidad: 5, motivo: 'cross-tenant' })
+      .send({ loteId: batchB.id, cantidad: 5, causa: 'OTRO', motivo: 'cross-tenant' })
       .expect(404);
 
     const row = await prisma.lote.findUniqueOrThrow({
@@ -411,7 +411,7 @@ describe('S-V1-05 — Inventario (HTTP, stack real)', () => {
     await request(BASE)
       .post('/inventario/ajustes')
       .set('Authorization', `Bearer ${tokenFor(legacyUserWithoutMemberships.id, companyA.id)}`)
-      .send({ loteId: batchA.id, cantidad: 5, motivo: 'sin membresía' })
+      .send({ loteId: batchA.id, cantidad: 5, causa: 'OTRO', motivo: 'sin membresía' })
       .expect(403);
   });
 
@@ -423,7 +423,7 @@ describe('S-V1-05 — Inventario (HTTP, stack real)', () => {
     await request(BASE)
       .post('/inventario/ajustes')
       .set('Authorization', `Bearer ${tokenFor(legacySuspendedUser.id, companyA.id)}`)
-      .send({ loteId: batchA.id, cantidad: 5, motivo: 'suspendido' })
+      .send({ loteId: batchA.id, cantidad: 5, causa: 'OTRO', motivo: 'suspendido' })
       .expect(403);
   });
 

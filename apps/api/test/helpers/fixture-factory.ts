@@ -15,6 +15,7 @@
  * - Uses CompanyScopedPrisma for multi-company isolation
  */
 
+import type { CausaMovimiento, TipoMovimiento } from '@prisma/client';
 import { v4 as uuidv4 } from 'uuid';
 import type { PrismaService } from '../../src/prisma/prisma.service';
 
@@ -310,7 +311,8 @@ export class FixtureFactory {
     loteId: string,
     productoId: string,
     overrides?: Partial<{
-      tipoMovimiento: string;
+      tipoMovimiento: TipoMovimiento;
+      causa: CausaMovimiento;
       cantidad: number;
       motivo: string;
     }>,
@@ -322,6 +324,7 @@ export class FixtureFactory {
         productoId,
         loteId,
         tipoMovimiento: overrides?.tipoMovimiento || 'ENTRADA',
+        causa: overrides?.causa || 'OTRO',
         cantidad: overrides?.cantidad || 10,
         motivo: overrides?.motivo || 'TEST_ENTRY',
       },

@@ -116,7 +116,7 @@ export class OrderIntegrityService {
     const net = new Map<string, Prisma.Decimal>();
     for (const m of movements) {
       if (!m.loteId) continue;
-      const signed = new Prisma.Decimal(m.cantidad).times(m.tipoMovimiento === 'Salida' ? -1 : 1);
+      const signed = new Prisma.Decimal(m.cantidad).times(m.tipoMovimiento === 'SALIDA' ? -1 : 1);
       net.set(m.loteId, (net.get(m.loteId) ?? new Prisma.Decimal(0)).plus(signed));
     }
     return lots
@@ -153,7 +153,7 @@ export class OrderIntegrityService {
     for (const m of movements) {
       if (!m.referenciaId) continue;
       const perProduct = out.get(m.referenciaId) ?? new Map<string, number>();
-      add(perProduct, m.productoId, (m.tipoMovimiento === 'Salida' ? 1 : -1) * Number(m.cantidad));
+      add(perProduct, m.productoId, (m.tipoMovimiento === 'SALIDA' ? 1 : -1) * Number(m.cantidad));
       out.set(m.referenciaId, perProduct);
     }
     return orders.flatMap((order) => this.stockMismatches(order, out.get(order.id) ?? new Map()));

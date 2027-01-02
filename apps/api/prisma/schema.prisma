@@ -1258,10 +1258,15 @@ model MovimientoStock {
   businessId           String
   productoId           String
   loteId               String?
-  tipoMovimiento       String
+  /// D-INV-04 A (Owner 2026-12-21): ENTRADA adds to the lot, SALIDA takes from it.
+  tipoMovimiento       TipoMovimiento
   cantidad             Decimal          @db.Decimal(18, 4)
   /// ADR-DAT-009: the unit cost of this movement, so the stock is valued at weighted average cost.
   costoUnitario        Decimal?         @db.Decimal(18, 4)
+  /// D-INV-04 A: why, as a fixed cause, so shrinkage can be measured by cause (Owner 2027-01-01:
+  /// the approved list plus the causes the panel already offered).
+  causa                CausaMovimiento
+  /// The detail in words: «Devolución #12», the note of a count, what the person wrote.
   motivo               String
   referenciaId         String?
   usuarioId            String?
@@ -2999,6 +3004,28 @@ enum AlicuotaIva {
   IVA_27
   EXENTO
   NO_GRAVADO
+}
+
+/// D-INV-04 A: the direction of a stock movement.
+enum TipoMovimiento {
+  ENTRADA
+  SALIDA
+}
+
+/// D-INV-04 A (Owner 2027-01-01): why the stock moved. A failed delivery is an ANULACION.
+enum CausaMovimiento {
+  VENTA
+  COMPRA
+  DEVOLUCION
+  ANULACION
+  CARGA_INICIAL
+  CONTEO
+  ROTURA
+  VENCIMIENTO
+  ROBO_PERDIDA
+  CONSUMO_INTERNO
+  ERROR
+  OTRO
 }
 
 enum UnidadBase {

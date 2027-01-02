@@ -120,7 +120,7 @@ describe('P19-5 — stock: carga inicial y conteo físico', () => {
     const movement = await prisma.movimientoStock.findFirstOrThrow({
       where: { referenciaId: load.referenciaId },
     });
-    expect(movement).toMatchObject({ tipoMovimiento: 'Entrada', motivo: OPENING_REASON });
+    expect(movement).toMatchObject({ tipoMovimiento: 'ENTRADA', motivo: OPENING_REASON });
     expect(Number(movement.costoUnitario)).toBe(8);
     const entry = await prisma.auditLog.findFirstOrThrow({
       where: { businessId: company, accion: 'STOCK_CARGA_INICIAL', entidadId: plain },
@@ -185,7 +185,7 @@ describe('P19-5 — stock: carga inicial y conteo físico', () => {
     const [otherLot] = await lotsOf(other);
     await inventory.registerAdjustment(
       company,
-      { loteId: otherLot.id, cantidad: -1, motivo: 'Rotura' },
+      { loteId: otherLot.id, cantidad: -1, causa: 'ROTURA' },
       user,
     );
     await expect(
@@ -221,7 +221,7 @@ describe('P19-5 — stock: carga inicial y conteo físico', () => {
     const out = await prisma.movimientoStock.findFirstOrThrow({
       where: { referenciaId: down.referenciaId },
     });
-    expect(out).toMatchObject({ tipoMovimiento: 'Salida', motivo: `${COUNT_REASON}: depósito` });
+    expect(out).toMatchObject({ tipoMovimiento: 'SALIDA', motivo: `${COUNT_REASON}: depósito` });
     // Since stage C1 a count is valued at the average cost: both opening loads entered at 8.
     expect(Number(out.costoUnitario)).toBe(8);
 

@@ -30,7 +30,16 @@ describe('InventoryService.deductStock', () => {
     const tx = makeTx(0);
 
     await expect(
-      service.deductStock(tx as never, 'company-a', 'product-a', 3, 'Venta', 'sale-a', 'user-a'),
+      service.deductStock(
+        tx as never,
+        'company-a',
+        'product-a',
+        3,
+        'Venta',
+        'VENTA',
+        'sale-a',
+        'user-a',
+      ),
     ).rejects.toBeInstanceOf(BadRequestException);
 
     expect(tx.lote.updateMany).toHaveBeenCalledWith({
@@ -54,6 +63,7 @@ describe('InventoryService.deductStock', () => {
       'product-a',
       3,
       'Venta',
+      'VENTA',
       'sale-a',
       'user-a',
     );
@@ -64,7 +74,8 @@ describe('InventoryService.deductStock', () => {
         businessId: 'company-a',
         productoId: 'product-a',
         loteId: 'batch-a',
-        tipoMovimiento: 'Salida',
+        tipoMovimiento: 'SALIDA',
+        causa: 'VENTA',
         cantidad: 3,
         motivo: 'Venta',
         referenciaId: 'sale-a',
