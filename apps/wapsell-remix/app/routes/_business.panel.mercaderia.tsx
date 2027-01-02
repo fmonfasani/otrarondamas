@@ -208,8 +208,7 @@ export default function MercaderiaPage() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
-  const role = layout?.user.rol ?? '';
-  const can = catalogAbilities(role);
+  const can = catalogAbilities(layout?.user);
   const navigation = useNavigation();
   const busy = navigation.state !== 'idle';
   const [searchParams] = useSearchParams();
