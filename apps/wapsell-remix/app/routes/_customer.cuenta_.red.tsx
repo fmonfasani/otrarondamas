@@ -9,6 +9,7 @@ import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-r
 import { useState } from 'react';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { getBuyer, redApi } from '~/services/buyer-session.server';
+import { isMyTurn } from '~/utils/colaboraciones';
 
 export const meta: MetaFunction = () => [{ title: 'Mi perfil en la Red · Wapsell' }];
 
@@ -50,13 +51,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (!buyer) return redirect('/es/auth/login?redirectTo=%2Fcuenta%2Fred');
   const mine = await redApi<Mine>('/perfil', { jwt: buyer.jwt });
   if (!mine.ok) {
-    if (mine.code === 'IDENTIDAD_SIN_UNIR') return data({ sinUnir: true as const, mine: null, propuestas: 0 });
+    if (mine.code === 'IDENTIDAD_SIN_UNIR') return data({ sinUnir: true as const, mine: null, propuestas: 0, colaboraciones: 0 });
     throw new Response(mine.message, { status: mine.status });
   }
-  // SSD-ATR-001 PR D: codes waiting for an answer. Without them the profile still opens.
-  const codes = await redApi<{ estado: string }[]>('/creador/codigos', { jwt: buyer.jwt });
+  // Codes (SSD-ATR-001 PR D) and campaigns (SSD-COL-001) waiting for an answer. Without them the profile still opens.
+  const [codes, agreements] = await Promise.all([
+    redApi<{ estado: string }[]>('/creador/codigos', { jwt: buyer.jwt }),
+    redApi<{ estado: string; turno: string }[]>('/creador/colaboraciones', { jwt: buyer.jwt }),
+  ]);
   const propuestas = codes.ok ? codes.data.filter((c) => c.estado === 'PROPUESTO').length : 0;
-  return data({ sinUnir: false as const, mine: mine.data, propuestas });
+  const colaboraciones = agreements.ok ? agreements.data.filter((a) => isMyTurn(a, 'CREADOR')).length : 0;
+  return data({ sinUnir: false as const, mine: mine.data, propuestas, colaboraciones });
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -108,7 +113,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function MiPerfilRed() {
-  const { sinUnir, mine, propuestas } = useLoaderData<typeof loader>();
+  const { sinUnir, mine, propuestas, colaboraciones } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== 'idle';
   const [consent, setConsent] = useState(false);
@@ -321,6 +326,11 @@ export default function MiPerfilRed() {
           {mine.capacidades.some((c) => c.tipo === 'CREADOR') && (
             <Link className="ws-button" to="/cuenta/red/codigos">
               Mis códigos y ventas
+            </Link>
+          )}
+          {mine.capacidades.some((c) => c.tipo === 'CREADOR') && (
+            <Link className="ws-button" to="/cuenta/red/colaboraciones">
+              Mis colaboraciones{colaboraciones > 0 ? ` (${colaboraciones} para responder)` : ''}
             </Link>
           )}
         </section>

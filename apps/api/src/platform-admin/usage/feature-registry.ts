@@ -1055,8 +1055,7 @@ export const MODULES: readonly Modulo[] = [
       {
         clave: 'campanas',
         nombre: 'Campañas con creadores',
-        // No screen yet: it becomes '/campanas' with the panel's.
-        ruta: '#campanas',
+        ruta: '/campanas',
         subfunciones: [
           {
             clave: 'campanas.armar',

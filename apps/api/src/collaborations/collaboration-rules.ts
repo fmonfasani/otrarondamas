@@ -33,6 +33,11 @@ export type Window = { desde: string; hasta: string };
 export const overlaps = (a: Window, b: Window) => a.desde <= b.hasta && b.desde <= a.hasta;
 export const inside = (inner: Window, outer: Window) =>
   inner.desde >= outer.desde && inner.hasta <= outer.hasta;
+/** The days two windows share; null if none. */
+export const common = (a: Window, b: Window): Window | null =>
+  overlaps(a, b)
+    ? { desde: a.desde > b.desde ? a.desde : b.desde, hasta: a.hasta < b.hasta ? a.hasta : b.hasta }
+    : null;
 
 function assertDay(day: string) {
   const date = toDate(day);

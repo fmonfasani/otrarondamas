@@ -21,3 +21,16 @@
 .wcc-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
 .wcc-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--border-default); border-radius: 999px; background: var(--surface-card); color: var(--text-primary); font-size: 14px; font-weight: 600; text-decoration: none; }
 .wcc-tabs a[aria-current] { border-color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--text-primary); }
+/* SSD-COL-001 COL-V08/V09 — a collaboration: its answer, its deliverables. */
+.wcc .ws-notice, .wcc .ws-alert { display: block; margin: 0 0 12px; }
+.wcc-card .ws-form, .wcc-answer .ws-form { gap: 14px; }
+.wcc .ws-form .wc-button { align-self: flex-start; }
+.wcc .ws-field__control textarea { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; resize: vertical; }
+.wcc .ws-agreement__notes { white-space: pre-line; overflow-wrap: anywhere; }
+.wcc-note { padding: 10px 12px; border-radius: 10px; background: var(--status-warning-bg); }
+.wcc-answer { display: grid; gap: 12px; margin-top: 16px; }
+.wcc-answer p { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.wcc summary { display: list-item; padding: 12px 0; font-weight: 600; cursor: pointer; }
+.wcc .ws-batches { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wcc .ws-batches span, .wcc .ws-batches small { display: block; }
+.wcc section p > a, .wcc-card > a, .wcc-card__top a { text-decoration: underline; text-underline-offset: 3px; }

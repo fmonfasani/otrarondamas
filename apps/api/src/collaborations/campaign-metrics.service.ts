@@ -4,7 +4,7 @@ import { balanceOf } from '../attribution/attribution-amounts';
 import { argentinaToday } from '../payments/payments-query.service';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { type AgreementRow, windowOf } from './agreement-view';
-import { addDays, type Window } from './collaboration-rules';
+import { addDays, common, type Window } from './collaboration-rules';
 
 export type Metrics = {
   ventas: number;
@@ -25,10 +25,12 @@ const startOf = (day: string) => new Date(`${day}T00:00:00-03:00`);
 export class CampaignMetricsService {
   constructor(private readonly prismaFactory: CompanyScopedPrismaService) {}
 
-  async of(businessId: string, agreements: readonly AgreementRow[]) {
+  /** `within`: only what was sold in those days. */
+  async of(businessId: string, agreements: readonly AgreementRow[], within?: Window) {
     const windows = new Map<string, { codeId: string; window: Window }>();
     for (const a of agreements) {
-      const window = windowOf(a);
+      const own = windowOf(a);
+      const window = own && within ? common(own, within) : own;
       if (a.codeId && window) windows.set(a.id, { codeId: a.codeId, window });
     }
     const asked = [...windows.values()];

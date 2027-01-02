@@ -44,7 +44,9 @@ export class CampaignsService {
       ...(dto.estado ? { estado: dto.estado } : {}),
       ...(q ? { nombre: { contains: q, mode: 'insensitive' } } : {}),
     };
-    const [total, rows, activas, enCurso, porRevisar] = await Promise.all([
+    const hoy = argentinaToday();
+    const month = { desde: `${hoy.slice(0, 7)}-01`, hasta: hoy };
+    const [total, rows, activas, enCurso, porRevisar, porResponder, measuring] = await Promise.all([
       db.campaign.count({ where }),
       db.campaign.findMany({
         where,
@@ -58,16 +60,30 @@ export class CampaignsService {
       db.deliverable.count({
         where: { estado: 'ENVIADO', CampaignAgreement: { is: { estado: 'EN_CURSO' } } },
       }),
+      db.campaignAgreement.count({ where: { estado: 'PROPUESTO', turno: 'COMERCIO' } }),
+      db.campaignAgreement.findMany({
+        where: {
+          codeId: { not: null },
+          Campaign: {
+            is: { desde: { lte: toDate(month.hasta) }, hasta: { gte: toDate(month.desde) } },
+          },
+        },
+        select: AGREEMENT,
+      }),
     ]);
-    const sales = await this.metrics.of(
-      businessId,
-      rows.flatMap((c) => c.CampaignAgreement),
-    );
+    const [sales, thisMonth] = await Promise.all([
+      this.metrics.of(
+        businessId,
+        rows.flatMap((c) => c.CampaignAgreement),
+      ),
+      this.metrics.of(businessId, measuring, month),
+    ]);
+    const { ventas: ventasDelMes, neto: netoDelMes } = thisMonth.total(measuring);
     return {
       total,
       pagina: page,
       porPagina: PAGE_SIZE,
-      resumen: { activas, enCurso, porRevisar },
+      resumen: { activas, enCurso, porRevisar, porResponder, ventasDelMes, netoDelMes },
       campanas: rows.map(({ CampaignAgreement, ...c }) => {
         const { ventas, neto, medicion } = sales.total(CampaignAgreement);
         return { ...view(c), acuerdos: CampaignAgreement.length, ventas, neto, medicion };

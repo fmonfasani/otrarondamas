@@ -82,6 +82,8 @@ Leyenda: **Eyebrow** `sección` = la etiqueta de la sidebar o del módulo; `nego
 | Pedidos | /panel/pedidos/vivo | PageHeader | sección | sí | — | — | sí | — | — | wide |
 | Red | /panel/creadores | PageHeader | sección | sí | FilterBar | específico | sí | Pagination | pill | wide |
 | Red | /panel/atribucion | PageHeader | sección | sí | FilterBar | workspace | sí | Pagination | pill | wide |
+| Red | /panel/campanas | PageHeader | sección | sí | FilterBar | workspace | sí | Pagination | pill | wide |
+| Red | /panel/campanas/:id | PageHeader | sección | sí | — | workspace | sí | — | pill | wide |
 | Reportes | /panel/auditoria | PageHeader | sección | — | propio | — | — | propia | — | wide |
 | Reportes | /panel/auditoria/$id | PageHeader | entidad | — | — | — | sí | — | — | normal |
 | Reportes | /panel/reportes | PageHeader | sección | sí | propio | ws-columns | sí | — | chip | wide |
