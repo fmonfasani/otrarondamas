@@ -22,6 +22,7 @@
 | 0.1 | 2026-12-14 | SPEC base del pack (#508), 17 secciones, modelo conceptual |
 | 0.2 | 2026-12-19 | Esqueleto `ssd-modulo`: AS-IS verificado (producto, jerarquía de cuatro niveles, presentaciones, precio y costo, ofertas, fotos, importación, catálogo base y propuestas), 13 vistas, Process Intelligence, Mermaid, 2 BPMN y decisiones `D-CAT-01..09` |
 | 0.3 | 2026-12-21 | El Owner aprueba D-CAT-01..09 con la opción A («Catálogo, apruebo las A», 2026-12-21 05:06 UTC). §37.2 pasa a APROBADA y los elementos que esperaban esas decisiones pasan de PENDIENTE a PROPUESTO. Nada de esto está implementado todavía; el orden de desarrollo está en `00-GOVERNANCE/PROJECT-STATUS/03-ROADMAP-DESARROLLO.md` |
+| 0.4 | 2027-01-01 | D-CAT-08 implementada: índice único `(businessId, codigoBarras)` en `Producto` y control contra presentaciones dentro de la transacción, con bloqueo por código |
 
 **Registro de las decisiones «F1» y «F1e»:** el código las cita como «Owner 2026-12-11» (`gtin.ts`, `quantities.ts`, `presentations.ts`, `base-catalog-*.service.ts`). No encontré su registro en `docs/`: este SSD las toma como AS-IS aprobado y pide confirmarlo (A verificar).
 
@@ -215,7 +216,7 @@ flowchart LR
 | P-CAT-02 | Ciclo de vida: marcas o estado único | PROPUESTO (D-CAT-05 A, aprobada 2026-12-21) |
 | P-CAT-03 | Jerarquía de cuatro niveles | PROPUESTO (D-CAT-06 A, aprobada 2026-12-21) |
 | Vistas | Normalizar las 12 pantallas al marco `panel-layout` | PROPUESTO (D-CAT-07 A, aprobada 2026-12-21) |
-| P-CAT-01, 04 | Código de barras único garantizado por la base | PROPUESTO (D-CAT-08 A, aprobada 2026-12-21) |
+| P-CAT-01, 04 | Código de barras único garantizado por la base | EXISTENTE (D-CAT-08 A, 2027-01-01) |
 | P-CAT-01, 02 | Permisos del alta y de la publicación | PROPUESTO (D-CAT-09 A, aprobada 2026-12-21) |
 
 ## 13. Catálogo de procesos y subprocesos
@@ -278,7 +279,7 @@ flowchart LR
 | BR-CAT-007 | Lo ya vendido no cambia por cambios posteriores del producto (v0.1 inv. 6) | `VentaItem` y `PedidoItem` guardan precio, oferta y origen | EXISTENTE |
 | BR-CAT-008 | Código interno único por negocio | `@@unique([businessId, codigoInterno])` | EXISTENTE |
 | BR-CAT-009 | El código de barras es un GTIN con dígito verificador válido | `gtin.ts` (F1 D5) | EXISTENTE |
-| BR-CAT-010 | Un código de barras identifica un solo producto o presentación del negocio | `checkedBarcode` en el servicio; único por base solo en `Presentacion` | EXISTENTE parcial (D-CAT-08) |
+| BR-CAT-010 | Un código de barras identifica un solo producto o presentación del negocio | Índice único `(businessId, codigoBarras)` en `Producto` y en `Presentacion`; entre ambas tablas, control dentro de la transacción con el código bloqueado (`barcode-lock.ts`) | EXISTENTE (D-CAT-08) |
 | BR-CAT-011 | Peso, volumen y largo admiten hasta 3 decimales; unidad, pack y caja son enteros | `quantities.ts` (F1 D8) | EXISTENTE |
 | BR-CAT-012 | Solo un producto activo se publica y solo uno publicado se destaca | `catalog-flags.ts` (OR-B4-046) | EXISTENTE |
 | BR-CAT-013 | Un producto nuevo nace activo y sin publicar | `catalog-flags.ts` | EXISTENTE |
@@ -492,7 +493,7 @@ erDiagram
 | Campo | Tabla | Tipo | Regla | Estado |
 |---|---|---|---|---|
 | `codigoInterno` | Producto | texto | Único por negocio (BR-CAT-008) | EXISTENTE |
-| `codigoBarras` | Producto | texto | GTIN; único con presentaciones solo por servicio (D-CAT-08) | EXISTENTE |
+| `codigoBarras` | Producto | texto | GTIN; único por negocio (índice) y contra presentaciones en la transacción (D-CAT-08) | EXISTENTE |
 | `unidadBase` | Producto | `UnidadBase` | UNIDAD, KILOGRAMO, LITRO, METRO, PACK, CAJA | EXISTENTE |
 | `costo` | Producto | decimal 18,4 | Último costo | EXISTENTE |
 | `costoPromedio` | Producto | decimal 18,4 | Promedio ponderado móvil | EXISTENTE |
@@ -996,7 +997,7 @@ Retención según SPEC-PI-001; outbox en la misma transacción; las actualizacio
 | Caso | Protección |
 |---|---|
 | Dos altas con el mismo código interno | Índice único → 409 |
-| Dos altas con el mismo código de barras | Solo control del servicio en `Producto` (D-CAT-08) |
+| Dos altas con el mismo código de barras | Gana una: el índice único entre productos; el bloqueo por código entre producto y presentación (D-CAT-08) |
 | Adopción concurrente | 409 «Otro producto se creó al mismo tiempo; probá de nuevo.» |
 | Actualización masiva | Una transacción con su auditoría |
 | Importación | Tandas de 100 filas por transacción; una falla pierde a lo sumo una tanda, que se reintenta |

@@ -54,6 +54,10 @@ import { PRICE_HISTORY_READ, priceHistory } from './price-history';
 import { canSeeCost, hideCost } from './cost-visibility';
 import { ProductSearchService } from './product-search.service';
 import { assertCanPublish } from '../negocio/plan-limits';
+import { lockBarcode } from './barcode-lock';
+
+/** D-CAT-08 A: the answer when the unique index finds the code on another product. */
+const BARCODE_TAKEN_BY_PRODUCT = 'Ese código de barras ya lo usa otro producto.';
 
 type CompanyScopedTx = Parameters<
   Parameters<ReturnType<CompanyScopedPrismaService['forCompany']>['$transaction']>[0]
@@ -494,6 +498,8 @@ export class CatalogController {
       try {
         // OR-B4-041: the new product and its prices go to the audit trail with it.
         return await db.$transaction(async (tx) => {
+          // D-CAT-08 A: the presentations are checked again inside the transaction.
+          await this.barcodeFreeOfPresentations(tx, companyId, data.codigoBarras);
           const product = await tx.producto.create({ data });
           await recordAudit(tx, companyId, userId, {
             accion: 'PRODUCTO_CREADO',
@@ -518,6 +524,9 @@ export class CatalogController {
         const duplicate =
           error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
         if (!duplicate) throw error;
+        if (String(error.meta?.target ?? '').includes('codigoBarras')) {
+          throw new ConflictException(BARCODE_TAKEN_BY_PRODUCT);
+        }
         // A repeated quick-create key is not a code clash: the caller answers it.
         if (String(error.meta?.target ?? '').includes('claveAlta')) throw error;
         if (!generate || attempt >= 4) {
@@ -583,12 +592,25 @@ export class CatalogController {
       ...(dto.precioMinorista === undefined ? {} : { precioSugerido: null }),
     };
     // OR-B4-041: price changes, (de)activations, store changes and edits, with before and after.
-    return db.$transaction(async (tx) => {
-      const updated = await tx.producto.update({ where: { id }, data });
-      const entry = productAuditEntry(existing, updated);
-      if (entry) await recordAudit(tx, companyId, user.id, entry);
-      return updated;
-    });
+    return db
+      .$transaction(async (tx) => {
+        if (barcodeChanges) await this.barcodeFreeOfPresentations(tx, companyId, codigoBarras);
+        const updated = await tx.producto.update({ where: { id }, data });
+        const entry = productAuditEntry(existing, updated);
+        if (entry) await recordAudit(tx, companyId, user.id, entry);
+        return updated;
+      })
+      .catch((error: unknown) => {
+        // D-CAT-08 A: another product took the code between the check and the write.
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002' &&
+          String(error.meta?.target ?? '').includes('codigoBarras')
+        ) {
+          throw new ConflictException(BARCODE_TAKEN_BY_PRODUCT);
+        }
+        throw error;
+      });
   }
 
   /**
@@ -818,6 +840,26 @@ export class CatalogController {
    * from holding a real Subtype that belongs to a different Subfamily than the
    * one indicated.
    */
+  /**
+   * D-CAT-08 A: inside the writing transaction, with the code locked, no presentation of the
+   * business may hold it (the unique index covers the products).
+   */
+  private async barcodeFreeOfPresentations(
+    tx: CompanyScopedTx,
+    companyId: string,
+    gtin: string | null | undefined,
+  ) {
+    if (!gtin) return;
+    await lockBarcode(tx, companyId, gtin);
+    const presentation = await tx.presentacion.findFirst({
+      where: { codigoBarras: gtin },
+      select: { id: true },
+    });
+    if (presentation) {
+      throw new ConflictException('Ese código de barras ya lo usa una presentación.');
+    }
+  }
+
   /**
    * Mercadería F1 (D5): a barcode is a valid GTIN, stored as digits, and not taken by another
    * product or presentation of the business. Empty clears it.
