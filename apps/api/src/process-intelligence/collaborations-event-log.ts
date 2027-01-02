@@ -120,37 +120,41 @@ function median(values: number[]): number | null {
   return Math.round(value * 10) / 10;
 }
 
-/** What is read off one agreement, going through its events in order. */
-function followCase(events: CollaborationEvent[], now: Date) {
+/** How long its acceptance took, and whether it was accepted by who made the offer. */
+function acceptance(events: CollaborationEvent[]) {
+  const at = events.findIndex((e) => e.activity === A.ACCEPTED);
+  if (at < 0) return { hoursToAccept: undefined, outOfTurn: 0 };
+  const before = events.slice(0, at);
+  const proposed = before.find((e) => e.activity === A.PROPOSED);
+  const lastOffer = before
+    .filter((e) => e.activity === A.PROPOSED || e.activity === A.COUNTERED)
+    .at(-1);
+  return {
+    hoursToAccept: proposed && hoursBetween(proposed.at, events[at].at),
+    outOfTurn: !lastOffer || lastOffer.actor === events[at].actor ? 1 : 0,
+  };
+}
+
+const ENDINGS: string[] = [A.FULFILLED, A.BREACHED, A.CANCELLED];
+
+/** How long the business took to answer each sending, and what it approved with none. */
+function reviewsOf(events: CollaborationEvent[], now: Date) {
   const sentAt = new Map<string, Date>();
   const reviews: number[] = [];
-  let lastOffer: CollaborationEvent | undefined;
-  let proposedAt: Date | undefined;
-  let hoursToAccept: number | undefined;
-  let outOfTurn = 0;
   let unsent = 0;
   for (const e of events) {
-    if (e.activity === A.PROPOSED) proposedAt = e.at;
-    if (e.activity === A.PROPOSED || e.activity === A.COUNTERED) lastOffer = e;
-    if (e.activity === A.ACCEPTED) {
-      if (proposedAt) hoursToAccept = hoursBetween(proposedAt, e.at);
-      if (!lastOffer || lastOffer.actor === e.actor) outOfTurn += 1;
-    }
     if (e.activity === A.SUBMITTED) sentAt.set(e.entityId, e.at);
-    if (e.activity === A.APPROVED || e.activity === A.CHANGES) {
-      const sent = sentAt.get(e.entityId);
-      if (sent) reviews.push(hoursBetween(sent, e.at));
-      else if (e.activity === A.APPROVED) unsent += 1;
-      sentAt.delete(e.entityId);
-    }
+    if (e.activity !== A.APPROVED && e.activity !== A.CHANGES) continue;
+    const sent = sentAt.get(e.entityId);
+    if (sent) reviews.push(hoursBetween(sent, e.at));
+    else if (e.activity === A.APPROVED) unsent += 1;
+    sentAt.delete(e.entityId);
   }
-  const ended = events.some((e) =>
-    ([A.FULFILLED, A.BREACHED, A.CANCELLED] as string[]).includes(e.activity),
-  );
   // Still waiting for the business: not a review yet, but it can already be a slow one.
+  const ended = events.some((e) => ENDINGS.includes(e.activity));
   const waiting = ended ? [] : [...sentAt.values()].map((at) => hoursBetween(at, now));
   const slow = [...reviews, ...waiting].filter((h) => h > SLOW_REVIEW_HOURS).length;
-  return { hoursToAccept, outOfTurn, unsent, reviews, slow };
+  return { reviews, unsent, slow };
 }
 
 /** §28: how long each side takes, how agreements end, and what should never happen. */
@@ -165,7 +169,10 @@ export function collaborationsAnalysis(
     if (events) events.push(e);
     else cases.set(e.caseId, [e]);
   }
-  const followed = [...cases.values()].map((events) => followCase(events, now));
+  const followed = [...cases.values()].map((events) => ({
+    ...acceptance(events),
+    ...reviewsOf(events, now),
+  }));
   const sum = (of: (c: (typeof followed)[number]) => number) =>
     followed.reduce((total, c) => total + of(c), 0);
   const count = (activity: string, actor?: string) =>

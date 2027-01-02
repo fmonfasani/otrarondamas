@@ -42,22 +42,20 @@ import {
   purchasesReport,
 } from './process-report';
 
+/** The file named after a flag, if the flag was given. */
+function pathAfter(flag: string): string | undefined {
+  const index = process.argv.indexOf(flag);
+  return index > -1 ? process.argv[index + 1] : undefined;
+}
+
 async function main() {
-  const logIndex = process.argv.indexOf('--log');
-  const logPath = logIndex > -1 ? process.argv[logIndex + 1] : undefined;
-  const cashIndex = process.argv.indexOf('--cash-log');
-  const cashPath = cashIndex > -1 ? process.argv[cashIndex + 1] : undefined;
-  const salesIndex = process.argv.indexOf('--sales-log');
-  const salesPath = salesIndex > -1 ? process.argv[salesIndex + 1] : undefined;
-  const paymentsIndex = process.argv.indexOf('--payments-log');
-  const paymentsPath = paymentsIndex > -1 ? process.argv[paymentsIndex + 1] : undefined;
-  const purchasesIndex = process.argv.indexOf('--purchases-log');
-  const purchasesPath = purchasesIndex > -1 ? process.argv[purchasesIndex + 1] : undefined;
-  const attributionIndex = process.argv.indexOf('--attribution-log');
-  const attributionPath = attributionIndex > -1 ? process.argv[attributionIndex + 1] : undefined;
-  const collaborationsIndex = process.argv.indexOf('--collaborations-log');
-  const collaborationsPath =
-    collaborationsIndex > -1 ? process.argv[collaborationsIndex + 1] : undefined;
+  const logPath = pathAfter('--log');
+  const cashPath = pathAfter('--cash-log');
+  const salesPath = pathAfter('--sales-log');
+  const paymentsPath = pathAfter('--payments-log');
+  const purchasesPath = pathAfter('--purchases-log');
+  const attributionPath = pathAfter('--attribution-log');
+  const collaborationsPath = pathAfter('--collaborations-log');
   const prisma = new PrismaService();
   await prisma.$connect();
   try {
