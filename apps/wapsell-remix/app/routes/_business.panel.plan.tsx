@@ -11,6 +11,8 @@ import { ApiError, apiRequest } from '~/services/api.server';
 import { formatDateTime, formatMoney } from '~/utils/format';
 import { PageHeader } from '~/components/panel/PageParts';
 import { useInAndroidApp } from '~/hooks/useInAndroidApp';
+import type { WapsellInvoice } from '~/utils/facturas-wapsell';
+import { formatDay } from '~/utils/cuenta-corriente';
 
 export const meta: MetaFunction = () => [{ title: 'Tu plan · Wapsell' }];
 export const handle = { pageHeader: true };
@@ -36,6 +38,8 @@ export interface PlanStatus {
   montoAPagar?: number | null;
   /** A plan the Owner chose, from its next debit (or the 1st of next month). */
   planSiguiente?: null | { plan: PlanId; desde: string | null };
+  /** OR-B4-086: the invoices Wapsell made to this Business, newest first. */
+  facturas?: WapsellInvoice[];
   planes: Array<{ id: PlanId; nombre: string; precioMensual: number | null; precioConGratificacion?: number | null }>;
   suscripcion: null | {
     id: string;
@@ -227,6 +231,20 @@ export default function TuPlan() {
             <p>Todavía no pagás el plan con débito automático.</p>
           )}
           {inApp ? <p className="ws-meta">Desde la app no se puede contratar ni cambiar el plan.</p> : null}
+        </section>
+      ) : null}
+
+      {status?.facturas?.length ? (
+        <section className="ws-card" aria-labelledby="facturas-wapsell">
+          <h2 id="facturas-wapsell" className="ws-card__title">Facturas de Wapsell</h2>
+          <ul>
+            {status.facturas.map((f) => (
+              <li key={f.id}>
+                {formatDay(f.fecha)} · {formatMoney(f.monto)} ·{' '}
+                <a className="ws-link ws-link--inline" href={`/panel/plan/factura/${f.id}`} download>Descargar {f.numero}</a>
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 

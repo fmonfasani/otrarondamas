@@ -2018,7 +2018,7 @@ OR-B4-060 is cited by the code and the specifications but has no entry of its ow
 ### OR-B4-085 — The Android app shows the Wapsell plan and does not sell it — 2027-01-02
 
 **Status:** APPROVED — OWNER RULING. Asked: "¿Saco el botón de pagar de la app del celular y lo dejo solo en la página web?" Answer:
-"si, de hecho, quiero que se guarden las facturas de wapsell" (Wapsell's invoices are a separate request, not decided here).
+"si, de hecho, quiero que se guarden las facturas de wapsell" (Wapsell's invoices are OR-B4-086).
 
 - Inside «Wapsell Negocios» for Android the Wapsell plan (OR-B4-074..076) is not chosen, changed nor paid, and no price, card nor
   Mercado Pago is mentioned to do it: Google Play wants what an app sells inside it charged through Google. The web stays the same.
@@ -2029,3 +2029,19 @@ How it is built (engineering choices within that ruling):
 - The app is known by its cookie (`__wapsell_app`) and by not being a browser tab: the app and Chrome share their cookies on the
   phone, and paying from the phone's browser has to stay possible.
 - It is what the screens show, not a permission: the API accepts the same requests as before.
+
+### OR-B4-086 — Wapsell's invoices for the plan are kept and the Owner downloads them — 2027-01-02
+
+**Status:** APPROVED — OWNER RULING. Request (verbatim): "quiero que se guarden las facturas de wapsell". Two ways were offered:
+upload by hand the PDF made in ARCA, or have Wapsell issue it by itself. Asked whether to start with the first; answer: "Si empezá".
+
+- Wapsell makes the invoice in ARCA, as always, and uploads its PDF with number, date and amount from the Business's page in the
+  platform administration.
+- The Owner of that Business sees its invoices in «Tu plan» and downloads them. Nobody else in the team does, nor another Business.
+- Issuing them in ARCA automatically (D-PLT-08) stays for later.
+
+How it is built (engineering choices within that ruling):
+
+- `FacturaWapsell`, private files next to the supplier documents, PDF only, up to 10 MB. Uploading and taking one back are written
+  to the Business's audit log. One taken back is hidden, not deleted, and its number can be uploaded again.
+- An invoice is not matched with its charge (`PagoSuscripcion`), and no notice is sent when it is uploaded.

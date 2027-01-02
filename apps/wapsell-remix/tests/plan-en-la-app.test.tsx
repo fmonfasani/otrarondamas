@@ -72,6 +72,16 @@ describe('the Wapsell plan inside the Android app (OR-B4-085)', () => {
     expect(plan(false, paying)).not.toContain('Desde la app');
   });
 
+  it('OR-B4-086: shows the invoices Wapsell made, in the app and on the web', () => {
+    const facturas = [{ id: 'f1', numero: 'C 00001-00000012', fecha: '2026-12-30', monto: 39000 }];
+    for (const android of [true, false]) {
+      const out = plan(android, { ...paying, facturas });
+      expect(out).toContain('30/12/2026');
+      expect(out).toContain('href="/panel/plan/factura/f1"');
+    }
+    expect(plan(false, paying)).not.toContain('Facturas de Wapsell');
+  });
+
   it('the notice on every panel page does not ask for a card in the app', () => {
     const notice = (android: boolean) =>
       render(android, <UnpaidPlanNotice plan={{ motivo: 'SIN_TARJETA', pausada: true, pausaEl: null }} owner onPlanPage={false} />);

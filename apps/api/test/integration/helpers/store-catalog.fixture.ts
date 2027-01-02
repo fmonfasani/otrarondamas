@@ -176,6 +176,8 @@ export async function deleteStoreCompanies(prisma: PrismaService, companies: str
   await prisma.auditLog.deleteMany(scope);
   // OR-B4-076: Wapsell's gratificaciones restrict deleting their business.
   await prisma.gratificacionPlan.deleteMany(scope);
+  // OR-B4-086: and its invoices.
+  await prisma.facturaWapsell.deleteMany(scope);
   // OR-B4-055: payments and checkouts point at the orders they paid.
   await prisma.reembolsoPedido.deleteMany(scope);
   await prisma.pago.deleteMany(scope);
