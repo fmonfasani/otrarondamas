@@ -18,6 +18,7 @@ import {
 } from './dto';
 import { ReturnNotifierService } from './return-notifier.service';
 import { SalesService } from '../sales/sales.service';
+import { InventoryService } from '../inventory/inventory.service';
 import { methodLabel } from '../payments/payment-methods';
 import { branchWhere } from '../branches/branch-scope';
 
@@ -69,6 +70,7 @@ export class DevolucionesService {
     private readonly prisma: PrismaService,
     private readonly notifier: ReturnNotifierService,
     private readonly sales: SalesService,
+    private readonly inventory: InventoryService,
   ) {}
 
   private readonly include = {
@@ -612,27 +614,24 @@ export class DevolucionesService {
         throw new ConflictException('El producto no tiene lotes donde reingresar el stock');
       targets.push({ loteId: newest.id, cantidad: remaining });
     }
-    for (const target of targets) {
-      await tx.lote.updateMany({
-        where: { id: target.loteId, businessId: companyId },
-        data: { cantidad: { increment: target.cantidad } },
-      });
-      await tx.movimientoStock.create({
-        data: {
-          businessId: companyId,
-          productoId: productId,
-          loteId: target.loteId,
-          tipoMovimiento: 'ENTRADA',
-          causa: 'DEVOLUCION',
-          cantidad: target.cantidad,
-          motivo: `Devolución${returnNumber ? ` #${returnNumber}` : ''}`,
-          referenciaId: returnId,
-          usuarioId: userId,
-          // ADR-DAT-009: what comes back enters at the product's current cost.
-          costoUnitario: productCost,
-        },
-      });
-    }
+    // D-INV-01 A: Inventory writes the lots and the movements.
+    await this.inventory.returnToLots(
+      tx,
+      companyId,
+      targets.map((target) => ({
+        productId,
+        lotId: target.loteId,
+        quantity: target.cantidad,
+        // ADR-DAT-009: what comes back enters at the product's current cost.
+        unitCost: productCost,
+      })),
+      {
+        cause: 'DEVOLUCION',
+        reason: `Devolución${returnNumber ? ` #${returnNumber}` : ''}`,
+        referenceId: returnId,
+        userId,
+      },
+    );
   }
 
   /**
