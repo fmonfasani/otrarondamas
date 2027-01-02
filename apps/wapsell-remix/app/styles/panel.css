@@ -1784,7 +1784,7 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
 .ws-catalog__notice span { flex: 1 1 280px; }
 
 /* The rows: what it is and how it stands on the left, the figures on the right. */
-.ws-hit { margin: 0; padding: 0; list-style: none; }
+.ws-hit { container-type: inline-size; margin: 0; padding: 0; list-style: none; }
 .ws-hit__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-12); align-items: center; padding: var(--space-12) var(--space-4); border-bottom: 1px solid var(--border-default); }
 .ws-hit__row.has-pick { grid-template-columns: 32px minmax(0, 1fr) auto; }
 .ws-hit__row.is-selected, .ws-hit__row:has(.ws-search__pick input:checked) { background: color-mix(in srgb, var(--tone-blue-bg) 45%, var(--surface-card)); }
@@ -1797,6 +1797,14 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
 .ws-hit__figure b.is-out, .ws-hit__figure small.is-out { color: var(--badge-danger-fg); font-weight: 600; }
 .ws-hit__copies { display: flex; align-items: center; gap: var(--space-8); font-size: 13px; }
 .ws-hit__copies .ws-copies { min-height: 44px; font-size: 16px; }
+/* Beside an open record the list is narrow: the figures go under the name, as on a phone. */
+@container (max-width: 400px) {
+  .ws-hit__row { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+  .ws-hit__row.has-pick { grid-template-columns: 32px minmax(0, 1fr); }
+  .ws-hit__figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-12); text-align: left; }
+  .ws-hit__row.has-pick .ws-hit__figure { grid-column: 2; }
+}
+.ws-supplier > * { min-width: 0; }
 .ws-offer__side { scroll-margin-top: calc(var(--panel-toolbar-h) + 12px); }
 /* A Tag: a feature, square and without a dot, so nobody takes it for a state. Tapping it filters. */
 .ws-tag { position: relative; padding: 3px 8px; border: 1px solid var(--border-default); border-radius: 6px; background: var(--background-subtle); color: var(--text-primary); font-size: 13px; line-height: 1.3; text-decoration: none; }
@@ -1813,7 +1821,7 @@ a.ws-kpi[aria-current] { border-color: var(--badge-info-fg); box-shadow: inset 0
 @media (max-width: 1023px) {
   /* Above the bottom bar; the editor opens before the list, under the toolbar. */
   .ws-picked { bottom: calc(76px + env(safe-area-inset-bottom)); }
-  .ws-catalog:has(.ws-search) .ws-catalog__editor { order: -1; scroll-margin-top: calc(var(--panel-toolbar-h) + 12px); }
+  .ws-catalog:has(.ws-search) .ws-catalog__editor, .ws-columns:has(.ws-search) .ws-supplier { order: -1; scroll-margin-top: calc(var(--panel-toolbar-h) + 12px); }
 }
 @media (max-width: 639px) {
   .ws-search__open { padding: 0 14px; }

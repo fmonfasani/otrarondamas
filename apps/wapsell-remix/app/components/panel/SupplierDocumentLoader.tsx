@@ -54,9 +54,11 @@ import { FiscalFootEditor } from './FiscalFootEditor';
 import { SupplierDocumentInbox } from './SupplierDocumentInbox';
 import { CameraScanner, readQrFromPhoto, type ScannerLabels } from './InventoryScan';
 import { shrink } from './ProductPhotos';
-import { arcaPill } from '~/utils/arca-check';
+import { ArcaCell } from './PurchaseLists';
 
 const ACTION = '/panel/compras/documentos/carga';
+/** The ones shown under the form; every one is in its own list, apart from a half-typed load. */
+const LATEST = 10;
 
 const QR_SCANNER: ScannerLabels = {
   start: 'Escanear el QR con la cámara',
@@ -1338,7 +1340,10 @@ export function SupplierDocumentLoader({
       )}
 
       <section className="ws-card" aria-labelledby="doc-recent-title">
-        <h2 id="doc-recent-title" className="ws-card__title">Últimos documentos</h2>
+        <div className="ws-card__head">
+          <h2 id="doc-recent-title" className="ws-card__title">Últimos documentos</h2>
+          {recent.length > 0 && <Link className="ws-link" to="/panel/compras/documentos/lista">Ver y buscar todos</Link>}
+        </div>
         {recent.length === 0 ? (
           <div className="ws-empty"><b>Todavía no cargaste documentos.</b>Las facturas y remitos que cargues aparecen acá.</div>
         ) : (
@@ -1356,7 +1361,7 @@ export function SupplierDocumentLoader({
                 </tr>
               </thead>
               <tbody>
-                {recent.map((doc) => (
+                {recent.slice(0, LATEST).map((doc) => (
                   <tr key={doc.id}>
                     <td>{doc.fecha.split('-').reverse().join('/')}</td>
                     <td>{doc.proveedor}</td>
@@ -1392,37 +1397,5 @@ export function SupplierDocumentLoader({
         )}
       </section>
     </div>
-  );
-}
-
-/**
- * Plan v2 stage F: what ARCA said of the receipt, checked alone after the load, and «Consultar»
- * to ask again. Nothing here changes the load (Owner: «no bloquees nada»).
- */
-function ArcaCell({ doc, canEdit }: Readonly<{ doc: RecentDocument; canEdit: boolean }>) {
-  const fetcher = useFetcher<{ ok: boolean; message: string }>();
-  const pill = arcaPill(doc.arca);
-  const checkable = doc.tipo !== 'REMITO' && !doc.sinAutorizacion;
-  return (
-    <>
-      {pill ? (
-        <span className={`ws-pill ws-pill--${pill.tone}`} title={pill.title}>
-          {pill.label}
-        </span>
-      ) : (
-        '—'
-      )}
-      {canEdit && checkable && doc.arca?.estado !== 'VERIFICADA' && (
-        <fetcher.Form method="post" className="ws-form--inline">
-          <input type="hidden" name="intent" value="checkArca" />
-          <input type="hidden" name="proveedorId" value={doc.proveedorId} />
-          <input type="hidden" name="documentoId" value={doc.id} />
-          <button type="submit" className="ws-button ws-button--ghost ws-button--auto" disabled={fetcher.state !== 'idle'}>
-            {fetcher.state === 'idle' ? 'Consultar' : 'Consultando…'}
-          </button>
-        </fetcher.Form>
-      )}
-      {fetcher.data && <small className="ws-field__hint">{fetcher.data.message}</small>}
-    </>
   );
 }

@@ -10,6 +10,7 @@ import {
   wordsScorer,
   type SearchOption,
 } from '../search/list-search';
+import { periodStart } from '../search/dates';
 import { TOPICS, describeAction, topicWhere, type Topic } from './audit-catalog';
 import { AuditoriaService, PAGE_SIZE, type AuditViewer } from './auditoria.service';
 
@@ -18,20 +19,9 @@ type Key = 'tema' | 'persona' | 'accion';
 
 /** What the Actividad tab is about: the merchandise and its stock. */
 const ACTIVITY_TOPICS: readonly Topic[] = ['precios', 'stock'];
-const DAYS: Record<string, number> = { hoy: 1, '7d': 7, '30d': 30, '90d': 90 };
-const DAY = 86_400_000;
-/** Argentina is UTC-3 all year. */
-const AR_OFFSET = 3 * 3_600_000;
 /** People who are not of this Business, and what the system did: never by their own id. */
 const WAPSELL = 'wapsell';
 const SYSTEM = 'sistema';
-
-/** The first moment of the period; «hoy» starts at midnight in Argentina. */
-export function periodStart(period: string, now = Date.now()): Date | null {
-  if (!Object.prototype.hasOwnProperty.call(DAYS, period)) return null;
-  const today = Math.floor((now - AR_OFFSET) / DAY) * DAY + AR_OFFSET;
-  return new Date(today - (DAYS[period] - 1) * DAY);
-}
 
 /** «UPDATE:Producto»: the old names say nothing without what they changed. */
 const actionValue = (accion: string, entidad: string) =>

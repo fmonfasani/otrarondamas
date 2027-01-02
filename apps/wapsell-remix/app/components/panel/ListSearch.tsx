@@ -432,7 +432,13 @@ function FilterOptions({
 
 /** From and to; applies when leaving the box or with Enter. */
 function Range({ range, params, go }: Readonly<{ range: RangeFilter; params: URLSearchParams; go: (next: URLSearchParams) => void }>) {
+  const isDate = range.kind === 'date';
   const apply = (key: string, raw: string) => {
+    if (isDate) {
+      // A day half typed is not one yet: the box gives it empty.
+      if ((raw || null) !== params.get(key)) go(withValue(params, key, raw || null));
+      return;
+    }
     const amount = parseArsNumber(raw);
     const value = amount !== null && amount >= 0 ? String(amount) : null;
     if (value !== params.get(key)) go(withValue(params, key, value));
@@ -451,8 +457,9 @@ function Range({ range, params, go }: Readonly<{ range: RangeFilter; params: URL
           <input
             // A new value from outside («Limpiar todo») starts the box again.
             key={params.get(key) ?? ''}
-            inputMode="decimal"
-            defaultValue={(params.get(key) ?? '').replace('.', ',')}
+            type={isDate ? 'date' : 'text'}
+            inputMode={isDate ? undefined : 'decimal'}
+            defaultValue={isDate ? (params.get(key) ?? '') : (params.get(key) ?? '').replace('.', ',')}
             onBlur={(event) => apply(key, event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter') apply(key, event.currentTarget.value);

@@ -30,7 +30,7 @@ describe('Pantallas sin permiso: aviso en vez de página de error', () => {
     api.mockResolvedValue(forbidden());
     const response = await load(historyLoader, '/panel/ventas/historial');
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({ denied: true, sales: { data: [], total: 0 } });
+    await expect(response.json()).resolves.toMatchObject({ denied: true, list: null });
   });
 
   it('historial sigue propagando otros errores de la API', async () => {

@@ -11,5 +11,6 @@ import { AuditoriaService } from './auditoria.service';
   imports: [PrismaModule, AuthModule, BusinessContextModule],
   controllers: [AuditoriaController],
   providers: [AuditoriaService, ActivitySearchService],
+  exports: [AuditoriaService],
 })
 export class AuditoriaModule {}

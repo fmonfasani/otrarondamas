@@ -22,6 +22,7 @@ import { CustomersService } from '../customers/customers.service';
 import { assertMayOwe } from '../customers/credit-state';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { QuoteSaleDto } from './dto/quote-sale.dto';
+import { counterSearch } from '../catalog/counter-search';
 import { lineInBaseUnits, unitListPrice } from '../catalog/presentations';
 import { CreateSalePaymentDto } from './dto/create-sale-payment.dto';
 import { ListSalesDto } from './dto/list-sales.dto';
@@ -75,6 +76,16 @@ const RETURNED_ITEMS_SELECT = {
     select: { cantidad: true },
   },
 } satisfies Prisma.VentaItemSelect;
+
+/** What a list shows of each sale. */
+const SALE_LIST_INCLUDE = {
+  Usuario: { select: { id: true, nombre: true } },
+  Cliente: { select: { id: true, nombre: true } },
+  Pago: { where: { estado: 'APROBADO' }, select: { monto: true, medio: true } },
+  _count: { select: { Pago: true } },
+  VentaItem: { select: RETURNED_ITEMS_SELECT },
+} satisfies Prisma.VentaInclude;
+type SaleInList = Prisma.VentaGetPayload<{ include: typeof SALE_LIST_INCLUDE }>;
 
 export type ReturnStatus = 'SIN_DEVOLUCION' | 'PARCIALMENTE_DEVUELTA' | 'DEVUELTA';
 
@@ -1084,15 +1095,9 @@ export class SalesService {
     };
 
     const db = this.prismaFactory.forCompany(companyId);
-    const include = {
-      Usuario: { select: { id: true, nombre: true } },
-      Cliente: { select: { id: true, nombre: true } },
-      Pago: { where: { estado: 'APROBADO' as const }, select: { monto: true, medio: true } },
-      _count: { select: { Pago: true } },
-      VentaItem: { select: RETURNED_ITEMS_SELECT },
-    };
+    const include = SALE_LIST_INCLUDE;
 
-    let sales: Prisma.VentaGetPayload<{ include: typeof include }>[];
+    let sales: SaleInList[];
     let total: number;
     if (collectionStatus) {
       // estadoCobro is derived from the approved payments, not stored. Filter the whole matching
@@ -1132,20 +1137,7 @@ export class SalesService {
       ]);
     }
 
-    const data = sales.map((v) => {
-      // OR-B4-056: a sale born from an order was paid with its delivery fee (the courier's).
-      const totalDecimal = new Prisma.Decimal(v.total).plus(v.costoEnvio);
-      const balanceDecimal = totalDecimal.minus(this.sumPayments(v.Pago));
-      const formattedNumber = v.numero ? `#${String(v.numero).padStart(8, '0')}` : null;
-      return {
-        ...v,
-        saldo: balanceDecimal.toDecimalPlaces(2).toString(),
-        estadoCobro: this.calculateCollectionStatus(balanceDecimal, totalDecimal),
-        numeroFormateado: formattedNumber,
-        medios: [...new Set(v.Pago.map((p) => p.medio))],
-        estadoDevolucion: returnStatusOf(v.VentaItem),
-      };
-    });
+    const data = sales.map((v) => this.listRow(v));
 
     // D-SAL-08: how many live sales still wait for their receipt (voided ones never need it).
     const sinComprobante = await db.venta.count({
@@ -1153,6 +1145,31 @@ export class SalesService {
     });
 
     return { data, total, page, pageSize, sinComprobante };
+  }
+
+  /** SSD-SRC-001: the rows of one page of the history, in the order of the search. */
+  async listByIds(companyId: string, ids: string[]) {
+    const sales = await this.prismaFactory.forCompany(companyId).venta.findMany({
+      where: { id: { in: ids } },
+      include: SALE_LIST_INCLUDE,
+    });
+    const byId = new Map(sales.map((sale) => [sale.id, this.listRow(sale)]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }
+
+  private listRow(v: SaleInList) {
+    // OR-B4-056: a sale born from an order was paid with its delivery fee (the courier's).
+    const totalDecimal = new Prisma.Decimal(v.total).plus(v.costoEnvio);
+    const balanceDecimal = totalDecimal.minus(this.sumPayments(v.Pago));
+    const formattedNumber = v.numero ? `#${String(v.numero).padStart(8, '0')}` : null;
+    return {
+      ...v,
+      saldo: balanceDecimal.toDecimalPlaces(2).toString(),
+      estadoCobro: this.calculateCollectionStatus(balanceDecimal, totalDecimal),
+      numeroFormateado: formattedNumber,
+      medios: [...new Set(v.Pago.map((p) => p.medio))],
+      estadoDevolucion: returnStatusOf(v.VentaItem),
+    };
   }
 
   private sumPayments(payments: ReadonlyArray<{ monto: Prisma.Decimal | string | number }>) {
@@ -1230,36 +1247,27 @@ export class SalesService {
     }
 
     const db = this.prismaFactory.forCompany(companyId);
-    const products = await db.producto.findMany({
-      where: {
-        activo: true,
-        OR: [
-          { nombre: { contains: search, mode: 'insensitive' } },
-          { codigoInterno: { contains: search, mode: 'insensitive' } },
-          { codigoBarras: { equals: search } },
-          // F1d: scanning a pack's own barcode finds its product.
-          { Presentacion: { some: { activo: true, codigoBarras: search } } },
-        ],
-      },
-      take: 50,
-      include: {
-        Familia: { select: { id: true, nombre: true } },
-        Subfamilia: { select: { id: true, nombre: true } },
-        Lote: { select: { cantidad: true } },
-        Presentacion: {
-          where: { activo: true },
-          orderBy: [{ orden: 'asc' }, { factorConversion: 'asc' }],
-          select: {
-            id: true,
-            nombre: true,
-            factorConversion: true,
-            precioManual: true,
-            codigoBarras: true,
+    const products = await counterSearch(db, companyId, { search, limit: 50 }, (ids) =>
+      db.producto.findMany({
+        where: { id: { in: ids } },
+        include: {
+          Familia: { select: { id: true, nombre: true } },
+          Subfamilia: { select: { id: true, nombre: true } },
+          Lote: { select: { cantidad: true } },
+          Presentacion: {
+            where: { activo: true },
+            orderBy: [{ orden: 'asc' }, { factorConversion: 'asc' }],
+            select: {
+              id: true,
+              nombre: true,
+              factorConversion: true,
+              precioManual: true,
+              codigoBarras: true,
+            },
           },
         },
-      },
-      orderBy: { nombre: 'asc' },
-    });
+      }),
+    );
     const offers = await currentOffers(db, products, 'mostrador');
 
     return products.map((p) => ({
