@@ -56,6 +56,15 @@ export const BRANCH_STATES: Record<BranchState, { label: string; tone: string }>
 export const selectableBranches = (branches: BranchOption[]) =>
   branches.filter((branch) => branch.estado !== 'INACTIVA');
 
+/**
+ * What counts as a half-filled form: a field of a form that saves something. A search or a filter
+ * (method get) loses nothing, and neither does the selector itself.
+ */
+export function isHalfFilled(field: Pick<Element, 'closest'> | null): boolean {
+  const form = field?.closest('form');
+  return Boolean(form) && form?.getAttribute('method')?.toLowerCase() === 'post' && !form.classList.contains('ws-branch-select');
+}
+
 const branchesText = (n: number) => (n === 1 ? '1 sucursal' : `${n} sucursales`);
 
 /** «2 de 3 sucursales», or only how many when the plan has no limit. */

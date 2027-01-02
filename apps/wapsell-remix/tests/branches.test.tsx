@@ -9,7 +9,7 @@ vi.mock('~/services/auth.server', async (original) => ({
 
 import { apiRequest } from '~/services/api.server';
 import { branchChoice, everyBranch, saveBranchChoice, validBranchChoice, withBranchChoice } from '~/services/branch.server';
-import { branchUsage, cannotOpenReason, type BranchOption } from '~/utils/branches';
+import { branchUsage, cannotOpenReason, isHalfFilled, type BranchOption } from '~/utils/branches';
 import { BranchSelector } from '~/components/panel/BranchSelector';
 import { action as choose } from '~/routes/_business.panel.sucursal';
 import { action as manage } from '~/routes/_business.panel.sucursales';
@@ -93,6 +93,21 @@ describe('the selector', () => {
     expect(html).toContain('Todas las sucursales');
     expect(html).toContain('Local 3 (solo lectura)');
     expect(html).toMatch(/<option value="2" selected="">/);
+  });
+});
+
+describe('a half-filled form (§27.2)', () => {
+  const field = (method: string | null, ...classes: string[]) => ({
+    closest: () => ({ getAttribute: () => method, classList: { contains: (name: string) => classes.includes(name) } }),
+  }) as unknown as Element;
+
+  it('is one that saves something: not a search, nor the selector', () => {
+    expect(isHalfFilled(field('post', 'ws-form'))).toBe(true);
+    expect(isHalfFilled(field('get'))).toBe(false);
+    expect(isHalfFilled(field(null))).toBe(false);
+    expect(isHalfFilled(field('post', 'ws-branch-select'))).toBe(false);
+    expect(isHalfFilled({ closest: () => null } as unknown as Element)).toBe(false);
+    expect(isHalfFilled(null)).toBe(false);
   });
 });
 
