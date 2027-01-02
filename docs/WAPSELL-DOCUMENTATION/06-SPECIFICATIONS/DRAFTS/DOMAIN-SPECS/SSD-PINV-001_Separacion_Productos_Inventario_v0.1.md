@@ -8,7 +8,7 @@
 |---|---|
 | Documento | SSD-PINV-001 |
 | Versión | 0.1 |
-| Estado | **DRAFT**. D-PINV-01 **APROBADA B** por el Owner el 2026-12-31 15:08 UTC («van en producto»): Precios y Ofertas van en la sección Productos. El Owner definió el arqueo de inventario el 2026-12-31 15:11 UTC: un conteo de stock **todos los días, en cada cambio de turno** (§12.4). D-PINV-02..12 **PENDIENTES** (§37.2). Nada implementado |
+| Estado | **DRAFT**. D-PINV-01 **APROBADA B** por el Owner el 2026-12-31 15:08 UTC («van en producto»): Precios y Ofertas van en la sección Productos. El Owner definió el arqueo de inventario el 2026-12-31 15:11 UTC: un conteo de stock **todos los días, en cada cambio de turno** (§12.4). D-PINV-03 A, D-PINV-04 B y D-PINV-05 B **APROBADAS** por el Owner el 2027-01-02 00:03 UTC («Aprobar las tres»). D-PINV-02, 06..12 **PENDIENTES** (§37.2). Nada implementado |
 | Fecha | 2026-12-31 |
 | Dominio | Navegación del panel sobre dos dominios que ya existen: Catálogo (SSD-CAT-001) e Inventario (SSD-INV-001). No crea un dominio nuevo ni mueve responsabilidades entre dominios |
 | Se usa en | **Panel del negocio**: la sección «Gestión de Inventario» pasa a ser dos secciones, «Productos» e «Inventario» |
@@ -24,10 +24,12 @@ Pedido del Owner, en sus palabras:
 - 2026-12-31 15:00 UTC: «quiero que me hagas el plan, alineado a los skills de ssd module y el disenio panel-layout».
 - 2026-12-31 15:08 UTC, sobre Precios y Ofertas: «van en producto» (D-PINV-01 B).
 - 2026-12-31 15:11 UTC, sobre el arqueo: «cada conteo de inventario, deberia haber un arqueo todos los dias que se hacen los cambios de turno».
+- 2027-01-02 00:03 UTC, sobre las tres decisiones de la sección Productos (D-PINV-03, 04 y 05 con la opción sugerida): «Aprobar las tres».
 
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 2026-12-31 | Primera versión: AS-IS verificado contra el código, propuesta de los dos módulos, vistas medidas con `panel-layout`, plan por fases y decisiones D-PINV-01..12. D-PINV-01 aprobada B (Precios y Ofertas en Productos). Arqueo de inventario por cambio de turno (INV-V09, P-PINV-07, D-PINV-06 y D-PINV-09..12) |
+| 0.1.1 | 2027-01-02 | El Owner aprueba D-PINV-03 A (la sección se llama Productos), D-PINV-04 B (Importar de productos queda en Productos; Inventario suma Exportar stock e Importar stock) y D-PINV-05 B (una Actividad por sección). Se quitan las variantes descartadas. Sin cambios de código |
 
 ## 2. Resumen ejecutivo
 
@@ -85,7 +87,7 @@ El panel ya resolvió un caso igual: Compras era parte de «Gestión de Inventar
 - Las rutas del panel: mover las que quedan con el prefijo del otro módulo y dejar redirección 301 (fase 2, D-PINV-02).
 - Los textos de encabezado (eyebrow, título, descripción) de las vistas afectadas, según `panel-layout` §6.1.
 - El registro de uso (`platform-admin/usage/feature-registry.ts`), que agrupa las pantallas por módulo y por ruta.
-- Vistas nuevas de Inventario: Actividad de inventario (INV-V06), Exportar stock (INV-V07), Importar stock (INV-V08, PENDIENTE D-PINV-04) y **Arqueo de turno (INV-V09)**.
+- Vistas nuevas de Inventario: Actividad de inventario (INV-V06), Exportar stock (INV-V07), Importar stock (INV-V08, PROPUESTO con D-PINV-04 B) y **Arqueo de turno (INV-V09)**.
 - El proceso nuevo de arqueo de stock en cada cambio de turno (P-PINV-07), a nivel de diseño, con sus decisiones abiertas. Su implementación necesita antes extender SSD-INV-001 y, si se elige D-PINV-12 A, la especificación de autorización.
 - Los tests que fijan el menú y las rutas.
 
@@ -129,7 +131,6 @@ El panel ya resolvió un caso igual: Compras era parte de «Gestión de Inventar
 | Inventario | Exportar | ✓ | ✓ | ✓ | — | `INVENTORY_VIEW` (PROPUESTO, D-PINV-04) |
 | Inventario | Actividad | ✓ | ✓ | ✓ | — | `AUDIT_VIEW_OWN` / `AUDIT_VIEW_ALL` |
 
-Con D-PINV-04 = A, Importar pasa a Inventario con los mismos roles.
 
 Los roles por pestaña reflejan las constantes que ya existen en `AppShell.tsx:78-82` (`SELLING`, `MANAGERS`, `STOCK`, `PHOTO_VIEWERS`). La API sigue autorizando cada llamada; el menú solo evita ofrecer una pantalla que respondería «sin acceso».
 
@@ -152,7 +153,7 @@ El corte separa **secciones del menú**, que son una decisión de navegación, d
 | Inventario por escaneo (sesiones, diferencias, aprobación) | Inventario | `inventory/inventory-sessions.*` | SSD-INV-QR-001 | Inventario |
 | Actividad (auditoría filtrada) | Auditoría (transversal) | `auditoria/audit-catalog.ts` | OR-B4-041 | Una por sección (D-PINV-05) |
 
-Regla de diseño: **el menú ubica, el dominio decide** (BR-PINV-002). Con D-PINV-01 B, sección y dominio coinciden para Precios y Ofertas. El único caso donde pueden diferir es Importar (D-PINV-04 A): si pasa a Inventario, su código, sus permisos y su tema de auditoría siguen siendo de Catálogo.
+Regla de diseño: **el menú ubica, el dominio decide** (BR-PINV-002). Con D-PINV-01 B, sección y dominio coinciden para Precios y Ofertas. Con D-PINV-04 B también coinciden para Importar de productos, que queda en Productos.
 
 ## 8. Bounded Context y Context Map
 
@@ -173,7 +174,6 @@ flowchart LR
   NI -->|"stock, conteo, inventarios"| INV
   NP -->|"precios (D-PINV-01 B)"| CAT
   NP -->|"ofertas (D-PINV-01 B)"| OFF
-  NI -.->|"importar, solo si D-PINV-04 A"| CAT
   NP -->|"Actividad tema precios"| AUD
   NI -->|"Actividad tema stock"| AUD
   INV -->|"producto, unidad, stock mínimo"| CAT
@@ -272,11 +272,11 @@ flowchart TB
 | Inventario | 2 | Conteo | `/panel/inventario/conteo` | igual | STOCK | INV-V05 | — |
 | Inventario | 3 | Arqueo de turno | — | `/panel/inventario/arqueo` | Todos (D-PINV-12) | INV-V09 (nueva) | D-PINV-06, 09..12 |
 | Inventario | 4 | Inventarios | `/panel/inventario/sesiones` | igual | STOCK | QR-V04..V06 | — |
-| Inventario | 5 | Importar stock | — | `/panel/inventario/importar` | STOCK | INV-V08 | D-PINV-04 (PENDIENTE) |
+| Inventario | 5 | Importar stock | — | `/panel/inventario/importar` | STOCK | INV-V08 | D-PINV-04 B (APROBADA) |
 | Inventario | 6 | Exportar | — | `/panel/inventario/exportar` | STOCK | INV-V07 (nueva) | D-PINV-04 |
 | Inventario | 7 | Actividad | `/panel/mercaderia/actividad` | `/panel/inventario/actividad` (tema `stock`) | STOCK | INV-V06 (nueva) | D-PINV-05 |
 
-Esta tabla aplica D-PINV-01 B (aprobada) y las opciones sugeridas de las demás. Si D-PINV-04 = A, Importar (de productos) se muda a `/panel/inventario/importar` y no hay Importar stock; si D-PINV-05 = A, hay una sola Actividad, en Inventario.
+Esta tabla aplica las decisiones aprobadas D-PINV-01 B, 03 A, 04 B y 05 B. Las pestañas de Inventario que dependen de decisiones abiertas son Arqueo de turno (D-PINV-06, 09..12).
 
 En la fase 1 la pestaña Actividad del menú sigue siendo una sola (`/panel/mercaderia/actividad`), en la sección Productos; la de Inventario aparece en la fase 3 con INV-V06.
 
@@ -392,7 +392,7 @@ Procesos que solo cambian de sección (EXISTENTE; reglas en su SSD):
 | ID | Historia | Criterios de aceptación |
 |---|---|---|
 | US-PINV-01 | Como Gestor quiero que las pantallas de depósito estén juntas, para no pasar por las de catálogo | La sección Inventario muestra Stock, Conteo, Inventarios, Exportar y Actividad a mi rol; no muestra Productos, Categorías, Ofertas ni Precios |
-| US-PINV-02 | Como Owner quiero que lo que define un producto esté en una sección propia | La sección Productos muestra Productos, Etiquetas y QR, Categorías, Ofertas, Precios, Fotos e Importar (y Actividad si D-PINV-05 = B) |
+| US-PINV-02 | Como Owner quiero que lo que define un producto esté en una sección propia | La sección Productos muestra Productos, Etiquetas y QR, Categorías, Ofertas, Precios, Fotos e Importar y Actividad |
 | US-PINV-03 | Como cualquier usuario quiero que mis enlaces guardados sigan funcionando | Toda URL de §36.3 responde 301 con la query intacta; ningún 404 |
 | US-PINV-04 | Como Owner quiero ver los movimientos de stock en una Actividad | INV-V06 lista solo acciones de tema `stock`, paginadas, con el mismo criterio de alcance que Auditoría |
 | US-PINV-05 | Como Admin quiero exportar el stock | INV-V07 baja un .xlsx con una fila por producto (y, si se elige, por lote); respeta los filtros y oculta el costo a quien no lo puede ver |
@@ -785,7 +785,7 @@ El corte de menú no emite eventos. Las vistas nuevas sí:
 | CAT-V07 | Importar productos | Productos (D-PINV-04 B) | `/panel/mercaderia/importar` | EXISTENTE | SSD-CAT-001 |
 | INV-V06 | Actividad de inventario | Inventario | `/panel/inventario/actividad` | PROPUESTO | este SSD |
 | INV-V07 | Exportar stock | Inventario | `/panel/inventario/exportar` | PROPUESTO | este SSD |
-| INV-V08 | Importar stock | Inventario | `/panel/inventario/importar` | PENDIENTE (D-PINV-04) | este SSD |
+| INV-V08 | Importar stock | Inventario | `/panel/inventario/importar` | PROPUESTO (D-PINV-04 B), falta especificar | este SSD |
 | INV-V09 | Arqueo de turno | Inventario | `/panel/inventario/arqueo` (+ `/:id`) | PROPUESTO (D-PINV-06, 09..12) | este SSD |
 
 Las vistas EXISTENTES conservan su ID y su especificación en el SSD dueño. Este SSD solo especifica lo que cambia en ellas (§27.3) y las vistas nuevas completas (§27.2).
@@ -845,9 +845,9 @@ Flujo: `Abrir pestaña → (sin validación) → GET auditoría tema stock → r
 
 Flujo: `Elegir filtros → FilterBar valida → GET vista previa → reglas de SRC-001 → lectura → tabla y KPIs → clic en Descargar → GET exportar → BR-PINV-008, 009 → AuditLog → archivo → descarga → visita y evento`.
 
-#### INV-V08 — Importar stock (PENDIENTE, D-PINV-04)
+#### INV-V08 — Importar stock (PROPUESTO, D-PINV-04 B)
 
-Solo si el Owner elige D-PINV-04 = B o C. Es una segunda tarjeta dentro de Importar, con el mismo flujo de CAT-V07: bajar plantilla → subir → análisis por fila → confirmar. La planilla tiene `codigo_interno`, `cantidad`, `costo`, `numero_lote`, `vencimiento` (solo para productos que controlan vencimiento). Confirmar escribe por `StockEntriesService` como carga inicial (BR-PINV-010). Su especificación completa se hace en la fase 3, extendiendo SSD-INV-001.
+Aprobada en alcance con D-PINV-04 B; falta su especificación completa. Es la pestaña Importar stock de Inventario, con el mismo flujo de CAT-V07: bajar plantilla → subir → análisis por fila → confirmar. La planilla tiene `codigo_interno`, `cantidad`, `costo`, `numero_lote`, `vencimiento` (solo para productos que controlan vencimiento). Confirmar escribe por `StockEntriesService` como carga inicial (BR-PINV-010). Su especificación completa se hace en la fase 3, extendiendo SSD-INV-001.
 
 #### INV-V09 — Arqueo de turno
 
@@ -889,8 +889,8 @@ Flujo: `Relevo de caja → POST arqueos-turno (idempotente) → lista del día c
 | Todas las de la sección | Eyebrow a «Productos» o «Inventario» (BR-PINV-011); en detalle, «Sección · identificador» | Loaders, actions, reglas, contratos |
 | QR-V01..V03 | Ruta a `/panel/mercaderia/etiquetas*` (fase 2); enlaces internos (`inventario_.sesiones.tsx`, `mercaderia_.nuevo.tsx`) | — |
 | CAT-V03, CAT-V04 | Solo el eyebrow: quedan en Productos con su ruta (D-PINV-01 B) | Ruta, permisos y API |
-| CAT-V07 | Ruta a `/panel/inventario/importar` solo si D-PINV-04 = A | Permisos y API |
-| CAT-V11 | Queda en Productos (D-PINV-05 B) o pasa a mostrar los dos temas (A) | El servicio `loadAuditPage` |
+| CAT-V07 | Solo el eyebrow: queda en Productos con su ruta (D-PINV-04 B) | Ruta, permisos y API |
+| CAT-V11 | Queda en Productos con el tema «Productos y precios» (D-PINV-05 B) | El servicio `loadAuditPage` |
 | INV-V01 | Botón «Exportar» que lleva a INV-V07 con los filtros | La tabla y los KPIs |
 | INV-V05 | Pasa a ser pestaña | La pantalla |
 
@@ -1020,7 +1020,7 @@ Fases 1 y 2: no escriben datos. Fase 3: INV-V07 solo lee (una lectura consistent
 | `STOCK_EXPORTADO` | `stock` | PROPUESTO; tiene que ubicarse en el registro de uso o en `NOT_USAGE_ACTIONS` (`feature-registry.spec.ts`, segundo test) |
 | `INVENTARIO_ARQUEO_TURNO_INICIADO`, `_CERRADO`, `_APROBADO` | `stock` | PROPUESTO; van al registro de uso como subfunción de la función Arqueo de turno |
 
-Nota: QR y etiquetas son de Catálogo en la API y se auditan con el tema `stock`. Si D-PINV-05 = B, sus acciones se ven en la Actividad de Inventario y no en la de Productos. Es coherente con el uso (se etiqueta para contar), pero conviene que el Owner lo sepa.
+Nota: QR y etiquetas son de Catálogo en la API y se auditan con el tema `stock`. Con D-PINV-05 B, sus acciones se ven en la Actividad de Inventario y no en la de Productos. Es coherente con el uso (se etiqueta para contar), pero conviene que el Owner lo sepa.
 
 ## 32. Observabilidad y métricas
 
@@ -1085,7 +1085,7 @@ Cada fase en su PR desde `origin/main`. **Mergear a `main` despliega a producci�
 |---|---|---|---|---|
 | **0 · Docs** | Este SSD aprobado; navegación actualizada en SSD-CAT-ALTA-001, SSD-INV-QR-001, SSD-CAT-FOTO-001, SSD-SRC-001 §7.2 y PLAN-PLT-USO-002; en `panel-layout`: §6.2 (tabla de tabs), `conformidad.md` (columna Sección) y DL-13 cerrada | Solo `docs/` y `.claude/skills/panel-layout/` | Ninguno | Nulo (no despliega código) |
 | **1 · Menú en dos** | `allGroups` con los grupos `productos` e `inventario`; pestaña Conteo; eyebrows (BR-PINV-011, si DL-07 = A); registro de uso con los dos módulos y la función Conteo | `components/panel/AppShell.tsx`, las rutas de las dos secciones (solo el eyebrow), `platform-admin/usage/feature-registry.ts` | `nav-roles.test.ts`, `feature-registry.spec.ts` | Bajo: sin cambio de URLs ni de API |
-| **2 · URLs** | Mover Etiquetas a `/mercaderia/etiquetas*` (e Importar a `/inventario/importar` solo si D-PINV-04 = A); rutas viejas con 301; enlaces internos; registro de uso con rutas nuevas | Archivos de `app/routes/` (renombre + redirección), `inventario_.sesiones.tsx`, `mercaderia.tsx`, `mercaderia_.nuevo.tsx`, `feature-registry.ts` | `identification`, `nav-roles`, `feature-registry.spec`, tests de redirección | Bajo a medio: con D-PINV-01 B se mueven 3 rutas, todas de Etiquetas |
+| **2 · URLs** | Mover Etiquetas a `/mercaderia/etiquetas*` ; rutas viejas con 301; enlaces internos; registro de uso con rutas nuevas | Archivos de `app/routes/` (renombre + redirección), `inventario_.sesiones.tsx`, `mercaderia.tsx`, `mercaderia_.nuevo.tsx`, `feature-registry.ts` | `identification`, `nav-roles`, `feature-registry.spec`, tests de redirección | Bajo a medio: con D-PINV-01 B se mueven 3 rutas, todas de Etiquetas |
 | **3 · Vistas nuevas** | INV-V06; INV-V07 con su endpoint y `STOCK_EXPORTADO`; INV-V08 si se aprueba; **INV-V09 arqueo de turno** con su migración aditiva (D-PINV-10) y el permiso de D-PINV-12; cada una especificada antes en SSD-INV-001 | Rutas nuevas, `inventory/`, `audit-catalog.ts`, `feature-registry.ts`, `schema.prisma` y una migración (arqueo), `canonical-permissions.ts` (D-PINV-12) | Tests nuevos de §34 | Medio a alto: endpoints nuevos, migración y permiso |
 
 ### 36.3 Tabla de redirecciones (fase 2, con D-PINV-01 B)
@@ -1095,9 +1095,8 @@ Cada fase en su PR desde `origin/main`. **Mergear a `main` despliega a producci�
 | `/panel/inventario/etiquetas` | `/panel/mercaderia/etiquetas` | `_business.panel.inventario_.etiquetas.tsx` |
 | `/panel/inventario/etiquetas/:productoId` | `/panel/mercaderia/etiquetas/:productoId` | `_business.panel.inventario_.etiquetas_.$productoId.tsx` |
 | `/panel/inventario/etiquetas/imprimir/:trabajoId` | `/panel/mercaderia/etiquetas/imprimir/:trabajoId` | `_business.panel.inventario_.etiquetas_.imprimir.$trabajoId.tsx` |
-| `/panel/mercaderia/importar` (solo si D-PINV-04 = A) | `/panel/inventario/importar` | `_business.panel.mercaderia_.importar.tsx` (y `importar_.plantilla`, `importar_.foto.$id.$clave`) |
 
-Ofertas y Precios no se mueven: con D-PINV-01 B ya viven bajo `/panel/mercaderia`, el prefijo de Productos. Si D-PINV-04 = A, ojo con las descargas: `/panel/mercaderia/importar/plantilla` y `/importar/foto/:id/:clave` usan `proxyFile`; una 301 en una descarga funciona en el navegador, pero los enlaces internos se actualizan igual para no depender de ella.
+Ofertas y Precios no se mueven: con D-PINV-01 B ya viven bajo `/panel/mercaderia`, el prefijo de Productos. Importar de productos tampoco se mueve (D-PINV-04 B).
 
 ### 36.4 Rollback
 
@@ -1110,12 +1109,11 @@ Fase 1: revertir el PR deja el menú como hoy. Fase 2: revertir el PR devuelve l
 | Riesgo | Fase | Tratamiento |
 |---|---|---|
 | Un merge a `main` despliega a producción el día del lanzamiento | 1–3 | D-PINV-08: nada de código antes del 1/1 |
-| Si Importar se muda a Inventario (D-PINV-04 A), alguien lee el menú como dueño del dominio y mueve la importación a `inventory/` | 0, 2 | BR-PINV-002 escrita en este SSD |
 | Enlaces guardados, el manual y los avisos apuntan a URLs viejas | 2 | 301 con query (BR-PINV-005); enlaces internos actualizados |
 | La serie de visitas se corta al cambiar la ruta | 2 | D-PINV-07 |
 | La barra inferior del celular no entra con una sección más | 1 | Capturas en 390 px antes del merge (RNF-PINV-02) |
 | Los SSD quedan con la navegación vieja y el próximo trabajo se apoya en ellos | 0 | Fase 0 antes del código |
-| QR y etiquetas en Productos, pero sus acciones auditadas en el tema `stock` | 1 | Informado en §31; decidir con D-PINV-05 |
+| QR y etiquetas en Productos, pero sus acciones auditadas en el tema `stock` | 1 | Informado en §31: con D-PINV-05 B se ven en la Actividad de Inventario |
 | Exportar sin límite cargue la base | 3 | Límite de filas y 422 (§17) |
 
 | Riesgo del arqueo de turno | Tratamiento |
@@ -1131,9 +1129,9 @@ Fase 1: revertir el PR deja el menú como hoy. Fase 2: revertir el PR devuelve l
 |---|---|---|---|---|---|
 | D-PINV-01 | ¿En qué sección van Precios y Ofertas? | Inventario, como en el pedido inicial | Productos | Sección propia «Precios y ofertas» | **B APROBADA** por el Owner el 2026-12-31 15:08 UTC («van en producto»). Son del dominio Catálogo, piden `PRICING_CHANGE` y `PROMOTIONS_MANAGE` y se auditan como «Productos y precios» |
 | D-PINV-02 | ¿Las URLs se mueven para coincidir con la sección? | No: solo el menú (fase 1) | Sí, en un PR aparte, con 301 que no se retira en el MVP | Todo bajo `/panel/productos/*` e `/panel/inventario/*`, revirtiendo el nombre de ruta «mercadería» de OR-B4-046 | **B**: primero el menú con riesgo bajo, después las URLs. C toca muchas más pantallas y la redirección de OR-B4-046 |
-| D-PINV-03 | ¿Cómo se llama la sección de productos? | Productos | Mercadería | Catálogo | **A**: es la palabra del Owner y el título de la pestaña. C choca con OR-B4-046, que llama Catálogo a lo que muestra la tienda. Con A, el comentario de `_business.panel.productos.tsx` («se llama Mercadería desde OR-B4-046») queda para actualizar |
-| D-PINV-04 | ¿Qué hacen Importar y Exportar en Inventario? | Mover la importación y exportación de productos tal como están | La de productos queda en Productos; Inventario suma Exportar stock (INV-V07) y después Importar stock (INV-V08) | Una pestaña Importar en Inventario con las dos tarjetas (productos y stock), y Exportar stock | **B**: la planilla actual crea y edita productos y precios; no trae cantidades de stock, solo `stock_minimo` y `controla_vencimiento` (`product-import.ts:11-30`). En Inventario quedaría una importación que no carga stock |
-| D-PINV-05 | ¿Qué muestra Actividad? | Una sola, en Inventario, con los dos temas | Una por sección: Productos con «Productos y precios», Inventario con «Stock» | Como hoy, solo «Productos y precios» | **B**: los temas ya existen; es elegir el filtro. Hoy los movimientos de stock no se ven en ninguna Actividad |
+| D-PINV-03 | ¿Cómo se llama la sección de productos? | Productos | Mercadería | Catálogo | **A APROBADA** (APROBADA por el Owner el 2027-01-02 00:03 UTC («Aprobar las tres», sobre D-PINV-03, 04 y 05)). Es la palabra del Owner y el título de la pestaña. C choca con OR-B4-046, que llama Catálogo a lo que muestra la tienda. Con A, el comentario de `_business.panel.productos.tsx` («se llama Mercadería desde OR-B4-046») queda para actualizar |
+| D-PINV-04 | ¿Qué hacen Importar y Exportar en Inventario? | Mover la importación y exportación de productos tal como están | La de productos queda en Productos; Inventario suma Exportar stock (INV-V07) y después Importar stock (INV-V08) | Una pestaña Importar en Inventario con las dos tarjetas (productos y stock), y Exportar stock | **B APROBADA** (APROBADA por el Owner el 2027-01-02 00:03 UTC («Aprobar las tres», sobre D-PINV-03, 04 y 05)). La planilla actual crea y edita productos y precios; no trae cantidades de stock, solo `stock_minimo` y `controla_vencimiento` (`product-import.ts:11-30`). En Inventario quedaría una importación que no carga stock |
+| D-PINV-05 | ¿Qué muestra Actividad? | Una sola, en Inventario, con los dos temas | Una por sección: Productos con «Productos y precios», Inventario con «Stock» | Como hoy, solo «Productos y precios» | **B APROBADA** (APROBADA por el Owner el 2027-01-02 00:03 UTC («Aprobar las tres», sobre D-PINV-03, 04 y 05)). Los temas ya existen; es elegir el filtro. Hoy los movimientos de stock no se ven en ninguna Actividad |
 | D-PINV-06 | ¿Qué productos se cuentan en el arqueo de turno? (El Owner definió el 2026-12-31 15:11 UTC que el arqueo es diario, en cada cambio de turno) | Una lista de control que elige el negocio (alto valor o alta rotación), guardada en `Empresa.configuracion.inventario` | La lista del conteo diario sugerido (`daily-count.ts`, 5 por día) más los vendidos en el turno | Todo el stock | **A**: contar todo en cada turno no es posible; una lista fija hace comparables los turnos. B cambia la lista cada día y no deja comparar |
 | D-PINV-07 | ¿Qué pasa con la serie de visitas cuando cambia una ruta? | El registro acepta la ruta vieja como alias de la nueva y las suma | Migración de datos que reescribe `UsoPantallaDiario.pantalla` | Empezar la serie de cero con la ruta nueva | **A**: no toca datos de producción y conserva la serie |
 | D-PINV-08 | ¿Cuándo se hace? | Fase 0 ahora; fases 1 a 3 después del lanzamiento | Fase 1 antes del 1/1 | Todo junto después de especificar la fase 3 | **A**: la fase 0 no despliega nada; la fase 1 antes del 1/1 cambia el menú de todos el día del lanzamiento |
