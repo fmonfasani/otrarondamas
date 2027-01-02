@@ -682,6 +682,14 @@ export const MODULES: readonly Modulo[] = [
             nombre: 'Ajustar stock',
             senales: [audit('STOCK_AJUSTE')],
           },
+        ],
+      },
+      {
+        clave: 'carga-inicial',
+        nombre: 'Carga inicial',
+        ruta: '/inventario/carga-inicial',
+        subfunciones: [
+          // Its key stays as when it was part of Stock: the daily use already saved is read by it.
           {
             clave: 'stock.carga-inicial',
             nombre: 'Carga inicial',
