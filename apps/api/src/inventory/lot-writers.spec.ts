@@ -15,11 +15,7 @@ import { join, relative, sep } from 'node:path';
 const INVENTORY = ['inventory/inventory.service.ts', 'inventory/stock-entries.service.ts'];
 
 /** Still to move into Inventory, in the roadmap's order. */
-const STILL_WRITING = [
-  'sales/sales.service.ts',
-  'orders/orders.service.ts',
-  'purchases/purchases.service.ts',
-];
+const STILL_WRITING = ['orders/orders.service.ts', 'purchases/purchases.service.ts'];
 
 const SRC = join(process.cwd(), 'src');
 const WRITES =

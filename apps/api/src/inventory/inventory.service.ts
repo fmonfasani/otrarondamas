@@ -499,7 +499,8 @@ export class InventoryService {
    * D-INV-01 A: the one way stock goes back into lots it already has (a return, and later the void
    * of a sale and the cancellation of an order). The caller chooses the lots; this adds each
    * quantity to its lot and writes its ENTRADA movement, in the caller's transaction. A lot that
-   * is not there (or belongs to another business) aborts the whole operation.
+   * is not there (or belongs to another business) aborts the whole operation. An entry without a lot
+   * (an outflow recorded before movements had one) only writes its movement, as voids always did.
    */
   async returnToLots(
     tx: LotWriter,
@@ -514,12 +515,14 @@ export class InventoryService {
   ): Promise<void> {
     for (const entry of entries) {
       if (!(entry.quantity > 0)) continue;
-      const added = await tx.lote.updateMany({
-        where: { id: entry.lotId, businessId: companyId, productoId: entry.productId },
-        data: { cantidad: { increment: entry.quantity } },
-      });
-      if (added.count !== 1) {
-        throw new BadRequestException(`Lote ${entry.lotId} no encontrado al devolver el stock.`);
+      if (entry.lotId !== null) {
+        const added = await tx.lote.updateMany({
+          where: { id: entry.lotId, businessId: companyId, productoId: entry.productId },
+          data: { cantidad: { increment: entry.quantity } },
+        });
+        if (added.count !== 1) {
+          throw new BadRequestException(`Lote ${entry.lotId} no encontrado al devolver el stock.`);
+        }
       }
       await tx.movimientoStock.create({
         data: {
@@ -542,7 +545,7 @@ export class InventoryService {
 /** One quantity going back into one lot, valued at `unitCost` (ADR-DAT-009). */
 export type LotReturn = {
   productId: string;
-  lotId: string;
+  lotId: string | null;
   quantity: number;
   unitCost: Prisma.Decimal | number | string | null;
 };
