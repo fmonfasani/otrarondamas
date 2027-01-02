@@ -147,6 +147,13 @@ export class PlatformAdminController {
     return this.insights.activity(Number(months) || 6);
   }
 
+  /** SSD-RNT-001 — Wapsell's recurring revenue: MRR, ARR, ARPA, churn and NRR by month. */
+  @CanonicalPermission('PLATFORM_BUSINESSES_VIEW')
+  @Get('revenue')
+  getRevenue(@Query('months') months?: string) {
+    return this.insights.revenue(Number(months) || 6);
+  }
+
   /** OR-B4-040 — how many Businesses use each part of Wapsell. */
   @CanonicalPermission('PLATFORM_BUSINESSES_VIEW')
   @Get('adoption')

@@ -149,6 +149,8 @@ describe('P14-1 — administración de la plataforma', () => {
     const usuarioIds = Object.values(people).map((p) => p.usuarioId);
     // Messaging rows restrict deleting the members and customers they cite (D6).
     await deleteMessagingOf(prisma, companies);
+    await prisma.pagoSuscripcion.deleteMany({ where: { businessId: { in: companies } } });
+    await prisma.suscripcionWapsell.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.auditLog.deleteMany({ where: { businessId: { in: companies } } });
     await prisma.passwordResetToken.deleteMany({ where: { usuarioId: { in: usuarioIds } } });
     await prisma.userEmpresa.deleteMany({ where: { businessId: { in: companies } } });
@@ -166,9 +168,52 @@ describe('P14-1 — administración de la plataforma', () => {
     await prisma.$disconnect();
   });
 
+  it('SSD-RNT-001: counts as recurring revenue only what was charged, never a test Business', async () => {
+    const revenue = async () =>
+      (await get('/revenue?months=2', people.platform.auth).expect(200)).body;
+    const before = await revenue();
+    expect(before.meses).toHaveLength(2);
+    const charge = async (businessId: string, aprobado: boolean) => {
+      const sub = await prisma.suscripcionWapsell.create({
+        data: {
+          businessId,
+          plan: 'NEGOCIO',
+          estado: 'ACTIVA',
+          montoMensual: 39000,
+          emailPagador: `paga-${suffix}@example.test`,
+        },
+      });
+      await prisma.pagoSuscripcion.create({
+        data: {
+          businessId,
+          suscripcionId: sub.id,
+          proveedor: 'MERCADOPAGO',
+          referenciaProveedor: `p14-1-${businessId}`,
+          monto: 39000,
+          aprobado,
+        },
+      });
+    };
+    await charge(shopA.id, true);
+    await charge(shopB.id, false); // refused: not revenue, still in its free days
+    const marked = await prisma.empresa.update({
+      where: { id: hq.id },
+      data: { configuracion: { datosDePrueba: { corrida: 'p14-1' } } },
+      select: { id: true },
+    });
+    await charge(marked.id, true); // a test Business never counts
+    const after = await revenue();
+    await prisma.empresa.update({ where: { id: hq.id }, data: { configuracion: {} } });
+    expect(after.mrr - before.mrr).toBe(39000);
+    expect(after.pagan - before.pagan).toBe(1);
+    expect(after.enPrueba.negocios - before.enPrueba.negocios).toBe(1);
+    expect(after.meses[1].cobrado - before.meses[1].cobrado).toBe(39000);
+    expect(JSON.stringify(after)).not.toContain('@');
+  });
+
   it('keeps everyone else out: no session, store customers and even a Business Owner', async () => {
     await get('/overview').expect(401);
-    for (const path of ['/overview', '/businesses', `/businesses/${shopA.id}`]) {
+    for (const path of ['/overview', '/businesses', `/businesses/${shopA.id}`, '/revenue']) {
       await get(path, people.ownerA.auth).expect(403);
       await get(path, people.sellerA.auth).expect(403);
       await get(path, `Bearer ${signCustomerToken(customer.id, shopA.id)}`).expect(403);

@@ -6,7 +6,7 @@ import type { PlanWapsell } from '@prisma/client';
  * A null limit means the plan does not cap it (Holding agrees it with each customer).
  *
  * «Locales» counts the stock locations (`Ubicacion`): selling from several locales is not built
- * yet. Nothing here is enforced yet; the limits are applied in a later step.
+ * yet, so that limit is not applied. The others are: plan-limits.ts and the AI quotas.
  */
 export interface PlanLimits {
   locales: number | null;

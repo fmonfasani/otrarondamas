@@ -35,6 +35,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   Tag,
+  TrendingUp,
   Truck,
   UserCog,
   Users,
@@ -216,6 +217,8 @@ function allGroups(): NavGroup[] {
         // OR-B4-083: what came in and went out, from every module; the Owner's alone (D-FIN-16 C).
         { to: `${base}/reportes/ingresos-y-gastos`, label: 'Ingresos y gastos', icon: CircleDollarSign, roles: ['OWNER'] },
         { to: `${base}/auditoria`, label: 'Auditoría', icon: History },
+        // SSD-RNT-001: what the business earns is the Owner's alone (D-FIN-16 C).
+        { to: `${base}/reportes/rentabilidad`, label: 'Rentabilidad', icon: TrendingUp, roles: ['OWNER'] },
       ],
     },
     {

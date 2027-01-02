@@ -483,6 +483,8 @@ export class CatalogController {
         : {}),
       // OR-B4-046 rule 9: whether its lots carry an expiry date.
       controlaVencimiento: dto.controlaVencimiento,
+      // D-CAT-01 A: 21 % and not reviewed unless a person chose the rate.
+      ...(dto.alicuotaIva ? { alicuotaIva: dto.alicuotaIva, alicuotaIvaRevisada: true } : {}),
       stockMinimo: dto.stockMinimo,
       businessId: companyId,
     };
@@ -579,6 +581,8 @@ export class CatalogController {
       ...flags,
       ...(dto.descripcion === undefined ? {} : { descripcion: descriptionOf(dto.descripcion) }),
       atributos: dto.atributos === undefined ? undefined : attributesOf(dto.atributos),
+      // D-CAT-01 A: a person chose or confirmed the IVA rate.
+      ...(dto.alicuotaIva ? { alicuotaIvaRevisada: true } : {}),
       // D10: a person set the price, so the pending suggestion is answered.
       ...(dto.precioMinorista === undefined ? {} : { precioSugerido: null }),
     };

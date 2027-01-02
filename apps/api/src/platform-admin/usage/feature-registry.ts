@@ -1070,6 +1070,18 @@ export const MODULES: readonly Modulo[] = [
         ],
       },
       {
+        clave: 'rentabilidad',
+        nombre: 'Rentabilidad',
+        ruta: '/reportes/rentabilidad',
+        subfunciones: [
+          {
+            clave: 'rentabilidad.ver',
+            nombre: 'Ver cuánto deja cada producto',
+            senales: [screen('/reportes/rentabilidad')],
+          },
+        ],
+      },
+      {
         clave: 'auditoria',
         nombre: 'Auditoría',
         ruta: '/auditoria',
