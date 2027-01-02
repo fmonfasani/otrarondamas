@@ -2,7 +2,7 @@ import type { ListSearchDefinition } from './list-search';
 
 /** SSD-SRC-001 §7.2 — the screens of Gestión de Inventario that do not list products. */
 
-const PERIODS = [
+export const PERIODS = [
   { value: '', label: 'Cuando sea' },
   { value: '7d', label: 'Últimos 7 días' },
   { value: '30d', label: 'Últimos 30 días' },

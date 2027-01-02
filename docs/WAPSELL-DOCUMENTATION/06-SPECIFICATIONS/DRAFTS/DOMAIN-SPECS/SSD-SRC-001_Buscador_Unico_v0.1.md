@@ -7,8 +7,8 @@
 | Campo | Valor |
 |---|---|
 | Documento | SSD-SRC-001 |
-| Versión | 0.2, 2027-01-02. El nombre del archivo no cambia, para no romper los enlaces |
-| Estado | **DRAFT**. D-SRC-01..07 aprobadas por el Owner el 2026-12-30 (§13). Etapa 1 publicada el 2026-12-30 (#850). Etapa 2 escrita y probada en la rama `feat/buscador-unico-inventario`, sin publicar |
+| Versión | 0.3, 2027-01-02. El nombre del archivo no cambia, para no romper los enlaces |
+| Estado | **DRAFT**. D-SRC-01..07 aprobadas por el Owner el 2026-12-30 (§13). Etapa 1 publicada el 2026-12-30 (#850). Etapa 2 publicada el 2027-01-02 (#911). Etapa 3 escrita y probada en la rama `feat/buscador-unico-compras-ventas`, sin publicar |
 | Alcance | Transversal: panel del negocio, administración de Wapsell y app del cliente. No crea un dominio nuevo |
 | Se apoya en | SPEC-CAT-001 (catálogo), SPEC-INV-001 (stock), SSD-INV-QR-001 (QR e inventarios), SPEC-PROC-001 (compras), SPEC-IAM-001 (permisos), DSM-WAPSELL-001 (piezas visuales), skill `panel-layout` |
 | Código verificado | `origin/main` `9809fe04`, 2026-12-30 |
@@ -185,7 +185,7 @@ Los campos exactos de cada módulo se confirman contra el código al empezar su 
 | BR-SRC-014 | Una vista compartida nunca muestra datos que quien la abre no puede ver |
 | BR-SRC-015 | Los enlaces con nombres viejos siguen funcionando y pasan a los nuevos |
 
-## 9. Diseño técnico (etapas 1 y 2 escritas; el resto PROPUESTO)
+## 9. Diseño técnico (etapas 1 a 3 escritas; el resto PROPUESTO)
 
 ### 9.1 Interfaz
 
@@ -221,6 +221,30 @@ Los campos exactos de cada módulo se confirman contra el código al empezar su 
 | Categorías (9) | 41 ms | 51 ms |
 
   Fotos queda 10 ms por encima de la meta y falta medirla con fotos cargadas. Inventarios no tenía datos para medir. Falta medir en el servidor de producción.
+
+- **Medición de la etapa 3** (misma computadora, 2027-01-02). El mostrador se midió con la versión anterior y la nueva funcionando a la vez, con 5.082 productos:
+
+| Mostrador | Antes, mediana (95 %) | Ahora, mediana (95 %) |
+|---|---|---|
+| «co» | 27 ms (34) | 30 ms (38) |
+| «cerveza» | 26 ms (32) | 31 ms (38) |
+| «coca» | 26 ms (43) | 32 ms (44) |
+| «fernet» | 24 ms (34) | 31 ms (41) |
+| Código de barras completo | 22 ms (28) | 26 ms (37) |
+
+  Son entre 3 y 7 ms más, que no se perciben, y ahora encuentra aunque se escriba mal. Para lograrlo, los nombres y códigos de cada negocio quedan en memoria (`counter-search.ts`): hasta 30 negocios y 5 minutos. En cada búsqueda se controla si cambió algo. El precio, las ofertas y el stock se leen siempre de la base.
+
+| Lista | Datos | Mediana | 95 % de los pedidos |
+|---|---|---|---|
+| Compras | 66 compras | 37 ms | 45 ms |
+| Proveedores | 15 | 19 ms | 20 ms |
+| Facturas y remitos | 67 | 57 ms | 65 ms |
+| A pagar | sin deudas | 20 ms | 36 ms |
+| Historial sin filtros | 60.000 ventas | 873 ms | 1.053 ms |
+| Historial con texto | 60.000 ventas | 690 ms | 1.168 ms |
+| Historial con tres filtros | 60.000 ventas | 943 ms | 2.577 ms |
+
+  **El historial no cumple la meta con 60.000 ventas** (unas 200 por día durante un año): el anterior tardaba 418 ms sin filtros, pero no daba cantidades. Con esa cantidad de ventas, el anterior daba error al filtrar por cobro; el nuevo responde. Alrededor de la mitad del tiempo se va en contar las ventas de cada producto. Si un negocio se acerca a ese volumen, lo primero es pedir esa cuenta aparte.
 
 ### 9.3 Contrato
 
@@ -258,6 +282,19 @@ Los demás listados devuelven la misma forma. Un filtro desconocido o un valor i
 | Categorías | `GET /catalogo/jerarquia/buscar` | `CategorySearchService` |
 | Actividad | `GET /auditoria/mercaderia` | `ActivitySearchService`; filtra y cuenta en la base, porque el historial solo crece |
 
+**Etapa 3.**
+
+| Pantalla | Dirección | Quién filtra |
+|---|---|---|
+| Mostrador | `GET /ventas/productos` (la misma de antes) | `counterSearch`, con las reglas de texto comunes |
+| Historial | `GET /ventas/buscar` | `SaleSearchService`; filtra, cuenta y pagina en la base |
+| Compras | `GET /compras/buscar` | `PurchaseSearchService` |
+| Proveedores | `GET /proveedores/buscar` | `PurchaseSearchService` |
+| Facturas y remitos | `GET /compras/documentos/buscar` | `PurchaseSearchService` |
+| A pagar | `GET /compras/a-pagar/buscar` | `PurchaseSearchService` |
+
+Las de compras piden `PURCHASES_VIEW` y las de ventas, `SALES_VIEW`.
+
 Los filtros propios de cada pantalla de productos son un renglón en `product-views.ts`; los comunes no se repiten.
 
 `GET /catalogo/productos/buscar/ids` recibe los mismos filtros y devuelve los identificadores de todos los resultados, hasta 500, para las acciones masivas (BR-SRC-010 y 011).
@@ -270,6 +307,10 @@ Los filtros propios de cada pantalla de productos son un renglón en `product-vi
 | `pagina` | `page` |
 | `categoria` | `cat`, `familia`, `rubro` (solo donde significa categoría) |
 | `orden` | — |
+| `cliente` | `clienteId` (historial de ventas) |
+| `cobro` | `estadoCobro` (historial de ventas) |
+
+Las fechas usan `desde` y `hasta`, que son días de Argentina, o `periodo` (`hoy`, `7d`, `30d`, `90d`, `1a`). Los importes usan `importe_min` e `importe_max`.
 
 ### 9.5 Datos
 
@@ -346,6 +387,23 @@ Cada etapa va en su propio pedido de cambios y se publica con autorización del 
 - **Categorías:** activar varias a la vez.
 - **Ofertas:** filtrar por descuento y terminar varias ofertas a la vez.
 - **Combos y Stock por modelo:** nacieron después de esta especificación y siguen con `FilterBar`.
+
+### 12.3 Etapa 3: qué cambió y qué quedó para después
+
+**Cambió**
+
+- Compras, Proveedores, Facturas y remitos, A pagar e Historial de ventas usan `ListSearch`, con tarjetas que filtran.
+- **Facturas y remitos:** la lista completa tiene su propia pantalla, `/panel/compras/documentos/lista`. La de carga muestra los 10 últimos y un enlace a la lista.
+- **Mostrador:** busca con las mismas reglas que el resto. Un código completo trae solo su producto.
+- **Historial:** una venta anulada no tiene estado de cobro, porque nadie la debe. Se encuentra con el filtro «Situación».
+- **Comprado en los últimos 30 días:** cuenta hoy y los 29 días anteriores, sin compras canceladas. Antes sumaba las canceladas y un día más.
+- En el celular, la ficha de una compra o de un proveedor se abre arriba de la lista y queda a la vista.
+
+**Quedó para después**
+
+- **Historial:** bajar el tiempo con decenas de miles de ventas (§9.2).
+- **Ventas de hoy**, al costado del mostrador, conserva su filtro simple por cobro.
+- **Sugerencia y Comparar** son herramientas de cálculo, sin listado para buscar.
 
 ## 13. Decisiones y riesgos
 

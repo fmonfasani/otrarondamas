@@ -15,7 +15,6 @@ import {
   supplierBody,
   supplierDocumentFrom,
   supplierProductPayload,
-  type Payables,
   type RecentDocument,
   type Purchase,
   type SuggestionGroup,
@@ -24,14 +23,16 @@ import {
   type SupplierProduct,
   type SupplierComparison,
 } from '~/utils/inventory';
+import { DOCUMENT_SEARCH, PAYABLE_SEARCH, PURCHASE_SEARCH, SUPPLIER_SEARCH, type DocumentList, type PayableList, type PurchaseList, type SupplierList } from '~/utils/commerce-lists';
+import { searchQuery } from '~/utils/list-search';
 import { arcaMessage, type ArcaCheck } from '~/utils/arca-check';
 import type { SupplierStanding } from '~/utils/supplier-standing';
 
 /**
  * D-PROC-02: the Compras module's tabs, each its own route (`/panel/compras`, `/proveedores`,
- * `/sugerencia`, `/a-pagar`, `/documentos`).
+ * `/sugerencia`, `/a-pagar`, `/documentos`, `/documentos/lista`).
  */
-export type PurchasesTab = 'compras' | 'proveedores' | 'sugerencia' | 'a-pagar' | 'documentos' | 'comparar';
+export type PurchasesTab = 'compras' | 'proveedores' | 'sugerencia' | 'a-pagar' | 'documentos' | 'facturas' | 'comparar';
 
 /** The usage map counts these two tabs as screens of their own (PLAN-PLT-USO-002 fase 3). */
 function visitOf(tab: string): Record<string, string> | undefined {
@@ -55,20 +56,21 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
   // OR-B4-052 (stage D1): a supplier's record and the products it provides; the purchase suggestion.
   const supplierId = tab === 'proveedores' ? url.searchParams.get('p') : null;
 
+  // SSD-SRC-001 stage 3: the lists are searched by the API; only the other tabs need every order.
+  const lists = tab === 'compras' || tab === 'proveedores' || tab === 'a-pagar' || tab === 'facturas';
   const loading = tab === 'documentos';
   // D-PROC-12 / PROC-V09: the suppliers of one product, side by side.
   const comparing = tab === 'comparar';
   const compareId = comparing ? url.searchParams.get('producto') : null;
-  const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, payables, recent, hierarchy, loadSettings, toReview, ai, payments, returns, cash, comparison, inbox, standing] = await Promise.all([
-    settle(apiRequest<Purchase[]>(token, '/compras', { headers: visitOf(tab) })),
+  const [purchases, suppliers, selected, products, supplierProducts, suggestion, documents, recent, hierarchy, loadSettings, toReview, ai, payments, returns, cash, comparison, inbox, standing, purchaseList, supplierList, documentList, payableList] = await Promise.all([
+    lists ? null : settle(apiRequest<Purchase[]>(token, '/compras', { headers: visitOf(tab) })),
     settle(apiRequest<Supplier[]>(token, '/proveedores')),
     selectedId ? settle(apiRequest<Purchase>(token, `/compras/${encodeURIComponent(selectedId)}`)) : null,
     composing || selectedId || supplierId || loading || comparing ? settle(apiRequest<Product[]>(token, '/catalogo/productos?activo=true')) : null,
     supplierId ? settle(apiRequest<SupplierProduct[]>(token, `/proveedores/${encodeURIComponent(supplierId)}/productos`)) : null,
     tab === 'sugerencia' ? settle(apiRequest<SuggestionGroup[]>(token, '/sugerencia-compra')) : null,
-    // D-PROC-05: the documents of the open order; D-PROC-20: what is owed, by due date.
+    // D-PROC-05: the documents of the open order.
     selectedId ? settle(apiRequest<SupplierDocument[]>(token, `/compras/${encodeURIComponent(selectedId)}/documentos`)) : null,
-    tab === 'a-pagar' ? settle(apiRequest<Payables>(token, '/compras/a-pagar')) : null,
     // SSD-PROC-DOC-001 DOC-V01: the latest documents of every supplier.
     loading ? settle(apiRequest<RecentDocument[]>(token, '/compras/documentos')) : null,
     // D-DOC-10: a new product is made right in the load (its category), and waits to be reviewed.
@@ -86,9 +88,14 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
     loading ? settle(apiRequest<InboxItem[]>(token, '/compras/bandeja')) : null,
     // Plan v2 stage I: how far the system learned the open supplier.
     supplierId ? settle(apiRequest<SupplierStanding>(token, `/proveedores/${encodeURIComponent(supplierId)}/estado`)) : null,
+    tab === 'compras' ? settle(apiRequest<PurchaseList>(token, `/compras/buscar?${searchQuery(url.searchParams, PURCHASE_SEARCH)}`)) : null,
+    tab === 'proveedores' ? settle(apiRequest<SupplierList>(token, `/proveedores/buscar?${searchQuery(url.searchParams, SUPPLIER_SEARCH)}`)) : null,
+    tab === 'facturas' ? settle(apiRequest<DocumentList>(token, `/compras/documentos/buscar?${searchQuery(url.searchParams, DOCUMENT_SEARCH)}`)) : null,
+    // D-PROC-20: what is owed, by due date.
+    tab === 'a-pagar' ? settle(apiRequest<PayableList>(token, `/compras/a-pagar/buscar?${searchQuery(url.searchParams, PAYABLE_SEARCH)}`)) : null,
   ]);
   return data({
-    available: purchases !== null && suppliers !== null,
+    available: suppliers !== null && (lists ? [purchaseList, supplierList, documentList, payableList].some(Boolean) : purchases !== null),
     purchases: purchases ?? [],
     suppliers: suppliers ?? [],
     selected,
@@ -100,7 +107,10 @@ export async function purchasesLoader(request: Request, tab: PurchasesTab) {
     standing: standing ?? null,
     suggestion: suggestion ?? [],
     documents: documents ?? [],
-    payables,
+    purchaseList,
+    supplierList,
+    documentList,
+    payableList,
     recentDocuments: recent ?? [],
     hierarchy,
     costRule: loadSettings?.costoCon ?? null,

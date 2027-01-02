@@ -1,5 +1,6 @@
 import {
   WITHOUT,
+  amountOf,
   byText,
   chosenLists,
   finder,
@@ -261,13 +262,6 @@ const WITHOUT_LABEL: Partial<Record<ListFilter, string>> = {
   proveedor: 'Sin proveedor',
 };
 
-function amountOf(value: unknown): number | null {
-  const text = oneOf(value);
-  if (!text) return null;
-  const n = Number(text);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-}
-
 /** Reads the query string. What it does not know, or has a wrong value, is left out. */
 export function productSearchParams(
   query: Record<string, unknown>,
@@ -407,10 +401,52 @@ function valuesOf(row: ProductSearchRow, key: ListFilter, now: number, noticeDay
   }
 }
 
-const codeOf = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** What the typed text is looked for in. */
+export type SearchedTexts = Pick<
+  ProductSearchRow,
+  | 'nombre'
+  | 'marca'
+  | 'codigoInterno'
+  | 'codigos'
+  | 'codigosProveedor'
+  | 'familiaId'
+  | 'subfamiliaId'
+  | 'tipoId'
+  | 'subtipoId'
+  | 'atributos'
+  | 'proveedores'
+>;
+
+/** The score of a whole code. */
+const EXACT_CODE = 1_000_000;
+
+export const codeOf = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** The texts of a product ready to be compared: the same for every search until it changes. */
+export type ReadyTexts = { codes: string[]; name: Searchable; others: Searchable[] };
+
+export const readyTexts = (row: SearchedTexts, names: ProductSearchNames): ReadyTexts => ({
+  codes: [row.codigoInterno, ...row.codigos, ...row.codigosProveedor].map(codeOf),
+  name: textOf(row.nombre),
+  others: [
+    row.marca,
+    names.categoria.get(row.familiaId),
+    names.subcategoria.get(row.subfamiliaId),
+    names.tipo.get(row.tipoId),
+    names.subtipo.get(row.subtipoId),
+    ...row.atributos.map((a) => a.valor),
+    ...row.proveedores.map((id) => names.proveedor.get(id)),
+    row.codigoInterno,
+  ].flatMap((text) => (text ? [textOf(text)] : [])),
+});
+
+export function textScorer(q: string, names: ProductSearchNames) {
+  const score = readyScorer(q);
+  return (row: SearchedTexts): number => score(readyTexts(row, names));
+}
 
 /** How well the typed text finds a product: 0 not found; an exact code always goes first. */
-export function textScorer(q: string, names: ProductSearchNames) {
+export function readyScorer(q: string): (texts: ReadyTexts) => number {
   const typed = plain(q).split(' ').filter(Boolean);
   const code = codeOf(q);
   if (typed.length === 0) return () => 1;
@@ -423,23 +459,11 @@ export function textScorer(q: string, names: ProductSearchNames) {
     return score;
   };
   const matchTogether = typed.length > 1 && !/\d/.test(code) ? wordMatcher(typed.join('')) : null;
-  return (row: ProductSearchRow): number => {
-    const codes = [row.codigoInterno, ...row.codigos, ...row.codigosProveedor].map(codeOf);
-    if (code.length >= 3 && codes.includes(code)) return 1_000_000;
+  return ({ codes, name, others }) => {
+    if (code.length >= 3 && codes.includes(code)) return EXACT_CODE;
     if (code.length >= 4 && /\d/.test(code) && codes.some((c) => c.startsWith(code))) {
       return 100_000;
     }
-    const name = textOf(row.nombre);
-    const others = [
-      row.marca,
-      names.categoria.get(row.familiaId),
-      names.subcategoria.get(row.subfamiliaId),
-      names.tipo.get(row.tipoId),
-      names.subtipo.get(row.subtipoId),
-      ...row.atributos.map((a) => a.valor),
-      ...row.proveedores.map((id) => names.proveedor.get(id)),
-      row.codigoInterno,
-    ].flatMap((text) => (text ? [textOf(text)] : []));
     let total = 0;
     let inName = 0;
     for (let i = 0; i < typed.length; i += 1) {
@@ -593,7 +617,7 @@ export function searchProducts(
     values: (row) => valuesOf(row, key, now, noticeDays),
     label: (value, row) => labelOf(key, value, row, names),
   }));
-  const found = searchList({
+  const found = searchList<ProductSearchRow, ListFilter>({
     rows,
     fields,
     chosen: params.lists,

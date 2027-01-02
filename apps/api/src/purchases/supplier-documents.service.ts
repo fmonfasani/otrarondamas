@@ -21,9 +21,9 @@ import {
 } from './supplier-documents';
 
 /** Order states a document can be applied to: issued, with or without receptions, or closed. */
-const DOCUMENTABLE = ['EMITIDA', 'RECEPCION_PARCIAL', 'RECIBIDA', 'CERRADA'] as const;
+export const DOCUMENTABLE = ['EMITIDA', 'RECEPCION_PARCIAL', 'RECIBIDA', 'CERRADA'] as const;
 /** Documents that charge the order, so their due date is the order's. */
-const CHARGES = new Set<SupplierDocumentKind>(['FACTURA', 'REMITO', 'NOTA_DEBITO']);
+export const CHARGES = new Set<SupplierDocumentKind>(['FACTURA', 'REMITO', 'NOTA_DEBITO']);
 
 const D = (value: Prisma.Decimal.Value) => new Prisma.Decimal(value);
 
@@ -107,9 +107,11 @@ export class SupplierDocumentsService {
   }
 
   /** DOC-V01: the last 100 documents, newest first, with their supplier. */
-  async listAll(companyId: string) {
+  async listAll(companyId: string, ids?: string[]) {
     const db = this.prismaFactory.forCompany(companyId);
     const docs = await db.documentoProveedor.findMany({
+      // SSD-SRC-001: only the ones a page of the search shows.
+      ...(ids ? { where: { id: { in: ids } } } : {}),
       include: {
         DocumentoProveedorCompra: true,
         Proveedor: { select: { nombre: true } },

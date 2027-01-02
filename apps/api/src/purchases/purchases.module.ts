@@ -21,6 +21,8 @@ import { SupplierPriceListsController } from './supplier-price-lists.controller'
 import { SupplierPriceListsService } from './supplier-price-lists.service';
 import { SupplierDocumentInboxController } from './supplier-document-inbox.controller';
 import { SupplierDocumentInboxService } from './supplier-document-inbox.service';
+import { PurchaseSearchController } from './purchase-search.controller';
+import { PurchaseSearchService } from './purchase-search.service';
 
 @Module({
   imports: [PrismaModule, BusinessContextModule, InventoryModule, AiModule, ArcaModule],
@@ -30,6 +32,7 @@ import { SupplierDocumentInboxService } from './supplier-document-inbox.service'
   // D-PROC-11: a supplier's price list from a spreadsheet.
   // Plan v2 stage G: the «Por revisar» tray, also before `compras/:id`.
   controllers: [
+    PurchaseSearchController,
     SupplierDocumentInboxController,
     SupplierDocumentsController,
     PurchasesController,
@@ -49,6 +52,7 @@ import { SupplierDocumentInboxService } from './supplier-document-inbox.service'
     SupplierStandingService,
     SupplierPriceListsService,
     SupplierDocumentInboxService,
+    PurchaseSearchService,
   ],
 })
 export class PurchasesModule {}
