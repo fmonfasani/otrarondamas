@@ -1,7 +1,7 @@
 /**
  * Read-only process check over every Business (audit addendum 2, A2.5 #1).
  *
- *   node --loader ./apps/api/esm-loader.mjs apps/api/dist/src/process-intelligence/process-check.cli.js [--log events.csv] [--cash-log caja.csv] [--sales-log ventas.csv] [--payments-log pagos.csv] [--purchases-log compras.csv] [--attribution-log atribucion.csv]
+ *   node --loader ./apps/api/esm-loader.mjs apps/api/dist/src/process-intelligence/process-check.cli.js [--log events.csv] [--cash-log caja.csv] [--sales-log ventas.csv] [--payments-log pagos.csv] [--purchases-log compras.csv] [--attribution-log atribucion.csv] [--collaborations-log colaboraciones.csv]
  *
  * Prints one JSON report per Business: orders, events and invariant violations (INV-1..INV-7).
  * With --log, also writes the Order to Cash event log as CSV; with --cash-log, the cash process
@@ -10,7 +10,8 @@
  * (SSD-PAY-001, D-PAY-12), one case per payment, checkout or refund; with --purchases-log,
  * the purchase process log (SSD-PROC-001, D-PROC-16), one case per purchase order; with
  * --attribution-log, the Attribution logs (SSD-ATR-001 §28), one case per code and one per sale that
- * came with a code. It never writes to the database:
+ * came with a code; with --collaborations-log, the Collaborations log (SSD-COL-001 §28), one case
+ * per agreement. It never writes to the database:
  * every query is a read through the RLS-scoped client. Exit code 1 when any invariant fails.
  */
 import { writeFileSync } from 'node:fs';
@@ -21,6 +22,7 @@ import { CashProcessService } from './cash-process.service';
 import { SalesProcessService } from './sales-process.service';
 import { PaymentsProcessService } from './payments-process.service';
 import { AttributionProcessService } from './attribution-process.service';
+import { CollaborationsProcessService } from './collaborations-process.service';
 import { PurchasesProcessService } from './purchases-process.service';
 import {
   attributionEventLogCsv,
@@ -29,6 +31,8 @@ import {
   businessReport,
   cashEventLogCsv,
   cashReport,
+  collaborationsEventLogCsv,
+  collaborationsReport,
   eventLogCsv,
   salesEventLogCsv,
   salesReport,
@@ -38,19 +42,20 @@ import {
   purchasesReport,
 } from './process-report';
 
+/** The file named after a flag, if the flag was given. */
+function pathAfter(flag: string): string | undefined {
+  const index = process.argv.indexOf(flag);
+  return index > -1 ? process.argv[index + 1] : undefined;
+}
+
 async function main() {
-  const logIndex = process.argv.indexOf('--log');
-  const logPath = logIndex > -1 ? process.argv[logIndex + 1] : undefined;
-  const cashIndex = process.argv.indexOf('--cash-log');
-  const cashPath = cashIndex > -1 ? process.argv[cashIndex + 1] : undefined;
-  const salesIndex = process.argv.indexOf('--sales-log');
-  const salesPath = salesIndex > -1 ? process.argv[salesIndex + 1] : undefined;
-  const paymentsIndex = process.argv.indexOf('--payments-log');
-  const paymentsPath = paymentsIndex > -1 ? process.argv[paymentsIndex + 1] : undefined;
-  const purchasesIndex = process.argv.indexOf('--purchases-log');
-  const purchasesPath = purchasesIndex > -1 ? process.argv[purchasesIndex + 1] : undefined;
-  const attributionIndex = process.argv.indexOf('--attribution-log');
-  const attributionPath = attributionIndex > -1 ? process.argv[attributionIndex + 1] : undefined;
+  const logPath = pathAfter('--log');
+  const cashPath = pathAfter('--cash-log');
+  const salesPath = pathAfter('--sales-log');
+  const paymentsPath = pathAfter('--payments-log');
+  const purchasesPath = pathAfter('--purchases-log');
+  const attributionPath = pathAfter('--attribution-log');
+  const collaborationsPath = pathAfter('--collaborations-log');
   const prisma = new PrismaService();
   await prisma.$connect();
   try {
@@ -61,6 +66,7 @@ async function main() {
     const paymentsProcess = new PaymentsProcessService(scoped);
     const purchasesProcess = new PurchasesProcessService(scoped);
     const attributionProcess = new AttributionProcessService(scoped);
+    const collaborationsProcess = new CollaborationsProcessService(scoped);
     const businesses = await businessesToCheck(prisma);
     const logs = [];
     const cashLogs = [];
@@ -68,6 +74,7 @@ async function main() {
     const paymentsLogs = [];
     const purchasesLogs = [];
     const attributionLogs = [];
+    const collaborationsLogs = [];
     let failed = false;
     for (const { id } of businesses) {
       const { report, log } = await businessReport(integrity, id);
@@ -76,6 +83,7 @@ async function main() {
       const pagos = await paymentsReport(paymentsProcess, id);
       const compras = await purchasesReport(purchasesProcess, id);
       const atribucion = await attributionReport(attributionProcess, id);
+      const colaboraciones = await collaborationsReport(collaborationsProcess, id);
       failed ||= report.detalle.length > 0;
       console.log(
         JSON.stringify({
@@ -85,6 +93,7 @@ async function main() {
           ...pagos.report,
           ...compras.report,
           ...atribucion.report,
+          ...colaboraciones.report,
         }),
       );
       logs.push({ businessId: id, log });
@@ -93,6 +102,7 @@ async function main() {
       paymentsLogs.push({ businessId: id, log: pagos.log });
       purchasesLogs.push({ businessId: id, log: compras.log });
       attributionLogs.push({ businessId: id, log: atribucion.log });
+      collaborationsLogs.push({ businessId: id, log: colaboraciones.log });
     }
     if (logPath) {
       writeFileSync(logPath, eventLogCsv(logs));
@@ -117,6 +127,10 @@ async function main() {
     if (attributionPath) {
       writeFileSync(attributionPath, attributionEventLogCsv(attributionLogs));
       console.error(`Attribution event log: ${attributionPath}`);
+    }
+    if (collaborationsPath) {
+      writeFileSync(collaborationsPath, collaborationsEventLogCsv(collaborationsLogs));
+      console.error(`Collaborations event log: ${collaborationsPath}`);
     }
     process.exitCode = failed ? 1 : 0;
   } finally {

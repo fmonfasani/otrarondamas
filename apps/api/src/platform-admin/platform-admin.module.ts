@@ -25,6 +25,7 @@ import { OrderIntegrityService } from '../process-intelligence/order-integrity.s
 import { SalesProcessService } from '../process-intelligence/sales-process.service';
 import { CashProcessService } from '../process-intelligence/cash-process.service';
 import { AttributionProcessService } from '../process-intelligence/attribution-process.service';
+import { CollaborationsProcessService } from '../process-intelligence/collaborations-process.service';
 import { PurchasesProcessService } from '../process-intelligence/purchases-process.service';
 import { UsageSnapshotScheduler } from './usage/usage-snapshot.scheduler';
 import { UsageVisitCollector } from './usage/usage-visit.collector';
@@ -64,6 +65,7 @@ import { WapsellInvoicesController } from './wapsell-invoices.controller';
     CashProcessService,
     PurchasesProcessService,
     AttributionProcessService,
+    CollaborationsProcessService,
     UsageSnapshotScheduler,
     UsageVisitCollector,
     UsageGuideService,

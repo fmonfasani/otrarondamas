@@ -12,6 +12,8 @@ import { argentinaToday } from '../../src/payments/payments-query.service';
 import { CompanyScopedPrismaService } from '../../src/prisma/company-scoped-prisma.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { TenantPrismaService } from '../../src/prisma/tenant-prisma.service';
+import { CollaborationsProcessService } from '../../src/process-intelligence/collaborations-process.service';
+import { collaborationsReport } from '../../src/process-intelligence/process-report';
 import { spawnApi } from './helpers/api-server.fixture';
 import { signStaffToken } from './helpers/staff-token.fixture';
 import { deleteMessagingOf, deleteStoreCompanies, waitPort } from './helpers/store-catalog.fixture';
@@ -290,6 +292,37 @@ describe('SSD-COL-001 — campañas, acuerdos y entregables', () => {
       'ACUERDO_CUMPLIDO',
     ]);
     await as('owner', 'post', `/campanas/${id}/cerrar`).expect(200);
+
+    // §28: the process log tells the same story, inside the business and with nobody named.
+    const process = new CollaborationsProcessService(new CompanyScopedPrismaService(app));
+    const { report, log } = await collaborationsReport(process, bar);
+    expect(log.map((e) => e.activity)).toEqual([
+      'AgreementProposed',
+      'AgreementCounterProposed',
+      'AgreementAccepted',
+      'AgreementStarted',
+      'DeliverableSubmitted',
+      'DeliverableChangesRequested',
+      'DeliverableSubmitted',
+      'DeliverableSubmitted',
+      'DeliverableApproved',
+      'DeliverableApproved',
+      'AgreementFulfilled',
+    ]);
+    expect(log[2]).toMatchObject({ caseId: proposed.id, campaignId: id, actor: 'COMERCIO' });
+    expect(report.colaboraciones).toMatchObject({
+      acuerdos: 1,
+      contrapropuestas: 1,
+      aceptados: 1,
+      entregasATiempo: 2,
+      entregasTarde: 0,
+      conformidad: { aceptadosSinTurno: 0, aprobadosSinEnvio: 0 },
+    });
+    const text = JSON.stringify([report, log]);
+    for (const secret of [userIds.juana, staffIds[0], aliasOf('juana'), 'Que se vea']) {
+      expect(text).not.toContain(secret);
+    }
+    expect((await collaborationsReport(process, cafe)).log).toEqual([]);
   });
 
   it('counts the sales of the agreement’s days, less what was taken back', async () => {
@@ -326,6 +359,11 @@ describe('SSD-COL-001 — campañas, acuerdos y entregables', () => {
       medicion: 'ACTIVA',
     };
     expect(body.metricas).toEqual(expected);
+    // §28: from its first day until today, six days of it.
+    const process = new CollaborationsProcessService(new CompanyScopedPrismaService(app));
+    expect((await process.analysis(bar)).netoPorCampana).toEqual([
+      { campaignId: id, neto: '100.00', dias: 6, netoPorDia: '16.67' },
+    ]);
     const { body: own } = await as('juana', 'get', `/creador/colaboraciones/${agreement}`).expect(
       200,
     );

@@ -178,6 +178,8 @@ export default function CreatorChat() {
   const react = (messageId: string, emoji: string | null) => act.submit({ intent: 'reaccionar', messageId, emoji: emoji ?? '' }, { method: 'post' });
   const toggle = (intent: string, on: boolean, extra: Record<string, string> = {}) => act.submit({ intent, on: on ? 'si' : 'no', ...extra }, { method: 'post' });
 
+  const about = campana ? `Campaña «${campana}»` : 'Negocio de Wapsell';
+
   return (
     <main className="wc-page">
       <section className="chat-screen wcr-screen" aria-label={`Chat con ${name}`}>
@@ -187,7 +189,7 @@ export default function CreatorChat() {
           </Link>
           <div className="chat-head__who">
             <h1>{name}</h1>
-            <span className="chat-head__status">{bloqueada ? 'Bloqueado' : (muted ?? (campana ? `Campaña «${campana}»` : 'Negocio de Wapsell'))}</span>
+            <span className="chat-head__status">{bloqueada ? 'Bloqueado' : (muted ?? about)}</span>
           </div>
           <div className="chat-head__actions">
             <button type="button" className="chat-head__action" aria-pressed={prefs.fijado} aria-label={prefs.fijado ? 'Desfijar chat' : 'Fijar chat'} onClick={() => toggle('fijar', !prefs.fijado)}>
