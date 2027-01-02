@@ -299,6 +299,7 @@ export class SupplierProductsService {
         productoId: row.productoId,
         nombre: row.nombre,
         codigoInterno: row.codigoInterno,
+        variante: row.variante,
         codigoProveedor: link?.codigoProveedor ?? null,
         disponible: row.disponible,
         stockMinimo: row.stockMinimo,

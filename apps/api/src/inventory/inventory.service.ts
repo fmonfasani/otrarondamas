@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
+import { variantOf } from '../catalog/product-variant';
 import { valuationCost } from '../catalog/product-cost';
 import { quantityProblem } from '../catalog/quantities';
 import { recordAudit } from '../auditoria/audit-catalog';
@@ -130,6 +131,7 @@ export class InventoryService {
         tipoId: product.tipoId,
         subtipoId: product.subtipoId,
         unidadBase: product.unidadBase,
+        variante: variantOf(product.atributos),
         destacado: product.destacado,
         stockTotal,
         reservado: reservedQuantity,

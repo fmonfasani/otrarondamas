@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
 import { recordAuditMany, type AuditEntry } from '../auditoria/audit-catalog';
 import { applyEntryCosts, valuationCost } from '../catalog/product-cost';
+import { variantOf } from '../catalog/product-variant';
 import { InventoryService } from './inventory.service';
 import { OpeningStockDto } from './dto/opening-stock.dto';
 import { StockCountDto, StockCountItemDto } from './dto/stock-count.dto';
@@ -67,6 +68,22 @@ function lotName(kind: 'INI' | 'CONTEO', operationId: string, row: number, now: 
 function namesOf(names: string[]) {
   const shown = names.slice(0, 3).join(', ');
   return names.length > 3 ? `${shown} y ${names.length - 3} más` : shown;
+}
+
+/**
+ * A sheet cut at the limit leaves out the model and colour it would show by halves: its total would
+ * look short. The one that fills the whole sheet stays.
+ */
+export function wholeModels<T extends { atributos: unknown }>(page: T[], next?: T): T[] {
+  const keyOf = (row: T) => {
+    const variant = variantOf(row.atributos);
+    return variant && JSON.stringify([variant.modelo, variant.color]);
+  };
+  const cut = next ? keyOf(next) : null;
+  if (!cut) return page;
+  let end = page.length;
+  while (end > 0 && keyOf(page[end - 1]) === cut) end -= 1;
+  return end > 0 ? page.slice(0, end) : page;
 }
 
 function must<T>(value: T | undefined): T {
@@ -221,9 +238,11 @@ export class StockEntriesService {
         codigoInterno: true,
         unidadBase: true,
         controlaVencimiento: true,
+        atributos: true,
       },
     });
-    const page = products.slice(0, SHEET_LIMIT);
+    const hayMas = products.length > SHEET_LIMIT;
+    const page = wholeModels(products.slice(0, SHEET_LIMIT), products[SHEET_LIMIT]);
     const lots = await db.lote.findMany({
       where: { productoId: { in: page.map((p) => p.id) } },
       orderBy: [{ vencimiento: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
@@ -234,7 +253,7 @@ export class StockEntriesService {
       lotsOf.set(lot.productoId, [...(lotsOf.get(lot.productoId) ?? []), lot]);
     }
     return {
-      hayMas: products.length > SHEET_LIMIT,
+      hayMas,
       productos: page.map((p) => {
         const own = lotsOf.get(p.id) ?? [];
         return {
@@ -243,6 +262,7 @@ export class StockEntriesService {
           codigoInterno: p.codigoInterno,
           unidadBase: p.unidadBase,
           controlaVencimiento: p.controlaVencimiento,
+          variante: variantOf(p.atributos),
           stockTotal: qty(own.reduce((sum, l) => sum.plus(l.cantidad), ZERO)),
           // Lot by lot only when the product controls expiry. Empty lots are left out: a lot the count
           // finds is added as a new one.

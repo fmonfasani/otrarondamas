@@ -84,6 +84,8 @@ BRAND_MANAGE | MODIFICAR | Cambiar logo, colores y datos de la tienda
 # creadores | Red de creadores
 CREATORS_VIEW | LEER | Buscar creadores y ver sus vidrieras
 CREATORS_MANAGE | MODIFICAR | Guardar creadores en favoritos
+ATTRIBUTION_VIEW | LEER | Ver cuánto vende cada creador
+ATTRIBUTION_MANAGE | MODIFICAR | Proponer y pausar códigos de creador
 # reportes | Reportes y auditoría
 REPORTS_VIEW | LEER | Ver reportes
 AUDIT_VIEW_OWN | LEER | Ver lo que hizo uno mismo

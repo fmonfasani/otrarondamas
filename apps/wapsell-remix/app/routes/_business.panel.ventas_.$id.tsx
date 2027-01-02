@@ -131,6 +131,9 @@ export default function SalePage() {
           <Link className="ws-link" to={`/panel/ventas`}>Nueva venta</Link>
         </output>
       )}
+      {params.get('codigo') === 'no' && (
+        <p className="ws-warning-note ws-no-print" role="alert">El código no es válido; la venta se registró sin él.</p>
+      )}
       {params.get('pago') === 'pendiente' && balance > 0 && (
         <p className="ws-alert ws-no-print" role="alert">
           La venta quedó registrada pero no pudimos cobrarla: {params.get('motivo') ?? 'error al registrar el pago'}. Cobrala abajo.

@@ -161,7 +161,14 @@ export type AuditAction =
   | 'DEVOLUCION_PROVEEDOR'
   | 'LISTA_PROVEEDOR_APLICADA'
   | 'DOCUMENTO_PROVEEDOR_CARGADO'
-  | 'DOCUMENTO_PROVEEDOR_ADJUNTO';
+  | 'DOCUMENTO_PROVEEDOR_ADJUNTO'
+  // SSD-ATR-001 §31: the creators' codes.
+  | 'ATRIBUCION_CODIGO_PROPUESTO'
+  | 'ATRIBUCION_CODIGO_ACEPTADO'
+  | 'ATRIBUCION_CODIGO_RECHAZADO'
+  | 'ATRIBUCION_CODIGO_PAUSADO'
+  | 'ATRIBUCION_CODIGO_ACTIVADO'
+  | 'ATRIBUCION_CODIGO_BAJA';
 
 export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   CUIT_CARGADO: { tema: 'negocio', nombre: 'Cargó el CUIT del negocio' },
@@ -267,6 +274,15 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
     tema: 'compras',
     nombre: 'Adjuntó la foto de un documento de un proveedor',
   },
+  ATRIBUCION_CODIGO_PROPUESTO: { tema: 'ventas', nombre: 'Le propuso un código a un creador' },
+  ATRIBUCION_CODIGO_ACEPTADO: { tema: 'ventas', nombre: 'El creador aceptó su código' },
+  ATRIBUCION_CODIGO_RECHAZADO: { tema: 'ventas', nombre: 'El creador rechazó su código' },
+  ATRIBUCION_CODIGO_PAUSADO: { tema: 'ventas', nombre: 'Se pausó el código de un creador' },
+  ATRIBUCION_CODIGO_ACTIVADO: {
+    tema: 'ventas',
+    nombre: 'Volvió a activar el código de un creador',
+  },
+  ATRIBUCION_CODIGO_BAJA: { tema: 'ventas', nombre: 'Se dio de baja el código de un creador' },
   CAJA_ABIERTA: { tema: 'caja', nombre: 'Abrió la caja' },
   CAJA_MOVIMIENTO: { tema: 'caja', nombre: 'Registró un movimiento de caja' },
   CAJA_ARQUEO: { tema: 'caja', nombre: 'Hizo un arqueo' },

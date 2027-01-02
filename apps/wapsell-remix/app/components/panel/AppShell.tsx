@@ -49,6 +49,7 @@ import {
   CalendarClock,
   Heart,
   Sparkles,
+  TicketPercent,
   Scale,
 } from 'lucide-react';
 import { Logo } from '~/components/brand/Logo';
@@ -203,6 +204,7 @@ function allGroups(): NavGroup[] {
       tabs: [
         { to: `${base}/creadores`, label: 'Creadores', icon: Sparkles, roles: SELLING, end: true },
         { to: `${base}/creadores/favoritos`, label: 'Favoritos', icon: Heart, roles: SELLING },
+        { to: `${base}/atribucion`, label: 'Atribución', icon: TicketPercent, roles: MANAGERS },
       ],
     },
     {
