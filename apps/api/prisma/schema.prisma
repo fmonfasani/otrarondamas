@@ -259,6 +259,11 @@ model Cliente {
   emailTokenHash          String?                   @unique
   emailTokenVenceAt       DateTime?
   razonSocial             String?
+  /// D-CUS-03 A — who receives the invoice: ARCA document type (80, 86, 87, 96) and number, and the
+  /// IVA condition from ARCA's closed list. `cuit` and `condicionIva` above are the old free text.
+  tipoDocumento           TipoDocumentoReceptor?
+  numeroDocumento         String?
+  condicionIvaReceptor    CondicionIvaReceptor?
   /// OR-B4-067 — Wapsell suspended this person from the chats, after a team's report. They still buy.
   suspendidoAt            DateTime?
   suspensionMotivo        String?
@@ -3049,6 +3054,30 @@ enum OrigenPrecio {
 enum TipoOferta {
   PORCENTAJE
   PRECIO
+}
+
+/// D-CUS-03 A: the receiver's document types ARCA accepts on an invoice (DocTipo 80, 86, 87, 96).
+enum TipoDocumentoReceptor {
+  CUIT
+  CUIL
+  CDI
+  DNI
+}
+
+/// D-CUS-03 A: the receiver's IVA condition, ARCA's closed list (CondicionIVAReceptorId 1, 4, 5, 6,
+/// 7, 8, 9, 10, 13, 15, 16).
+enum CondicionIvaReceptor {
+  RESPONSABLE_INSCRIPTO
+  EXENTO
+  CONSUMIDOR_FINAL
+  MONOTRIBUTO
+  NO_CATEGORIZADO
+  PROVEEDOR_EXTERIOR
+  CLIENTE_EXTERIOR
+  IVA_LIBERADO
+  MONOTRIBUTO_SOCIAL
+  NO_ALCANZADO
+  MONOTRIBUTO_PROMOVIDO
 }
 
 /// D-CAT-01 A: the IVA rates of ARCA's invoices (WSFEv1 AlicIva 3, 9, 8, 4, 5, 6), plus the

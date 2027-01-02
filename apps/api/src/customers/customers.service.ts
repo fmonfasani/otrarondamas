@@ -7,6 +7,7 @@ import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { behaviourOf, creditDebts, creditOf } from './credit-rules';
 import { creditSettings } from './credit-state';
 import { allDebts, dayInArgentina, onlyOpen, openDebts, sumBalances } from './open-debts';
+import { receiverFields } from './receiver';
 
 // Phase 3 of the Loyalty roadmap: confirmed purchase thresholds for each
 // level, configurable by env var (same pattern as
@@ -354,7 +355,11 @@ export class CustomersService {
       businessId: _businessId,
       ...fields
     } = dto as CreateCustomerDto & { empresaId?: unknown; businessId?: unknown };
-    const data: Prisma.ClienteUncheckedCreateInput = { ...fields, businessId: companyId };
+    const data: Prisma.ClienteUncheckedCreateInput = {
+      ...fields,
+      ...receiverFields(fields),
+      businessId: companyId,
+    };
     return db.$transaction(async (tx) => {
       const created = await tx.cliente.create({ data });
       if (created.esMayorista) await this.auditWholesale(tx, companyId, userId, created, false);
@@ -372,7 +377,10 @@ export class CustomersService {
       await this.verifyEmailAvailable(companyId, dto.email, id);
     }
     return db.$transaction(async (tx) => {
-      const updated = await tx.cliente.update({ where: { id }, data: dto });
+      const updated = await tx.cliente.update({
+        where: { id },
+        data: { ...dto, ...receiverFields(dto, existing) },
+      });
       if (updated.esMayorista !== existing.esMayorista) {
         await this.auditWholesale(tx, companyId, userId, updated, existing.esMayorista);
       }
