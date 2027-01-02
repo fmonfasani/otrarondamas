@@ -19,6 +19,7 @@ import {
 import { ReturnNotifierService } from './return-notifier.service';
 import { SalesService } from '../sales/sales.service';
 import { methodLabel } from '../payments/payment-methods';
+import { branchWhere } from '../branches/branch-scope';
 
 /**
  * OR-B4-034: a sale can be returned up to 10 days after it was made. OR-B4-035 rule 4: each
@@ -122,7 +123,7 @@ export class DevolucionesService {
 
   private async load(companyId: string, id: string) {
     const row = await this.prisma.devolucionCliente.findFirst({
-      where: { id, businessId: companyId },
+      where: { id, businessId: companyId, ...branchWhere(companyId) },
       include: this.include,
     });
     if (!row) throw new NotFoundException('Devolución no encontrada');
@@ -290,7 +291,7 @@ export class DevolucionesService {
   ) {
     const userId = actor.userId ?? null;
     const sale = await this.prisma.venta.findFirst({
-      where: { id: dto.ventaId, businessId: companyId },
+      where: { id: dto.ventaId, businessId: companyId, ...branchWhere(companyId) },
       include: { VentaItem: true },
     });
     if (!sale) throw new NotFoundException('Venta no encontrada');
@@ -427,6 +428,7 @@ export class DevolucionesService {
   async list(companyId: string, query: { estado?: string; limit?: number; offset?: number } = {}) {
     const where: Prisma.DevolucionClienteWhereInput = {
       businessId: companyId,
+      ...branchWhere(companyId),
       ...(query.estado
         ? { estado: query.estado as Prisma.EnumEstadoDevolucionFilter['equals'] }
         : {}),

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DesignSystemModule } from './design-system/design-system.module';
@@ -44,6 +44,8 @@ import { DevolucionesModule } from './devoluciones/devoluciones.module';
 import { ReportsModule } from './reports/reports.module';
 import { AuditoriaModule } from './auditoria/auditoria.module';
 import { NegocioModule } from './negocio/negocio.module';
+import { BranchesModule } from './branches/branches.module';
+import { BranchScopeInterceptor } from './branches/branch-scope.interceptor';
 import { AuditModule } from './audit/audit.module';
 import { EmailModule } from './email/email.module';
 import { PlatformAdminModule } from './platform-admin/platform-admin.module';
@@ -113,6 +115,8 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     ReportsModule,
     AuditoriaModule,
     NegocioModule,
+    // SSD-SUC-001 E1: branches, their points of sale and who works in each.
+    BranchesModule,
     // D-ALTA-01 / D-DOC-05: the AI shared by every feature (provider and model by configuration).
     AiModule,
     // P4-3: Audit Log Reporting API
@@ -148,6 +152,8 @@ import { StaffIdentityGuard } from './auth/guards/staff-identity.guard';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_GUARD, useClass: StaffIdentityGuard },
+    // SSD-SUC-001: after the guards, the branches this request reaches.
+    { provide: APP_INTERCEPTOR, useClass: BranchScopeInterceptor },
   ],
 })
 export class AppModule {}

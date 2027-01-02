@@ -33,6 +33,10 @@ const TABLE = `
 # equipo | Equipo
 USERS_VIEW | LEER | Ver el equipo y sus legajos
 USERS_MANAGE | MODIFICAR | Invitar, cambiar roles, suspender, aprobar legajos y dar de baja
+# sucursales | Sucursales
+BRANCHES_VIEW | LEER | Ver las sucursales donde trabaja
+BRANCHES_MANAGE | MODIFICAR | Crear, editar y desactivar sucursales y puntos de venta
+BRANCH_ACCESS_MANAGE | MODIFICAR | Decidir en qué sucursales trabaja cada persona
 # clientes | Clientes
 CUSTOMERS_VIEW | LEER | Ver clientes
 CUSTOMERS_MANAGE | MODIFICAR | Cargar y corregir clientes

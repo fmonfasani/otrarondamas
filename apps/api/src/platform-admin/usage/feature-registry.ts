@@ -1105,6 +1105,33 @@ export const MODULES: readonly Modulo[] = [
     nombre: 'Ajustes',
     funciones: [
       {
+        clave: 'sucursales',
+        nombre: 'Sucursales',
+        ruta: '/sucursales',
+        subfunciones: [
+          {
+            clave: 'sucursales.administrar',
+            nombre: 'Abrir, editar y desactivar sucursales',
+            senales: [
+              audit(
+                'SUCURSAL_CREADA',
+                'SUCURSAL_EDITADA',
+                'SUCURSAL_ACTIVADA',
+                'SUCURSAL_DESACTIVADA',
+                'SUCURSAL_TIENDA_ONLINE',
+                'PUNTO_VENTA_CREADO',
+                'PUNTO_VENTA_EDITADO',
+              ),
+            ],
+          },
+          {
+            clave: 'sucursales.personas',
+            nombre: 'Decidir dónde trabaja cada persona',
+            senales: [audit('SUCURSAL_PERSONAS')],
+          },
+        ],
+      },
+      {
         clave: 'ajustes',
         nombre: 'Ajustes',
         ruta: '/ajustes',
@@ -1251,6 +1278,8 @@ export const NOT_USAGE_ACTIONS: readonly string[] = [
   'PLATFORM_PEDIDO_ATENDIDO',
   'PLATFORM_GUIA_PREPARADA',
   'PLATFORM_PLAN_CAMBIADO',
+  // SSD-SUC-001: the plan's limit does it, not a person.
+  'SUCURSAL_SOLO_LECTURA',
   // SSD-ATR-001: the creator answers from the App, not someone of the Business.
   'ATRIBUCION_CODIGO_ACEPTADO',
   'ATRIBUCION_CODIGO_RECHAZADO',

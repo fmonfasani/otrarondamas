@@ -64,6 +64,11 @@ export const PERMISSIONS = [
   // SSD-ATR-001 §6: what each creator sells; propose, pause and end their codes. Owner and Admin.
   'ATTRIBUTION_VIEW',
   'ATTRIBUTION_MANAGE',
+  // SSD-SUC-001 §6: see the branches one works in (Owner and Admin); create, edit and close them,
+  // and say who works in each (the Owner's alone for now).
+  'BRANCHES_VIEW',
+  'BRANCHES_MANAGE',
+  'BRANCH_ACCESS_MANAGE',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -84,6 +89,8 @@ export const HIGH_SENSITIVITY: readonly Permission[] = [
   'BRAND_MANAGE',
   'AUDIT_VIEW_ALL',
   'COURIER_PAYOUTS',
+  'BRANCHES_MANAGE',
+  'BRANCH_ACCESS_MANAGE',
 ];
 
 /**
@@ -111,6 +118,13 @@ export const ROLES = ['OWNER', 'ADMIN', 'VENDEDOR', 'GESTOR_DE_STOCK', 'REPARTID
 export type Role = (typeof ROLES)[number];
 
 const ALL: readonly Permission[] = PERMISSIONS;
+const OWNER_ONLY: ReadonlySet<Permission> = new Set<Permission>([
+  'BRAND_MANAGE',
+  'PAYMENTS_CONFIGURE',
+  'AUDIT_VIEW_ALL',
+  'BRANCHES_MANAGE',
+  'BRANCH_ACCESS_MANAGE',
+]);
 
 /**
  * Fixed Role → Permission matrix (spec §4, approved by OR-B4-024; RETURNS_VIEW and
@@ -125,9 +139,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
   OWNER: ALL,
   // OR-B4-033: where the Business's money goes (PAYMENTS_CONFIGURE) is the Owner's alone.
   // OR-B4-041: so is the whole Business's audit trail (the Admin sees their own entries).
-  ADMIN: ALL.filter(
-    (p) => p !== 'BRAND_MANAGE' && p !== 'PAYMENTS_CONFIGURE' && p !== 'AUDIT_VIEW_ALL',
-  ),
+  // SSD-SUC-001: and so are the branches and who works in each.
+  ADMIN: ALL.filter((p) => !OWNER_ONLY.has(p)),
   VENDEDOR: [
     'CUSTOMERS_VIEW',
     'CUSTOMERS_MANAGE',

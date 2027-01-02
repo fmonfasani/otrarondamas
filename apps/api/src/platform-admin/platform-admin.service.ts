@@ -36,6 +36,7 @@ import {
   reportOf,
 } from '../design-system/design-draft';
 import { NEGOCIO_REAL } from '../common/datos-de-prueba';
+import { type BranchDb, fitBranchesToPlan } from '../branches/branch-plan';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -275,6 +276,9 @@ export class PlatformAdminService {
         data: { plan, planDesde: new Date() },
         select: { plan: true, planDesde: true },
       });
+      // SSD-SUC-001 §36.4: over the new limit, branches are left in read only; with room, they return.
+      // (The system client's transaction does the same calls; only the scoped one's type differs.)
+      await fitBranchesToPlan(tx as unknown as BranchDb, businessId, plan, actorUsuarioId);
       await tx.auditLog.create({
         data: {
           businessId,

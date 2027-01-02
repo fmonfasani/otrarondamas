@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
+import { acrossBranches } from '../branches/branch-scope';
 
 /** What reading the debts touches: the scoped client or its transaction. */
 export type DebtReader = Pick<
@@ -36,40 +37,43 @@ export const onlyOpen = ({ ventas, anteriores }: Awaited<ReturnType<typeof allDe
 
 /** The same debts, also the ones already paid, each with its payments (OR-B4-082 reads them). */
 export async function allDebts(db: DebtReader, who: Who) {
-  const [sales, prior] = await Promise.all([
-    db.venta.findMany({
-      where: { ...who, estado: 'CONFIRMADA' },
-      orderBy: { createdAt: 'asc' },
-      select: {
-        id: true,
-        clienteId: true,
-        numero: true,
-        createdAt: true,
-        total: true,
-        costoEnvio: true,
-        medioPagoDescuento: true,
-        Pago: {
-          where: { estado: 'APROBADO' },
-          select: { monto: true, createdAt: true, medio: true, idempotencyKey: true },
+  // SSD-SUC-001: a customer's debt is one for the whole business, wherever they bought.
+  const [sales, prior] = await acrossBranches(() =>
+    Promise.all([
+      db.venta.findMany({
+        where: { ...who, estado: 'CONFIRMADA' },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          clienteId: true,
+          numero: true,
+          createdAt: true,
+          total: true,
+          costoEnvio: true,
+          medioPagoDescuento: true,
+          Pago: {
+            where: { estado: 'APROBADO' },
+            select: { monto: true, createdAt: true, medio: true, idempotencyKey: true },
+          },
         },
-      },
-    }),
-    db.deudaAnterior.findMany({
-      where: {
-        anuladaAt: null,
-        ...(typeof who.clienteId === 'string' ? { clienteId: who.clienteId } : {}),
-      },
-      orderBy: [{ fecha: 'asc' }, { createdAt: 'asc' }],
-      select: {
-        id: true,
-        clienteId: true,
-        fecha: true,
-        nota: true,
-        monto: true,
-        Cobros: { select: { monto: true, createdAt: true, medio: true, idempotencyKey: true } },
-      },
-    }),
-  ]);
+      }),
+      db.deudaAnterior.findMany({
+        where: {
+          anuladaAt: null,
+          ...(typeof who.clienteId === 'string' ? { clienteId: who.clienteId } : {}),
+        },
+        orderBy: [{ fecha: 'asc' }, { createdAt: 'asc' }],
+        select: {
+          id: true,
+          clienteId: true,
+          fecha: true,
+          nota: true,
+          monto: true,
+          Cobros: { select: { monto: true, createdAt: true, medio: true, idempotencyKey: true } },
+        },
+      }),
+    ]),
+  );
   return {
     ventas: sales.map((sale) => {
       const total = decimal(sale.total).plus(decimal(sale.costoEnvio));

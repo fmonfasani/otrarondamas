@@ -39,6 +39,16 @@ export type AuditAction =
   | 'COMBO_DESPUBLICADO'
   | 'NEGOCIO_DESCUENTOS_MEDIO_PAGO'
   | 'NEGOCIO_UBICACION'
+  // SSD-SUC-001: branches, points of sale and who works in each.
+  | 'SUCURSAL_CREADA'
+  | 'SUCURSAL_EDITADA'
+  | 'SUCURSAL_ACTIVADA'
+  | 'SUCURSAL_DESACTIVADA'
+  | 'SUCURSAL_SOLO_LECTURA'
+  | 'SUCURSAL_TIENDA_ONLINE'
+  | 'SUCURSAL_PERSONAS'
+  | 'PUNTO_VENTA_CREADO'
+  | 'PUNTO_VENTA_EDITADO'
   | 'NEGOCIO_ENVIOS'
   | 'NEGOCIO_TRANSFERENCIA'
   | 'NEGOCIO_MARCA'
@@ -328,6 +338,21 @@ export const ACTIONS: Record<string, { tema: Topic; nombre: string }> = {
   MFA_CODIGO_RECUPERACION: { tema: 'accesos', nombre: 'Entró con un código de recuperación' },
   MFA_CODIGOS_NUEVOS: { tema: 'accesos', nombre: 'Generó códigos de recuperación nuevos' },
   NEGOCIO_REGISTRADO: { tema: 'negocio', nombre: 'Registró el negocio' },
+  SUCURSAL_CREADA: { tema: 'negocio', nombre: 'Abrió una sucursal' },
+  SUCURSAL_EDITADA: { tema: 'negocio', nombre: 'Cambió los datos de una sucursal' },
+  SUCURSAL_ACTIVADA: { tema: 'negocio', nombre: 'Activó una sucursal' },
+  SUCURSAL_DESACTIVADA: { tema: 'negocio', nombre: 'Desactivó una sucursal' },
+  SUCURSAL_SOLO_LECTURA: {
+    tema: 'negocio',
+    nombre: 'Una sucursal quedó en solo lectura por el plan',
+  },
+  SUCURSAL_TIENDA_ONLINE: {
+    tema: 'negocio',
+    nombre: 'Cambió la sucursal que atiende la tienda online',
+  },
+  SUCURSAL_PERSONAS: { tema: 'equipo', nombre: 'Cambió dónde trabaja una persona' },
+  PUNTO_VENTA_CREADO: { tema: 'negocio', nombre: 'Creó un punto de venta' },
+  PUNTO_VENTA_EDITADO: { tema: 'negocio', nombre: 'Cambió un punto de venta' },
   NEGOCIO_UBICACION: { tema: 'negocio', nombre: 'Cambió la ubicación en el mapa' },
   NEGOCIO_ENVIOS: { tema: 'negocio', nombre: 'Cambió los envíos y el retiro' },
   NEGOCIO_TRANSFERENCIA: { tema: 'negocio', nombre: 'Cambió el cobro por transferencia' },

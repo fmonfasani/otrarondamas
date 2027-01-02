@@ -1,3 +1,5 @@
+import { branchHeader } from './branch.server';
+
 export function getApiBaseUrl(): string {
   const configuredUrl = process.env.API_BASE_URL || process.env.API_URL;
   if (!configuredUrl) throw new Response('API_BASE_URL is not configured on the Remix server.', { status: 503 });
@@ -65,6 +67,8 @@ export async function apiRequest<T>(token: string, path: string, init: RequestIn
       headers: {
         Accept: 'application/json',
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        // SSD-SUC-001: the branch the person works in.
+        ...branchHeader(),
         ...init.headers,
         Authorization: `Bearer ${token}`,
       },
@@ -92,7 +96,7 @@ export async function apiUpload<T>(
   try {
     response = await fetch(`${getApiBaseUrl()}${path}`, {
       method,
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      headers: { Accept: 'application/json', ...branchHeader(), Authorization: `Bearer ${token}` },
       body,
     });
   } catch (error) {
@@ -111,7 +115,7 @@ export async function proxyFile(token: string, path: string, request?: Request):
   let response: Response;
   // E5: a voice note or a video is read in pieces (seeking; Safari needs it to play at all).
   const range = request?.headers.get('range');
-  const asked: Record<string, string> = { Authorization: `Bearer ${token}` };
+  const asked: Record<string, string> = { ...branchHeader(), Authorization: `Bearer ${token}` };
   if (range && /^bytes=\d*-\d*$/.test(range)) asked.Range = range;
   try {
     response = await fetch(`${getApiBaseUrl()}${path}`, { headers: asked });
