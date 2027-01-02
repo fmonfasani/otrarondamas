@@ -89,7 +89,7 @@ CREATE UNIQUE INDEX "TransferenciaStockLote_businessId_id_key" ON "Transferencia
 CREATE UNIQUE INDEX "TransferenciaStockLote_itemId_loteOrigenId_key" ON "TransferenciaStockLote"("itemId", "loteOrigenId");
 CREATE INDEX "TransferenciaStockLote_businessId_loteOrigenId_idx" ON "TransferenciaStockLote"("businessId", "loteOrigenId");
 CREATE UNIQUE INDEX "TransferenciaStockEvento_businessId_idempotencyKey_key" ON "TransferenciaStockEvento"("businessId", "idempotencyKey");
-CREATE INDEX "TransferenciaStockEvento_businessId_transferenciaId_createdAt_idx" ON "TransferenciaStockEvento"("businessId", "transferenciaId", "createdAt");
+CREATE INDEX "TransferenciaStockEvento_businessId_transferenciaId_created_idx" ON "TransferenciaStockEvento"("businessId", "transferenciaId", "createdAt");
 
 ALTER TABLE "TransferenciaStock" ADD CONSTRAINT "TransferenciaStock_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Empresa"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "TransferenciaStock" ADD CONSTRAINT "TransferenciaStock_businessId_origenId_fkey" FOREIGN KEY ("businessId", "origenId") REFERENCES "Ubicacion"("businessId", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
