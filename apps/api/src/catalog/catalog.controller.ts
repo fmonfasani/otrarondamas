@@ -53,6 +53,7 @@ import { hasCanonicalPermission } from '../authorization/canonical-permissions';
 import { PRICE_HISTORY_READ, priceHistory } from './price-history';
 import { canSeeCost, hideCost } from './cost-visibility';
 import { ProductSearchService } from './product-search.service';
+import { PRODUCT_VIEWS } from './product-search';
 import { assertCanPublish } from '../negocio/plan-limits';
 import { lockBarcode } from './barcode-lock';
 
@@ -151,7 +152,9 @@ export class CatalogController {
     @Query() query: Record<string, unknown>,
   ) {
     const { companyId, holder } = await this.resolveActor(user);
-    return this.productSearch.ids(companyId, holder, query);
+    // `vista`: the screen whose own filters are in the query; an unknown one is Productos.
+    const view = PRODUCT_VIEWS.find((v) => v === query.vista && v !== 'precios');
+    return this.productSearch.ids(companyId, holder, query, view);
   }
 
   @CanonicalPermission('CATALOG_VIEW')

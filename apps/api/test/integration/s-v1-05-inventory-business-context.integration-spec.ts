@@ -4,6 +4,7 @@ import { InventoryController } from '../../src/inventory/inventory.controller';
 import { InventoryService } from '../../src/inventory/inventory.service';
 import { StockEntriesService } from '../../src/inventory/stock-entries.service';
 import { MembershipService } from '../../src/membership/membership.service';
+import { ProductSearchService } from '../../src/catalog/product-search.service';
 import { CompanyScopedPrismaService } from '../../src/prisma/company-scoped-prisma.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import type { AuthenticatedUser } from '../../src/auth/auth.types';
@@ -89,6 +90,7 @@ describe('S-V1-05 — BusinessContext en Inventory (integración, BD real)', () 
       prismaFactory,
       businessContext,
       new StockEntriesService(prismaFactory, inventoryService),
+      new ProductSearchService(prismaFactory),
     );
     suffix = Date.now();
 

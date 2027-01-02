@@ -1,5 +1,5 @@
 import { roleName, type Viewer } from '~/utils/viewer';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Form, Link, useLocation, useMatches } from 'react-router';
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -58,6 +58,7 @@ import {
   TicketPercent,
   Scale,
 } from 'lucide-react';
+import { tabHref } from '~/utils/product-views';
 import { Logo } from '~/components/brand/Logo';
 import { BranchSelector } from './BranchSelector';
 import type { BranchOption } from '~/utils/branches';
@@ -517,14 +518,25 @@ function RailLink({ group, active, unread }: Readonly<{ group: NavGroup; active:
   );
 }
 
-/** The screens of the current section, as tabs (from the Wapsell panel mockups). */
+/**
+ * The screens of the current section, as tabs (from the Wapsell panel mockups). Between screens of
+ * products the filters they share go along (SSD-SRC-001 BR-SRC-008).
+ */
 export function PanelTabs({ tabs, current, label }: Readonly<{ tabs: NavItem[]; current: NavItem; label: string }>) {
+  const here = useLocation();
+  const row = useRef<HTMLElement>(null);
+  // On a phone the row scrolls sideways: the tab in use is never left out of sight.
+  useEffect(() => {
+    const nav = row.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current]');
+    if (nav && tab) nav.scrollLeft += tab.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - tab.offsetWidth) / 2;
+  }, [current.to]);
   return (
-    <nav className="ws-sectabs" aria-label={label}>
+    <nav ref={row} className="ws-sectabs" aria-label={label}>
       {tabs.map((tab) => {
         const active = tab.to === current.to;
         return (
-          <Link key={tab.to} to={tab.to} className={`ws-sectabs__tab${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}>
+          <Link key={tab.to} to={tabHref(tab.to, here)} className={`ws-sectabs__tab${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}>
             <tab.icon size={18} aria-hidden="true" />
             <span>{tab.label}</span>
           </Link>

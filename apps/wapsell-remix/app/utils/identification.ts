@@ -2,6 +2,7 @@
  * SSD-INV-QR-001 — shapes of /catalogo/identificacion, /catalogo/etiquetas/impresiones and
  * /inventario/sesiones, and pure helpers for the Etiquetas and Inventarios screens. No I/O.
  */
+import type { ListResults } from './list-search';
 
 export interface QrView {
   identificadorId: string;
@@ -17,19 +18,14 @@ export interface IdentificationRow {
   nombre: string;
   codigoInterno: string;
   codigoBarras: string | null;
+  marca: string | null;
   unidadBase: string;
   familia: string;
   qr: QrView | null;
   otrosCodigos: number;
 }
 
-export interface IdentificationList {
-  total: number;
-  pagina: number;
-  porPagina: number;
-  resumen: { productos: number; conQr: number; sinQr: number; sinCodigoFabricante: number };
-  productos: IdentificationRow[];
-}
+export type IdentificationList = ListResults<IdentificationRow, 'activos' | 'qr:con' | 'qr:sin' | 'codigo:sin'>;
 
 export type IdentifierType = 'EAN13' | 'EAN8' | 'UPC' | 'GTIN14' | 'PROVEEDOR' | 'OTRO';
 
@@ -99,13 +95,6 @@ export const IDENTIFIER_TYPES: Array<{ value: IdentifierType; label: string }> =
   { value: 'PROVEEDOR', label: 'Código de proveedor' },
   { value: 'OTRO', label: 'Código propio' },
 ];
-
-export const IDENTIFICATION_FILTERS = [
-  { value: '', label: 'Todos' },
-  { value: 'sin-qr', label: 'Sin QR Wapsell' },
-  { value: 'con-qr', label: 'Con QR Wapsell' },
-  { value: 'sin-codigo', label: 'Sin código de fabricante' },
-] as const;
 
 /** §12.1 in words, with the tone of its pill. «Enviada» never says the paper came out. */
 export const PRINT_STATES: Record<PrintState, { label: string; tone: string }> = {
@@ -178,16 +167,11 @@ export interface SessionRow {
   ubicacion: string;
   creadaPor: { id: string; nombre: string };
   productos: number;
-  lecturas: number;
+  /** How many products came out different; null while it is being counted. */
+  conDiferencia: number | null;
 }
 
-export interface SessionList {
-  total: number;
-  pagina: number;
-  porPagina: number;
-  resumen: { abiertas: number; porAprobar: number; aprobadas: number };
-  sesiones: SessionRow[];
-}
+export type SessionList = ListResults<SessionRow, 'todos' | 'contando' | 'porAprobar' | 'conDiferencias'>;
 
 export interface SessionCount {
   id: string;

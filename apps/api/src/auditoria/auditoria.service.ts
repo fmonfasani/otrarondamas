@@ -11,7 +11,7 @@ import {
   topicWhere,
 } from './audit-catalog';
 
-const PAGE_SIZE = 50;
+export const PAGE_SIZE = 50;
 const EXPORT_LIMIT = 5000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** UTF-8 byte order mark, so Excel opens accents right. */
@@ -144,6 +144,15 @@ export class AuditoriaService {
     Usuario: { select: { id: true, nombre: true, email: true, businessId: true } },
   } as const;
 
+  /** The people of the Business, for the filters that ask who did it. */
+  people(companyId: string) {
+    return this.prisma.usuario.findMany({
+      where: { businessId: companyId },
+      select: { id: true, nombre: true },
+      orderBy: { nombre: 'asc' },
+    });
+  }
+
   async list(companyId: string, viewer: AuditViewer, f: AuditFilters) {
     const where = this.where(companyId, viewer, f);
     const page = Math.max(1, Math.floor(f.page ?? 1) || 1);
@@ -156,13 +165,7 @@ export class AuditoriaService {
         take: PAGE_SIZE,
         skip: (page - 1) * PAGE_SIZE,
       }),
-      viewer.todo
-        ? this.prisma.usuario.findMany({
-            where: { businessId: companyId },
-            select: { id: true, nombre: true },
-            orderBy: { nombre: 'asc' },
-          })
-        : Promise.resolve([]),
+      viewer.todo ? this.people(companyId) : Promise.resolve([]),
     ]);
     return {
       total,
@@ -173,6 +176,18 @@ export class AuditoriaService {
       personas,
       items: rows.map((r) => this.item(r, companyId)),
     };
+  }
+
+  /** One page of the entries that match, newest first, as every screen reads them. */
+  async entries(companyId: string, where: Prisma.AuditLogWhereInput, page: number) {
+    const rows = await this.prisma.auditLog.findMany({
+      where,
+      include: this.include,
+      orderBy: [{ fechaHora: 'desc' }, { id: 'desc' }],
+      take: PAGE_SIZE,
+      skip: (page - 1) * PAGE_SIZE,
+    });
+    return rows.map((r) => this.item(r, companyId));
   }
 
   async detail(companyId: string, viewer: AuditViewer, id: string) {

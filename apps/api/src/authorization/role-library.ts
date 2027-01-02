@@ -280,8 +280,8 @@ const BY_CODE = new Map(ROLE_LIBRARY.map((p) => [p.codigo, p]));
 /** The ready-made profile a code names, if any. */
 export const profileOf = (codigo: string): RoleProfile | undefined => BY_CODE.get(codigo);
 
-/** D-PRO-02 C: from Franquicia on, the plan that offers «Roles a medida». */
-export const PROFILE_PLANS: readonly PlanWapsell[] = ['FRANQUICIA', 'HOLDING'];
+/** D-PRO-02 C: every plan but the first one (Owner 2027-01-02). */
+export const PROFILE_PLANS: readonly PlanWapsell[] = ['CADENA', 'FRANQUICIA', 'HOLDING'];
 
 /**
  * Whether the plan lets the Business give this role. Only the ready-made profiles depend on it: the

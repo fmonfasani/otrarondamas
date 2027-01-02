@@ -79,7 +79,7 @@ export function roleSource(client: unknown, businessId: string): RoleSource {
 }
 
 const PLAN_REFUSAL =
-  'Ese perfil viene con el plan Franquicia. Para usarlo, pedí un cambio de plan desde Pedidos a Wapsell.';
+  'Ese perfil viene desde el plan Cadena. Para usarlo, pedí un cambio de plan desde Pedidos a Wapsell.';
 
 /**
  * OR-B4-084 — the one place that decides which role is given, for changing a role and for
