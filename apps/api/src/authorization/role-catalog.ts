@@ -86,6 +86,9 @@ CREATORS_VIEW | LEER | Buscar creadores y ver sus vidrieras
 CREATORS_MANAGE | MODIFICAR | Guardar creadores en favoritos
 ATTRIBUTION_VIEW | LEER | Ver cuánto vende cada creador
 ATTRIBUTION_MANAGE | MODIFICAR | Proponer y pausar códigos de creador
+CAMPAIGNS_VIEW | LEER | Ver las campañas con creadores
+CAMPAIGNS_MANAGE | MODIFICAR | Armar campañas y acordar con creadores
+CAMPAIGNS_APPROVE_DELIVERABLES | MODIFICAR | Aprobar lo que entregan los creadores
 # reportes | Reportes y auditoría
 REPORTS_VIEW | LEER | Ver reportes
 AUDIT_VIEW_OWN | LEER | Ver lo que hizo uno mismo

@@ -896,7 +896,7 @@ Las versiones de `AgreementTerms` son inmutables: son el historial de «quién p
 - Rollback: borrar las tablas nuevas y los permisos. No hay datos previos.
 - Se lanza detrás de un flag por negocio (`red.campanas`) hasta la UAT.
 
-**Estado (2027-01-02): tablas implementadas** (`20270123010000_colaboraciones`), sin API ni pantallas todavía. Precisiones al programarlo, a confirmar por el Owner al revisar el PR:
+**Estado (2027-01-02): tablas implementadas** (`20270123010000_colaboraciones`) **y API implementada** (`apps/api/src/collaborations/`), sin pantallas todavía. Precisiones al programarlo, a confirmar por el Owner al revisar el PR:
 
 - La clave de cada tabla es `id`, con único `(businessId, id)` para las FKs compuestas, como en Atribución. `AgreementTerms` usa `(businessId, agreementId, version)`.
 - D-COL-11 A se aplica con políticas separadas: el creador **lee y responde** sus acuerdos, agrega versiones con autor `CREADOR` y envía sus entregables. No puede crear acuerdos ni entregables, borrar nada, ni leer la campaña: el servicio le muestra solo lo que dice BR-COL-014.
@@ -904,7 +904,23 @@ Las versiones de `AgreementTerms` son inmutables: son el historial de «quién p
 - El largo máximo de 180 días (D-COL-10) y que las ventanas no se superpongan (BR-COL-003) se validan en el servicio, no en la base.
 - `conversationId` y el valor `CAMPAIGN_AGREEMENT` se agregan con el chat del acuerdo (D-COL-09); los permisos, con la API.
 
-**Orden de lo que sigue:** (B) API y panel de campañas y propuestas, con los permisos; (C) respuesta y entregables del creador en la App Cliente, el job diario y las métricas; (D) chat del acuerdo, avisos y Process Intelligence.
+**Precisiones de la API**, también a confirmar por el Owner:
+
+- Las rutas siguen el patrón de Atribución: `/red/campanas`, `/red/acuerdos/:id` y `/red/entregables/:id` para el panel; `/red/creador/colaboraciones` y `/red/creador/entregables/:id/enviar` para el creador. El comercio nombra al creador por su **alias**, nunca por su id.
+- Proponer respeta «acepta propuestas» de la vitrina (BR-CRE-008): si el creador lo tiene apagado, responde 409.
+- **Código al aceptar (D-COL-06 A):** se usa el que el par ya tiene; si estaba propuesto, queda activo; si no hay, se crea uno con el alias del creador. Uno pausado por el comercio sigue pausado.
+- Si la fecha de inicio ya llegó al aceptar, el acuerdo pasa directo a EN_CURSO.
+- **BR-COL-003** también cuenta los acuerdos CUMPLIDOS (su código sigue midiendo hasta el último día) y los cortados antes, hasta el día en que se cortaron. Así ninguna venta cae en dos campañas.
+- **Motivos de BR-COL-011:** cambio de planes, falta de respuesta, desacuerdo u otro (con texto).
+- **Extender (D-COL-07 A):** el nuevo plazo va de hoy a 30 días y puede pasar el final del acuerdo, porque muchas fechas límite caen ese mismo día. La ventana que mide ventas no se mueve.
+- Una contrapropuesta cambia fechas, honorario y notas, no las publicaciones. Las fechas límite tienen que seguir dentro de las nuevas fechas.
+- Cancelar una campaña retira las propuestas sin responder; los acuerdos ya aceptados se cancelan antes, uno por uno y con motivo.
+- «Entregado tarde» se decide con el primer envío, no con los reenvíos por cambios.
+- La `nota` de `enviar` no se implementó: no tiene columna.
+- El control del calendario corre cada 10 minutos en lugar de una vez por día. No se guarda ninguna marca: busca lo que falta hacer.
+- Los eventos de §25 y las métricas de §32 esperan el paso D; mientras tanto, cada transición queda en AuditLog.
+
+**Orden de lo que sigue:** (C) pantallas del panel y de la App Cliente; (D) chat del acuerdo, avisos y Process Intelligence. El flag `red.campanas` se decide con las pantallas: sin ellas nadie llega a la función.
 
 ## 37. Riesgos y decisiones
 
