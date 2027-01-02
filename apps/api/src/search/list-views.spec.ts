@@ -1,6 +1,6 @@
 import { searchCategories, type CategoryRow } from '../catalog/category-search.service';
 import { searchSessions, type SessionSearchRow } from '../inventory/session-search.service';
-import { periodStart } from '../auditoria/activity-search.service';
+import { periodStart } from './dates';
 
 const DAY = 86_400_000;
 

@@ -89,8 +89,8 @@ Partes del producto que existen y no tienen SPEC: Explorar (M41) y Ofertas y Fid
 
 **Hallazgo transversal (2026-12-29):**
 - El contenedor común listado + detalle 7/5 **ya existe**: `.ws-workspace` en `apps/wapsell-remix/app/styles/panel.css:1436`, con el 7/5 desde 1280 px. Lo usan solo las 7 pantallas de Inventario (#734). No hay todavía un componente `Workspace` en `PageParts.tsx`: la rama `feat/panel-ola0-base` (Ola 0) sigue sin mergear.
-- El alto del header sigue en 64 px en celular y tablet (`panel.css:16`) y 72 px desde 1024 px (`panel.css:189`). D-UI-02 no se aplicó.
-- Los cortes siguen en 640/1024/1280 (D-UI-03 C: se suma 768 solo para apilar el detalle, que tampoco se aplicó).
+- El alto del header sigue en 64 px en celular y tablet (`panel.css:16`) y 72 px desde 1024 px (`panel.css:189`). D-UI-02 no se aplicó. **Actualización 2027-01-02:** D-UI-02 A aplicada (68 px en celular y tablet, 72 px desde 1024 px), en el PR de la Ola 0.
+- Los cortes siguen en 640/1024/1280 (D-UI-03 C: se suma 768 solo para apilar el detalle, que tampoco se aplicó). **Actualización 2027-01-02:** D-UI-03 C aplicada: `.ws-workspace` separa 12 px en celular y 16 px desde 768 px; el 7/5 sigue desde 1280 px. El componente `Workspace` de la rama vieja no se suma: las pantallas ya usan la clase directamente.
 - Ninguna ruta tiene colores hex sueltos (el de `pedidos_.$id` ya no está).
 
 La tabla usa la misma leyenda que el 2026-12-18. Una pantalla con encabezado armado a mano (clases `ws-page__*` sin `<PageHeader>`) cuenta como sin `PageHeader`, igual que antes, y se aclara en el detalle.

@@ -7,6 +7,7 @@ import { spawnApi } from './helpers/api-server.fixture';
 import { signStaffToken } from './helpers/staff-token.fixture';
 import {
   createStoreProduct,
+  deleteMessagingOf,
   deleteStoreCompanies,
   waitPort,
 } from './helpers/store-catalog.fixture';
@@ -143,6 +144,8 @@ describe('SSD-SUC-001 E3 — stock por sucursal', () => {
     if (server && !server.killed) server.kill();
     const scope = { where: { businessId: shop } };
     const people = await prisma.usuario.findMany({ ...scope, select: { id: true } });
+    // The notices of an order add the team to its chat.
+    await deleteMessagingOf(prisma, [shop]);
     await prisma.auditLog.deleteMany(scope);
     await prisma.ventaItem.deleteMany(scope);
     await prisma.venta.deleteMany(scope);

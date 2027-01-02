@@ -348,7 +348,7 @@ function NewSale({ customers, cashOpen, lang }: Readonly<{ customers: Customer[]
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Buscar producto por nombre o código"
+          placeholder="Nombre, marca, categoría o código"
           aria-label="Buscar producto"
           autoComplete="off"
         />
